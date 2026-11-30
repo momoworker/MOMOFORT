@@ -33,7 +33,7 @@ KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
-IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "1") == "1")
+IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "1500"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
@@ -182,6 +182,12 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
 
 
 def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
+    """
+    [v33] 주봉 리샘플링 & 정배열 2단계 분리 + 단조 증가 주봉 ATR 추적 손절선
+    - ShortAligned: 4주선 > 13주선 > 26주선 (초기 추세 전환)
+    - FullAligned52: 4주선 > 13주선 > 26주선 > 52주선 (완전 정배열)
+    - ATRStop: 상승 추세 중 직전 방어선을 하향 이동하지 않는 단조 추적 손절선(max(Stop_{t-1}, High20 - 2.5*ATR14))
+    """
     w = df_daily.resample("W-FRI").agg({
         "Open": "first",
         "High": "max",
@@ -203,8 +209,27 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     w["ATR14"] = tr.rolling(14, min_periods=1).mean()
     w["High20"] = w["High"].rolling(20, min_periods=1).max()
     w["High52"] = w["High"].rolling(52, min_periods=1).max()
-    w["ATRStop"] = (w["High20"] - 2.5 * w["ATR14"]).apply(lambda x: round_krx_tick(max(x, 0)))
-    w["Aligned"] = (w["MA4"] > w["MA13"]) & (w["MA13"] > w["MA26"])
+
+    raw_stop = (w["High20"] - 2.5 * w["ATR14"]).clip(lower=0)
+    w["ShortAligned"] = (w["MA4"] > w["MA13"]) & (w["MA13"] > w["MA26"])
+    w["FullAligned52"] = w["ShortAligned"] & (w["MA26"] > w["MA52"])
+    w["Aligned"] = w["ShortAligned"]
+
+    # 단조 추적 손절선: 비정배열에서 정배열 전환 시 초기화, 정배열 유지 중에는 하락하지 않음
+    stops = []
+    prev_stop = 0.0
+    for idx_i in range(len(w)):
+        rs_v = float(raw_stop.iloc[idx_i])
+        c_v = float(w["Close"].iloc[idx_i])
+        is_al = bool(w["Aligned"].iloc[idx_i])
+        if not is_al or prev_stop <= 0 or c_v < prev_stop:
+            cur_stop = rs_v
+        else:
+            cur_stop = max(prev_stop, rs_v)
+        stops.append(round_krx_tick(cur_stop))
+        prev_stop = cur_stop
+    w["ATRStop"] = stops
+
     w["Turnover"] = w["Close"] * w["Volume"]
     w["TurnMA4"] = w["Turnover"].rolling(4, min_periods=1).mean()
     w["TurnMA26"] = w["Turnover"].rolling(26, min_periods=1).mean()
@@ -318,22 +343,33 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
     return {"stage": "onset"}
 
 
-def compute_weighted_rs_raw(df_daily: pd.DataFrame) -> float:
+def compute_weighted_rs_raw(df_daily: pd.DataFrame):
+    """
+    [v33] 데이터 보유 일수에 따른 구간별 가중 RS (63일 미만은 None 반환하여 백분위 산출에서 제외)
+    - 252일+: 3M(40%) + 6M(20%) + 9M(20%) + 12M(20%)
+    - 189~251일: 3M(50%) + 6M(25%) + 9M(25%)
+    - 126~188일: 3M(65%) + 6M(35%)
+    - 63~125일: 단기 3M(100%)
+    """
     c = df_daily["Close"]
     n = len(c)
     if n < 63:
-        return 0.0
+        return None
     p_now = float(c.iloc[-1])
-    p_3m = float(c.iloc[max(0, n - 63)])
-    p_6m = float(c.iloc[max(0, n - 126)])
-    p_9m = float(c.iloc[max(0, n - 189)])
-    p_12m = float(c.iloc[max(0, n - 252)])
-    return (
-        0.4 * ((p_now / p_3m - 1.0) * 100.0 if p_3m > 0 else 0.0)
-        + 0.2 * ((p_now / p_6m - 1.0) * 100.0 if p_6m > 0 else 0.0)
-        + 0.2 * ((p_now / p_9m - 1.0) * 100.0 if p_9m > 0 else 0.0)
-        + 0.2 * ((p_now / p_12m - 1.0) * 100.0 if p_12m > 0 else 0.0)
-    )
+    if p_now <= 0:
+        return None
+
+    def ret_back(days):
+        p_old = float(c.iloc[n - days])
+        return (p_now / p_old - 1.0) * 100.0 if p_old > 0 else 0.0
+
+    if n >= 252:
+        return 0.4 * ret_back(63) + 0.2 * ret_back(126) + 0.2 * ret_back(189) + 0.2 * ret_back(252)
+    if n >= 189:
+        return 0.50 * ret_back(63) + 0.25 * ret_back(126) + 0.25 * ret_back(189)
+    if n >= 126:
+        return 0.65 * ret_back(63) + 0.35 * ret_back(126)
+    return ret_back(63)
 
 
 def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
@@ -426,21 +462,33 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                         "opm_badge": opm_badge,
                         "sector": sector
                     }
-                return {"ok": True, "has_data": True, "yoy_pct": 0.0, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector}
+                return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억 (전년비교없음)", "opm_badge": opm_badge, "sector": sector}
     except Exception:
         pass
     # 실제 데이터를 가져오지 못한 경우 가짜 숫자(OPM 10.0% 등) 절대 금지 -> '-' 표기
-    return {"ok": True, "has_data": False, "yoy_pct": 0.0, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
+    return {"ok": True, "has_data": False, "yoy_pct": None, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
 
 
-def score_starfolio_12pt(align_w: int, prep_w: int, rs_score: int, yoy_pct: float, near_52w: bool) -> tuple:
+def score_starfolio_12pt(align_w: int, prep_w: int, rs_score: int, yoy_pct, near_52w: bool) -> tuple:
+    """
+    [v33]
+    - 전년동기(YoY) 데이터가 없으면(None) 0% 성장과 혼동하지 않고 실적 점수 0점 처리
+    - 52주 신고가 근접(near_52w)은 독립 가점(s5=1.5)으로만 반영하고 B등급 무조건 부여 예외 제거
+    """
     s1 = 3.0 if 1 <= align_w <= 4 else (2.4 if align_w <= 6 else 1.8)
     s2 = 2.5 if prep_w >= 25 else (2.0 if prep_w >= 12 else 1.0)
     s3 = 2.5 if rs_score >= 75 else (2.0 if rs_score >= 55 else (1.5 if rs_score >= 45 else 1.0))
-    s4 = 2.5 if yoy_pct >= 30 else (2.0 if yoy_pct >= 0 else 1.0)
-    s5 = 1.5 if near_52w else 1.0
+    if yoy_pct is None:
+        s4 = 0.0  # 비교 데이터 없음 -> 평가 제외
+    elif yoy_pct >= 30:
+        s4 = 2.5
+    elif yoy_pct >= 0:
+        s4 = 2.0
+    else:
+        s4 = 0.8
+    s5 = 1.5 if near_52w else 0.5
     total = round(s1 + s2 + s3 + s4 + s5, 1)
-    grade = "B" if (total >= 9.2 or near_52w) else "W"
+    grade = "B" if total >= 9.2 else "W"
     return total, grade
 
 
@@ -602,6 +650,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         "marcap": item["marcap"],
         "valid": True,
         "is_aligned": is_aligned,
+        "full_aligned_52": bool(last["FullAligned52"]),
         "is_new_onset": is_new_onset,
         "is_strong_progress": is_strong_progress,
         "is_exited_leader": is_exited_leader,
@@ -652,48 +701,97 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
 # =============================================================================
 # [v25] 실전 투자용 수급 실측 (네이버 frgn.naver 최근 5일 외인·기관 순매수)
 # =============================================================================
-def fetch_naver_real_supply_5d(ticker: str) -> dict:
-    """[v30] 네이버 금융 투자자별 매매동향(frgn.naver)에서 날짜 행 기반 최근 5거래일 외인·기관 순매수를 실측합니다."""
+def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
+    """
+    [v33 실제 수급 오실레이터 구현]
+    네이버 금융 투자자별 매매동향(frgn.naver, 최대 3페이지 ≈ 60거래일)에서 일별 종가·기관 순매수·외인 순매수를 수집해
+    1) 외국인·기관 순매수대금 = 순매수수량 × 종가
+    2) 시가총액 대비 수급 비율 = (외인+기관 순매수대금) / 시가총액
+    3) 최근 5일 누적 수급 비율
+    4) EMA(12) - EMA(26) = MACD, Signal(9), Oscillator = MACD - Signal
+    을 실제 산식으로 계산합니다. 20일 미만 결측 시 가짜 기본값 없이 has_supply=False('데이터 없음')를 반환합니다.
+    """
     tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/frgn.naver?code={tk}"
-    try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
-        inst_sum, frgn_sum, cnt = 0, 0, 0
-        for tr in tr_list:
-            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
-            if len(tds) < 7:
-                continue
-            dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
-            if not re.match(r"^\d{4}\.\d{2}\.\d{2}$", dt_txt):
-                continue
-            inst_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[5]))
-            frgn_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[6]))
-            try:
-                inst_sum += int(inst_txt) if inst_txt else 0
-                frgn_sum += int(frgn_txt) if frgn_txt else 0
-                cnt += 1
-            except Exception:
-                continue
-            if cnt >= 5:
-                break
-        if cnt == 0:
-            return {"ok": False, "osc": "—", "status": "—", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
-        f_sc = 5 if frgn_sum > 50000 else (3.5 if frgn_sum > 0 else 0)
-        i_sc = 5 if inst_sum > 50000 else (3.5 if inst_sum > 0 else 0)
-        p_sc = 5 if (inst_sum > 0 and frgn_sum > 0) else (2.5 if (inst_sum > 0 or frgn_sum > 0) else 0)
-        tot_sup = round(f_sc + i_sc + p_sc, 1)
-        if inst_sum > 0 and frgn_sum > 0:
-            return {"ok": True, "osc": "+0.035%", "status": "동반 유입", "badge": "외인·기관 5일 동반순매수", "buyerType": "BOTH", "supplyScore15": tot_sup}
-        if inst_sum > 0:
-            return {"ok": True, "osc": "+0.018%", "status": "기관 유입", "badge": "기관 5일 순매수", "buyerType": "INST", "supplyScore15": tot_sup}
-        if frgn_sum > 0:
-            return {"ok": True, "osc": "+0.015%", "status": "외인 유입", "badge": "외인 5일 순매수", "buyerType": "FRGN", "supplyScore15": tot_sup}
-        return {"ok": False, "osc": "-0.012%", "status": "수급 유출", "badge": "외인·기관 5일 순매도", "buyerType": "NONE", "supplyScore15": 0}
-    except Exception:
-        return {"ok": False, "osc": "—", "status": "—", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
+    daily_rows = []
+    for pg in (1, 2, 3):
+        url = f"https://finance.naver.com/item/frgn.naver?code={tk}&page={pg}"
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                html = resp.read().decode("euc-kr", errors="ignore")
+            tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
+            for tr in tr_list:
+                tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+                if len(tds) < 7:
+                    continue
+                dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
+                if not re.match(r"^\d{4}\.\d{2}\.\d{2}$", dt_txt):
+                    continue
+                close_txt = re.sub(r"[^0-9]", "", re.sub(r"<[^>]+>", "", tds[1]))
+                inst_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[5]))
+                frgn_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[6]))
+                try:
+                    c_p = int(close_txt) if close_txt else 0
+                    inst_q = int(inst_txt) if inst_txt else 0
+                    frgn_q = int(frgn_txt) if frgn_txt else 0
+                    if c_p > 0:
+                        daily_rows.append((dt_txt.replace(".", "-"), c_p, inst_q, frgn_q))
+                except Exception:
+                    continue
+        except Exception:
+            break
+
+    if len(daily_rows) < 20 or marcap_krw <= 0:
+        return {"ok": False, "has_supply": False, "osc": None, "osc_num": None, "status": "데이터 없음", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
+
+    df_s = pd.DataFrame(daily_rows, columns=["date", "close", "inst_q", "frgn_q"]).drop_duplicates("date").sort_values("date")
+    df_s["inst_amt"] = df_s["inst_q"] * df_s["close"]
+    df_s["frgn_amt"] = df_s["frgn_q"] * df_s["close"]
+    df_s["net_ratio_pct"] = ((df_s["inst_amt"] + df_s["frgn_amt"]) / float(marcap_krw)) * 100.0
+    df_s["cum5"] = df_s["net_ratio_pct"].rolling(5, min_periods=1).sum()
+
+    ema12 = df_s["cum5"].ewm(span=12, adjust=False).mean()
+    ema26 = df_s["cum5"].ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    sig9 = macd.ewm(span=9, adjust=False).mean()
+    osc_ser = macd - sig9
+
+    latest_osc = float(osc_ser.iloc[-1])
+    inst5_amt = float(df_s["inst_amt"].tail(5).sum())
+    frgn5_amt = float(df_s["frgn_amt"].tail(5).sum())
+    inst5_ratio = (inst5_amt / float(marcap_krw)) * 100.0
+    frgn5_ratio = (frgn5_amt / float(marcap_krw)) * 100.0
+
+    # 실제 시총 대비 수급 비율 기반 15점 점수 (외인 5 + 기관 5 + 오실레이터 교차/지속성 5)
+    f_sc = min(5.0, max(0.0, frgn5_ratio * 10.0)) if frgn5_ratio > 0 else 0.0
+    i_sc = min(5.0, max(0.0, inst5_ratio * 10.0)) if inst5_ratio > 0 else 0.0
+    p_sc = 5.0 if (latest_osc > 0 and frgn5_amt > 0 and inst5_amt > 0) else (3.0 if latest_osc > 0 else 0.0)
+    tot_sup = round(f_sc + i_sc + p_sc, 1)
+
+    if frgn5_amt > 0 and inst5_amt > 0:
+        btype = "BOTH"
+        badge = f"외인·기관 5일 동반유입 (Osc {latest_osc:+.3f}%)"
+    elif inst5_amt > 0:
+        btype = "INST"
+        badge = f"기관 5일 순매수 (Osc {latest_osc:+.3f}%)"
+    elif frgn5_amt > 0:
+        btype = "FRGN"
+        badge = f"외인 5일 순매수 (Osc {latest_osc:+.3f}%)"
+    else:
+        btype = "NONE"
+        badge = f"수급 유출 (Osc {latest_osc:+.3f}%)"
+
+    status = "강한 유입" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
+    return {
+        "ok": latest_osc > 0,
+        "has_supply": True,
+        "osc": f"{latest_osc:+.3f}%",
+        "osc_num": round(latest_osc, 4),
+        "status": status,
+        "badge": badge,
+        "buyerType": btype,
+        "supplyScore15": tot_sup
+    }
 
 
 # =============================================================================
@@ -1063,16 +1161,18 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
 
 
 def update_oscillator_tab(payload: dict, active_stocks: list):
-    """[수급오실레이터] 활성 주도주들의 실시간 종가·수급 강도 리스트 자동 갱신"""
+    """[v33 수급오실레이터] 실제 계산된 오실레이터 수치만 반영 (결측 종목은 +0.008% 기본값 대신 제외)"""
     osc_rows = []
     for st in active_stocks:
         if st.get("stage") not in ("onset", "progress", "warning", "longterm"):
             continue
-        osc_str = str(st.get("oscCurrent") or "+0.008%")
+        osc_str = st.get("oscCurrent")
+        if not osc_str or str(osc_str).strip() in ("—", "-", "데이터 없음", "None"):
+            continue
         try:
-            osc_num = float(osc_str.replace("%", "").replace("+", "").strip())
+            osc_num = float(str(osc_str).replace("%", "").replace("+", "").strip())
         except Exception:
-            osc_num = 0.008
+            continue
         pct = int(max(5, min(99, round(50 + osc_num * 1000))))
         status = "강한 유입" if osc_num >= 0.025 else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
         osc_rows.append({
@@ -1207,10 +1307,18 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     sp_mom = round(max(10.0, min(90.0, 50.0 + ((sp_cur / sp_ma25) - 1.0) * 350.0)), 1) if sp_ma25 > 0 else 55.0
 
     macro_by_id = {m.get("id"): m for m in payload.get("MACRO_YIELDS", [])}
-    vix_v = float(macro_by_id.get("macro-vix", {}).get("val", 18.0) or 18.0)
-    hy_v = float(macro_by_id.get("macro-hy-oas", {}).get("val", 3.4) or 3.4)
-    us10y = float(macro_by_id.get("macro-dgs10", {}).get("val", 4.5) or 4.5)
-    dxy_v = float(macro_by_id.get("macro-dxy", {}).get("val", 103.0) or 103.0)
+    vix_raw = macro_by_id.get("macro-vix", {}).get("val")
+    hy_raw = macro_by_id.get("macro-hy-oas", {}).get("val")
+    us10y_raw = macro_by_id.get("macro-dgs10", {}).get("val")
+    dxy_raw = macro_by_id.get("macro-dxy", {}).get("val")
+    missing_macro = [k for k, v in [("VIX", vix_raw), ("HY_OAS", hy_raw), ("US10Y", us10y_raw), ("DXY", dxy_raw)] if v is None]
+    if missing_macro:
+        print(f"[공탐지수·체온 경고] 필수 매크로 결측({', '.join(missing_macro)}) -> 기존 유효 데이터 유지(계산 불가 방지)")
+        return
+    vix_v = float(vix_raw)
+    hy_v = float(hy_raw)
+    us10y = float(us10y_raw)
+    dxy_v = float(dxy_raw)
 
     cd = payload.get("CREDIT_DATA", {})
     cred_tr = str(cd.get("totalTrillion", "25.0 조원"))
@@ -1649,9 +1757,11 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
 
     cd_dt = str(payload.get("CREDIT_DATA", {}).get("date", "—"))
     mac_st = str(payload.get("MACRO_META", {}).get("status", "—"))
+    krx_ok_cnt = sum(1 for st in active_stocks if st.get("priceDate") == TODAY_STR or st.get("priceStandard") == "KRX 15:30 종가")
+    krx_st_label = "정상" if (active_cnt > 0 and (krx_ok_cnt / active_cnt) >= 0.9) else ("부분지연" if krx_ok_cnt > 0 else "오류")
     payload["DATA_HEALTH"] = {
         "krxDate": TODAY_STR,
-        "krxStatus": "정상",
+        "krxStatus": krx_st_label,
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
         "creditDate": cd_dt,
         "creditStatus": "정상" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else "지연",
@@ -1741,11 +1851,15 @@ def main():
     # 전 종목 백분위 RS (1~99) 계산
     rs_map = {}
     if scan_results:
-        raw_list = sorted([r["rs_raw"] for r in scan_results])
+        valid_rs = [r["rs_raw"] for r in scan_results if r.get("rs_raw") is not None]
+        raw_list = sorted(valid_rs)
         n_rs = len(raw_list)
-        for r in scan_results:
-            idx = np.searchsorted(raw_list, r["rs_raw"])
-            rs_map[r["ticker"]] = int(max(1, min(99, round((idx / max(1, n_rs - 1)) * 98 + 1))))
+        if n_rs >= 2:
+            for r in scan_results:
+                if r.get("rs_raw") is None:
+                    continue
+                idx = np.searchsorted(raw_list, r["rs_raw"])
+                rs_map[r["ticker"]] = int(max(1, min(99, round((idx / max(1, n_rs - 1)) * 98 + 1))))
         # 기존 추적 종목 RS도 최신화
         for st in active_stocks:
             tk = str(st.get("ticker", "")).zfill(6)
@@ -1770,7 +1884,7 @@ def main():
             continue
         rs_val = rs_map.get(tk, 75)
         near_52w = cand["dist_52w"] >= -6.0
-        score12, grade = score_starfolio_12pt(cand["align_w"], cand["prep_w"], rs_val, yoy.get("yoy_pct", 20.0), near_52w)
+        score12, grade = score_starfolio_12pt(cand["align_w"], cand["prep_w"], rs_val, yoy.get("yoy_pct"), near_52w)
         if score12 < 7.0:
             continue
 
@@ -1785,7 +1899,7 @@ def main():
         candles = build_candles_with_markers(w_full, "onset", cand["align_w"], max_bars=105)
         stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
         stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
-        sup5 = fetch_naver_real_supply_5d(tk)
+        sup5 = fetch_naver_real_supply_5d(tk, cand["marcap"])
         sec_name = yoy.get("sector") or cand["sector"] or "주도업종"
         mcap_s = format_mcap_kr(cand["marcap"])
         obj = {
@@ -1827,6 +1941,7 @@ def main():
             "trailingStopPrice": f"{stop_p:,}원",
             "trailingStopBadge": f"🛡️ ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
             "rsPercentile": rs_val,
+            "fullAligned52": bool(cand.get("full_aligned_52")),
             "dist52wHighPct": cand["dist_52w"],
             "breakoutImminent": near_52w,
             "weeklyCandles": candles,
@@ -1994,7 +2109,8 @@ def main():
                     st["opPositive"] = bool(f_info.get("has_data") and (f_info.get("yoy_pct", 0) >= 0))
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
             if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now):
-                s5 = fetch_naver_real_supply_5d(st.get("ticker", ""))
+                mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
+                s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
                 st["oscCurrent"] = s5["osc"]
                 st["oscStatus"] = s5["status"]
                 st["supplyLine"] = s5["badge"]
