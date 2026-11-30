@@ -662,6 +662,31 @@
         </div>
       </div>
 
+      <!-- [v28 AI BRIEFING] 무료 Gemini API 기반 종목 3줄 핵심 브리핑 -->
+      <div id="det-ai-briefing-box" class="hidden bg-[#161b22] rounded-xl border border-blue-500/30 p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-400 text-[11px] font-mono font-bold">AI 3줄 브리핑</span>
+            <span class="text-xs font-bold text-white">최근 뉴스 · 공시 · 실적 핵심 요약</span>
+          </div>
+          <span id="det-ai-date" class="text-[11px] font-mono text-gray-500"></span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="text-[11px] font-bold text-red-400">상승 재료 · 모멘텀</div>
+            <div id="det-ai-catalyst" class="text-gray-200 leading-relaxed"></div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="text-[11px] font-bold text-blue-400">실적 · 수급 포인트</div>
+            <div id="det-ai-earnings" class="text-gray-200 leading-relaxed"></div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="text-[11px] font-bold text-gray-400">주의 · 리스크 체크</div>
+            <div id="det-ai-risk" class="text-gray-300 leading-relaxed"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- [EDGE #2] 원클릭 실전 매매 · 포지션 및 손절/익절 계산기 -->
       <div id="det-pos-calc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2150,6 +2175,7 @@
               </div>
             </div>
 
+            ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="mt-2 px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 truncate"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${stock.aiBriefing.catalyst}</div>` : ''}
             <div class="mt-3 pt-2.5 border-t border-gray-800/60 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-mono text-gray-400">
               <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">시총</span><strong class="text-gray-200 font-semibold">${stock.marketCap}</strong></span>
               <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong>${stock.opmBadge ? `<span class="text-gray-500">(${stock.opmBadge})</span>` : ''}</span>
@@ -4189,6 +4215,22 @@
       if (!stopP || stopP >= curP) stopP = roundKrxTickJs(curP * 0.92);
       entryEl.value = curP;
       stopEl.value = stopP;
+      const aiBox = document.getElementById('det-ai-briefing-box');
+      if (aiBox) {
+        if (stock.aiBriefing && stock.aiBriefing.catalyst) {
+          aiBox.classList.remove('hidden');
+          const dEl = document.getElementById('det-ai-date');
+          if (dEl) dEl.textContent = stock.aiBriefing.updatedAt ? `기준 ${stock.aiBriefing.updatedAt}` : '';
+          const cEl = document.getElementById('det-ai-catalyst');
+          if (cEl) cEl.textContent = stock.aiBriefing.catalyst || '—';
+          const eEl = document.getElementById('det-ai-earnings');
+          if (eEl) eEl.textContent = stock.aiBriefing.earnings || '—';
+          const rEl = document.getElementById('det-ai-risk');
+          if (rEl) rEl.textContent = stock.aiBriefing.risk || '—';
+        } else {
+          aiBox.classList.add('hidden');
+        }
+      }
       const sig = computeTimingSignal(stock);
       const sigEl = document.getElementById('det-timing-signal-pill');
       if (sigEl) {

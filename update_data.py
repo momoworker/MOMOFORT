@@ -34,7 +34,8 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "1") == "1")
-MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "700"))
+MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "1500"))
+MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
 MAX_WORKERS = int(os.environ.get("SCREENER_WORKERS", "16"))
 MAX_SAFE_JSON_BYTES = 18 * 1024 * 1024  # Cloudflare 25 MiB 한도 대비 안전 상한
@@ -531,7 +532,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     is_exited_leader = (not is_aligned) and had_past_run and (close_p < ma26 or mdd_abs >= 25)
     # [v25 실전 유동성 필터] 최근 20일 평균 일거래대금(억원) 계산 -> 25억 미만 저유동성 잡주 배제
     avg_turn_20d_eok = round(float((df["Close"] * df["Volume"]).tail(20).mean()) / 1_0000_0000, 1)
-    is_liquid = (avg_turn_20d_eok >= 25.0) or (item["marcap"] >= 1500_0000_0000 and avg_turn_20d_eok >= 12.0)
+    is_liquid = (avg_turn_20d_eok >= 30.0) or (item["marcap"] >= 5000_0000_0000 and avg_turn_20d_eok >= 20.0)
     is_new_onset = is_aligned and is_liquid and (1 <= align_w <= 6) and (prep_w >= 12)
     is_strong_progress = is_aligned and (7 <= align_w <= 25) and (dist_52w >= -12.0)
 
@@ -1008,27 +1009,35 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 
 def update_credit_balance(payload: dict):
-    """[신용잔고] 네이버 금융 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 자동 수집합니다."""
+    """[신용잔고] 네이버 금융 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 클래스명 무관하게 안정 파싱합니다."""
     url = "https://finance.naver.com/sise/sise_deposit.naver"
     try:
         req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:
             html = resp.read().decode("euc-kr", errors="ignore")
-        # 테이블 행: 날짜 | 고객예탁금 | 증감 | 신용잔고(억원) | 증감 | ...
-        rows = re.findall(r'<tr>\s*<td class="date">(\d{2}\.\d{2}\.\d{2})</td>(.*?)</tr>', html, re.S)
+        # 클래스명(date2, number_1, rate_up, rate_down 등)에 의존하지 않고 <tr> 단위에서 직접 셀 추출
+        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
         parsed = []
-        for dt_s, body in rows:
-            nums = re.findall(r'<td class="number[^"]*"[^>]*>(.*?)</td>', body, re.S)
-            if len(nums) >= 4:
-                c_txt = re.sub(r"<[^>]+>", "", nums[2]).replace(",", "").strip()
-                d_txt = re.sub(r"<[^>]+>", "", nums[3]).replace(",", "").replace("+", "").strip()
-                try:
-                    credit_eok = float(c_txt)
-                    diff_eok = float(d_txt)
-                    full_dt = "20" + dt_s.replace(".", "-")
-                    parsed.append((full_dt, credit_eok / 10000.0, diff_eok / 10000.0))
-                except Exception:
+        for tr in tr_list:
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if len(tds) < 5:
+                continue
+            dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
+            m_dt = re.match(r"^(\d{2})\.(\d{2})\.(\d{2})$", dt_txt)
+            if not m_dt:
+                continue
+            # tds[0]=날짜, tds[1]=고객예탁금, tds[2]=예탁금증감, tds[3]=신용잔고(억원), tds[4]=신용증감(억원)
+            c_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[3]))
+            d_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[4]))
+            try:
+                credit_eok = float(c_txt)
+                diff_eok = float(d_txt) if d_txt else 0.0
+                if credit_eok <= 0:
                     continue
+                full_dt = f"20{m_dt.group(1)}-{m_dt.group(2)}-{m_dt.group(3)}"
+                parsed.append((full_dt, credit_eok / 10000.0, diff_eok / 10000.0))
+            except Exception:
+                continue
         if len(parsed) >= 2:
             latest_dt, latest_tr, latest_diff = parsed[0]
             w1_tr = parsed[min(4, len(parsed) - 1)][1]
@@ -1254,6 +1263,130 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
     payload["MY_PORTFOLIO_STATUS"] = results
     print(f"[내 계좌 감시 완료] 보유 {len(results)}종목 방어선 점검 완료")
     return results
+
+
+
+# =============================================================================
+# [v28] 시총 1,500억 미만 정리 & 초입 정예 20종목(MAX_ONSET_ELITE) 압축 엔진
+# =============================================================================
+def parse_mcap_eok_text(mcap_str: str) -> int:
+    """'1조 2,300억' 또는 '9,560억' 문자열을 억원 정수로 변환합니다."""
+    s = str(mcap_str or "").replace(",", "").strip()
+    jo = 0
+    eok = 0
+    m_jo = re.search(r"(\d+)\s*조", s)
+    if m_jo:
+        jo = int(m_jo.group(1))
+    m_eok = re.search(r"(\d+)\s*억", s)
+    if m_eok:
+        eok = int(m_eok.group(1))
+    return jo * 10000 + eok
+
+
+def rank_and_prune_onset_elite20(active_stocks: list) -> list:
+    """
+    사용자 실전 매매 기준 적용:
+    1) 시가총액 1,500억 원 미만 초입 종목 제외
+    2) 종합 랭킹(12점 스코어 + RS + 외인·기관 수급 + 30일 호재공시 가점)으로 정렬하여
+       최상위 정예 20종목(MAX_ONSET_ELITE)만 'onset(초입)'에 유지합니다.
+    """
+    onsets = [s for s in active_stocks if s.get("stage") == "onset"]
+    others = [s for s in active_stocks if s.get("stage") != "onset"]
+
+    qualified = []
+    for s in onsets:
+        mcap_eok = parse_mcap_eok_text(s.get("marketCap") or s.get("mcapText") or "")
+        if mcap_eok > 0 and mcap_eok < MIN_MCAP_EOK:
+            continue
+        # 종합 우선순위 점수 산출
+        sc_m = re.search(r"([0-9.]+)", str(s.get("score") or "8.0"))
+        sc12 = float(sc_m.group(1)) if sc_m else 8.0
+        rs_v = float(s.get("rsPercentile") or 65)
+        sup_txt = str(s.get("supplyLine") or (s.get("investorDetail") or {}).get("summaryBadge") or "")
+        sup_bonus = 12.0 if "동반" in sup_txt else (6.0 if "순매수" in sup_txt else 0.0)
+        cat_bonus = 10.0 if s.get("catalystBadge") else 0.0
+        fresh_bonus = 8.0 if int(s.get("alignWeeks") or 3) <= 3 else 0.0
+        rank_score = sc12 * 5.0 + rs_v * 0.45 + sup_bonus + cat_bonus + fresh_bonus
+        qualified.append((rank_score, s))
+
+    qualified.sort(key=lambda x: x[0], reverse=True)
+    elite_onsets = [x[1] for x in qualified[:MAX_ONSET_ELITE]]
+    print(f"[정예 20종목 압축 완료] 기존 초입 {len(onsets)}종목 -> 시총 {MIN_MCAP_EOK:,}억+ & 상위 {len(elite_onsets)}종목 압축")
+    return elite_onsets + others
+
+
+# =============================================================================
+# [v28] 무료 Gemini API (Google AI Studio Free Tier · gemini-2.5-flash) 3줄 브리핑
+# =============================================================================
+def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
+    tk = str(ticker).zfill(6)
+    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            html = resp.read().decode("euc-kr", errors="ignore")
+        titles = re.findall(r'class="tit"[^>]*>([^<]+)</a>', html)
+        return [re.sub(r"\s+", " ", t).strip() for t in titles[:limit] if t.strip()]
+    except Exception:
+        return []
+
+
+def generate_free_gemini_3line_briefings(active_stocks: list):
+    """
+    GitHub Secrets에 GEMINI_API_KEY(Google AI Studio 무료 키)가 등록되어 있으면
+    정예 초입 20종목의 최신 뉴스·공시·실적을 gemini-2.5-flash(무료 티어)로 3줄 요약합니다.
+    """
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("[AI Briefing] GEMINI_API_KEY 미설정 -> AI 3줄 브리핑 생략 (무료 키 등록 시 자동 활성화)")
+        return
+
+    onsets = [s for s in active_stocks if s.get("stage") == "onset"][:MAX_ONSET_ELITE]
+    print(f"[AI Briefing] 정예 초입 {len(onsets)}종목 대상 무료 Gemini 3줄 브리핑 생성 시작...")
+    api_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+
+    done = 0
+    for st in onsets:
+        # 이미 오늘 날짜로 요약된 종목은 무료 쿼터 절약을 위해 건너뜀
+        prev_ai = st.get("aiBriefing")
+        if isinstance(prev_ai, dict) and prev_ai.get("updatedAt") == TODAY_STR and prev_ai.get("catalyst"):
+            continue
+
+        tk = str(st.get("ticker", "")).zfill(6)
+        headlines = fetch_naver_news_headlines(tk, limit=5)
+        prompt = (
+            f"한국 주식 '{st.get('name')}({tk})'의 실전 투자자용 초간단 3줄 브리핑을 JSON으로만 작성해줘.\n"
+            f"- 업종: {st.get('industry')}, 시총: {st.get('marketCap')}, 현재가: {st.get('lastClose')}({st.get('changeText')})\n"
+            f"- 실적: {st.get('opBadge')} {st.get('opmBadge','')}, 수급: {st.get('supplyLine','')}, 공시촉매: {st.get('catalystTitle','')}\n"
+            f"- 최근 뉴스 제목: {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n"
+            f"반드시 아래 JSON 키 3개만 각 1문장(45자 이내, 한국어)으로 출력:\n"
+            f'{{"catalyst":"상승 재료·모멘텀 1문장","earnings":"실적·수급 핵심 1문장","risk":"주의할 리스크 1문장"}}'
+        )
+        body = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
+        }).encode("utf-8")
+
+        try:
+            req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
+            txt = re.sub(r"^```json\s*|\s*```$", "", txt)
+            parsed = json.loads(txt)
+            st["aiBriefing"] = {
+                "catalyst": str(parsed.get("catalyst", ""))[:90],
+                "earnings": str(parsed.get("earnings", ""))[:90],
+                "risk": str(parsed.get("risk", ""))[:90],
+                "updatedAt": TODAY_STR
+            }
+            done += 1
+            time.sleep(1.2)  # 무료 티어 분당 호출 한도(RPM) 안전 간격 유지
+        except Exception as e:
+            print(f"[AI Briefing Warn - {st.get('name')}]", e)
+            time.sleep(2.0)
+
+    print(f"[AI Briefing 완료] {done}종목 무료 Gemini 3줄 브리핑 생성 완료")
 
 
 def main():
@@ -1580,6 +1713,17 @@ def main():
                 st["catalystTitle"] = cat["title"]
                 cat_hits += 1
     print(f"[촉매 공시 레이더 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
+
+    # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
+    active_stocks = rank_and_prune_onset_elite20(active_stocks)
+    generate_free_gemini_3line_briefings(active_stocks)
+    payload["STOCKS_DATA"] = active_stocks
+    stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
+    for st in active_stocks:
+        stg = st.get("stage", "onset")
+        if stg in stage_counts:
+            stage_counts[stg] += 1
+    payload["STAGE_COUNTS"] = stage_counts
 
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
