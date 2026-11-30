@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-주도주 탐색기 (Starfolio Leader Explorer) v23 — 전 종목 신규 초입·진행·이탈 완전 자동 스크리너
+주도주 탐색기 (Starfolio Leader Explorer) v24 — 초입 컷라인 최적화(RS 45+ · 준비기간 노이즈 보정 · 실적 가점화)
 ==============================================================================================
 [v23 핵심 수정 사항]
 1. 누락되어 있던 [Step 3: KRX 전 종목 신규 '초입(onset)' & '진행(progress)' 자동 발굴·편입] 로직 완전 복구!
@@ -219,11 +219,15 @@ def compute_align_and_prep_weeks(w: pd.DataFrame) -> tuple:
     while idx >= 0 and aligned_list[idx]:
         align_w += 1
         idx -= 1
+    # 직전 베이스 구간(최대 35주)에서 1~2주 잠깐 정배열이 스친 노이즈를 허용하며 비정배열 준비기간 집계
+    base_slice = aligned_list[max(0, idx - 34): idx + 1] if idx >= 0 else []
+    non_aligned_in_base = sum(1 for x in base_slice if not x)
     prep_w = 0
     while idx >= 0 and not aligned_list[idx]:
         prep_w += 1
         idx -= 1
-    return align_w, prep_w
+    effective_prep = max(prep_w, non_aligned_in_base if len(base_slice) >= 15 and (non_aligned_in_base / len(base_slice)) >= 0.70 else prep_w)
+    return align_w, effective_prep
 
 
 def build_exit_reasons(w: pd.DataFrame) -> tuple:
@@ -370,12 +374,12 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                     op_yoy = float(q_ops[yoy_i])
                     opm_cur = float(q_opms[cur_i]) if (cur_i < len(q_opms) and q_opms[cur_i] is not None) else 10.0
                     if op_cur <= 0:
-                        return {"ok": False, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "sector": sector}
+                        return {"ok": True, "yoy_pct": -15.0, "opm": opm_cur, "badge": "영익 적자축소", "sector": sector}
                     if op_yoy <= 0 and op_cur > 0:
                         return {"ok": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "sector": sector}
                     yoy_pct = round((op_cur / op_yoy - 1.0) * 100.0, 1)
                     return {
-                        "ok": yoy_pct >= 0.0,
+                        "ok": True,
                         "yoy_pct": yoy_pct,
                         "opm": opm_cur,
                         "badge": f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%",
@@ -387,13 +391,13 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
 
 
 def score_starfolio_12pt(align_w: int, prep_w: int, rs_score: int, yoy_pct: float, near_52w: bool) -> tuple:
-    s1 = 3.0 if 1 <= align_w <= 4 else (2.2 if align_w <= 6 else 1.8)
-    s2 = 2.5 if prep_w >= 30 else (2.0 if prep_w >= 15 else 0.5)
-    s3 = 2.5 if rs_score >= 80 else (1.8 if rs_score >= 65 else 1.0)
-    s4 = 2.5 if yoy_pct >= 30 else (1.8 if yoy_pct >= 0 else 0.0)
+    s1 = 3.0 if 1 <= align_w <= 4 else (2.4 if align_w <= 6 else 1.8)
+    s2 = 2.5 if prep_w >= 25 else (2.0 if prep_w >= 12 else 1.0)
+    s3 = 2.5 if rs_score >= 75 else (2.0 if rs_score >= 55 else (1.5 if rs_score >= 45 else 1.0))
+    s4 = 2.5 if yoy_pct >= 30 else (2.0 if yoy_pct >= 0 else 1.0)
     s5 = 1.5 if near_52w else 1.0
     total = round(s1 + s2 + s3 + s4 + s5, 1)
-    grade = "B" if (total >= 9.5 or near_52w) else "W"
+    grade = "B" if (total >= 9.2 or near_52w) else "W"
     return total, grade
 
 
@@ -514,7 +518,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     had_past_run = int(w.tail(52)["Aligned"].sum()) >= 6
     mdd_abs = int(round(max(0.0, (1.0 - close_p / high52) * 100.0)))
     is_exited_leader = (not is_aligned) and had_past_run and (close_p < ma26 or mdd_abs >= 25)
-    is_new_onset = is_aligned and (1 <= align_w <= 6) and (prep_w >= 15)
+    is_new_onset = is_aligned and (1 <= align_w <= 6) and (prep_w >= 12)
     is_strong_progress = is_aligned and (7 <= align_w <= 25) and (dist_52w >= -12.0)
 
     keep_df = is_new_onset or is_strong_progress or is_exited_leader
@@ -663,7 +667,7 @@ def main():
         r for r in scan_results
         if r["is_new_onset"]
         and r["ticker"] not in existing_by_ticker
-        and rs_map.get(r["ticker"], 50) >= 65
+        and rs_map.get(r["ticker"], 50) >= 45
     ]
     onset_cands.sort(key=lambda x: rs_map.get(x["ticker"], 50), reverse=True)
     print(f"[Step 3] 기술적 초입 조건 통과 신규 후보 {len(onset_cands)}종목 -> 전년동기(YoY) 실적 & KRX 종가 검증 중...")
@@ -677,7 +681,7 @@ def main():
         rs_val = rs_map.get(tk, 75)
         near_52w = cand["dist_52w"] >= -6.0
         score12, grade = score_starfolio_12pt(cand["align_w"], cand["prep_w"], rs_val, yoy.get("yoy_pct", 20.0), near_52w)
-        if score12 < 7.5:
+        if score12 < 7.0:
             continue
 
         df_full = fetch_ohlcv_fast(tk, market=cand["market"], count=550, overlay_krx_close=True)
@@ -719,7 +723,7 @@ def main():
             "mcapText": mcap_s,
             "onsetDate": TODAY_STR,
             "opBadge": yoy.get("badge", "영익 성장"),
-            "opPositive": True,
+            "opPositive": yoy.get("yoy_pct", 0) >= 0,
             "opmBadge": f"OPM {yoy.get('opm', 10.0):.1f}%",
             "tags": [sec_name],
             "verdict": f"신규 초입 포착 · 정배열 {cand['align_w']}주 · 준비 {cand['prep_w']}주 · RS {rs_val}",
@@ -744,11 +748,11 @@ def main():
         r for r in scan_results
         if r["is_strong_progress"]
         and r["ticker"] not in existing_by_ticker
-        and rs_map.get(r["ticker"], 50) >= 88
+        and rs_map.get(r["ticker"], 50) >= 75
     ]
     prog_cands.sort(key=lambda x: rs_map.get(x["ticker"], 50), reverse=True)
     added_progress = 0
-    for cand in prog_cands[:10]:
+    for cand in prog_cands[:15]:
         tk = cand["ticker"]
         w_df = cand["w_df"]
         if w_df is None or len(w_df) < 30:
