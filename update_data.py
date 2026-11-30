@@ -831,10 +831,10 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
     fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
     txt = ""
-    for attempt in range(2):
+    for attempt in range(1):
         try:
             req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=18) as resp:
+            with urllib.request.urlopen(req, timeout=9) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
             if txt and "," in txt:
                 break
@@ -1803,14 +1803,13 @@ def main():
     active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit"]
     existing_by_ticker = {str(st.get("ticker", "")).zfill(6): st for st in active_stocks}
 
-    print(f"[Step 1] 기존 추적 {len(active_stocks)}종목 KRX 15:30 정규장 종가 및 건강도 경계 규칙 적용 중...")
-    for st in active_stocks:
+    print(f"[Step 1] 기존 추적 {len(active_stocks)}종목 KRX 15:30 정규장 종가 12-Thread 병렬 동기화 중...")
+    def _update_active_one(st):
         tk = str(st.get("ticker", "")).zfill(6)
         mkt = st.get("exchange", st.get("market", "KOSPI"))
         df = fetch_ohlcv_fast(tk, market=mkt, count=600, overlay_krx_close=True)
         if df.empty or len(df) < 30:
-            continue
-
+            return
         last_c = round_krx_tick(df["Close"].iloc[-1])
         prev_c = round_krx_tick(df["Close"].iloc[-2]) if len(df) >= 2 else last_c
         chg_pct = round((last_c / prev_c - 1.0) * 100.0, 2) if prev_c > 0 else 0.0
@@ -1822,6 +1821,7 @@ def main():
         st["changePct"] = round(chg_pct, 1)
         st["changeText"] = f"{sign}{abs(chg_pct):.1f}%"
         st["priceStandard"] = "KRX 15:30 종가"
+        st["priceDate"] = TODAY_STR
 
         cd = st.get("consensusData")
         if isinstance(cd, dict) and cd.get("targetPrice"):
@@ -1850,7 +1850,15 @@ def main():
             stop_p = candles[-1]["tstop"]
             stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else 0.0
             st["trailingStopPrice"] = f"{stop_p:,}원"
-            st["trailingStopBadge"] = f"🛡️ ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)"
+            st["trailingStopBadge"] = f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)"
+
+    with ThreadPoolExecutor(max_workers=12) as ex1:
+        futs1 = [ex1.submit(_update_active_one, st) for st in active_stocks]
+        for fut in as_completed(futs1):
+            try:
+                fut.result()
+            except Exception:
+                pass
 
     # 2. KRX 전 종목 16-Thread 병렬 전수 스크리닝
     universe, total_raw = load_full_krx_universe()
@@ -1896,7 +1904,7 @@ def main():
     print(f"[Step 3] 기술적 초입 조건 통과 신규 후보 {len(onset_cands)}종목 -> 전년동기(YoY) 실적 & KRX 종가 검증 중...")
 
     added_onsets = 0
-    for cand in onset_cands[:45]:
+    for cand in onset_cands[:25]:
         tk = cand["ticker"]
         yoy = fetch_naver_yoy_fundamentals(tk)
         if not yoy.get("ok", False):
@@ -2109,8 +2117,8 @@ def main():
     update_fear_greed_and_thermometer(payload, stage_counts)
 
     # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
-    cat_hits = 0
-    for st in active_stocks:
+    def _enrich_active_parallel(st):
+        hit = 0
         if st.get("stage") in ("onset", "progress", "warning", "longterm"):
             ind_now = str(st.get("industry") or "")
             need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""))
@@ -2127,7 +2135,7 @@ def main():
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now):
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now):
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
                 s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
                 st["oscCurrent"] = s5["osc"]
@@ -2141,8 +2149,18 @@ def main():
             if cat:
                 st["catalystBadge"] = cat["badge"]
                 st["catalystTitle"] = cat["title"]
-                cat_hits += 1
-    print(f"[촉매 공시 레이더 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
+                hit = 1
+        return hit
+
+    cat_hits = 0
+    with ThreadPoolExecutor(max_workers=12) as ex_enr:
+        futs_e = [ex_enr.submit(_enrich_active_parallel, st) for st in active_stocks]
+        for fut in as_completed(futs_e):
+            try:
+                cat_hits += fut.result()
+            except Exception:
+                pass
+    print(f"[병렬 수급·실적·공시 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
 
     # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
