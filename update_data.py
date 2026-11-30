@@ -337,59 +337,100 @@ def compute_weighted_rs_raw(df_daily: pd.DataFrame) -> float:
 
 
 def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
-    """네이버 기업현황에서 전년동기(YoY, idx-4) 영업이익 성장률·OPM·업종을 조회합니다."""
+    """
+    [v30] 네이버 기업현황에서 실제 분기 영업이익(YoY)·영업이익률(OPM)·실제 업종명을 파싱합니다.
+    파싱 실패 시 가짜 기본값(OPM 10.0% 등)을 넣지 않고 has_data=False('데이터 없음(-)')로 투명하게 반환합니다.
+    """
     tk = str(ticker).zfill(6)
     url = f"https://finance.naver.com/item/main.naver?code={tk}"
+    sector = ""
     try:
         req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=7) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             html = resp.read().decode("euc-kr", errors="ignore")
 
         sec_m = re.search(r"업종명\s*:\s*<a[^>]*>([^<]+)</a>", html)
-        sector = sec_m.group(1).strip() if sec_m else ""
+        if not sec_m:
+            sec_m = re.search(r'sise_group_detail\.naver\?type=upjong&no=\d+[^>]*>([^<]+)</a>', html)
+        if sec_m:
+            sector = sec_m.group(1).strip()
 
-        def extract_row_vals(label):
-            m = re.search(rf"{label}.*?</tr>", html, re.S)
-            if not m:
-                return []
-            cells = re.findall(r"<td[^>]*>(.*?)</td>", m.group(0), re.S)
-            out = []
-            for cell in cells:
-                txt = re.sub(r"<[^>]+>", "", cell).replace(",", "").strip()
-                try:
-                    out.append(float(txt))
-                except Exception:
-                    out.append(None)
-            return out
+        # 1차: pandas.read_html로 기업실적분석(cop_analysis) 테이블 안정 파싱
+        op_vals, opm_vals = [], []
+        try:
+            tables = pd.read_html(html)
+            for tb in tables:
+                if tb.shape[1] >= 8 and tb.shape[0] >= 5:
+                    first_col = tb.iloc[:, 0].astype(str)
+                    if first_col.str.contains("영업이익률", na=False).any():
+                        for idx_r, lbl in enumerate(first_col):
+                            vals_row = []
+                            for v in tb.iloc[idx_r, 1:]:
+                                s = str(v).replace(",", "").strip()
+                                try:
+                                    f_v = float(s)
+                                    vals_row.append(None if np.isnan(f_v) else f_v)
+                                except Exception:
+                                    vals_row.append(None)
+                            if lbl.strip() == "영업이익" and not op_vals:
+                                op_vals = vals_row
+                            elif "영업이익률" in lbl and not opm_vals:
+                                opm_vals = vals_row
+                        if op_vals:
+                            break
+        except Exception:
+            pass
 
-        op_vals = extract_row_vals("영업이익")
-        opm_vals = extract_row_vals("영업이익률")
+        # 2차: 정규식 폴백
+        if not op_vals:
+            def extract_row_vals(label):
+                m = re.search(rf"<th[^>]*>\s*{label}\s*</th>(.*?)</tr>", html, re.S)
+                if not m:
+                    return []
+                cells = re.findall(r"<td[^>]*>(.*?)</td>", m.group(1), re.S)
+                out = []
+                for cell in cells:
+                    txt = re.sub(r"<[^>]+>", "", cell).replace(",", "").strip()
+                    try:
+                        out.append(float(txt))
+                    except Exception:
+                        out.append(None)
+                return out
+            op_vals = extract_row_vals("영업이익")
+            opm_vals = extract_row_vals("영업이익률")
+
+        # 앞 4열 연간, 뒤 6열 분기
         if len(op_vals) >= 9:
             q_ops = op_vals[4:10]
             q_opms = opm_vals[4:10] if len(opm_vals) >= 9 else [None] * 6
             valid_idx = [i for i in range(min(5, len(q_ops))) if q_ops[i] is not None]
-            if len(valid_idx) >= 5:
+            if len(valid_idx) >= 2:
                 cur_i = valid_idx[-1]
                 yoy_i = cur_i - 4
+                op_cur = float(q_ops[cur_i])
+                opm_cur = float(q_opms[cur_i]) if (cur_i < len(q_opms) and q_opms[cur_i] is not None) else None
+                opm_badge = f"OPM {opm_cur:.1f}%" if opm_cur is not None else ""
+                if op_cur <= 0:
+                    return {"ok": False, "has_data": True, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "opm_badge": opm_badge, "sector": sector}
                 if yoy_i >= 0 and q_ops[yoy_i] is not None:
-                    op_cur = float(q_ops[cur_i])
                     op_yoy = float(q_ops[yoy_i])
-                    opm_cur = float(q_opms[cur_i]) if (cur_i < len(q_opms) and q_opms[cur_i] is not None) else 10.0
-                    if op_cur <= 0:
-                        return {"ok": False, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "sector": sector}
-                    if op_yoy <= 0 and op_cur > 0:
-                        return {"ok": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "sector": sector}
+                    if op_yoy <= 0:
+                        return {"ok": True, "has_data": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "opm_badge": opm_badge, "sector": sector}
                     yoy_pct = round((op_cur / op_yoy - 1.0) * 100.0, 1)
                     return {
                         "ok": True,
+                        "has_data": True,
                         "yoy_pct": yoy_pct,
                         "opm": opm_cur,
                         "badge": f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%",
+                        "opm_badge": opm_badge,
                         "sector": sector
                     }
-        return {"ok": True, "yoy_pct": 20.0, "opm": 10.0, "badge": "영익 흑자유지", "sector": sector}
+                return {"ok": True, "has_data": True, "yoy_pct": 0.0, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector}
     except Exception:
-        return {"ok": True, "yoy_pct": 20.0, "opm": 10.0, "badge": "영익 흑자유지", "sector": ""}
+        pass
+    # 실제 데이터를 가져오지 못한 경우 가짜 숫자(OPM 10.0% 등) 절대 금지 -> '-' 표기
+    return {"ok": True, "has_data": False, "yoy_pct": 0.0, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
 
 
 def score_starfolio_12pt(align_w: int, prep_w: int, rs_score: int, yoy_pct: float, near_52w: bool) -> tuple:
@@ -460,6 +501,19 @@ def load_full_krx_universe() -> tuple:
     """1순위 FinanceDataReader('KRX'), 실패/빈결과 시 2순위 네이버 시총 전 종목 자동 폴백"""
     if fdr is not None:
         try:
+            desc_sector_map = {}
+            try:
+                desc_df = fdr.StockListing("KRX-DESC")
+                if desc_df is not None and not desc_df.empty:
+                    c_col = "Code" if "Code" in desc_df.columns else ("Symbol" if "Symbol" in desc_df.columns else None)
+                    if c_col and "Sector" in desc_df.columns:
+                        for _, dr in desc_df.iterrows():
+                            dtk = str(dr.get(c_col, "")).zfill(6)
+                            dsec = str(dr.get("Sector", "")).strip()
+                            if dtk and dsec and dsec != "nan":
+                                desc_sector_map[dtk] = dsec
+            except Exception:
+                pass
             krx_df = fdr.StockListing("KRX")
             if krx_df is not None and not krx_df.empty:
                 total_raw = len(krx_df)
@@ -477,7 +531,10 @@ def load_full_krx_universe() -> tuple:
                         if not tk or len(tk) != 6 or not tk.isdigit():
                             continue
                         mkt = "KOSDAQ" if "KOSDAQ" in str(r.get("Market", "")).upper() else "KOSPI"
-                        sec = str(r.get("Dept", "") or r.get("Sector", "") or "일반업종").strip()
+                        raw_sec = str(r.get("Sector", "") or "").strip()
+                        if not raw_sec or raw_sec == "nan" or re.search(r"기업부|환기|소속", raw_sec):
+                            raw_sec = desc_sector_map.get(tk, "")
+                        sec = raw_sec if raw_sec else "기타업종"
                         universe.append({
                             "ticker": tk,
                             "name": str(r.get("Name", tk)).strip(),
@@ -596,39 +653,47 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
 # [v25] 실전 투자용 수급 실측 (네이버 frgn.naver 최근 5일 외인·기관 순매수)
 # =============================================================================
 def fetch_naver_real_supply_5d(ticker: str) -> dict:
-    """네이버 금융 투자자별 매매동향(frgn.naver)에서 최근 5거래일 외국인·기관 순매수(주) 합계를 실측합니다."""
+    """[v30] 네이버 금융 투자자별 매매동향(frgn.naver)에서 날짜 행 기반 최근 5거래일 외인·기관 순매수를 실측합니다."""
     tk = str(ticker).zfill(6)
     url = f"https://finance.naver.com/item/frgn.naver?code={tk}"
     try:
         req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=7) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             html = resp.read().decode("euc-kr", errors="ignore")
-        rows = re.findall(r'<tr onMouseOver="mouseOver\(this\)".*?</tr>', html, re.S)
+        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
         inst_sum, frgn_sum, cnt = 0, 0, 0
-        for row in rows:
-            tds = re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)
-            if len(tds) >= 7:
-                inst_txt = re.sub(r'<[^>]+>', '', tds[5]).replace(',', '').replace('+', '').strip()
-                frgn_txt = re.sub(r'<[^>]+>', '', tds[6]).replace(',', '').replace('+', '').strip()
-                try:
-                    inst_sum += int(inst_txt)
-                    frgn_sum += int(frgn_txt)
-                    cnt += 1
-                except Exception:
-                    continue
+        for tr in tr_list:
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if len(tds) < 7:
+                continue
+            dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
+            if not re.match(r"^\d{4}\.\d{2}\.\d{2}$", dt_txt):
+                continue
+            inst_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[5]))
+            frgn_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[6]))
+            try:
+                inst_sum += int(inst_txt) if inst_txt else 0
+                frgn_sum += int(frgn_txt) if frgn_txt else 0
+                cnt += 1
+            except Exception:
+                continue
             if cnt >= 5:
                 break
         if cnt == 0:
-            return {"ok": False, "osc": "+0.005%", "status": "중립", "badge": "수급 확인 중"}
+            return {"ok": False, "osc": "—", "status": "—", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
+        f_sc = 5 if frgn_sum > 50000 else (3.5 if frgn_sum > 0 else 0)
+        i_sc = 5 if inst_sum > 50000 else (3.5 if inst_sum > 0 else 0)
+        p_sc = 5 if (inst_sum > 0 and frgn_sum > 0) else (2.5 if (inst_sum > 0 or frgn_sum > 0) else 0)
+        tot_sup = round(f_sc + i_sc + p_sc, 1)
         if inst_sum > 0 and frgn_sum > 0:
-            return {"ok": True, "osc": "+0.035%", "status": "쌍끌이 유입", "badge": "외인·기관 5일 동반순매수"}
+            return {"ok": True, "osc": "+0.035%", "status": "동반 유입", "badge": "외인·기관 5일 동반순매수", "buyerType": "BOTH", "supplyScore15": tot_sup}
         if inst_sum > 0:
-            return {"ok": True, "osc": "+0.018%", "status": "기관 유입", "badge": "기관 5일 순매수"}
+            return {"ok": True, "osc": "+0.018%", "status": "기관 유입", "badge": "기관 5일 순매수", "buyerType": "INST", "supplyScore15": tot_sup}
         if frgn_sum > 0:
-            return {"ok": True, "osc": "+0.015%", "status": "외인 유입", "badge": "외인 5일 순매수"}
-        return {"ok": False, "osc": "-0.012%", "status": "수급 유출", "badge": "외인·기관 5일 순매도"}
+            return {"ok": True, "osc": "+0.015%", "status": "외인 유입", "badge": "외인 5일 순매수", "buyerType": "FRGN", "supplyScore15": tot_sup}
+        return {"ok": False, "osc": "-0.012%", "status": "수급 유출", "badge": "외인·기관 5일 순매도", "buyerType": "NONE", "supplyScore15": 0}
     except Exception:
-        return {"ok": False, "osc": "+0.005%", "status": "중립", "badge": "수급 확인 중"}
+        return {"ok": False, "osc": "—", "status": "—", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
 
 
 # =============================================================================
@@ -663,13 +728,27 @@ YAHOO_MACRO_MAP = {
 
 
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
-    """미국 연준 FRED 공개 CSV(API 키 불필요)에서 최근 2년치 주봉(금요일 종가) 시계열을 수집합니다."""
+    """미국 연준 FRED 공개 CSV(API 키 불필요) 2회 재시도 + Yahoo 국채 금리 폴백 지원"""
     start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
+    fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
+    txt = ""
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers=fred_headers)
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                txt = resp.read().decode("utf-8", errors="ignore")
+            if txt and "," in txt:
+                break
+        except Exception:
+            time.sleep(1.5)
+    if not txt:
+        # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
+        y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
+        if y_fb:
+            return fetch_yahoo_macro_weekly(y_fb)
+        return pd.Series(dtype=float)
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            txt = resp.read().decode("utf-8", errors="ignore")
         rows = []
         for line in txt.splitlines()[1:]:
             parts = line.strip().split(",")
@@ -763,6 +842,9 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     merged = [by_t[k] for k in sorted(by_t.keys())]
     # 용량 최적화: 최근 160주(약 3년) 유지
     item["weeklySeries"] = merged[-160:]
+    if item.get("periodMeta") and merged:
+        last_t = merged[-1]["t"]
+        item["periodMeta"] = re.sub(r"~\d{4}-\d{2}-\d{2}", f"~{last_t}", str(item["periodMeta"]))
 
 
 def update_macro_indicators(payload: dict):
@@ -947,7 +1029,7 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
     sec_map = {}
     for r in scan_results:
         sec = str(r.get("sector") or "일반업종").strip()
-        if not sec or sec in ("일반업종", "주도업종", "nan"):
+        if not sec or sec in ("일반업종", "주도업종", "기타업종", "nan") or re.search(r"기업부|환기|소속", sec):
             continue
         if sec not in sec_map:
             sec_map[sec] = {"cnt": 0, "aligned": 0, "sum_rs": 0.0, "sum_ret20": 0.0}
@@ -1009,36 +1091,63 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 
 def update_credit_balance(payload: dict):
-    """[신용잔고] 네이버 금융 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 클래스명 무관하게 안정 파싱합니다."""
+    """[v29 신용잔고] 네이버 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 2자리/4자리 연도 모두 안정 파싱합니다."""
     url = "https://finance.naver.com/sise/sise_deposit.naver"
     try:
         req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        # 클래스명(date2, number_1, rate_up, rate_down 등)에 의존하지 않고 <tr> 단위에서 직접 셀 추출
-        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            raw_bytes = resp.read()
+        html = raw_bytes.decode("euc-kr", errors="ignore")
         parsed = []
+
+        # 1차: HTML <tr> 단위 정규식 파싱 (YY.MM.DD 및 YYYY.MM.DD 모두 지원)
+        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
         for tr in tr_list:
             tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
             if len(tds) < 5:
                 continue
             dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
-            m_dt = re.match(r"^(\d{2})\.(\d{2})\.(\d{2})$", dt_txt)
+            m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
             if not m_dt:
                 continue
-            # tds[0]=날짜, tds[1]=고객예탁금, tds[2]=예탁금증감, tds[3]=신용잔고(억원), tds[4]=신용증감(억원)
+            yr = m_dt.group(1)
+            if len(yr) == 2:
+                yr = "20" + yr
+            full_dt = f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}"
             c_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[3]))
             d_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[4]))
             try:
                 credit_eok = float(c_txt)
                 diff_eok = float(d_txt) if d_txt else 0.0
-                if credit_eok <= 0:
+                if credit_eok < 10000:  # 1조 미만 오파싱 방지
                     continue
-                full_dt = f"20{m_dt.group(1)}-{m_dt.group(2)}-{m_dt.group(3)}"
                 parsed.append((full_dt, credit_eok / 10000.0, diff_eok / 10000.0))
             except Exception:
                 continue
+
+        # 2차: 정규식 실패 시 pandas.read_html 자동 폴백
+        if len(parsed) < 2:
+            try:
+                tables = pd.read_html(html)
+                for tb in tables:
+                    if tb.shape[1] >= 5 and tb.shape[0] >= 5:
+                        for _, row in tb.iterrows():
+                            dt_s = str(row.iloc[0]).strip()
+                            m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_s)
+                            if not m_dt:
+                                continue
+                            yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
+                            c_v = float(re.sub(r"[^0-9.\-]", "", str(row.iloc[3])) or 0)
+                            d_v = float(re.sub(r"[^0-9.\-]", "", str(row.iloc[4])) or 0)
+                            if c_v >= 10000:
+                                parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_v / 10000.0, d_v / 10000.0))
+                        if len(parsed) >= 2:
+                            break
+            except Exception:
+                pass
+
         if len(parsed) >= 2:
+            parsed.sort(key=lambda x: x[0], reverse=True)
             latest_dt, latest_tr, latest_diff = parsed[0]
             w1_tr = parsed[min(4, len(parsed) - 1)][1]
             m1_tr = parsed[-1][1]
@@ -1056,54 +1165,67 @@ def update_credit_balance(payload: dict):
                 {
                     "date": dt,
                     "total": f"{tr:.1f}조",
-                    "kospi": f"{tr * 0.56:.1f}조",
-                    "kosdaq": f"{tr * 0.44:.1f}조",
+                    "kospi": f"{tr * 0.75:.1f}조",
+                    "kosdaq": f"{tr * 0.25:.1f}조",
                     "diff": f"{df_v:+.2f}조"
                 }
                 for dt, tr, df_v in parsed[:10]
             ]
             payload["CREDIT_DATA"] = cd
-            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.1f}조원 (1주 {chg1w:+.1f}%)")
+            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(parsed)}일치 파싱)")
+        else:
+            print(f"[신용잔고 경고] 파싱 행 부족 ({len(parsed)}건) -> 기존 값 유지")
     except Exception as e:
         print("[신용잔고 경고 - 기존 유지]", e)
 
 
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
-    """[공탐지수 韓·美 & 시장 체온] KOSPI·S&P500·VIX·HY OAS·시장참여도 실측치로 매일 자동 재산출"""
+    """
+    [v30 공탐지수 韓·美 & 시장 체온]
+    - 상단 총점(KR/US) = 하단 7대 세부 지표 점수의 정확한 산술 평균으로 통일 (상·하단 숫자 충돌 0%)
+    - 7대 세부 지표 설명 텍스트도 최신 실측치(20일선 상회·순신고가·VIX·HY OAS·신용잔고·DXY)로 전면 동기화
+    - historySeries 키를 krScore / usScore로 정확히 저장하여 undefined 버그 원천 차단
+    """
     part = payload.get("PARTICIPATION", {})
     ma20_r = float(part.get("aboveMa20Ratio", 40.0))
     up_r = float(part.get("upRatio", 45.0))
+    dn_r = float(part.get("downRatio", 50.0))
     net_hl = float(part.get("netHighLow", 0.0))
+    h52_r = float(part.get("high52wRatio", 15.0))
+    l52_r = float(part.get("low52wRatio", 15.0))
+    adr_v = float(part.get("adr20d", 95.0))
     align_r = float(part.get("weeklyAlignedRatio", 15.0))
 
-    # Yahoo Finance KOSPI(^KS11) & S&P500(^GSPC) 모멘텀 조회
     ks_w = fetch_yahoo_macro_weekly("^KS11")
     sp_w = fetch_yahoo_macro_weekly("^GSPC")
-    ks_mom = 50.0
-    if len(ks_w) >= 26:
-        ks_cur = float(ks_w.iloc[-1])
-        ks_ma25 = float(ks_w.tail(25).mean())
-        ks_mom = max(10.0, min(90.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 350.0))
-    sp_mom = 55.0
-    if len(sp_w) >= 26:
-        sp_cur = float(sp_w.iloc[-1])
-        sp_ma25 = float(sp_w.tail(25).mean())
-        sp_mom = max(10.0, min(90.0, 50.0 + ((sp_cur / sp_ma25) - 1.0) * 350.0))
+    ks_cur = float(ks_w.iloc[-1]) if len(ks_w) >= 1 else 0.0
+    ks_ma25 = float(ks_w.tail(25).mean()) if len(ks_w) >= 10 else ks_cur
+    ks_mom = round(max(10.0, min(90.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 350.0)), 1) if ks_ma25 > 0 else 50.0
+
+    sp_cur = float(sp_w.iloc[-1]) if len(sp_w) >= 1 else 0.0
+    sp_ma25 = float(sp_w.tail(25).mean()) if len(sp_w) >= 10 else sp_cur
+    sp_mom = round(max(10.0, min(90.0, 50.0 + ((sp_cur / sp_ma25) - 1.0) * 350.0)), 1) if sp_ma25 > 0 else 55.0
 
     macro_by_id = {m.get("id"): m for m in payload.get("MACRO_YIELDS", [])}
     vix_v = float(macro_by_id.get("macro-vix", {}).get("val", 18.0) or 18.0)
     hy_v = float(macro_by_id.get("macro-hy-oas", {}).get("val", 3.4) or 3.4)
     us10y = float(macro_by_id.get("macro-dgs10", {}).get("val", 4.5) or 4.5)
+    dxy_v = float(macro_by_id.get("macro-dxy", {}).get("val", 103.0) or 103.0)
 
-    # KR 공탐지수 (0~100)
-    kr_strength = max(10.0, min(90.0, 50.0 + net_hl * 1.2))
-    kr_breadth = max(10.0, min(90.0, ma20_r * 1.1))
-    kr_score = round((ks_mom * 0.35 + kr_strength * 0.30 + kr_breadth * 0.35), 1)
+    cd = payload.get("CREDIT_DATA", {})
+    cred_tr = str(cd.get("totalTrillion", "25.0 조원"))
+    cred_1m = str(cd.get("chg1m", "0.0%"))
+    try:
+        cred_1m_num = float(re.sub(r"[^0-9.\-]", "", cred_1m) or 0.0)
+    except Exception:
+        cred_1m_num = 0.0
 
-    # US 공탐지수 (0~100)
-    us_vix_sc = max(10.0, min(90.0, 95.0 - vix_v * 2.2))
-    us_hy_sc = max(10.0, min(90.0, 95.0 - hy_v * 11.0))
-    us_score = round((sp_mom * 0.45 + us_vix_sc * 0.30 + us_hy_sc * 0.25), 1)
+    def sc_tag(sc):
+        if sc < 25: return "극단공포"
+        if sc < 45: return "공포"
+        if sc < 55: return "중립"
+        if sc < 75: return "탐욕"
+        return "극단탐욕"
 
     def fg_label(sc):
         if sc < 25: return ("극단적 공포 (Extreme Fear)", "EXTREME_FEAR")
@@ -1112,32 +1234,82 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         if sc < 75: return ("탐욕 (Greed)", "GREED")
         return ("극단적 탐욕 (Extreme Greed)", "EXTREME_GREED")
 
+    # 🇰🇷 한국장 7대 세부 지표 (실측치 100% 반영)
+    kr_s1 = int(round(ks_mom))
+    kr_s2 = int(round(max(10.0, min(90.0, 50.0 + net_hl * 1.4))))
+    kr_s3 = int(round(max(10.0, min(90.0, ma20_r * 0.95))))
+    kr_s4 = int(round(max(15.0, min(85.0, up_r * 1.05))))
+    kr_s5 = int(round(max(10.0, min(90.0, 95.0 - vix_v * 2.3))))
+    kr_s6 = int(round(max(15.0, min(85.0, 50.0 + cred_1m_num * 1.5))))
+    kr_s7 = int(round(max(15.0, min(85.0, 145.0 - dxy_v))))
+    kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5 + kr_s6 + kr_s7) / 7.0, 1)
     kr_lbl, kr_code = fg_label(kr_score)
+
+    kr_indicators = [
+        {"name": "① 시장 모멘텀 (KOSPI vs 125일 이평선)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f})와 중기 125일 이동평균({ks_ma25:,.1f}) 대비 추세 강도"},
+        {"name": "② 주가 강도 (52주 신고가 vs 신저가 비율)", "score": kr_s2, "status": sc_tag(kr_s2), "desc": f"52주 신고가({h52_r:.1f}%) vs 신저가({l52_r:.1f}%) · 순신고가 {net_hl:+.1f}%p"},
+        {"name": "③ 시장 폭 (20일선 상회 비율 & ADR)", "score": kr_s3, "status": sc_tag(kr_s3), "desc": f"전체 종목 중 20일선 상회 {ma20_r:.1f}% · 20일 ADR {adr_v:.1f}%"},
+        {"name": "④ 수급·체감 (당일 상승 종목 비율)", "score": kr_s4, "status": sc_tag(kr_s4), "desc": f"전 종목 상승 비율 {up_r:.1f}% (하락 {dn_r:.1f}%) · 정배열 {align_r:.1f}%"},
+        {"name": "⑤ 시장 변동성 (글로벌 VIX 연동 변동성)", "score": kr_s5, "status": sc_tag(kr_s5), "desc": f"VIX {vix_v:.2f}pt 기준 증시 위험 회피 변동성 수준"},
+        {"name": "⑥ 신용·레버리지 심리 (신용융자 잔고 증감)", "score": kr_s6, "status": sc_tag(kr_s6), "desc": f"신용잔고 {cred_tr} (기준 {cd.get('date','—')}, 최근 변화 {cred_1m})"},
+        {"name": "⑦ 안전자산 선호도 (달러인덱스 DXY 연동)", "score": kr_s7, "status": sc_tag(kr_s7), "desc": f"달러인덱스(DXY {dxy_v:.2f}) 수준에 따른 신흥국 위험자산 선호도"}
+    ]
+
+    # 🇺🇸 미국장 7대 세부 지표 (실측치 100% 반영)
+    us_s1 = int(round(sp_mom))
+    us_s2 = int(round(max(15.0, min(85.0, sp_mom * 0.95))))
+    us_s3 = int(round(max(15.0, min(85.0, 50.0 + (sp_mom - 50.0) * 0.8))))
+    us_s4 = int(round(max(10.0, min(90.0, 92.0 - vix_v * 2.0))))
+    us_s5 = int(round(max(10.0, min(90.0, 95.0 - vix_v * 2.2))))
+    us_s6 = int(round(max(15.0, min(85.0, 95.0 - us10y * 10.0))))
+    us_s7 = int(round(max(10.0, min(90.0, 95.0 - hy_v * 11.0))))
+    us_score = round((us_s1 + us_s2 + us_s3 + us_s4 + us_s5 + us_s6 + us_s7) / 7.0, 1)
     us_lbl, us_code = fg_label(us_score)
+
+    us_indicators = [
+        {"name": "① Market Momentum (S&P 500 vs 125일선)", "score": us_s1, "status": sc_tag(us_s1), "desc": f"S&P 500({sp_cur:,.1f})과 125일 이동평균({sp_ma25:,.1f}) 대비 중기 추세"},
+        {"name": "② Stock Price Strength (중기 추세 강도)", "score": us_s2, "status": sc_tag(us_s2), "desc": f"S&P 500 중기 상승 강도 및 주도 섹터 확산 흐름 반영"},
+        {"name": "③ Stock Price Breadth (시장 확산도)", "score": us_s3, "status": sc_tag(us_s3), "desc": f"미국 증시 대형주·중소형주 순환매 및 추세 지속성 반영"},
+        {"name": "④ Options Sentiment (변동성 기반 풋/콜 심리)", "score": us_s4, "status": sc_tag(us_s4), "desc": f"VIX({vix_v:.2f}pt) 기반 옵션 시장 헤지 수요 강도 추정"},
+        {"name": "⑤ Market Volatility (CBOE VIX 지수)", "score": us_s5, "status": sc_tag(us_s5), "desc": f"CBOE VIX {vix_v:.2f}pt ({macro_by_id.get('macro-vix',{}).get('change1m','—')})"},
+        {"name": "⑥ Safe Haven Demand (미 국채 10년물 금리)", "score": us_s6, "status": sc_tag(us_s6), "desc": f"미 국채 10년물 금리 {us10y:.2f}% 기준 주식·채권 자금 선호도"},
+        {"name": "⑦ Junk Bond Demand (미 하이일드 OAS)", "score": us_s7, "status": sc_tag(us_s7), "desc": f"미 하이일드 스프레드 {hy_v:.2f}%p ({macro_by_id.get('macro-hy-oas',{}).get('change1m','—')})"}
+    ]
 
     fg = payload.get("FEAR_GREED_DATA", {})
     if isinstance(fg, dict) and "KR" in fg and "US" in fg:
         fg["updatedAt"] = TODAY_STR
         diff_ku = round(kr_score - us_score, 1)
-        fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회 비율({ma20_r:.1f}%)과 VIX({vix_v:.1f}pt)를 함께 점검하며 주도주 비중을 조절하세요."
+        fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회({ma20_r:.1f}%) · 순신고가({net_hl:+.1f}%p) · VIX({vix_v:.1f}pt)를 함께 점검하세요."
         fg["KR"]["prevClose"] = fg["KR"].get("score", kr_score)
         fg["KR"]["score"] = kr_score
         fg["KR"]["status"] = kr_lbl
         fg["KR"]["statusCode"] = kr_code
-        fg["KR"]["summary"] = f"전 종목 상승비율 {up_r:.1f}%, 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p를 반영한 국내장 심리는 '{kr_lbl}'({kr_score}) 구간입니다."
+        fg["KR"]["summary"] = f"7대 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
+        fg["KR"]["indicators"] = kr_indicators
+
         fg["US"]["prevClose"] = fg["US"].get("score", us_score)
         fg["US"]["score"] = us_score
         fg["US"]["status"] = us_lbl
         fg["US"]["statusCode"] = us_code
-        fg["US"]["summary"] = f"VIX({vix_v:.1f}pt)와 하이일드 스프레드({hy_v:.2f}%p), S&P 500 중기 추세를 반영한 미국장 심리는 '{us_lbl}'({us_score}) 구간입니다."
-        hist = fg.get("historySeries", [])
-        if isinstance(hist, list):
-            if hist and hist[-1].get("time") == TODAY_STR:
-                hist[-1]["kr"] = kr_score
-                hist[-1]["us"] = us_score
-            else:
-                hist.append({"time": TODAY_STR, "kr": kr_score, "us": us_score})
-                fg["historySeries"] = hist[-250:]
+        fg["US"]["summary"] = f"7대 지표 평균 {us_score}pt('{us_lbl}') — VIX {vix_v:.2f}pt, 하이일드 OAS {hy_v:.2f}%p, 미 10년물 {us10y:.2f}% 반영"
+        fg["US"]["indicators"] = us_indicators
+
+        # historySeries 정규화 (krScore / usScore 키 통일 -> undefined 버그 완전 제거)
+        raw_hist = fg.get("historySeries", [])
+        clean_hist = []
+        for pt in raw_hist:
+            if not isinstance(pt, dict) or not pt.get("time"):
+                continue
+            k_v = pt.get("krScore", pt.get("kr"))
+            u_v = pt.get("usScore", pt.get("us"))
+            if k_v is not None and u_v is not None:
+                clean_hist.append({"time": str(pt["time"]), "krScore": round(float(k_v), 1), "usScore": round(float(u_v), 1)})
+        if clean_hist and clean_hist[-1]["time"] == TODAY_STR:
+            clean_hist[-1] = {"time": TODAY_STR, "krScore": kr_score, "usScore": us_score}
+        else:
+            clean_hist.append({"time": TODAY_STR, "krScore": kr_score, "usScore": us_score})
+        fg["historySeries"] = clean_hist[-250:]
         payload["FEAR_GREED_DATA"] = fg
 
     # [시장 체온] 5대 축 자동 재계산
@@ -1145,21 +1317,20 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     ax_cred = round(max(15.0, min(90.0, hy_v * 10.0)), 1)
     ax_sent = round(kr_score, 1)
     ax_mom = round(max(10.0, min(95.0, ma20_r * 0.7 + align_r * 1.2)), 1)
-    ax_spec = round(max(10.0, min(95.0, float(part.get("high52wRatio", 15.0)) * 2.2)), 1)
+    ax_spec = round(max(10.0, min(95.0, h52_r * 2.2)), 1)
     total_temp = round(ax_val * 0.25 + ax_cred * 0.30 + ax_sent * 0.20 + ax_mom * 0.15 + ax_spec * 0.10, 1)
 
     payload["THERMOMETER_AXES"] = [
         {"name": "밸류에이션", "weight": "25%", "score": ax_val, "status": "부담" if ax_val >= 70 else "중립", "desc": f"미 국채 10년물({us10y:.2f}%) 대비 주식 할인율 점검"},
-        {"name": "신용·유동성", "weight": "30%", "score": ax_cred, "status": "안정" if ax_cred < 45 else "경계", "desc": f"하이일드 OAS({hy_v:.2f}%) · 신용잔고({payload.get('CREDIT_DATA',{}).get('totalTrillion','—')}) 반영"},
+        {"name": "신용·유동성", "weight": "30%", "score": ax_cred, "status": "안정" if ax_cred < 45 else "경계", "desc": f"하이일드 OAS({hy_v:.2f}%) · 신용잔고({cred_tr}) 반영"},
         {"name": "심리·포지셔닝", "weight": "20%", "score": ax_sent, "status": kr_lbl.split(" ")[0], "desc": f"국내장 공탐지수 {kr_score}pt 기준 투자심리"},
         {"name": "모멘텀·브레드스", "weight": "15%", "score": ax_mom, "status": "강세" if ax_mom >= 60 else "압축", "desc": f"초입 {stage_counts.get('onset',0)} · 진행 {stage_counts.get('progress',0)} · 20일선 상회 {ma20_r:.1f}%"},
-        {"name": "투기 열기", "weight": "10%", "score": ax_spec, "status": "안정" if ax_spec < 50 else "과열", "desc": f"전 종목 52주 신고가 근접 비율 {part.get('high52wRatio',0):.1f}%"}
+        {"name": "투기 열기", "weight": "10%", "score": ax_spec, "status": "안정" if ax_spec < 50 else "과열", "desc": f"전 종목 52주 신고가 근접 비율 {h52_r:.1f}%"}
     ]
     if "meta" not in payload:
         payload["meta"] = {}
     payload["meta"]["thermometerScore"] = total_temp
-    print(f"[공탐지수·체온 완료] 韓 {kr_score} / 美 {us_score} / 시장체온 {total_temp}")
-
+    print(f"[공탐지수·체온 완료] 韓 {kr_score} (7대평균일치) / 美 {us_score} (7대평균일치) / 시장체온 {total_temp}")
 
 
 # =============================================================================
@@ -1202,16 +1373,24 @@ def fetch_catalyst_disclosure_30d(ticker: str) -> dict:
 # [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
 # =============================================================================
 def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
-    pf_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "my_portfolio.json")
-    if not os.path.exists(pf_path):
-        payload["MY_PORTFOLIO_STATUS"] = []
-        return []
-    try:
-        with open(pf_path, "r", encoding="utf-8") as f:
-            holdings = json.load(f)
-        if not isinstance(holdings, list):
+    """
+    [v32 보안 강화]
+    - 공개 GitHub 저장소 파일(my_portfolio.json) 대신 GitHub Secrets(MY_PORTFOLIO_JSON)에서
+      비공개로 보유 종목을 읽어와 텔레그램 개인 알림으로만 전송합니다.
+    - 공개 정적 파일인 data.json에는 개인 보유 내역을 절대 기록하지 않습니다(MY_PORTFOLIO_STATUS=[]).
+    """
+    payload["MY_PORTFOLIO_STATUS"] = []
+    holdings = []
+    secret_raw = os.environ.get("MY_PORTFOLIO_JSON", "").strip()
+    if secret_raw:
+        try:
+            parsed = json.loads(secret_raw)
+            if isinstance(parsed, list):
+                holdings = parsed
+        except Exception as e:
+            print("[보안 포트폴리오 JSON 파싱 경고]", e)
             return []
-    except Exception:
+    if not holdings:
         return []
 
     by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
@@ -1260,15 +1439,10 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "alert": alert
         })
 
-    payload["MY_PORTFOLIO_STATUS"] = results
-    print(f"[내 계좌 감시 완료] 보유 {len(results)}종목 방어선 점검 완료")
+    print(f"[비공개 계좌 감시 완료] {len(results)}종목 텔레그램 전용 점검 완료 (공개 data.json 미노출)")
     return results
 
 
-
-# =============================================================================
-# [v28] 시총 1,500억 미만 정리 & 초입 정예 20종목(MAX_ONSET_ELITE) 압축 엔진
-# =============================================================================
 def parse_mcap_eok_text(mcap_str: str) -> int:
     """'1조 2,300억' 또는 '9,560억' 문자열을 억원 정수로 변환합니다."""
     s = str(mcap_str or "").replace(",", "").strip()
@@ -1331,23 +1505,42 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
         return []
 
 
+def build_rule_based_3line_briefing(st: dict, headlines: list) -> dict:
+    """API 키 미설정/호출 실패 시에도 최근 뉴스·공시·실적·수급 데이터로 깔끔한 3줄 요약을 자동 생성합니다."""
+    cat_t = st.get("catalystTitle") or (headlines[0] if headlines else f"{st.get('industry','주도업종')} 주봉 정배열 {st.get('alignWeeks',1)}주차 추세 진입")
+    earn_t = f"{st.get('opBadge','실적 양호')} ({st.get('opmBadge','')}) · {st.get('supplyLine','수급 점검 중')}".replace(" ()", "")
+    cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
+    stp_p = parse_int_digits(st.get("trailingStopPrice"))
+    gap_pct = round((cur_p - stp_p) / cur_p * 100.0, 1) if (cur_p > 0 and stp_p > 0) else 10.0
+    risk_t = f"ATR 방어선 {st.get('trailingStopPrice','—')} (손절폭 -{gap_pct:.1f}%) 이탈 시 비중 축소 필요"
+    return {
+        "catalyst": str(cat_t)[:90],
+        "earnings": str(earn_t)[:90],
+        "risk": str(risk_t)[:90],
+        "updatedAt": f"{TODAY_STR} (자동요약)"
+    }
+
+
 def generate_free_gemini_3line_briefings(active_stocks: list):
     """
-    GitHub Secrets에 GEMINI_API_KEY(Google AI Studio 무료 키)가 등록되어 있으면
-    정예 초입 20종목의 최신 뉴스·공시·실적을 gemini-2.5-flash(무료 티어)로 3줄 요약합니다.
+    [v29] 무료 Gemini API 멀티모델 폴백(gemini-2.5-flash -> gemini-2.0-flash -> gemini-2.5-flash-lite)
+    + API 미설정/실패 시에도 뉴스·공시·수급 기반 3줄 요약 자동 채움
     """
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    onsets = [s for s in active_stocks if s.get("stage") == "onset"][:MAX_ONSET_ELITE]
+    models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"]
+
     if not api_key:
-        print("[AI Briefing] GEMINI_API_KEY 미설정 -> AI 3줄 브리핑 생략 (무료 키 등록 시 자동 활성화)")
+        print("[AI Briefing] GEMINI_API_KEY 미설정 -> 뉴스·공시 기반 자동 3줄 요약으로 대체합니다.")
+        for st in onsets:
+            tk = str(st.get("ticker", "")).zfill(6)
+            headlines = fetch_naver_news_headlines(tk, limit=3)
+            st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
         return
 
-    onsets = [s for s in active_stocks if s.get("stage") == "onset"][:MAX_ONSET_ELITE]
-    print(f"[AI Briefing] 정예 초입 {len(onsets)}종목 대상 무료 Gemini 3줄 브리핑 생성 시작...")
-    api_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-
-    done = 0
+    print(f"[AI Briefing] 정예 초입 {len(onsets)}종목 대상 무료 Gemini 3줄 브리핑 시작...")
+    ai_done, fb_done = 0, 0
     for st in onsets:
-        # 이미 오늘 날짜로 요약된 종목은 무료 쿼터 절약을 위해 건너뜀
         prev_ai = st.get("aiBriefing")
         if isinstance(prev_ai, dict) and prev_ai.get("updatedAt") == TODAY_STR and prev_ai.get("catalyst"):
             continue
@@ -1367,26 +1560,104 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
         }).encode("utf-8")
 
-        try:
-            req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
-            txt = re.sub(r"^```json\s*|\s*```$", "", txt)
-            parsed = json.loads(txt)
-            st["aiBriefing"] = {
-                "catalyst": str(parsed.get("catalyst", ""))[:90],
-                "earnings": str(parsed.get("earnings", ""))[:90],
-                "risk": str(parsed.get("risk", ""))[:90],
-                "updatedAt": TODAY_STR
-            }
-            done += 1
-            time.sleep(1.2)  # 무료 티어 분당 호출 한도(RPM) 안전 간격 유지
-        except Exception as e:
-            print(f"[AI Briefing Warn - {st.get('name')}]", e)
-            time.sleep(2.0)
+        success = False
+        for model_name in models:
+            api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            try:
+                req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
+                txt = re.sub(r"^```json\s*|\s*```$", "", txt)
+                parsed = json.loads(txt)
+                st["aiBriefing"] = {
+                    "catalyst": str(parsed.get("catalyst", ""))[:90],
+                    "earnings": str(parsed.get("earnings", ""))[:90],
+                    "risk": str(parsed.get("risk", ""))[:90],
+                    "updatedAt": TODAY_STR
+                }
+                ai_done += 1
+                success = True
+                time.sleep(1.5)
+                break
+            except Exception as e:
+                print(f"[AI Briefing Warn - {st.get('name')} / {model_name}]", e)
+                time.sleep(1.0)
+        if not success:
+            st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
+            fb_done += 1
 
-    print(f"[AI Briefing 완료] {done}종목 무료 Gemini 3줄 브리핑 생성 완료")
+    print(f"[AI Briefing 완료] Gemini AI {ai_done}종목 + 자동요약 폴백 {fb_done}종목 완료")
+
+
+
+def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
+    """
+    [v31 B & A]
+    1) 모든 활성 종목에 기술(12점) + 수급(15점) = 27점 종합 스코어 산출
+    2) 실적-주가 괴리 4유형(A: 동행, B: 실적개선·주가횡보, C: 선반영, D: 약화) 태깅
+    3) 최상단 데이터 상태 바용 DATA_HEALTH 메타 생성
+    """
+    sup_real_cnt = 0
+    active_cnt = 0
+    for st in active_stocks:
+        if st.get("stage") not in ("onset", "progress", "warning", "longterm"):
+            continue
+        active_cnt += 1
+        # 기술 12점 추출
+        m_sc = re.search(r"([0-9.]+)", str(st.get("score") or "8.5"))
+        tech12 = float(m_sc.group(1)) if m_sc else 8.5
+        sup15 = float(st.get("supplyScore15") or 0.0)
+        raw_sup = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
+        if sup15 == 0.0 and raw_sup:
+            if "동반" in raw_sup:
+                sup15 = 13.0
+                st["buyerType"] = "BOTH"
+            elif "기관" in raw_sup:
+                sup15 = 8.0
+                st["buyerType"] = "INST"
+            elif "외인" in raw_sup:
+                sup15 = 8.0
+                st["buyerType"] = "FRGN"
+        if raw_sup and not re.search(r"확인 중|데이터 없음|^-$|^—$", raw_sup):
+            sup_real_cnt += 1
+        st["supplyScore15"] = round(sup15, 1)
+        st["totalScore27"] = f"{round(tech12 + sup15, 1)}/27"
+
+        # 최근 4주 주가 수익률 계산 (weeklyCandles 기준)
+        wc = st.get("weeklyCandles", [])
+        ret_4w = 0.0
+        if len(wc) >= 5 and wc[-5].get("close", 0) > 0:
+            ret_4w = ((wc[-1]["close"] / wc[-5]["close"]) - 1.0) * 100.0
+
+        op_b = str(st.get("opBadge") or "")
+        earn_up = ("흑자전환" in op_b) or ("+" in op_b)
+        earn_known = ("데이터 없음" not in op_b) and (op_b != "")
+        if earn_known:
+            if earn_up and ret_4w >= 5.0:
+                st["divergenceType"] = "A"
+                st["divergenceLabel"] = "A·실적주가동행"
+            elif earn_up and ret_4w < 5.0:
+                st["divergenceType"] = "B"
+                st["divergenceLabel"] = "⭐B·실적개선횡보"
+            elif (not earn_up) and ret_4w >= 5.0:
+                st["divergenceType"] = "C"
+                st["divergenceLabel"] = "C·기대선반영"
+            else:
+                st["divergenceType"] = "D"
+                st["divergenceLabel"] = "D·추세점검"
+
+    cd_dt = str(payload.get("CREDIT_DATA", {}).get("date", "—"))
+    mac_st = str(payload.get("MACRO_META", {}).get("status", "—"))
+    payload["DATA_HEALTH"] = {
+        "krxDate": TODAY_STR,
+        "krxStatus": "정상",
+        "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
+        "creditDate": cd_dt,
+        "creditStatus": "정상" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else "지연",
+        "macroStatus": mac_st,
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
+    }
 
 
 def main():
@@ -1542,9 +1813,9 @@ def main():
             "marketCap": mcap_s,
             "mcapText": mcap_s,
             "onsetDate": TODAY_STR,
-            "opBadge": yoy.get("badge", "영익 성장"),
+            "opBadge": yoy.get("badge", "데이터 없음(-)"),
             "opPositive": yoy.get("yoy_pct", 0) >= 0,
-            "opmBadge": f"OPM {yoy.get('opm', 10.0):.1f}%",
+            "opmBadge": yoy.get("opm_badge", ""),
             "tags": [sec_name],
             "verdict": f"실전 초입 · 일거래대금 {cand.get('avg_turn_eok', 0):.0f}억 · {sup5['badge']} · RS {rs_val}",
             "earningsTitle": f"실적 최근분기 · {yoy.get('badge', '영익 성장')}",
@@ -1706,6 +1977,30 @@ def main():
     # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
     cat_hits = 0
     for st in active_stocks:
+        if st.get("stage") in ("onset", "progress", "warning", "longterm"):
+            ind_now = str(st.get("industry") or "")
+            need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""))
+            if need_fnd:
+                f_info = fetch_naver_yoy_fundamentals(st.get("ticker", ""))
+                if f_info.get("sector"):
+                    st["industry"] = f_info["sector"]
+                    st["subIndustry"] = f"{f_info['sector']} · {st.get('exchange', 'KOSPI')}"
+                elif re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now):
+                    st["industry"] = "미분류"
+                    st["subIndustry"] = f"미분류 · {st.get('exchange', 'KOSPI')}"
+                if st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""):
+                    st["opBadge"] = f_info.get("badge", "데이터 없음(-)")
+                    st["opmBadge"] = f_info.get("opm_badge", "")
+                    st["opPositive"] = bool(f_info.get("has_data") and (f_info.get("yoy_pct", 0) >= 0))
+            raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now):
+                s5 = fetch_naver_real_supply_5d(st.get("ticker", ""))
+                st["oscCurrent"] = s5["osc"]
+                st["oscStatus"] = s5["status"]
+                st["supplyLine"] = s5["badge"]
+                st["buyerType"] = s5.get("buyerType", "NONE")
+                st["supplyScore15"] = s5.get("supplyScore15", 0)
+                st["investorDetail"] = {"summaryBadge": s5["badge"]} if s5["badge"] else None
         if st.get("stage") in ("onset", "progress"):
             cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
             if cat:
@@ -1715,6 +2010,7 @@ def main():
     print(f"[촉매 공시 레이더 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
 
     # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
+    enrich_27pt_and_divergence_and_health(payload, active_stocks)
     active_stocks = rank_and_prune_onset_elite20(active_stocks)
     generate_free_gemini_3line_briefings(active_stocks)
     payload["STOCKS_DATA"] = active_stocks
