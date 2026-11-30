@@ -1192,78 +1192,68 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 def update_credit_balance(payload: dict):
     """
-    [v33.2 신용잔고 정밀 파서]
-    - 금융투자협회(FreeSIS) 통계는 영업일 기준 T+1일(전일 잔고를 익일 오후 공표)에 업데이트됩니다.
-    - BeautifulSoup(lxml)으로 네이버 증시자금동향 테이블 헤더('신용잔고') 위치를 동적 탐색하여
-      열 순서 변경·공백(&nbsp;)·인코딩(euc-kr)·pandas 2.x StringIO 오류를 완벽히 방지합니다.
+    [v33.5 신용잔고 colspan=2 버그 완전 수정]
+    - 네이버 증시자금동향(sise_deposit.naver) 표는 상단 헤더에 colspan=2가 적용되어 있어
+      <th> 인덱스(2)가 아니라 실제 <td> 열 위치(tds[3]=신용잔고 억원, tds[4]=전일대비 억원)를 읽어야 합니다.
+    - colspan을 정확히 전개(expand)해 '신용' 열의 실제 <td> 오프셋을 자동 계산합니다.
     """
-    import io
     url = "https://finance.naver.com/sise/sise_deposit.naver"
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=12) as resp:
             raw_bytes = resp.read()
-        html = raw_bytes.decode("euc-kr", errors="ignore")
         parsed = []
 
-        # 1차: BeautifulSoup 헤더 기반 동적 열 탐색 파싱
-        try:
-            from bs4 import BeautifulSoup
-            soup = BeautifulSoup(raw_bytes, "lxml", from_encoding="euc-kr")
-            for tbl in soup.find_all("table"):
-                ths = [th.get_text(" ", strip=True) for th in tbl.find_all("th")]
-                if not any("신용" in h for h in ths):
-                    continue
-                # 신용잔고 열 인덱스 탐색 (일반적으로 3번 열, 증감은 4번 열)
-                credit_idx, diff_idx = 3, 4
-                for idx_h, h_txt in enumerate(ths):
-                    if "신용" in h_txt and "대비" not in h_txt and "증감" not in h_txt:
-                        credit_idx = idx_h
-                        diff_idx = idx_h + 1
-                        break
-                for tr in tbl.find_all("tr"):
-                    tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
-                    if len(tds) <= max(credit_idx, diff_idx):
-                        continue
-                    dt_txt = tds[0].replace("\xa0", "").strip()
-                    m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
-                    if not m_dt:
-                        continue
-                    yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
-                    c_txt = re.sub(r"[^0-9.\-]", "", tds[credit_idx])
-                    d_txt = re.sub(r"[^0-9.\-]", "", tds[diff_idx])
-                    try:
-                        c_val = float(c_txt)
-                        d_val = float(d_txt) if d_txt else 0.0
-                        if c_val >= 10000:
-                            parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_val / 10000.0, d_val / 10000.0))
-                    except Exception:
-                        continue
-                if len(parsed) >= 2:
-                    break
-        except Exception as bs_e:
-            print("[신용잔고 BS4 폴백]", bs_e)
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(raw_bytes, "lxml", from_encoding="euc-kr")
 
-        # 2차: pandas.read_html(io.StringIO) 폴백
-        if len(parsed) < 2:
-            try:
-                tables = pd.read_html(io.StringIO(html))
-                for tb in tables:
-                    if tb.shape[1] >= 5 and tb.shape[0] >= 5:
-                        for _, row in tb.iterrows():
-                            dt_s = str(row.iloc[0]).strip()
-                            m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_s)
-                            if not m_dt:
-                                continue
-                            yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
-                            c_v = float(re.sub(r"[^0-9.\-]", "", str(row.iloc[3])) or 0)
-                            d_v = float(re.sub(r"[^0-9.\-]", "", str(row.iloc[4])) or 0)
-                            if c_v >= 10000:
-                                parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_v / 10000.0, d_v / 10000.0))
-                        if len(parsed) >= 2:
-                            break
-            except Exception as pd_e:
-                print("[신용잔고 pandas 폴백 경고]", pd_e)
+        for tbl in soup.find_all("table"):
+            rows_tr = tbl.find_all("tr")
+            if len(rows_tr) < 5:
+                continue
+            # 헤더 첫 행에서 colspan을 전개해 '신용' 컬럼의 실제 td 인덱스 계산
+            credit_idx, diff_idx = 3, 4
+            header_found = False
+            for tr in rows_tr[:3]:
+                ths = tr.find_all("th")
+                if not ths:
+                    continue
+                col_pos = 0
+                for th in ths:
+                    txt = th.get_text(" ", strip=True)
+                    cspan = int(th.get("colspan") or 1)
+                    if "신용" in txt:
+                        credit_idx = col_pos
+                        diff_idx = col_pos + 1
+                        header_found = True
+                        break
+                    col_pos += cspan
+                if header_found:
+                    break
+            if not header_found:
+                continue
+
+            for tr in rows_tr:
+                tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+                if len(tds) <= max(credit_idx, diff_idx):
+                    continue
+                dt_txt = tds[0].replace("\xa0", "").strip()
+                m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
+                if not m_dt:
+                    continue
+                yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
+                c_txt = re.sub(r"[^0-9.\-]", "", tds[credit_idx])
+                d_txt = re.sub(r"[^0-9.\-]", "", tds[diff_idx])
+                try:
+                    c_val = float(c_txt)
+                    d_val = float(d_txt) if d_txt else 0.0
+                    # 네이버 증시자금동향 단위: 억원 (예: 249,891억 -> 24.99조)
+                    if c_val >= 10000:
+                        parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_val / 10000.0, d_val / 10000.0))
+                except Exception:
+                    continue
+            if len(parsed) >= 2:
+                break
 
         if len(parsed) >= 2:
             parsed.sort(key=lambda x: x[0], reverse=True)
