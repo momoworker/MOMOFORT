@@ -37,7 +37,7 @@ IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SC
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "1500"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
-MAX_WORKERS = int(os.environ.get("SCREENER_WORKERS", "16"))
+MAX_WORKERS = int(os.environ.get("SCREENER_WORKERS", "24"))
 MAX_SAFE_JSON_BYTES = 18 * 1024 * 1024  # Cloudflare 25 MiB 한도 대비 안전 상한
 
 HEADERS = {
@@ -1648,11 +1648,13 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
     models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"]
 
     if not api_key:
-        print("[AI Briefing] GEMINI_API_KEY 미설정 -> 뉴스·공시 기반 자동 3줄 요약으로 대체합니다.")
-        for st in onsets:
+        print("[AI Briefing] GEMINI_API_KEY 미설정 -> 10-Thread 병렬 자동 3줄 요약 생성 중...")
+        def _auto_brief(st):
             tk = str(st.get("ticker", "")).zfill(6)
             headlines = fetch_naver_news_headlines(tk, limit=3)
             st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
+        with ThreadPoolExecutor(max_workers=10) as ex_ab:
+            list(ex_ab.map(_auto_brief, onsets))
         return
 
     print(f"[AI Briefing] 정예 초입 {len(onsets)}종목 대상 무료 Gemini 3줄 브리핑 시작...")
@@ -1891,23 +1893,22 @@ def main():
         and rs_map.get(r["ticker"], 50) >= 45
     ]
     onset_cands.sort(key=lambda x: rs_map.get(x["ticker"], 50), reverse=True)
-    print(f"[Step 3] 기술적 초입 조건 통과 신규 후보 {len(onset_cands)}종목 -> 전년동기(YoY) 실적 & KRX 종가 검증 중...")
+    print(f"[Step 3] 기술적 초입 후보 {len(onset_cands)}종목 중 상위 25개 10-Thread 병렬 검증 중...")
 
-    added_onsets = 0
-    for cand in onset_cands[:25]:
+    def _eval_onset_candidate(cand):
         tk = cand["ticker"]
         yoy = fetch_naver_yoy_fundamentals(tk)
         if not yoy.get("ok", False):
-            continue
+            return None
         rs_val = rs_map.get(tk, 75)
         near_52w = cand["dist_52w"] >= -6.0
         score12, grade = score_starfolio_12pt(cand["align_w"], cand["prep_w"], rs_val, yoy.get("yoy_pct"), near_52w)
         if score12 < 7.0:
-            continue
+            return None
 
         df_full = fetch_ohlcv_fast(tk, market=cand["market"], count=550, overlay_krx_close=True)
         if df_full.empty or len(df_full) < 60:
-            continue
+            return None
         w_full = build_weekly_df(df_full)
         last_c = round_krx_tick(df_full["Close"].iloc[-1])
         prev_c = round_krx_tick(df_full["Close"].iloc[-2]) if len(df_full) >= 2 else last_c
@@ -1917,9 +1918,11 @@ def main():
         stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
         stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
         sup5 = fetch_naver_real_supply_5d(tk, cand["marcap"])
-        sec_name = yoy.get("sector") or cand["sector"] or "주도업종"
+        sec_name = yoy.get("sector") or cand["sector"] or "미분류"
+        if re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", sec_name):
+            sec_name = "미분류"
         mcap_s = format_mcap_kr(cand["marcap"])
-        obj = {
+        return {
             "id": f"KR-{tk}",
             "country": "KR",
             "stage": "onset",
@@ -1932,6 +1935,7 @@ def main():
             "changePct": chg_pct,
             "changeText": f"{sign}{abs(chg_pct):.1f}%",
             "priceStandard": "KRX 15:30 종가",
+            "priceDate": TODAY_STR,
             "industry": sec_name,
             "subIndustry": f"{sec_name} · {cand['market']}",
             "rightBadge": grade,
@@ -1948,15 +1952,17 @@ def main():
             "opPositive": (yoy.get("yoy_pct") is not None and yoy.get("yoy_pct") >= 0),
             "opmBadge": yoy.get("opm_badge", ""),
             "tags": [sec_name],
-            "verdict": f"실전 초입 · 일거래대금 {cand.get('avg_turn_eok', 0):.0f}억 · {sup5['badge']} · RS {rs_val}",
-            "earningsTitle": f"실적 최근분기 · {yoy.get('badge', '영익 성장')}",
+            "verdict": f"실전 초입 · 일거래대금 {cand.get('avg_turn_eok', 0):.0f}억 · {sup5['badge'] or '수급결측'} · RS {rs_val}",
+            "earningsTitle": f"실적 최근분기 · {yoy.get('badge', '데이터 없음(-)')}",
             "earningsSummary": f"현재가 {last_c:,}원 · 시총 {mcap_s}",
             "oscCurrent": sup5["osc"],
             "oscStatus": sup5["status"],
             "supplyLine": sup5["badge"],
-            "investorDetail": {"summaryBadge": sup5["badge"]},
+            "buyerType": sup5.get("buyerType", "NONE"),
+            "supplyScore15": sup5.get("supplyScore15", 0),
+            "investorDetail": {"summaryBadge": sup5["badge"]} if sup5["badge"] else None,
             "trailingStopPrice": f"{stop_p:,}원",
-            "trailingStopBadge": f"🛡️ ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
+            "trailingStopBadge": f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
             "rsPercentile": rs_val,
             "fullAligned52": bool(cand.get("full_aligned_52")),
             "dist52wHighPct": cand["dist_52w"],
@@ -1964,9 +1970,19 @@ def main():
             "weeklyCandles": candles,
             "dailyOsc": []
         }
-        active_stocks.insert(0, obj)  # 신규 초입 종목이 최상단에 보이도록 배치
-        existing_by_ticker[tk] = obj
-        added_onsets += 1
+
+    added_onsets = 0
+    with ThreadPoolExecutor(max_workers=10) as ex3:
+        futs3 = [ex3.submit(_eval_onset_candidate, cand) for cand in onset_cands[:25]]
+        for fut in as_completed(futs3):
+            try:
+                obj = fut.result()
+                if obj and obj["ticker"] not in existing_by_ticker:
+                    active_stocks.insert(0, obj)
+                    existing_by_ticker[obj["ticker"]] = obj
+                    added_onsets += 1
+            except Exception:
+                pass
 
     # 3b. 강한 '진행(progress)' 주도주 상위 보강 (RS 88+ & 신고가 -10% 이내)
     prog_cands = [
