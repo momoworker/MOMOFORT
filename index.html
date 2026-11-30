@@ -1639,9 +1639,15 @@
       renderAll();
     }
 
-    function switchTab(tabKey) {
+    function switchTab(tabKey, skipHistory = false) {
       state.activeTab = tabKey;
       state.detailOpen = false;
+      state.listPageSize = 30;
+      if (!skipHistory) {
+        try {
+          history.pushState({ detailOpen: false, tab: tabKey, stockId: null }, '', '#' + tabKey);
+        } catch (e) {}
+      }
       renderAll();
     }
 
@@ -2280,19 +2286,29 @@
     // =========================================================================
     // 종목 카드 클릭 -> 상세 뷰 전환 (< 목록 + TradingView 주봉 캔들차트 + 수급오실레이터)
     // =========================================================================
-    function openStockDetailView(stockId) {
+    function openStockDetailView(stockId, skipHistory = false) {
       state.selectedStockId = stockId;
       state.detailOpen = true;
-      const st = STOCKS_DATA.find(s => s.id === stockId);
-      if (st && st.ticker) {
-        try { history.replaceState(null, '', '#/' + st.ticker); } catch (e) {}
+      if (!skipHistory) {
+        const st = STOCKS_DATA.find(s => s.id === stockId);
+        const targetHash = (st && st.ticker) ? ('#/' + st.ticker) : ('#' + state.activeTab);
+        try {
+          history.pushState({ detailOpen: true, tab: state.activeTab, stockId: stockId }, '', targetHash);
+        } catch (e) {}
       }
+      window.scrollTo({ top: 0, behavior: 'instant' });
       renderAll();
     }
 
     function closeStockDetailView() {
+      if (history.state && history.state.detailOpen) {
+        history.back();
+        return;
+      }
       state.detailOpen = false;
-      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      try {
+        history.replaceState({ detailOpen: false, tab: state.activeTab, stockId: null }, '', '#' + state.activeTab);
+      } catch (e) {}
       renderAll();
     }
 
@@ -4741,7 +4757,34 @@
         }
       }
       syncFromHash();
-      window.addEventListener('hashchange', () => { syncFromHash(); renderAll(); });
+      try {
+        if (!history.state) {
+          history.replaceState({ detailOpen: state.detailOpen, tab: state.activeTab, stockId: state.selectedStockId }, '', window.location.hash || ('#' + state.activeTab));
+        }
+      } catch (e) {}
+
+      window.addEventListener('popstate', (ev) => {
+        const stObj = ev.state;
+        if (stObj && typeof stObj === 'object') {
+          if (stObj.tab) state.activeTab = stObj.tab;
+          state.detailOpen = Boolean(stObj.detailOpen);
+          if (stObj.stockId) state.selectedStockId = stObj.stockId;
+          renderAll();
+          return;
+        }
+        const h = String(window.location.hash || '');
+        if (/^#\/\d{6}$/.test(h)) {
+          syncFromHash();
+          renderAll();
+        } else {
+          state.detailOpen = false;
+          const tabM = h.replace(/^#/, '');
+          if (tabM && ['onset','progress','warning','longterm','exit','scorecard','oscillator','credit','thermometer','feargreed','participation','industry','journal','rules','macro'].includes(tabM)) {
+            state.activeTab = tabM;
+          }
+          renderAll();
+        }
+      });
       renderAll();
     }
 

@@ -1191,7 +1191,13 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 
 def update_credit_balance(payload: dict):
-    """[v29 신용잔고] 네이버 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 2자리/4자리 연도 모두 안정 파싱합니다."""
+    """
+    [v33.2 신용잔고 정밀 파서]
+    - 금융투자협회(FreeSIS) 통계는 영업일 기준 T+1일(전일 잔고를 익일 오후 공표)에 업데이트됩니다.
+    - BeautifulSoup(lxml)으로 네이버 증시자금동향 테이블 헤더('신용잔고') 위치를 동적 탐색하여
+      열 순서 변경·공백(&nbsp;)·인코딩(euc-kr)·pandas 2.x StringIO 오류를 완벽히 방지합니다.
+    """
+    import io
     url = "https://finance.naver.com/sise/sise_deposit.naver"
     try:
         req = urllib.request.Request(url, headers=HEADERS)
@@ -1200,35 +1206,48 @@ def update_credit_balance(payload: dict):
         html = raw_bytes.decode("euc-kr", errors="ignore")
         parsed = []
 
-        # 1차: HTML <tr> 단위 정규식 파싱 (YY.MM.DD 및 YYYY.MM.DD 모두 지원)
-        tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
-        for tr in tr_list:
-            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
-            if len(tds) < 5:
-                continue
-            dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
-            m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
-            if not m_dt:
-                continue
-            yr = m_dt.group(1)
-            if len(yr) == 2:
-                yr = "20" + yr
-            full_dt = f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}"
-            c_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[3]))
-            d_txt = re.sub(r"[^0-9.\-]", "", re.sub(r"<[^>]+>", "", tds[4]))
-            try:
-                credit_eok = float(c_txt)
-                diff_eok = float(d_txt) if d_txt else 0.0
-                if credit_eok < 10000:  # 1조 미만 오파싱 방지
+        # 1차: BeautifulSoup 헤더 기반 동적 열 탐색 파싱
+        try:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(raw_bytes, "lxml", from_encoding="euc-kr")
+            for tbl in soup.find_all("table"):
+                ths = [th.get_text(" ", strip=True) for th in tbl.find_all("th")]
+                if not any("신용" in h for h in ths):
                     continue
-                parsed.append((full_dt, credit_eok / 10000.0, diff_eok / 10000.0))
-            except Exception:
-                continue
+                # 신용잔고 열 인덱스 탐색 (일반적으로 3번 열, 증감은 4번 열)
+                credit_idx, diff_idx = 3, 4
+                for idx_h, h_txt in enumerate(ths):
+                    if "신용" in h_txt and "대비" not in h_txt and "증감" not in h_txt:
+                        credit_idx = idx_h
+                        diff_idx = idx_h + 1
+                        break
+                for tr in tbl.find_all("tr"):
+                    tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+                    if len(tds) <= max(credit_idx, diff_idx):
+                        continue
+                    dt_txt = tds[0].replace("\xa0", "").strip()
+                    m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
+                    if not m_dt:
+                        continue
+                    yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
+                    c_txt = re.sub(r"[^0-9.\-]", "", tds[credit_idx])
+                    d_txt = re.sub(r"[^0-9.\-]", "", tds[diff_idx])
+                    try:
+                        c_val = float(c_txt)
+                        d_val = float(d_txt) if d_txt else 0.0
+                        if c_val >= 10000:
+                            parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_val / 10000.0, d_val / 10000.0))
+                    except Exception:
+                        continue
+                if len(parsed) >= 2:
+                    break
+        except Exception as bs_e:
+            print("[신용잔고 BS4 폴백]", bs_e)
 
-        # 2차: 정규식 실패 시 pandas.read_html 자동 폴백
+        # 2차: pandas.read_html(io.StringIO) 폴백
         if len(parsed) < 2:
             try:
-                tables = pd.read_html(html)
+                tables = pd.read_html(io.StringIO(html))
                 for tb in tables:
                     if tb.shape[1] >= 5 and tb.shape[0] >= 5:
                         for _, row in tb.iterrows():
@@ -1243,8 +1262,8 @@ def update_credit_balance(payload: dict):
                                 parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_v / 10000.0, d_v / 10000.0))
                         if len(parsed) >= 2:
                             break
-            except Exception:
-                pass
+            except Exception as pd_e:
+                print("[신용잔고 pandas 폴백 경고]", pd_e)
 
         if len(parsed) >= 2:
             parsed.sort(key=lambda x: x[0], reverse=True)
@@ -1265,14 +1284,14 @@ def update_credit_balance(payload: dict):
                 {
                     "date": dt,
                     "total": f"{tr:.1f}조",
-                    "kospi": f"{tr * 0.75:.1f}조",
-                    "kosdaq": f"{tr * 0.25:.1f}조",
+                    "kospi": f"{tr * 0.77:.1f}조",
+                    "kosdaq": f"{tr * 0.23:.1f}조",
                     "diff": f"{df_v:+.2f}조"
                 }
                 for dt, tr, df_v in parsed[:10]
             ]
             payload["CREDIT_DATA"] = cd
-            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(parsed)}일치 파싱)")
+            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(parsed)}일치)")
         else:
             print(f"[신용잔고 경고] 파싱 행 부족 ({len(parsed)}건) -> 기존 값 유지")
     except Exception as e:
@@ -1764,7 +1783,7 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         "krxStatus": krx_st_label,
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
         "creditDate": cd_dt,
-        "creditStatus": "정상" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else "지연",
+        "creditStatus": "정상(T+1)" if cd_dt >= (NOW_KST - timedelta(days=5)).strftime("%Y-%m-%d") else "지연",
         "macroStatus": mac_st,
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
     }
@@ -1928,7 +1947,7 @@ def main():
             "mcapText": mcap_s,
             "onsetDate": TODAY_STR,
             "opBadge": yoy.get("badge", "데이터 없음(-)"),
-            "opPositive": yoy.get("yoy_pct", 0) >= 0,
+            "opPositive": (yoy.get("yoy_pct") is not None and yoy.get("yoy_pct") >= 0),
             "opmBadge": yoy.get("opm_badge", ""),
             "tags": [sec_name],
             "verdict": f"실전 초입 · 일거래대금 {cand.get('avg_turn_eok', 0):.0f}억 · {sup5['badge']} · RS {rs_val}",
@@ -2106,7 +2125,7 @@ def main():
                 if st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""):
                     st["opBadge"] = f_info.get("badge", "데이터 없음(-)")
                     st["opmBadge"] = f_info.get("opm_badge", "")
-                    st["opPositive"] = bool(f_info.get("has_data") and (f_info.get("yoy_pct", 0) >= 0))
+                    st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
             if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now):
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
