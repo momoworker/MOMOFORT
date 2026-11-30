@@ -458,7 +458,32 @@
     <!-- =================================================================== -->
     <!-- 1. SCREENER 1-COLUMN CARD LIST VIEW (초입 / 진행 / 경계 / 장기 / 이탈) -->
     <!-- =================================================================== -->
-    <div id="view-screener-list" class="space-y-2.5">
+    <div id="view-screener-list" class="space-y-3">
+      <!-- [TRADING OS #1] 시장 국면 연동 오늘의 권장 주식·현금 비중 게이지 -->
+      <div id="exposure-gauge-card" class="bg-[#161b22] rounded-xl border border-gray-800 px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-white">오늘의 권장 포지션 비중</span>
+            <span id="exp-regime-pill" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-blue-600/15 text-blue-400 border border-blue-500/30">시장 체력 계산 중...</span>
+          </div>
+          <div id="exp-basis-text" class="text-[11px] font-mono text-gray-400">20일선 상회 · 주봉 정배열 · 공탐지수 · VIX 종합</div>
+        </div>
+        <div class="flex items-center gap-4 shrink-0">
+          <div class="w-40 sm:w-52 space-y-1">
+            <div class="flex justify-between text-[11px] font-mono">
+              <span class="text-white font-bold">주식 <span id="exp-stock-pct">50%</span></span>
+              <span class="text-gray-400">현금 <span id="exp-cash-pct">50%</span></span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[#0d1117] overflow-hidden flex">
+              <div id="exp-bar-stock" class="h-full bg-blue-600 transition-all duration-300" style="width:50%"></div>
+            </div>
+          </div>
+          <div class="text-right font-mono">
+            <div class="text-[10px] text-gray-400">종목당 권장 상한</div>
+            <div id="exp-max-single" class="text-xs font-bold text-white">최대 10%</div>
+          </div>
+        </div>
+      </div>
       <!-- Search, Sector & Breakout-Imminent Filter Bar -->
       <div class="flex flex-wrap items-center justify-between gap-2 bg-[#161b22] px-3.5 py-2.5 rounded-xl border border-gray-800">
         <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
@@ -486,6 +511,7 @@
           <div id="strategy-preset-bar" class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-preset="ALL" onclick="setStrategyPreset('ALL')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-600 text-white border border-blue-500 transition">전체</button>
             <button type="button" data-preset="GREEN" onclick="setStrategyPreset('GREEN')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">🟢 진입검토만</button>
+            <button type="button" data-preset="CATALYST" onclick="setStrategyPreset('CATALYST')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">🔥 호재공시만</button>
             <button type="button" data-preset="VCP" onclick="setStrategyPreset('VCP')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">VCP 변동성수축</button>
             <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">연기금·사모 매집</button>
             <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 턴어라운드·고성장</button>
@@ -1162,18 +1188,63 @@
     <!-- =================================================================== -->
     <!-- 8. 2ND TIER TABS: 내 기록 / 매수·매도 규칙 / 매크로 / 리서치 -->
     <!-- =================================================================== -->
-    <div id="view-journal" class="hidden space-y-3">
+    <div id="view-journal" class="hidden space-y-4">
+      <!-- [TRADING OS #2] 내 보유 종목 자동 방어선 감시판 (텔레그램 연동) -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-        <h2 class="text-base font-bold text-white">내 기록 (매매일지 · 브라우저 자동 저장)</h2>
-        <form onsubmit="addJournalEntry(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-lg border border-gray-800">
-          <input id="journal-stock-input" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded px-3 py-1.5 text-xs text-white" />
-          <select id="journal-stage-input" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded px-2 py-1.5 text-xs text-gray-200">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
+            <p class="text-xs text-gray-400 mt-0.5">아래에 보유 종목을 등록하거나 GitHub의 <code class="text-blue-400">my_portfolio.json</code>에 적어두면 매일 15:45 텔레그램으로 매도·손절 경보를 받아볼 수 있습니다.</p>
+          </div>
+          <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
+            my_portfolio.json 복사
+          </button>
+        </div>
+
+        <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
+          <input id="hold-ticker-input" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-avg-input" type="number" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-qty-input" type="number" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-stop-input" type="number" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <button type="submit" class="col-span-2 sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-semibold">보유 추가</button>
+        </form>
+
+        <div id="my-holdings-list" class="space-y-2"></div>
+      </div>
+
+      <!-- [TRADING OS #4] 내 실전 매매 복기 대시보드 (승률 · 실전 손익비 · 단계별 성과) -->
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 승률 및 손익비 분석</h2>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono">
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">실전 승률 (청산 기준)</div>
+            <div id="rev-winrate" class="text-lg font-bold text-white mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">실전 손익비 (익절/손절)</div>
+            <div id="rev-rr" class="text-lg font-bold text-white mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">평균 익절폭 / 손절폭</div>
+            <div id="rev-avg-wl" class="text-sm font-bold text-white mt-1">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">단계별 우위 (초입 vs 진행)</div>
+            <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
+          </div>
+        </div>
+
+        <form onsubmit="addJournalEntry(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
+          <input id="journal-stock-input" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <select id="journal-stage-input" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200">
             <option value="초입">초입</option>
             <option value="진행">진행</option>
             <option value="경계">경계</option>
           </select>
-          <input id="journal-note-input" type="text" required placeholder="매수 근거, 손절선, 목표가 기록..." class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded px-3 py-1.5 text-xs text-white" />
-          <button type="submit" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded px-3 py-1.5 text-xs font-semibold">저장</button>
+          <input id="journal-buy-input" type="number" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-sell-input" type="number" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-note-input" type="text" required placeholder="매수 근거·복기 메모..." class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <button type="submit" class="col-span-2 sm:col-span-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2 py-1.5 font-semibold">저장</button>
         </form>
         <div id="journal-entries-list" class="space-y-2"></div>
       </div>
@@ -1409,6 +1480,7 @@
     let MACRO_YIELDS = [];
     let FEAR_GREED_DATA = null;
     let NIGHT_WATCH_DATA = null;
+    let MY_PORTFOLIO_STATUS = [];
     let tvFgChart = null;
     let tvNwChart = null;
     let MACRO_META = { refDate: '2026-11-13', genTime: '2026-11-16 20:00', status: '데이터 정상', signals: [] };
@@ -1444,7 +1516,8 @@
       likedTabs: new Set(),
       commentsOpen: false,
       comments: [],
-      journalEntries: []
+      journalEntries: [],
+      myHoldings: []
     };
 
     let tvWeeklyChart = null;
@@ -1957,6 +2030,7 @@
     }
 
     function renderScreenerList() {
+      renderExposureGauge();
       renderSectorHeatmap();
       const st = state.activeTab;
       const stageAll = STOCKS_DATA.filter(s => s.stage === st);
@@ -1975,6 +2049,8 @@
         if (state.breakoutImminentOnly && !s.breakoutImminent) return false;
         if (state.strategyPreset === 'GREEN') {
           if (computeTimingSignal(s).level !== 'GREEN') return false;
+        } else if (state.strategyPreset === 'CATALYST') {
+          if (!s.catalystBadge) return false;
         } else if (state.strategyPreset === 'VCP') {
           const nearHigh = (s.dist52wHighPct !== undefined && s.dist52wHighPct >= -12) || s.breakoutImminent;
           const strongPrep = (s.prepWeeks || 0) >= 15 || (s.rsPercentile || 0) >= 80;
@@ -2057,6 +2133,7 @@
                   <span class="text-xs font-mono text-gray-500">${stock.ticker}</span>
                   <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium">${stock.industry}</span>
                   ${(() => { const sig = computeTimingSignal(stock); return `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${sig.badgeCls}" title="${sig.reason}">${sig.icon} ${sig.label}</span>`; })()}
+                  ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 font-semibold" title="${stock.catalystTitle || stock.catalystBadge}">🔥 ${stock.catalystBadge}</span>` : ''}
                   ${state.watchlist.has(stock.id) ? '<span class="text-amber-400 text-xs">★</span>' : ''}
                 </div>
                 <div class="text-[13px] font-mono text-gray-400 truncate">${midLine}</div>
@@ -3714,14 +3791,105 @@
       });
     }
 
+    // =========================================================================
+    // [TRADING OS #1] 시장 국면 연동 오늘의 권장 주식·현금 비중 게이지
+    // =========================================================================
+    function renderExposureGauge() {
+      const ma20 = Number((PARTICIPATION && PARTICIPATION.aboveMa20Ratio) || 40);
+      const alignR = Number((PARTICIPATION && PARTICIPATION.weeklyAlignedRatio) || 12);
+      const krFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score) || 45);
+      const vixItem = (MACRO_YIELDS || []).find(m => m.id === 'macro-vix');
+      const vix = Number((vixItem && vixItem.val) || 18);
+
+      // 0~100 시장 체력 점수 -> 권장 주식 비중 (20% ~ 85%)
+      let score = ma20 * 0.45 + Math.min(40, alignR * 1.8) * 0.25 + krFg * 0.30;
+      if (vix >= 25) score -= 15;
+      else if (vix >= 20) score -= 7;
+      const stockPct = Math.round(Math.max(20, Math.min(85, score)) / 5) * 5;
+      const cashPct = 100 - stockPct;
+      const maxSingle = stockPct >= 70 ? 15 : (stockPct >= 45 ? 10 : 7);
+
+      const pill = document.getElementById('exp-regime-pill');
+      const basis = document.getElementById('exp-basis-text');
+      const stEl = document.getElementById('exp-stock-pct');
+      const caEl = document.getElementById('exp-cash-pct');
+      const bar = document.getElementById('exp-bar-stock');
+      const msEl = document.getElementById('exp-max-single');
+      if (!stEl) return;
+
+      stEl.textContent = stockPct + '%';
+      caEl.textContent = cashPct + '%';
+      if (bar) bar.style.width = stockPct + '%';
+      if (msEl) msEl.textContent = `최대 ${maxSingle}%`;
+      if (pill) {
+        pill.textContent = stockPct >= 65 ? '공격적 주도주 확장' : (stockPct >= 45 ? '선별적 분할 대응' : '방어적 현금 확보');
+      }
+      if (basis) {
+        basis.textContent = `20일선 상회 ${ma20.toFixed(1)}% · 주봉정배열 ${alignR.toFixed(1)}% · 韓공탐 ${krFg.toFixed(1)} · VIX ${vix.toFixed(1)}`;
+      }
+    }
+
+    // =========================================================================
+    // [TRADING OS #2] 내 보유 종목 자동 방어선 감시판
+    // =========================================================================
+    function addHoldingItem(e) {
+      e.preventDefault();
+      const raw = document.getElementById('hold-ticker-input').value.trim();
+      const avg = Number(document.getElementById('hold-avg-input').value || 0);
+      const qty = Number(document.getElementById('hold-qty-input').value || 0);
+      const stop = Number(document.getElementById('hold-stop-input').value || 0);
+      if (!raw || avg <= 0 || qty <= 0) return;
+
+      const matched = STOCKS_DATA.find(s => s.ticker === raw || s.name.toLowerCase() === raw.toLowerCase());
+      const ticker = matched ? matched.ticker : raw;
+      const name = matched ? matched.name : raw;
+      if (!state.myHoldings) state.myHoldings = [];
+      state.myHoldings.unshift({ id: Date.now(), ticker, name, avgPrice: avg, qty, stopPrice: stop });
+      document.getElementById('hold-ticker-input').value = '';
+      document.getElementById('hold-avg-input').value = '';
+      document.getElementById('hold-qty-input').value = '';
+      document.getElementById('hold-stop-input').value = '';
+      saveLocalState();
+      renderJournalTab();
+    }
+
+    function deleteHoldingItem(id) {
+      state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
+      saveLocalState();
+      renderJournalTab();
+    }
+
+    function copyPortfolioJsonForGithub() {
+      const list = (state.myHoldings || []).map(h => ({
+        ticker: h.ticker,
+        name: h.name,
+        avgPrice: h.avgPrice,
+        qty: h.qty,
+        stopPrice: h.stopPrice || 0
+      }));
+      const txt = JSON.stringify(list, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => alert('my_portfolio.json 내용이 복사되었습니다! GitHub 저장소의 my_portfolio.json에 붙여넣으면 매일 15:45 텔레그램 감시가 작동합니다.'));
+      } else {
+        prompt('아래 내용을 복사해 GitHub의 my_portfolio.json에 저장하세요:', txt);
+      }
+    }
+
+    // =========================================================================
+    // [TRADING OS #4] 실전 매매 복기 통계 + 매매일지
+    // =========================================================================
     function addJournalEntry(e) {
       e.preventDefault();
       const s = document.getElementById('journal-stock-input').value.trim();
       const st = document.getElementById('journal-stage-input').value;
+      const buyP = Number(document.getElementById('journal-buy-input')?.value || 0);
+      const sellP = Number(document.getElementById('journal-sell-input')?.value || 0);
       const n = document.getElementById('journal-note-input').value.trim();
       if (!s || !n) return;
-      state.journalEntries.unshift({ id: Date.now(), date: DATA_META.priceDate, stock: s, stage: st, note: n });
+      state.journalEntries.unshift({ id: Date.now(), date: DATA_META.priceDate || new Date().toISOString().slice(0, 10), stock: s, stage: st, buyPrice: buyP, sellPrice: sellP, note: n });
       document.getElementById('journal-stock-input').value = '';
+      if (document.getElementById('journal-buy-input')) document.getElementById('journal-buy-input').value = '';
+      if (document.getElementById('journal-sell-input')) document.getElementById('journal-sell-input').value = '';
       document.getElementById('journal-note-input').value = '';
       document.getElementById('journal-count-badge').textContent = state.journalEntries.length;
       saveLocalState();
@@ -3736,16 +3904,96 @@
     }
 
     function renderJournalTab() {
-      document.getElementById('journal-entries-list').innerHTML = state.journalEntries.map(item => `
-        <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 flex items-center justify-between text-xs">
-          <div>
-            <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold mr-1.5">${item.stage}</span>
-            <strong class="text-white">${item.stock}</strong>
-            <span class="text-gray-400 ml-2">${item.note}</span>
+      // 1) 보유 종목 감시판 렌더링 (로컬 보유 + GitHub my_portfolio.json 병합)
+      const holdBox = document.getElementById('my-holdings-list');
+      if (holdBox) {
+        const merged = [...(state.myHoldings || [])];
+        (MY_PORTFOLIO_STATUS || []).forEach(gh => {
+          if (!merged.some(x => x.ticker === gh.ticker)) merged.push(gh);
+        });
+        if (merged.length === 0) {
+          holdBox.innerHTML = '<div class="text-xs text-gray-500 text-center py-4">등록된 보유 종목이 없습니다. 위 입력창에 보유 종목을 추가해 보세요.</div>';
+        } else {
+          holdBox.innerHTML = merged.map(h => {
+            const st = STOCKS_DATA.find(s => s.ticker === h.ticker || s.name === h.name);
+            const curP = h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice);
+            const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(h.avgPrice * 0.92));
+            const pnlPct = h.avgPrice > 0 ? ((curP / h.avgPrice) - 1) * 100 : 0;
+            const pnlAmt = Math.round((curP - h.avgPrice) * (h.qty || 1));
+            const riskUnit = Math.max(1, h.avgPrice - stopP);
+            const tp1 = h.avgPrice + riskUnit * 2;
+            const stopGap = stopP > 0 ? ((curP / stopP) - 1) * 100 : 0;
+            let alertBadge = '<span class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-700 text-gray-300">정상 보유</span>';
+            if (curP <= stopP) alertBadge = '<span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500 text-blue-400 font-bold">🚨 손절선 이탈</span>';
+            else if (stopGap <= 4) alertBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 font-bold">⚠️ 방어선 근접</span>';
+            else if (curP >= tp1) alertBadge = '<span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 font-bold">🎯 1차 익절(1:2) 도달</span>';
+            const pnlCol = pnlPct > 0 ? 'text-red-400' : (pnlPct < 0 ? 'text-blue-400' : 'text-gray-300');
+            return `
+              <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <strong class="text-sm text-white font-sans">${h.name}</strong>
+                    <span class="text-gray-500">${h.ticker}</span>
+                    ${alertBadge}
+                  </div>
+                  <div class="text-gray-400">평단 ${Number(h.avgPrice).toLocaleString()}원 · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${Number(stopP).toLocaleString()}원</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${Number(tp1).toLocaleString()}원</div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div class="text-right">
+                    <div class="text-sm font-bold text-white">${Number(curP).toLocaleString()}원</div>
+                    <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${pnlAmt >= 0 ? '+' : ''}${pnlAmt.toLocaleString()}원)</div>
+                  </div>
+                  ${h.id ? `<button type="button" onclick="deleteHoldingItem(${h.id})" class="text-gray-500 hover:text-red-400">삭제</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 2) 실전 매매 복기 통계 집계
+      const closed = (state.journalEntries || []).filter(x => Number(x.buyPrice) > 0 && Number(x.sellPrice) > 0).map(x => ({
+        ...x,
+        ret: ((Number(x.sellPrice) / Number(x.buyPrice)) - 1) * 100
+      }));
+      const wins = closed.filter(x => x.ret > 0);
+      const losses = closed.filter(x => x.ret <= 0);
+      const avgWin = wins.length ? wins.reduce((a, b) => a + b.ret, 0) / wins.length : 0;
+      const avgLoss = losses.length ? Math.abs(losses.reduce((a, b) => a + b.ret, 0) / losses.length) : 0;
+      const wrEl = document.getElementById('rev-winrate');
+      const rrEl = document.getElementById('rev-rr');
+      const wlEl = document.getElementById('rev-avg-wl');
+      const stEl = document.getElementById('rev-stage-edge');
+      if (wrEl) wrEl.textContent = closed.length ? `${((wins.length / closed.length) * 100).toFixed(1)}% (${wins.length}/${closed.length})` : '청산 기록 없음';
+      if (rrEl) rrEl.textContent = (avgWin > 0 && avgLoss > 0) ? `1 : ${(avgWin / avgLoss).toFixed(2)}` : (avgWin > 0 ? '무손실' : '—');
+      if (wlEl) wlEl.textContent = closed.length ? `+${avgWin.toFixed(1)}% / -${avgLoss.toFixed(1)}%` : '매수가·매도가 입력 시 자동계산';
+      if (stEl) {
+        const onsetC = closed.filter(x => x.stage === '초입');
+        const progC = closed.filter(x => x.stage === '진행');
+        const oAvg = onsetC.length ? (onsetC.reduce((a, b) => a + b.ret, 0) / onsetC.length).toFixed(1) : '—';
+        const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
+        stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
+      }
+
+      // 3) 매매일지 목록 렌더링
+      document.getElementById('journal-entries-list').innerHTML = state.journalEntries.map(item => {
+        const hasRet = Number(item.buyPrice) > 0 && Number(item.sellPrice) > 0;
+        const ret = hasRet ? ((Number(item.sellPrice) / Number(item.buyPrice)) - 1) * 100 : null;
+        const retBadge = hasRet
+          ? `<span class="ml-2 font-mono font-bold ${ret >= 0 ? 'text-red-400' : 'text-blue-400'}">${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%</span>`
+          : (Number(item.buyPrice) > 0 ? `<span class="ml-2 font-mono text-gray-400">매수 ${Number(item.buyPrice).toLocaleString()}원</span>` : '');
+        return `
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between text-xs">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 font-bold mr-1.5">${item.stage}</span>
+              <strong class="text-white">${item.stock}</strong>
+              ${retBadge}
+              <span class="text-gray-400 ml-2">${item.note}</span>
+            </div>
+            <button type="button" onclick="deleteJournalEntry(${item.id})" class="text-gray-500 hover:text-red-400">삭제</button>
           </div>
-          <button type="button" onclick="deleteJournalEntry(${item.id})" class="text-gray-500 hover:text-rose-400">삭제</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function toggleTabLike() {
@@ -4207,6 +4455,7 @@
           INDUSTRY_DATA = d.INDUSTRY_DATA || [];
           THERMOMETER_AXES = d.THERMOMETER_AXES || [];
           MACRO_YIELDS = d.MACRO_YIELDS || [];
+          MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
           if (d.MACRO_META) MACRO_META = d.MACRO_META;
           if (d.FEAR_GREED_DATA) FEAR_GREED_DATA = d.FEAR_GREED_DATA;
           if (d.NIGHT_WATCH_DATA) NIGHT_WATCH_DATA = d.NIGHT_WATCH_DATA;

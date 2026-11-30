@@ -1152,6 +1152,110 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     print(f"[공탐지수·체온 완료] 韓 {kr_score} / 美 {us_score} / 시장체온 {total_temp}")
 
 
+
+# =============================================================================
+# [v27 TRADING OS #3] 30일 내 핵심 호재 공시 촉매 레이더 (OpenDART 또는 네이버 공시 자동 폴백)
+# =============================================================================
+CATALYST_KEYWORDS = [
+    ("단일판매", "공급계약·수주"),
+    ("공급계약", "공급계약·수주"),
+    ("신규시설투자", "시설투자"),
+    ("자기주식", "자사주 매입"),
+    ("임원ㆍ주요주주", "내부자 매수"),
+    ("최대주주", "지분 확대"),
+    ("무상증자", "무상증자"),
+    ("영업(잠정)실적", "잠정실적 발표")
+]
+
+def fetch_catalyst_disclosure_30d(ticker: str) -> dict:
+    """네이버 금융 종목 공시(news_notice.naver)에서 최근 30일 내 핵심 촉매 공시를 탐지합니다 (API 키 불필요)."""
+    tk = str(ticker).zfill(6)
+    url = f"https://finance.naver.com/item/news_notice.naver?code={tk}&page=1"
+    cutoff = (NOW_KST - timedelta(days=35)).strftime("%Y.%m.%d")
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            html = resp.read().decode("euc-kr", errors="ignore")
+        rows = re.findall(r'<tr[^>]*>.*?<td class="title">(.*?)</td>.*?<td class="date">(\d{4}\.\d{2}\.\d{2})</td>', html, re.S)
+        for title_html, dt_s in rows:
+            if dt_s < cutoff:
+                continue
+            title = re.sub(r"<[^>]+>", "", title_html).strip()
+            for kw, label in CATALYST_KEYWORDS:
+                if kw in title:
+                    return {"badge": label, "title": f"[{dt_s}] {title}"}
+    except Exception:
+        pass
+    return {}
+
+
+# =============================================================================
+# [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
+# =============================================================================
+def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
+    pf_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "my_portfolio.json")
+    if not os.path.exists(pf_path):
+        payload["MY_PORTFOLIO_STATUS"] = []
+        return []
+    try:
+        with open(pf_path, "r", encoding="utf-8") as f:
+            holdings = json.load(f)
+        if not isinstance(holdings, list):
+            return []
+    except Exception:
+        return []
+
+    by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
+    results = []
+    for h in holdings:
+        tk = str(h.get("ticker", "")).zfill(6)
+        avg_p = float(h.get("avgPrice", 0))
+        qty = int(h.get("qty", 0))
+        if not tk.isdigit() or avg_p <= 0 or qty <= 0:
+            continue
+        st = by_tk.get(tk)
+        if st:
+            cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
+            atr_stop = parse_int_digits(st.get("trailingStopPrice"))
+            name = h.get("name") or st.get("name") or tk
+        else:
+            df = fetch_ohlcv_fast(tk, market="KOSPI", count=60, overlay_krx_close=True)
+            cur_p = round_krx_tick(df["Close"].iloc[-1]) if not df.empty else int(avg_p)
+            atr_stop = round_krx_tick(cur_p * 0.92)
+            name = h.get("name") or tk
+
+        stop_p = int(h.get("stopPrice") or 0) or atr_stop or round_krx_tick(avg_p * 0.92)
+        pnl_pct = round((cur_p / avg_p - 1.0) * 100.0, 1)
+        risk_u = max(1, avg_p - stop_p)
+        tp1 = round_krx_tick(avg_p + risk_u * 2)
+        stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
+
+        alert = "정상 보유"
+        if cur_p <= stop_p:
+            alert = "🚨 손절선 이탈"
+        elif stop_gap <= 4.0:
+            alert = "⚠️ 방어선 근접"
+        elif cur_p >= tp1:
+            alert = "🎯 1차 익절(1:2) 도달"
+
+        results.append({
+            "ticker": tk,
+            "name": name,
+            "avgPrice": int(avg_p),
+            "qty": qty,
+            "currentPrice": int(cur_p),
+            "stopPrice": int(stop_p),
+            "tp1Price": int(tp1),
+            "pnlPct": pnl_pct,
+            "stopGapPct": stop_gap,
+            "alert": alert
+        })
+
+    payload["MY_PORTFOLIO_STATUS"] = results
+    print(f"[내 계좌 감시 완료] 보유 {len(results)}종목 방어선 점검 완료")
+    return results
+
+
 def main():
     t0 = time.time()
     data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
@@ -1466,6 +1570,20 @@ def main():
     update_credit_balance(payload)
     update_fear_greed_and_thermometer(payload, stage_counts)
 
+    # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
+    cat_hits = 0
+    for st in active_stocks:
+        if st.get("stage") in ("onset", "progress"):
+            cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
+            if cat:
+                st["catalystBadge"] = cat["badge"]
+                st["catalystTitle"] = cat["title"]
+                cat_hits += 1
+    print(f"[촉매 공시 레이더 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
+
+    # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
+    my_pf_status = evaluate_my_portfolio(payload, active_stocks)
+
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(serialized.encode("utf-8")) > MAX_SAFE_JSON_BYTES:
@@ -1481,13 +1599,13 @@ def main():
     with open(data_file, "w", encoding="utf-8") as f:
         f.write(serialized)
 
-    send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets)
+    send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets, my_pf_status)
 
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
     print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
 
 
-def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: str, added_onsets: int = 0):
+def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: str, added_onsets: int = 0, my_pf_status: list = None):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
@@ -1501,6 +1619,19 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         f"• 현황: 초입 {stage_counts.get('onset',0)}(신규+{added_onsets}) · 진행 {stage_counts.get('progress',0)} · 경계 {stage_counts.get('warning',0)} · 이탈 {stage_counts.get('exit',0)}",
         ""
     ]
+    if my_pf_status:
+        lines.append("💼 내 보유 종목 방어선 감시")
+        for p in my_pf_status:
+            lines.append(f"  - {p['name']}: {p['currentPrice']:,}원 ({p['pnlPct']:+.1f}%) · {p['alert']} (방어선 {p['stopPrice']:,}원)")
+        lines.append("")
+
+    cat_stocks = [s for s in stocks if s.get("stage") in ("onset", "progress") and s.get("catalystBadge")]
+    if cat_stocks:
+        lines.append("🔥 초입 × 30일 내 핵심 호재 공시")
+        for s in cat_stocks[:5]:
+            lines.append(f"  - {s.get('name')}: [{s.get('catalystBadge')}] {s.get('lastClose')} ({s.get('changeText')})")
+        lines.append("")
+
     top_onsets = onsets[:5]
     if top_onsets:
         lines.append("🔥 초입 주요 종목 (KRX 15:30 종가)")
