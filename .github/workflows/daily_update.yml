@@ -25,9 +25,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run KRX Elite-20 Screener, AI Briefing & Private Telegram Report
+      - name: Run KRX Quant-Integrity Screener & Private Telegram Report
         env:
-          FORCE_FULL_SCREEN: '1'
+          FORCE_FULL_SCREEN: '0'
           MIN_MCAP_EOK: '1500'
           MAX_ONSET_ELITE: '20'
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -41,5 +41,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data.json
-          git diff --staged --quiet || git commit -m "chore: daily KRX Elite-20 & security-hardened update"
+          git diff --staged --quiet || git commit -m "chore: daily KRX quant-integrity update"
           git push
