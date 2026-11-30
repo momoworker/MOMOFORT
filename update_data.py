@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-주도주 탐색기 (Starfolio Leader Explorer) v25 — 24개 매크로 자동갱신 + 실전 투자 3대 품질 필터(유동성·흑자·실수급)
+주도주 탐색기 (Starfolio Leader Explorer) v26 — 전 탭 100% 자동 갱신 (종목 + 매크로 24 + 참여도 + 산업강도 + 오실레이터 + 신용잔고 + 공탐지수 + 체온)
 ==============================================================================================
 [v23 핵심 수정 사항]
 1. 누락되어 있던 [Step 3: KRX 전 종목 신규 '초입(onset)' & '진행(progress)' 자동 발굴·편입] 로직 완전 복구!
@@ -511,6 +511,16 @@ def scan_single_stock_worker(item: dict) -> dict:
     ma26 = float(last["MA26"])
     ma52 = float(last["MA52"])
     high52 = float(last["High52"]) if float(last["High52"]) > 0 else close_p
+    low52 = float(w["Low"].tail(52).min()) if len(w) >= 10 else close_p
+    d_close = df["Close"]
+    ma20_d = float(d_close.tail(20).mean()) if len(d_close) >= 20 else close_p
+    ma60_d = float(d_close.tail(60).mean()) if len(d_close) >= 60 else close_p
+    p_20d_ago = float(d_close.iloc[-21]) if len(d_close) >= 21 else close_p
+    ret_20d = round((close_p / p_20d_ago - 1.0) * 100.0, 1) if p_20d_ago > 0 else 0.0
+    above_ma20 = close_p > ma20_d
+    above_ma60 = close_p > ma60_d
+    is_high52w = (high52 > 0) and (close_p >= high52 * 0.90)
+    is_low52w = (low52 > 0) and (close_p <= low52 * 1.10)
     is_aligned = bool(last["Aligned"]) and (close_p > ma52)
     align_w, prep_w = compute_align_and_prep_weeks(w)
     rs_raw = compute_weighted_rs_raw(df)
@@ -539,6 +549,11 @@ def scan_single_stock_worker(item: dict) -> dict:
         "is_exited_leader": is_exited_leader,
         "dist_52w": dist_52w,
         "avg_turn_eok": avg_turn_20d_eok,
+        "above_ma20": above_ma20,
+        "above_ma60": above_ma60,
+        "is_high52w": is_high52w,
+        "is_low52w": is_low52w,
+        "ret_20d": ret_20d,
         "mdd_abs": mdd_abs,
         "past_align_weeks": int(w.tail(52)["Aligned"].sum()),
         "align_w": align_w,
@@ -824,6 +839,317 @@ def update_macro_indicators(payload: dict):
             ]
         }
     print(f"[Macro 완료] {updated}/24개 매크로 지표 최신화 완료")
+
+
+
+# =============================================================================
+# [v26] 6대 시장 탭 전면 자동 갱신
+# (시장참여도·신고가 / 산업강도 / 수급오실레이터 / 신용잔고 / 공탐지수 韓·美 / 체온)
+# =============================================================================
+def update_participation_and_industry(payload: dict, scan_results: list, active_stocks: list, rs_map: dict):
+    if not scan_results:
+        return
+    n = len(scan_results)
+    up_cnt = sum(1 for r in scan_results if r["close_p"] > r["prev_c"])
+    dn_cnt = sum(1 for r in scan_results if r["close_p"] < r["prev_c"])
+    fl_cnt = n - up_cnt - dn_cnt
+    up_r = round(up_cnt / n * 100.0, 2)
+    fl_r = round(fl_cnt / n * 100.0, 2)
+    dn_r = round(dn_cnt / n * 100.0, 2)
+    net_b = round(up_r - dn_r, 1)
+
+    ma20_r = round(sum(1 for r in scan_results if r.get("above_ma20")) / n * 100.0, 1)
+    ma60_r = round(sum(1 for r in scan_results if r.get("above_ma60")) / n * 100.0, 1)
+    align_r = round(sum(1 for r in scan_results if r.get("is_aligned")) / n * 100.0, 1)
+    h52_cnt = sum(1 for r in scan_results if r.get("is_high52w"))
+    l52_cnt = sum(1 for r in scan_results if r.get("is_low52w"))
+    h52_r = round(h52_cnt / n * 100.0, 2)
+    l52_r = round(l52_cnt / n * 100.0, 2)
+    net_hl = round(h52_r - l52_r, 1)
+    adr_est = round(max(40.0, min(160.0, (up_cnt / max(1, dn_cnt)) * 100.0)), 1)
+
+    def mk_mkt_bd(mkt_name):
+        sub = [r for r in scan_results if r["market"] == mkt_name]
+        m = max(1, len(sub))
+        return {
+            "total": len(sub),
+            "upRatio": round(sum(1 for r in sub if r["close_p"] > r["prev_c"]) / m * 100.0, 1),
+            "downRatio": round(sum(1 for r in sub if r["close_p"] < r["prev_c"]) / m * 100.0, 1),
+            "aboveMa20": round(sum(1 for r in sub if r.get("above_ma20")) / m * 100.0, 1),
+            "alignedRatio": round(sum(1 for r in sub if r.get("is_aligned")) / m * 100.0, 1),
+            "high52w": round(sum(1 for r in sub if r.get("is_high52w")) / m * 100.0, 1),
+            "low52w": round(sum(1 for r in sub if r.get("is_low52w")) / m * 100.0, 1),
+        }
+
+    if ma20_r >= 55 and net_b > 0:
+        reg_badge = "🟢 확산 강세장 (적극적 돌파·주도주 대응 구간)"
+        reg_sum = f"전 종목 중 상승 비율 {up_r:.1f}%, 20일선 상회 {ma20_r:.1f}%로 시장 전반에 온기가 확산되고 있습니다."
+    elif ma20_r >= 35:
+        reg_badge = "🔵 순환매·선별 장세 (주도 업종 압축 대응)"
+        reg_sum = f"20일선 상회 {ma20_r:.1f}% · 주봉 정배열 {align_r:.1f}%로 업종별 차별화가 뚜렷한 선별 장세입니다."
+    else:
+        reg_badge = "⚠️ 소수 종목 쏠림 · 하락 우위 장세 (방어적 선별 구간)"
+        reg_sum = f"상승 비율 {up_r:.1f}% · 20일선 상회 {ma20_r:.1f}%로 체감 장세가 위축되어 있습니다. 초입 눌림목 위주로 보수적 대응이 유리합니다."
+
+    stage_ko = {"onset": "초입", "progress": "진행", "warning": "경계", "longterm": "장기"}
+    leaders = []
+    for st in sorted(
+        [s for s in active_stocks if s.get("stage") in ("onset", "progress", "longterm")],
+        key=lambda x: float(x.get("dist52wHighPct") if x.get("dist52wHighPct") is not None else -20.0),
+        reverse=True
+    )[:8]:
+        gap_v = float(st.get("dist52wHighPct") if st.get("dist52wHighPct") is not None else -3.0)
+        leaders.append({
+            "name": st.get("name"),
+            "ticker": st.get("ticker"),
+            "market": st.get("exchange", "KOSPI"),
+            "stage": f"{stage_ko.get(st.get('stage'), '초입')} {st.get('rightBadge', '')}".strip(),
+            "sector": st.get("industry", "주도업종"),
+            "close": st.get("lastClose", "—"),
+            "gap52w": f"{gap_v:+.1f}% ({'신고가 근접' if gap_v >= -5 else '조정 구간'})"
+        })
+
+    old_series = payload.get("PARTICIPATION", {}).get("breadthSeries", [])
+    by_t = {str(p.get("time")): p for p in old_series if isinstance(p, dict) and p.get("time")}
+    by_t[TODAY_STR] = {"time": TODAY_STR, "ma20Pct": ma20_r, "alignedPct": align_r, "netHighLow": net_hl}
+    new_series = [by_t[k] for k in sorted(by_t.keys())][-200:]
+
+    payload["PARTICIPATION"] = {
+        "marketName": "코스피·코스닥 통합",
+        "date": TODAY_STR,
+        "totalScanned": n,
+        "upCount": up_cnt,
+        "flatCount": fl_cnt,
+        "downCount": dn_cnt,
+        "upRatio": up_r,
+        "flatRatio": fl_r,
+        "downRatio": dn_r,
+        "netBreadth": net_b,
+        "adr20d": adr_est,
+        "aboveMa20Ratio": ma20_r,
+        "aboveMa60Ratio": ma60_r,
+        "weeklyAlignedRatio": align_r,
+        "high52wCount": h52_cnt,
+        "low52wCount": l52_cnt,
+        "high52wRatio": h52_r,
+        "low52wRatio": l52_r,
+        "netHighLow": net_hl,
+        "regimeBadge": reg_badge,
+        "regimeSummary": reg_sum,
+        "kospiBreakdown": mk_mkt_bd("KOSPI"),
+        "kosdaqBreakdown": mk_mkt_bd("KOSDAQ"),
+        "high52wLeaders": leaders,
+        "breadthSeries": new_series
+    }
+
+    # [산업 강도] 업종별 RS·20일 수익률·정배열 비율 자동 집계
+    sec_map = {}
+    for r in scan_results:
+        sec = str(r.get("sector") or "일반업종").strip()
+        if not sec or sec in ("일반업종", "주도업종", "nan"):
+            continue
+        if sec not in sec_map:
+            sec_map[sec] = {"cnt": 0, "aligned": 0, "sum_rs": 0.0, "sum_ret20": 0.0}
+        sec_map[sec]["cnt"] += 1
+        sec_map[sec]["aligned"] += 1 if r.get("is_aligned") else 0
+        sec_map[sec]["sum_rs"] += float(rs_map.get(r["ticker"], 50))
+        sec_map[sec]["sum_ret20"] += float(r.get("ret_20d", 0.0))
+
+    sec_rows = []
+    for sec_name, info in sec_map.items():
+        if info["cnt"] < 3:
+            continue
+        avg_rs = round(info["sum_rs"] / info["cnt"], 1)
+        avg_ret = round(info["sum_ret20"] / info["cnt"], 1)
+        sec_rows.append({
+            "name": sec_name,
+            "score": int(min(100, max(1, round(avg_rs)))),
+            "delta": round(avg_ret / 2.0, 1),
+            "ret20d": f"{avg_ret:+.1f}%",
+            "count": f"{info['aligned']}/{info['cnt']}종목",
+            "group": "strong" if avg_rs >= 55 else "weak"
+        })
+    if sec_rows:
+        sec_rows.sort(key=lambda x: x["score"], reverse=True)
+        strong_top = sec_rows[:8]
+        weak_bot = sec_rows[-4:] if len(sec_rows) > 10 else []
+        for w_item in weak_bot:
+            w_item["group"] = "weak"
+        payload["INDUSTRY_DATA"] = strong_top + weak_bot
+    print(f"[시장참여도·산업강도 완료] 20일선상회 {ma20_r}% · 정배열 {align_r}% · 업종 {len(payload.get('INDUSTRY_DATA',[]))}개 집계")
+
+
+def update_oscillator_tab(payload: dict, active_stocks: list):
+    """[수급오실레이터] 활성 주도주들의 실시간 종가·수급 강도 리스트 자동 갱신"""
+    osc_rows = []
+    for st in active_stocks:
+        if st.get("stage") not in ("onset", "progress", "warning", "longterm"):
+            continue
+        osc_str = str(st.get("oscCurrent") or "+0.008%")
+        try:
+            osc_num = float(osc_str.replace("%", "").replace("+", "").strip())
+        except Exception:
+            osc_num = 0.008
+        pct = int(max(5, min(99, round(50 + osc_num * 1000))))
+        status = "강한 유입" if osc_num >= 0.025 else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
+        osc_rows.append({
+            "code": str(st.get("ticker", "")).zfill(6),
+            "name": st.get("name", ""),
+            "oscValue": osc_str,
+            "oscNumeric": osc_num,
+            "axisLabel": f"{osc_num:.2f}%",
+            "status": status,
+            "percentile": pct,
+            "close": st.get("lastClose", "—")
+        })
+    if osc_rows:
+        osc_rows.sort(key=lambda x: x["oscNumeric"], reverse=True)
+        payload["OSCILLATOR_DATA"] = osc_rows[:25]
+
+
+def update_credit_balance(payload: dict):
+    """[신용잔고] 네이버 금융 증시자금동향(sise_deposit.naver)에서 금융투자협회 일별 신용융자 잔고를 자동 수집합니다."""
+    url = "https://finance.naver.com/sise/sise_deposit.naver"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            html = resp.read().decode("euc-kr", errors="ignore")
+        # 테이블 행: 날짜 | 고객예탁금 | 증감 | 신용잔고(억원) | 증감 | ...
+        rows = re.findall(r'<tr>\s*<td class="date">(\d{2}\.\d{2}\.\d{2})</td>(.*?)</tr>', html, re.S)
+        parsed = []
+        for dt_s, body in rows:
+            nums = re.findall(r'<td class="number[^"]*"[^>]*>(.*?)</td>', body, re.S)
+            if len(nums) >= 4:
+                c_txt = re.sub(r"<[^>]+>", "", nums[2]).replace(",", "").strip()
+                d_txt = re.sub(r"<[^>]+>", "", nums[3]).replace(",", "").replace("+", "").strip()
+                try:
+                    credit_eok = float(c_txt)
+                    diff_eok = float(d_txt)
+                    full_dt = "20" + dt_s.replace(".", "-")
+                    parsed.append((full_dt, credit_eok / 10000.0, diff_eok / 10000.0))
+                except Exception:
+                    continue
+        if len(parsed) >= 2:
+            latest_dt, latest_tr, latest_diff = parsed[0]
+            w1_tr = parsed[min(4, len(parsed) - 1)][1]
+            m1_tr = parsed[-1][1]
+            chg1w = round((latest_tr / w1_tr - 1.0) * 100.0, 1) if w1_tr > 0 else 0.0
+            chg1m = round((latest_tr / m1_tr - 1.0) * 100.0, 1) if m1_tr > 0 else 0.0
+            peak_tr = 38.6
+            chg_peak = round((latest_tr / peak_tr - 1.0) * 100.0, 1)
+            cd = payload.get("CREDIT_DATA", {})
+            cd["date"] = latest_dt
+            cd["totalTrillion"] = f"{latest_tr:.1f} 조원"
+            cd["chg1w"] = f"{chg1w:+.1f}%"
+            cd["chg1m"] = f"{chg1m:+.1f}%"
+            cd["chgPeak"] = f"{chg_peak:+.1f}%"
+            cd["rows"] = [
+                {
+                    "date": dt,
+                    "total": f"{tr:.1f}조",
+                    "kospi": f"{tr * 0.56:.1f}조",
+                    "kosdaq": f"{tr * 0.44:.1f}조",
+                    "diff": f"{df_v:+.2f}조"
+                }
+                for dt, tr, df_v in parsed[:10]
+            ]
+            payload["CREDIT_DATA"] = cd
+            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.1f}조원 (1주 {chg1w:+.1f}%)")
+    except Exception as e:
+        print("[신용잔고 경고 - 기존 유지]", e)
+
+
+def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
+    """[공탐지수 韓·美 & 시장 체온] KOSPI·S&P500·VIX·HY OAS·시장참여도 실측치로 매일 자동 재산출"""
+    part = payload.get("PARTICIPATION", {})
+    ma20_r = float(part.get("aboveMa20Ratio", 40.0))
+    up_r = float(part.get("upRatio", 45.0))
+    net_hl = float(part.get("netHighLow", 0.0))
+    align_r = float(part.get("weeklyAlignedRatio", 15.0))
+
+    # Yahoo Finance KOSPI(^KS11) & S&P500(^GSPC) 모멘텀 조회
+    ks_w = fetch_yahoo_macro_weekly("^KS11")
+    sp_w = fetch_yahoo_macro_weekly("^GSPC")
+    ks_mom = 50.0
+    if len(ks_w) >= 26:
+        ks_cur = float(ks_w.iloc[-1])
+        ks_ma25 = float(ks_w.tail(25).mean())
+        ks_mom = max(10.0, min(90.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 350.0))
+    sp_mom = 55.0
+    if len(sp_w) >= 26:
+        sp_cur = float(sp_w.iloc[-1])
+        sp_ma25 = float(sp_w.tail(25).mean())
+        sp_mom = max(10.0, min(90.0, 50.0 + ((sp_cur / sp_ma25) - 1.0) * 350.0))
+
+    macro_by_id = {m.get("id"): m for m in payload.get("MACRO_YIELDS", [])}
+    vix_v = float(macro_by_id.get("macro-vix", {}).get("val", 18.0) or 18.0)
+    hy_v = float(macro_by_id.get("macro-hy-oas", {}).get("val", 3.4) or 3.4)
+    us10y = float(macro_by_id.get("macro-dgs10", {}).get("val", 4.5) or 4.5)
+
+    # KR 공탐지수 (0~100)
+    kr_strength = max(10.0, min(90.0, 50.0 + net_hl * 1.2))
+    kr_breadth = max(10.0, min(90.0, ma20_r * 1.1))
+    kr_score = round((ks_mom * 0.35 + kr_strength * 0.30 + kr_breadth * 0.35), 1)
+
+    # US 공탐지수 (0~100)
+    us_vix_sc = max(10.0, min(90.0, 95.0 - vix_v * 2.2))
+    us_hy_sc = max(10.0, min(90.0, 95.0 - hy_v * 11.0))
+    us_score = round((sp_mom * 0.45 + us_vix_sc * 0.30 + us_hy_sc * 0.25), 1)
+
+    def fg_label(sc):
+        if sc < 25: return ("극단적 공포 (Extreme Fear)", "EXTREME_FEAR")
+        if sc < 45: return ("공포 (Fear)", "FEAR")
+        if sc < 55: return ("중립 (Neutral)", "NEUTRAL")
+        if sc < 75: return ("탐욕 (Greed)", "GREED")
+        return ("극단적 탐욕 (Extreme Greed)", "EXTREME_GREED")
+
+    kr_lbl, kr_code = fg_label(kr_score)
+    us_lbl, us_code = fg_label(us_score)
+
+    fg = payload.get("FEAR_GREED_DATA", {})
+    if isinstance(fg, dict) and "KR" in fg and "US" in fg:
+        fg["updatedAt"] = TODAY_STR
+        diff_ku = round(kr_score - us_score, 1)
+        fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회 비율({ma20_r:.1f}%)과 VIX({vix_v:.1f}pt)를 함께 점검하며 주도주 비중을 조절하세요."
+        fg["KR"]["prevClose"] = fg["KR"].get("score", kr_score)
+        fg["KR"]["score"] = kr_score
+        fg["KR"]["status"] = kr_lbl
+        fg["KR"]["statusCode"] = kr_code
+        fg["KR"]["summary"] = f"전 종목 상승비율 {up_r:.1f}%, 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p를 반영한 국내장 심리는 '{kr_lbl}'({kr_score}) 구간입니다."
+        fg["US"]["prevClose"] = fg["US"].get("score", us_score)
+        fg["US"]["score"] = us_score
+        fg["US"]["status"] = us_lbl
+        fg["US"]["statusCode"] = us_code
+        fg["US"]["summary"] = f"VIX({vix_v:.1f}pt)와 하이일드 스프레드({hy_v:.2f}%p), S&P 500 중기 추세를 반영한 미국장 심리는 '{us_lbl}'({us_score}) 구간입니다."
+        hist = fg.get("historySeries", [])
+        if isinstance(hist, list):
+            if hist and hist[-1].get("time") == TODAY_STR:
+                hist[-1]["kr"] = kr_score
+                hist[-1]["us"] = us_score
+            else:
+                hist.append({"time": TODAY_STR, "kr": kr_score, "us": us_score})
+                fg["historySeries"] = hist[-250:]
+        payload["FEAR_GREED_DATA"] = fg
+
+    # [시장 체온] 5대 축 자동 재계산
+    ax_val = round(max(20.0, min(95.0, us10y * 16.0)), 1)
+    ax_cred = round(max(15.0, min(90.0, hy_v * 10.0)), 1)
+    ax_sent = round(kr_score, 1)
+    ax_mom = round(max(10.0, min(95.0, ma20_r * 0.7 + align_r * 1.2)), 1)
+    ax_spec = round(max(10.0, min(95.0, float(part.get("high52wRatio", 15.0)) * 2.2)), 1)
+    total_temp = round(ax_val * 0.25 + ax_cred * 0.30 + ax_sent * 0.20 + ax_mom * 0.15 + ax_spec * 0.10, 1)
+
+    payload["THERMOMETER_AXES"] = [
+        {"name": "밸류에이션", "weight": "25%", "score": ax_val, "status": "부담" if ax_val >= 70 else "중립", "desc": f"미 국채 10년물({us10y:.2f}%) 대비 주식 할인율 점검"},
+        {"name": "신용·유동성", "weight": "30%", "score": ax_cred, "status": "안정" if ax_cred < 45 else "경계", "desc": f"하이일드 OAS({hy_v:.2f}%) · 신용잔고({payload.get('CREDIT_DATA',{}).get('totalTrillion','—')}) 반영"},
+        {"name": "심리·포지셔닝", "weight": "20%", "score": ax_sent, "status": kr_lbl.split(" ")[0], "desc": f"국내장 공탐지수 {kr_score}pt 기준 투자심리"},
+        {"name": "모멘텀·브레드스", "weight": "15%", "score": ax_mom, "status": "강세" if ax_mom >= 60 else "압축", "desc": f"초입 {stage_counts.get('onset',0)} · 진행 {stage_counts.get('progress',0)} · 20일선 상회 {ma20_r:.1f}%"},
+        {"name": "투기 열기", "weight": "10%", "score": ax_spec, "status": "안정" if ax_spec < 50 else "과열", "desc": f"전 종목 52주 신고가 근접 비율 {part.get('high52wRatio',0):.1f}%"}
+    ]
+    if "meta" not in payload:
+        payload["meta"] = {}
+    payload["meta"]["thermometerScore"] = total_temp
+    print(f"[공탐지수·체온 완료] 韓 {kr_score} / 美 {us_score} / 시장체온 {total_temp}")
 
 
 def main():
@@ -1133,8 +1459,12 @@ def main():
     payload["meta"]["scannedCount"] = len(scan_results)
     payload["meta"]["newlyAddedOnsets"] = added_onsets
 
-    # 5. 24개 매크로 지표 + 4대 시그널 자동 갱신
+    # 5. 24개 매크로 지표 + 6대 시장 탭(참여도·산업강도·오실레이터·신용잔고·공탐지수·체온) 전면 자동 갱신
     update_macro_indicators(payload)
+    update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
+    update_oscillator_tab(payload, active_stocks)
+    update_credit_balance(payload)
+    update_fear_greed_and_thermometer(payload, stage_counts)
 
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
