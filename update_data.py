@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-주도주 탐색기 (Starfolio Leader Explorer) v24 — 초입 컷라인 최적화(RS 45+ · 준비기간 노이즈 보정 · 실적 가점화)
+주도주 탐색기 (Starfolio Leader Explorer) v25 — 24개 매크로 자동갱신 + 실전 투자 3대 품질 필터(유동성·흑자·실수급)
 ==============================================================================================
 [v23 핵심 수정 사항]
 1. 누락되어 있던 [Step 3: KRX 전 종목 신규 '초입(onset)' & '진행(progress)' 자동 발굴·편입] 로직 완전 복구!
@@ -17,6 +17,7 @@ import re
 import json
 import time
 import urllib.request
+import urllib.parse
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
@@ -374,7 +375,7 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                     op_yoy = float(q_ops[yoy_i])
                     opm_cur = float(q_opms[cur_i]) if (cur_i < len(q_opms) and q_opms[cur_i] is not None) else 10.0
                     if op_cur <= 0:
-                        return {"ok": True, "yoy_pct": -15.0, "opm": opm_cur, "badge": "영익 적자축소", "sector": sector}
+                        return {"ok": False, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "sector": sector}
                     if op_yoy <= 0 and op_cur > 0:
                         return {"ok": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "sector": sector}
                     yoy_pct = round((op_cur / op_yoy - 1.0) * 100.0, 1)
@@ -518,7 +519,10 @@ def scan_single_stock_worker(item: dict) -> dict:
     had_past_run = int(w.tail(52)["Aligned"].sum()) >= 6
     mdd_abs = int(round(max(0.0, (1.0 - close_p / high52) * 100.0)))
     is_exited_leader = (not is_aligned) and had_past_run and (close_p < ma26 or mdd_abs >= 25)
-    is_new_onset = is_aligned and (1 <= align_w <= 6) and (prep_w >= 12)
+    # [v25 실전 유동성 필터] 최근 20일 평균 일거래대금(억원) 계산 -> 25억 미만 저유동성 잡주 배제
+    avg_turn_20d_eok = round(float((df["Close"] * df["Volume"]).tail(20).mean()) / 1_0000_0000, 1)
+    is_liquid = (avg_turn_20d_eok >= 25.0) or (item["marcap"] >= 1500_0000_0000 and avg_turn_20d_eok >= 12.0)
+    is_new_onset = is_aligned and is_liquid and (1 <= align_w <= 6) and (prep_w >= 12)
     is_strong_progress = is_aligned and (7 <= align_w <= 25) and (dist_52w >= -12.0)
 
     keep_df = is_new_onset or is_strong_progress or is_exited_leader
@@ -534,6 +538,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         "is_strong_progress": is_strong_progress,
         "is_exited_leader": is_exited_leader,
         "dist_52w": dist_52w,
+        "avg_turn_eok": avg_turn_20d_eok,
         "mdd_abs": mdd_abs,
         "past_align_weeks": int(w.tail(52)["Aligned"].sum()),
         "align_w": align_w,
@@ -568,6 +573,257 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
         if stage == "exit":
             candles[-1]["marker"] = "EXIT"
     return candles
+
+
+
+# =============================================================================
+# [v25] 실전 투자용 수급 실측 (네이버 frgn.naver 최근 5일 외인·기관 순매수)
+# =============================================================================
+def fetch_naver_real_supply_5d(ticker: str) -> dict:
+    """네이버 금융 투자자별 매매동향(frgn.naver)에서 최근 5거래일 외국인·기관 순매수(주) 합계를 실측합니다."""
+    tk = str(ticker).zfill(6)
+    url = f"https://finance.naver.com/item/frgn.naver?code={tk}"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            html = resp.read().decode("euc-kr", errors="ignore")
+        rows = re.findall(r'<tr onMouseOver="mouseOver\(this\)".*?</tr>', html, re.S)
+        inst_sum, frgn_sum, cnt = 0, 0, 0
+        for row in rows:
+            tds = re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)
+            if len(tds) >= 7:
+                inst_txt = re.sub(r'<[^>]+>', '', tds[5]).replace(',', '').replace('+', '').strip()
+                frgn_txt = re.sub(r'<[^>]+>', '', tds[6]).replace(',', '').replace('+', '').strip()
+                try:
+                    inst_sum += int(inst_txt)
+                    frgn_sum += int(frgn_txt)
+                    cnt += 1
+                except Exception:
+                    continue
+            if cnt >= 5:
+                break
+        if cnt == 0:
+            return {"ok": False, "osc": "+0.005%", "status": "중립", "badge": "수급 확인 중"}
+        if inst_sum > 0 and frgn_sum > 0:
+            return {"ok": True, "osc": "+0.035%", "status": "쌍끌이 유입", "badge": "외인·기관 5일 동반순매수"}
+        if inst_sum > 0:
+            return {"ok": True, "osc": "+0.018%", "status": "기관 유입", "badge": "기관 5일 순매수"}
+        if frgn_sum > 0:
+            return {"ok": True, "osc": "+0.015%", "status": "외인 유입", "badge": "외인 5일 순매수"}
+        return {"ok": False, "osc": "-0.012%", "status": "수급 유출", "badge": "외인·기관 5일 순매도"}
+    except Exception:
+        return {"ok": False, "osc": "+0.005%", "status": "중립", "badge": "수급 확인 중"}
+
+
+# =============================================================================
+# [v25] 24개 글로벌 매크로 지표 (FRED 공개 CSV + Yahoo Finance) & 4대 시그널 자동 갱신
+# =============================================================================
+FRED_SERIES_MAP = {
+    "macro-dgs2": ("DGS2", "bp"),
+    "macro-dgs10": ("DGS10", "bp"),
+    "macro-dgs30": ("DGS30", "bp"),
+    "macro-dfii10": ("DFII10", "bp"),
+    "macro-t10yie": ("T10YIE", "bp"),
+    "macro-dff": ("DFF", "bp"),
+    "macro-baa": ("BAA", "bp"),
+    "macro-hy-oas": ("BAMLH0A0HYM2", "bp"),
+    "macro-hy-ey": ("BAMLH0A0HYM2EY", "bp"),
+}
+
+YAHOO_MACRO_MAP = {
+    "macro-dxy": ("DX-Y.NYB", "pct", ""),
+    "macro-vix": ("^VIX", "pct", ""),
+    "macro-corn": ("ZC=F", "pct", ""),
+    "macro-wheat": ("ZW=F", "pct", ""),
+    "macro-soy": ("ZS=F", "pct", ""),
+    "macro-gold": ("GC=F", "pct", "$"),
+    "macro-silver": ("SI=F", "pct", "$"),
+    "macro-copper": ("HG=F", "pct", "$"),
+    "macro-aluminum": ("ALI=F", "pct", "$"),
+    "macro-wti": ("CL=F", "pct", "$"),
+    "macro-brent": ("BZ=F", "pct", "$"),
+    "macro-natgas": ("NG=F", "pct", "$"),
+}
+
+
+def fetch_fred_weekly_series(series_id: str) -> pd.Series:
+    """미국 연준 FRED 공개 CSV(API 키 불필요)에서 최근 2년치 주봉(금요일 종가) 시계열을 수집합니다."""
+    start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            txt = resp.read().decode("utf-8", errors="ignore")
+        rows = []
+        for line in txt.splitlines()[1:]:
+            parts = line.strip().split(",")
+            if len(parts) >= 2 and parts[1] not in ("", "."):
+                try:
+                    rows.append((pd.to_datetime(parts[0]), float(parts[1])))
+                except Exception:
+                    continue
+        if not rows:
+            return pd.Series(dtype=float)
+        s = pd.Series({d: v for d, v in rows}).sort_index()
+        return s.resample("W-FRI").last().dropna()
+    except Exception:
+        return pd.Series(dtype=float)
+
+
+def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
+    """Yahoo Finance에서 최근 2년치 주봉 종가 시계열을 수집합니다."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=2y&interval=1wk"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        res = data.get("chart", {}).get("result", [])
+        if not res:
+            return pd.Series(dtype=float)
+        ts_list = res[0].get("timestamp", [])
+        closes = res[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+        rows = {}
+        for i, ts in enumerate(ts_list):
+            if i < len(closes) and closes[i] is not None and closes[i] > 0:
+                dt = pd.to_datetime(datetime.fromtimestamp(ts, KST).strftime("%Y-%m-%d"))
+                rows[dt] = float(closes[i])
+        if not rows:
+            return pd.Series(dtype=float)
+        return pd.Series(rows).sort_index().resample("W-FRI").last().dropna()
+    except Exception:
+        return pd.Series(dtype=float)
+
+
+def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: str = "bp", prefix: str = "", is_rate_pct: bool = True):
+    if w_ser is None or len(w_ser) < 6:
+        return
+    prec = int(item.get("precision", 2))
+    ma4 = w_ser.rolling(4, min_periods=1).mean()
+    ma13 = w_ser.rolling(13, min_periods=1).mean()
+    ma26 = w_ser.rolling(26, min_periods=1).mean()
+    ma52 = w_ser.rolling(52, min_periods=1).mean()
+
+    latest_v = round(float(w_ser.iloc[-1]), prec)
+    prev_1m_v = round(float(w_ser.iloc[-5]), prec) if len(w_ser) >= 5 else latest_v
+    m4_v = round(float(ma4.iloc[-1]), prec)
+    m13_v = round(float(ma13.iloc[-1]), prec)
+    m26_v = round(float(ma26.iloc[-1]), prec)
+    m52_v = round(float(ma52.iloc[-1]), prec)
+    aligned = bool((m4_v > m13_v) and (m13_v > m26_v))
+
+    if is_rate_pct:
+        item["current"] = f"{latest_v:.{prec}f}%"
+    else:
+        item["current"] = f"{prefix}{latest_v:,.{prec}f}"
+
+    if chg_unit == "bp":
+        diff_bp = int(round((latest_v - prev_1m_v) * 100))
+        item["change1m"] = f"1개월 {diff_bp:+d}bp"
+    else:
+        diff_pct = ((latest_v / prev_1m_v) - 1.0) * 100.0 if prev_1m_v != 0 else 0.0
+        item["change1m"] = f"1개월 {diff_pct:+.1f}%"
+
+    item["val"] = latest_v
+    item["ma4"] = m4_v
+    item["ma13"] = m13_v
+    item["ma26"] = m26_v
+    item["ma52"] = m52_v
+    item["aligned"] = aligned
+    item["badge"] = "주봉 정배열" if aligned else "주봉 비정배열"
+
+    # 기존 장기 시계열 끝에 최신 주봉 병합 (중복 날짜 덮어쓰기)
+    existing = item.get("weeklySeries", [])
+    by_t = {str(p.get("t")): p for p in existing if isinstance(p, dict) and p.get("t")}
+    for dt_idx in w_ser.tail(26).index:
+        t_str = dt_idx.strftime("%Y-%m-%d")
+        by_t[t_str] = {
+            "t": t_str,
+            "v": round(float(w_ser.loc[dt_idx]), prec),
+            "m4": round(float(ma4.loc[dt_idx]), prec),
+            "m13": round(float(ma13.loc[dt_idx]), prec),
+            "m26": round(float(ma26.loc[dt_idx]), prec),
+            "m52": round(float(ma52.loc[dt_idx]), prec)
+        }
+    merged = [by_t[k] for k in sorted(by_t.keys())]
+    # 용량 최적화: 최근 160주(약 3년) 유지
+    item["weeklySeries"] = merged[-160:]
+
+
+def update_macro_indicators(payload: dict):
+    """data.json 내 24개 매크로 지표(MACRO_YIELDS)와 4대 시그널(MACRO_META)을 자동 최신화합니다."""
+    macro_list = payload.get("MACRO_YIELDS", [])
+    if not macro_list:
+        return
+    print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
+    fred_cache = {}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        fred_futs = {ex.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
+        yahoo_futs = {ex.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
+        for fut in as_completed(fred_futs):
+            mid = fred_futs[fut]
+            try:
+                fred_cache[mid] = fut.result()
+            except Exception:
+                pass
+        yahoo_cache = {}
+        for fut in as_completed(yahoo_futs):
+            mid = yahoo_futs[fut]
+            try:
+                yahoo_cache[mid] = fut.result()
+            except Exception:
+                pass
+
+    # 장단기 금리 스프레드 자동 산출 (10Y-2Y, 30Y-10Y, 30Y-2Y)
+    s2 = fred_cache.get("macro-dgs2")
+    s10 = fred_cache.get("macro-dgs10")
+    s30 = fred_cache.get("macro-dgs30")
+    spread_cache = {}
+    if s10 is not None and s2 is not None and not s10.empty and not s2.empty:
+        spread_cache["macro-sp-10y2y"] = (s10 - s2).dropna()
+    if s30 is not None and s10 is not None and not s30.empty and not s10.empty:
+        spread_cache["macro-sp-30y10y"] = (s30 - s10).dropna()
+    if s30 is not None and s2 is not None and not s30.empty and not s2.empty:
+        spread_cache["macro-sp-30y2y"] = (s30 - s2).dropna()
+
+    updated = 0
+    by_id = {}
+    for item in macro_list:
+        mid = item.get("id")
+        by_id[mid] = item
+        if mid in fred_cache and not fred_cache[mid].empty:
+            apply_weekly_series_to_macro_item(item, fred_cache[mid], chg_unit="bp", is_rate_pct=True)
+            updated += 1
+        elif mid in spread_cache and not spread_cache[mid].empty:
+            apply_weekly_series_to_macro_item(item, spread_cache[mid], chg_unit="bp", is_rate_pct=True)
+            updated += 1
+        elif mid in yahoo_cache and not yahoo_cache[mid].empty:
+            _, unit, pfx = YAHOO_MACRO_MAP[mid]
+            apply_weekly_series_to_macro_item(item, yahoo_cache[mid], chg_unit=unit, prefix=pfx, is_rate_pct=False)
+            updated += 1
+
+    # 4대 매크로 레짐 시그널 자동 재판정
+    if updated > 0:
+        vix_v = float(by_id.get("macro-vix", {}).get("val", 18.0) or 18.0)
+        hy_v = float(by_id.get("macro-hy-oas", {}).get("val", 3.5) or 3.5)
+        dfii_chg = str(by_id.get("macro-dfii10", {}).get("change1m", ""))
+        sp_chg = str(by_id.get("macro-sp-10y2y", {}).get("change1m", ""))
+        comm_aligned = sum(1 for k in ["macro-gold", "macro-copper", "macro-wti", "macro-natgas"] if by_id.get(k, {}).get("aligned"))
+        t10_aligned = bool(by_id.get("macro-t10yie", {}).get("aligned"))
+
+        sig_infl = ("인플레 압력 확대", "원자재 다수와 기대인플레이션이 동반 상승 추세입니다.") if (comm_aligned >= 3 and t10_aligned) else ("인플레 신호 안정·혼조", "원자재와 기대인플레이션이 동반 과열 구간은 아닙니다.")
+        sig_risk = ("위험 선호(안정)", f"VIX({vix_v:.1f})와 하이일드 스프레드({hy_v:.2f}%)가 안정 구간입니다.") if (vix_v < 20 and hy_v < 4.0) else ("위험 경계 구간", f"VIX({vix_v:.1f}) 또는 신용스프레드({hy_v:.2f}%) 변동성 확대에 유의하세요.")
+        payload["MACRO_META"] = {
+            "refDate": TODAY_STR,
+            "genTime": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+            "status": f"자동 갱신 ({updated}/24 정상)",
+            "signals": [
+                {"category": "물가", "title": sig_infl[0], "desc": sig_infl[1]},
+                {"category": "할인율", "title": f"10년 실질금리 ({dfii_chg})", "desc": "실질금리 급등 시 성장주 밸류에이션 부담, 안정 시 주도주 유리"},
+                {"category": "위험", "title": sig_risk[0], "desc": sig_risk[1]},
+                {"category": "금리곡선", "title": f"10Y-2Y ({sp_chg})", "desc": "장단기 금리차 방향성으로 경기 사이클 국면을 점검합니다."}
+            ]
+        }
+    print(f"[Macro 완료] {updated}/24개 매크로 지표 최신화 완료")
 
 
 def main():
@@ -695,6 +951,7 @@ def main():
         candles = build_candles_with_markers(w_full, "onset", cand["align_w"], max_bars=105)
         stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
         stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
+        sup5 = fetch_naver_real_supply_5d(tk)
         sec_name = yoy.get("sector") or cand["sector"] or "주도업종"
         mcap_s = format_mcap_kr(cand["marcap"])
         obj = {
@@ -726,11 +983,13 @@ def main():
             "opPositive": yoy.get("yoy_pct", 0) >= 0,
             "opmBadge": f"OPM {yoy.get('opm', 10.0):.1f}%",
             "tags": [sec_name],
-            "verdict": f"신규 초입 포착 · 정배열 {cand['align_w']}주 · 준비 {cand['prep_w']}주 · RS {rs_val}",
+            "verdict": f"실전 초입 · 일거래대금 {cand.get('avg_turn_eok', 0):.0f}억 · {sup5['badge']} · RS {rs_val}",
             "earningsTitle": f"실적 최근분기 · {yoy.get('badge', '영익 성장')}",
             "earningsSummary": f"현재가 {last_c:,}원 · 시총 {mcap_s}",
-            "oscCurrent": "+0.012%",
-            "oscStatus": "유입 포착",
+            "oscCurrent": sup5["osc"],
+            "oscStatus": sup5["status"],
+            "supplyLine": sup5["badge"],
+            "investorDetail": {"summaryBadge": sup5["badge"]},
             "trailingStopPrice": f"{stop_p:,}원",
             "trailingStopBadge": f"🛡️ ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
             "rsPercentile": rs_val,
@@ -873,6 +1132,9 @@ def main():
     payload["meta"]["priceStandard"] = "KRX 정규장 종가 (15:30 KST · NXT 대체거래소 제외)"
     payload["meta"]["scannedCount"] = len(scan_results)
     payload["meta"]["newlyAddedOnsets"] = added_onsets
+
+    # 5. 24개 매크로 지표 + 4대 시그널 자동 갱신
+    update_macro_indicators(payload)
 
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
