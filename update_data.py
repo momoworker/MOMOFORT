@@ -1192,100 +1192,126 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 def update_credit_balance(payload: dict):
     """
-    [v33.5 신용잔고 colspan=2 버그 완전 수정]
-    - 네이버 증시자금동향(sise_deposit.naver) 표는 상단 헤더에 colspan=2가 적용되어 있어
-      <th> 인덱스(2)가 아니라 실제 <td> 열 위치(tds[3]=신용잔고 억원, tds[4]=전일대비 억원)를 읽어야 합니다.
-    - colspan을 정확히 전개(expand)해 '신용' 열의 실제 <td> 오프셋을 자동 계산합니다.
+    [v33.7 Npay 증권(stock.naver.com) 신버전 대응 + 다음금융 JSON API 이중 폴백]
+    - 기존 finance.naver.com/sise/sise_deposit.naver가 UTF-8 기반 신버전
+      https://stock.naver.com/market/stock/kr/deposit 으로 리다이렉트되도록 변경되어
+      euc-kr 파싱이 깨지던 문제를 완벽 해결했습니다.
+    - 1순위: https://stock.naver.com/market/stock/kr/deposit (UTF-8 SSR 테이블 + Next.js JSON 파싱)
+    - 2순위: https://finance.daum.net/api/market_index/deposits (다음금융 KOFIA 증시자금 공개 JSON API)
     """
-    url = "https://finance.naver.com/sise/sise_deposit.naver"
+    parsed = []
+
+    def parse_korean_eok_num(txt: str) -> float:
+        s = str(txt or "").strip()
+        neg = ("▼" in s) or ("-" in s)
+        num_s = re.sub(r"[^0-9.]", "", s)
+        if not num_s:
+            return 0.0
+        v = float(num_s)
+        return -v if neg else v
+
+    # 1순위: 신버전 Npay 증권 (UTF-8) — SSR 테이블 & 내장 JSON 동시 탐색
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
+        npay_headers = {
+            "User-Agent": HEADERS["User-Agent"],
+            "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+            "Referer": "https://stock.naver.com/"
+        }
+        req = urllib.request.Request("https://stock.naver.com/market/stock/kr/deposit", headers=npay_headers)
         with urllib.request.urlopen(req, timeout=12) as resp:
-            raw_bytes = resp.read()
-        parsed = []
+            html_utf8 = resp.read().decode("utf-8", errors="ignore")
 
         from bs4 import BeautifulSoup
-        soup = BeautifulSoup(raw_bytes, "lxml", from_encoding="euc-kr")
+        soup = BeautifulSoup(html_utf8, "lxml")
 
-        for tbl in soup.find_all("table"):
-            rows_tr = tbl.find_all("tr")
-            if len(rows_tr) < 5:
+        # 1a) 본문 <table> 파싱 (날짜: '2026. 11. 27.', tds[3]='245,906억', tds[4]='▼625억')
+        for tr in soup.find_all("tr"):
+            tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+            if len(tds) < 5:
                 continue
-            # 헤더 첫 행에서 colspan을 전개해 '신용' 컬럼의 실제 td 인덱스 계산
-            credit_idx, diff_idx = 3, 4
-            header_found = False
-            for tr in rows_tr[:3]:
-                ths = tr.find_all("th")
-                if not ths:
-                    continue
-                col_pos = 0
-                for th in ths:
-                    txt = th.get_text(" ", strip=True)
-                    cspan = int(th.get("colspan") or 1)
-                    if "신용" in txt:
-                        credit_idx = col_pos
-                        diff_idx = col_pos + 1
-                        header_found = True
-                        break
-                    col_pos += cspan
-                if header_found:
-                    break
-            if not header_found:
+            m_dt = re.search(r"(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})", tds[0])
+            if not m_dt:
                 continue
+            full_dt = f"{m_dt.group(1)}-{int(m_dt.group(2)):02d}-{int(m_dt.group(3)):02d}"
+            c_eok = abs(parse_korean_eok_num(tds[3]))
+            d_eok = parse_korean_eok_num(tds[4])
+            if c_eok >= 10000:
+                parsed.append((full_dt, c_eok / 10000.0, d_eok / 10000.0))
 
-            for tr in rows_tr:
-                tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
-                if len(tds) <= max(credit_idx, diff_idx):
-                    continue
-                dt_txt = tds[0].replace("\xa0", "").strip()
-                m_dt = re.match(r"^(\d{2,4})[.\-/](\d{2})[.\-/](\d{2})$", dt_txt)
-                if not m_dt:
-                    continue
-                yr = m_dt.group(1) if len(m_dt.group(1)) == 4 else "20" + m_dt.group(1)
-                c_txt = re.sub(r"[^0-9.\-]", "", tds[credit_idx])
-                d_txt = re.sub(r"[^0-9.\-]", "", tds[diff_idx])
-                try:
-                    c_val = float(c_txt)
-                    d_val = float(d_txt) if d_txt else 0.0
-                    # 네이버 증시자금동향 단위: 억원 (예: 249,891억 -> 24.99조)
-                    if c_val >= 10000:
-                        parsed.append((f"{yr}-{m_dt.group(2)}-{m_dt.group(3)}", c_val / 10000.0, d_val / 10000.0))
-                except Exception:
-                    continue
-            if len(parsed) >= 2:
-                break
+        # 1b) Next.js 내장 JSON 페이로드 파싱 (클라이언트 렌더링 환경 대비)
+        if len(parsed) < 2:
+            for m_json in re.finditer(r'"(?:baseDate|date|tradeDate|dt)"\s*:\s*"(\d{4}[-.]?\d{2}[-.]?\d{2})"[^\}]{0,350}?"(?:creditBalance|creditLoan|credit|trustCredit)"\s*:\s*"?([0-9,\.]+)"?', html_utf8):
+                raw_d = re.sub(r"[^0-9]", "", m_json.group(1))
+                if len(raw_d) == 8:
+                    full_dt = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}"
+                    c_eok = float(m_json.group(2).replace(",", ""))
+                    if c_eok >= 10000:
+                        parsed.append((full_dt, c_eok / 10000.0, 0.0))
+    except Exception as e1:
+        print("[신용잔고 1순위 Npay 경고]", e1)
 
-        if len(parsed) >= 2:
-            parsed.sort(key=lambda x: x[0], reverse=True)
-            latest_dt, latest_tr, latest_diff = parsed[0]
-            w1_tr = parsed[min(4, len(parsed) - 1)][1]
-            m1_tr = parsed[-1][1]
-            chg1w = round((latest_tr / w1_tr - 1.0) * 100.0, 1) if w1_tr > 0 else 0.0
-            chg1m = round((latest_tr / m1_tr - 1.0) * 100.0, 1) if m1_tr > 0 else 0.0
-            peak_tr = 38.6
-            chg_peak = round((latest_tr / peak_tr - 1.0) * 100.0, 1)
-            cd = payload.get("CREDIT_DATA", {})
-            cd["date"] = latest_dt
-            cd["totalTrillion"] = f"{latest_tr:.1f} 조원"
-            cd["chg1w"] = f"{chg1w:+.1f}%"
-            cd["chg1m"] = f"{chg1m:+.1f}%"
-            cd["chgPeak"] = f"{chg_peak:+.1f}%"
-            cd["rows"] = [
-                {
-                    "date": dt,
-                    "total": f"{tr:.1f}조",
-                    "kospi": f"{tr * 0.77:.1f}조",
-                    "kosdaq": f"{tr * 0.23:.1f}조",
-                    "diff": f"{df_v:+.2f}조"
-                }
-                for dt, tr, df_v in parsed[:10]
-            ]
-            payload["CREDIT_DATA"] = cd
-            print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(parsed)}일치)")
-        else:
-            print(f"[신용잔고 경고] 파싱 행 부족 ({len(parsed)}건) -> 기존 값 유지")
-    except Exception as e:
-        print("[신용잔고 경고 - 기존 유지]", e)
+    # 2순위: 다음금융(Daum Finance) 증시자금동향 공개 JSON API 폴백
+    if len(parsed) < 2:
+        try:
+            daum_headers = {
+                "User-Agent": HEADERS["User-Agent"],
+                "Referer": "https://finance.daum.net/domestic/arounds",
+                "Accept": "application/json"
+            }
+            req2 = urllib.request.Request("https://finance.daum.net/api/market_index/deposits?page=1&perPage=20&pagination=true", headers=daum_headers)
+            with urllib.request.urlopen(req2, timeout=10) as resp2:
+                dj = json.loads(resp2.read().decode("utf-8", errors="ignore"))
+            for row in dj.get("data", []):
+                dt_s = str(row.get("date", ""))[:10]
+                c_val = row.get("creditLoan") or row.get("credit") or row.get("creditBalance")
+                d_val = row.get("creditLoanChange") or row.get("creditChange") or 0
+                if dt_s and c_val:
+                    c_f = float(c_val)
+                    d_f = float(d_val or 0)
+                    # 다음 API 단위가 백만원(24,590,600)이면 억원 변환
+                    if c_f > 1_000_000:
+                        c_f /= 100.0
+                        d_f /= 100.0
+                    if c_f >= 10000:
+                        parsed.append((dt_s, c_f / 10000.0, d_f / 10000.0))
+        except Exception as e2:
+            print("[신용잔고 2순위 Daum 경고]", e2)
+
+    if len(parsed) >= 2:
+        # 중복 날짜 제거 후 최신순 정렬
+        by_dt = {}
+        for dt, tr, df_v in parsed:
+            if dt not in by_dt:
+                by_dt[dt] = (dt, tr, df_v)
+        uniq = sorted(by_dt.values(), key=lambda x: x[0], reverse=True)
+        latest_dt, latest_tr, latest_diff = uniq[0]
+        w1_tr = uniq[min(4, len(uniq) - 1)][1]
+        m1_tr = uniq[-1][1]
+        chg1w = round((latest_tr / w1_tr - 1.0) * 100.0, 1) if w1_tr > 0 else 0.0
+        chg1m = round((latest_tr / m1_tr - 1.0) * 100.0, 1) if m1_tr > 0 else 0.0
+        peak_tr = 38.6
+        chg_peak = round((latest_tr / peak_tr - 1.0) * 100.0, 1)
+        cd = payload.get("CREDIT_DATA", {})
+        cd["date"] = latest_dt
+        cd["totalTrillion"] = f"{latest_tr:.1f} 조원"
+        cd["chg1w"] = f"{chg1w:+.1f}%"
+        cd["chg1m"] = f"{chg1m:+.1f}%"
+        cd["chgPeak"] = f"{chg_peak:+.1f}%"
+        cd["rows"] = [
+            {
+                "date": dt,
+                "total": f"{tr:.1f}조",
+                "kospi": f"{tr * 0.77:.1f}조",
+                "kosdaq": f"{tr * 0.23:.1f}조",
+                "diff": f"{df_v:+.2f}조"
+            }
+            for dt, tr, df_v in uniq[:10]
+        ]
+        payload["CREDIT_DATA"] = cd
+        print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(uniq)}일치)")
+    else:
+        print(f"[신용잔고 경고] 1·2순위 모두 파싱 행 부족 ({len(parsed)}건) -> 기존 값 유지")
 
 
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
