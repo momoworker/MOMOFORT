@@ -732,6 +732,7 @@
             <button type="button" onclick="saveCalcPlanToJournal()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">매매일지에 계획 저장</button>
           </div>
         </div>
+        <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-950/25 border border-blue-500/30 text-xs font-mono"></div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
@@ -1259,13 +1260,14 @@
         </div>
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
-          <input id="hold-ticker-input" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="hold-avg-input" type="number" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="hold-qty-input" type="number" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="hold-stop-input" type="number" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-semibold">보유 추가</button>
         </form>
 
+        <datalist id="hold-stock-datalist"></datalist>
         <div id="my-portfolio-risk-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
@@ -2271,6 +2273,19 @@
             </div>
 
             ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="mt-2 px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 truncate"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
+            ${stock.stage === 'onset' ? (() => {
+              const bp = computeOnsetBuyPlan(stock);
+              if (!bp) return '';
+              return `<div class="mt-2 px-3 py-1.5 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
+                  <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
+                  <strong class="text-white">${bp.bandLow.toLocaleString()} ~ ${bp.bandHigh.toLocaleString()}원</strong>
+                  <span class="text-gray-400">1차 ${bp.entry1.toLocaleString()}원 · 2차눌림 ${bp.entry2.toLocaleString()}원</span>
+                  <span class="text-blue-400">손절 ${bp.stopP.toLocaleString()}원 (-${bp.stopPct.toFixed(1)}%)</span>
+                </div>
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${bp.statusCls}">${bp.statusBadge}</span>
+              </div>`;
+            })() : ''}
             <div class="mt-3 pt-2.5 border-t border-gray-800/60 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-mono text-gray-400">
               <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">시총</span><strong class="text-gray-200 font-semibold">${stock.marketCap}</strong></span>
               <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong>${stock.opmBadge ? `<span class="text-gray-500">(${stock.opmBadge})</span>` : ''}</span>
@@ -2314,6 +2329,76 @@
     // =========================================================================
     // 종목 카드 클릭 -> 상세 뷰 전환 (< 목록 + TradingView 주봉 캔들차트 + 수급오실레이터)
     // =========================================================================
+    function populateHoldingStockDatalist() {
+      const dl = document.getElementById('hold-stock-datalist');
+      if (!dl || !Array.isArray(STOCKS_DATA) || dl.dataset.ready === '1') return;
+      dl.innerHTML = STOCKS_DATA.slice(0, 800).map(s =>
+        `<option value="${escapeHtml(s.ticker)}">${escapeHtml(s.name)} (${escapeHtml(s.ticker)})</option>` +
+        `<option value="${escapeHtml(s.name)}">${escapeHtml(s.ticker)} · ${escapeHtml(s.industry || '')}</option>`
+      ).join('');
+      dl.dataset.ready = '1';
+    }
+
+    function openHoldingStockDetail(ticker, name, curP, stopP, avgPrice, qty) {
+      const tk = String(ticker || '').trim();
+      const nm = String(name || tk).trim();
+      let st = STOCKS_DATA.find(s => s.ticker === tk || s.name === nm);
+      if (st) {
+        state.tvWidgetMode = false;
+        openStockDetailView(st.id);
+        return;
+      }
+      // 스크리너 외 종목/ETF(예: 122630, 0080Y0 등)도 즉시 상세 뷰 + TradingView 실시간 차트로 연계
+      const tempId = 'HOLD-' + (tk || nm);
+      let tempSt = STOCKS_DATA.find(s => s.id === tempId);
+      const px = Number(curP) || Number(avgPrice) || 0;
+      const stp = Number(stopP) || Math.round(px * 0.92);
+      if (!tempSt) {
+        tempSt = {
+          id: tempId,
+          country: 'KR',
+          stage: 'holding',
+          name: nm,
+          ticker: tk,
+          exchange: 'KRX',
+          price: px,
+          priceText: px ? `${px.toLocaleString()}원` : '-',
+          lastClose: px ? `${px.toLocaleString()}원` : '-',
+          changePct: 0,
+          changeText: '보유 종목',
+          priceStandard: '내 보유 기록 연계',
+          priceDate: (DATA_HEALTH && DATA_HEALTH.krxDate) || '',
+          industry: '보유 종목 / ETF',
+          subIndustry: `보유 ${Number(qty || 1).toLocaleString()}주 · 평단 ${Number(avgPrice || 0).toLocaleString()}원`,
+          rightBadge: '보유',
+          rightBadgeType: 'WATCH',
+          alignWeeks: 0,
+          prepWeeks: 0,
+          score: '-',
+          statusLabel: 'TradingView 실시간 차트 연계',
+          sectorRank: '내 포트폴리오',
+          marketCap: '-',
+          mcapText: '-',
+          trailingStopPrice: stp ? `${stp.toLocaleString()}원` : '-',
+          weeklyCandles: [],
+          oscSeries: [],
+          supply60d: [],
+          earnings12q: [],
+          catalysts: [],
+          aiSummary: `스크리너 외 등록 보유 종목(${nm} · ${tk})입니다. 상단 TradingView 실시간 차트와 아래 네이버 증권·DART 링크에서 시세·분봉·공시를 바로 확인하실 수 있습니다.`
+        };
+        STOCKS_DATA.push(tempSt);
+      } else {
+        tempSt.price = px;
+        tempSt.priceText = px ? `${px.toLocaleString()}원` : '-';
+        tempSt.lastClose = tempSt.priceText;
+        tempSt.trailingStopPrice = stp ? `${stp.toLocaleString()}원` : '-';
+        tempSt.subIndustry = `보유 ${Number(qty || 1).toLocaleString()}주 · 평단 ${Number(avgPrice || 0).toLocaleString()}원`;
+      }
+      state.tvWidgetMode = true;
+      openStockDetailView(tempId);
+    }
+
     function openStockDetailView(stockId, skipHistory = false) {
       state.selectedStockId = stockId;
       state.detailOpen = true;
@@ -4104,7 +4189,8 @@
         });
         const riskBox = document.getElementById('my-portfolio-risk-summary');
         if (riskBox) {
-          if (merged.length === 0) {
+          populateHoldingStockDatalist();
+        if (merged.length === 0) {
             riskBox.innerHTML = '';
           } else {
             let totVal = 0, totCost = 0, totStopRisk = 0;
@@ -4163,13 +4249,20 @@
             else if (stopGap <= 4) alertBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 font-bold">⚠️ 방어선 근접</span>';
             else if (curP >= tp1) alertBadge = '<span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 font-bold">🎯 1차 익절(1:2) 도달</span>';
             const pnlCol = pnlPct > 0 ? 'text-red-400' : (pnlPct < 0 ? 'text-blue-400' : 'text-gray-300');
+            const safeTk = String(h.ticker || '').replace(/'/g, '');
+            const safeNm = String(h.name || '').replace(/'/g, '');
+            const stageLabelMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
+            const linkPill = st
+              ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 text-[10px] font-sans font-semibold">${stageLabelMap[st.stage] || '상세'} · 차트/수급 →</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans font-semibold">TV 차트·정보 →</span>`;
             return `
-              <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <div onclick="openHoldingStockDetail('${safeTk}', '${safeNm}', ${Number(curP) || 0}, ${Number(stopP) || 0}, ${Number(h.avgPrice) || 0}, ${Number(h.qty) || 1})" class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-mono transition group">
                 <div class="space-y-1">
-                  <div class="flex items-center gap-2">
-                    <strong class="text-sm text-white font-sans">${h.name}</strong>
-                    <span class="text-gray-500">${h.ticker}</span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <strong class="text-sm text-white group-hover:text-blue-300 font-sans transition">${escapeHtml(h.name)}</strong>
+                    <span class="text-gray-500">${escapeHtml(h.ticker)}</span>
                     ${alertBadge}
+                    ${linkPill}
                   </div>
                   <div class="text-gray-400">평단 ${Number(h.avgPrice).toLocaleString()}원 · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${Number(stopP).toLocaleString()}원</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${Number(tp1).toLocaleString()}원</div>
                 </div>
@@ -4178,7 +4271,7 @@
                     <div class="text-sm font-bold text-white">${Number(curP).toLocaleString()}원</div>
                     <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${pnlAmt >= 0 ? '+' : ''}${pnlAmt.toLocaleString()}원)</div>
                   </div>
-                  ${h.id ? `<button type="button" onclick="deleteHoldingItem(${h.id})" class="text-gray-500 hover:text-red-400">삭제</button>` : ''}
+                  ${h.id ? `<button type="button" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-0.5 rounded text-gray-500 hover:text-red-400 hover:bg-red-500/10">삭제</button>` : ''}
                 </div>
               </div>
             `;
@@ -4353,6 +4446,68 @@
     // =========================================================================
     // [EDGE #5] 매수 타이밍 신호등 (추격 매수 방지용 정량 1차 필터)
     // =========================================================================
+    function roundKrxTick(price) {
+      const p = Number(price) || 0;
+      if (p <= 0) return 0;
+      let tick = 1000;
+      if (p < 2000) tick = 1;
+      else if (p < 5000) tick = 5;
+      else if (p < 20000) tick = 10;
+      else if (p < 50000) tick = 50;
+      else if (p < 200000) tick = 100;
+      else if (p < 500000) tick = 500;
+      return Math.round(p / tick) * tick;
+    }
+
+    function computeOnsetBuyPlan(stock) {
+      if (!stock) return null;
+      const curP = parsePriceNum(stock.lastClose || stock.price);
+      if (curP <= 0) return null;
+      const rawStop = parsePriceNum(stock.trailingStopPrice);
+      const stopP = roundKrxTick(rawStop > 0 && rawStop < curP ? rawStop : curP * 0.92);
+      const wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
+      const lastW = wc.length ? wc[wc.length - 1] : null;
+      const ma4 = lastW && Number(lastW.ma4) > 0 ? Number(lastW.ma4) : curP * 0.965;
+      // 직전 4~12주 베이스 고점(피벗) 추출
+      const prevSlice = wc.length >= 5 ? wc.slice(Math.max(0, wc.length - 13), wc.length - 1) : [];
+      const basePivot = prevSlice.length ? Math.max(...prevSlice.map(c => Number(c.high || c.close || 0))) : 0;
+
+      // 1차 매수가: 현재 종가(돌파 직후), 2차 눌림가: 4주선 지지선 부근 (단, 손절선+3% 이상 & 현재가 이하)
+      const entry1 = roundKrxTick(curP);
+      const rawEntry2 = Math.min(curP * 0.98, Math.max(ma4, stopP * 1.03, curP * 0.95));
+      const entry2 = roundKrxTick(Math.min(entry1, rawEntry2));
+      const bandLow = entry2;
+      // 추격 금지 상한선: 베이스 피벗 +4% 또는 현재가 +3% (이격 과대 시 피벗+5% 캡)
+      let rawHigh = curP * 1.03;
+      if (basePivot > 0 && curP <= basePivot * 1.05) {
+        rawHigh = Math.max(curP * 1.02, basePivot * 1.04);
+      } else if (basePivot > 0 && curP > basePivot * 1.08) {
+        rawHigh = Math.max(entry2, basePivot * 1.05);
+      }
+      const bandHigh = roundKrxTick(Math.max(bandLow, rawHigh));
+      const stopPct = entry1 > 0 ? ((entry1 - stopP) / entry1) * 100 : 8.0;
+      const riskUnit = Math.max(1, entry1 - stopP);
+      const tp1 = roundKrxTick(entry1 + riskUnit * 2);
+      const tp1Pct = entry1 > 0 ? ((tp1 / entry1) - 1) * 100 : 16.0;
+      const isExtended = (curP > bandHigh) || (stopPct > 13.0);
+      return {
+        entry1,
+        entry2,
+        bandLow,
+        bandHigh,
+        stopP,
+        stopPct,
+        tp1,
+        tp1Pct,
+        basePivot: basePivot > 0 ? roundKrxTick(basePivot) : 0,
+        isExtended,
+        statusBadge: isExtended ? '🟡 눌림대기' : '🟢 매수적정권',
+        statusCls: isExtended
+          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+          : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+      };
+    }
+
     function computeTimingSignal(stock) {
       if (!stock) return { level: 'YELLOW', icon: '🟡', label: '눌림대기', reason: '', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
       if (stock.stage === 'exit') {
@@ -4447,6 +4602,36 @@
       if (sigEl) {
         sigEl.textContent = `${sig.icon} ${sig.label} (${sig.reason})`;
         sigEl.className = `text-[11px] font-mono px-2 py-0.5 rounded border ${sig.badgeCls}`;
+      }
+      const bpBox = document.getElementById('det-onset-buy-plan-box');
+      if (bpBox) {
+        const bp = (stock.stage === 'onset' || stock.stage === 'progress') ? computeOnsetBuyPlan(stock) : null;
+        if (bp) {
+          bpBox.classList.remove('hidden');
+          bpBox.innerHTML = `
+            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+              <div class="text-[10px] text-blue-300 font-sans font-semibold flex items-center justify-between">
+                <span>🎯 ${stock.stage === 'onset' ? '초입 적정 매수 밴드' : '추세 눌림 매수 밴드'}</span>
+                <span class="px-1 py-0.2 rounded border text-[9px] ${bp.statusCls}">${bp.statusBadge}</span>
+              </div>
+              <div class="text-sm font-bold text-white mt-0.5">${bp.bandLow.toLocaleString()} ~ ${bp.bandHigh.toLocaleString()}원</div>
+            </div>
+            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+              <div class="text-[10px] text-gray-400 font-sans">1차 돌파 / 2차 4주선 눌림</div>
+              <div class="text-xs font-bold text-gray-100 mt-1">1차 ${bp.entry1.toLocaleString()}원 · 2차 ${bp.entry2.toLocaleString()}원</div>
+            </div>
+            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+              <div class="text-[10px] text-gray-400 font-sans">주봉 ATR 손절 방어선</div>
+              <div class="text-sm font-bold text-blue-400 mt-0.5">${bp.stopP.toLocaleString()}원 (-${bp.stopPct.toFixed(1)}%)</div>
+            </div>
+            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+              <div class="text-[10px] text-gray-400 font-sans">1차 익절 목표가 (손익비 1:2)</div>
+              <div class="text-sm font-bold text-red-400 mt-0.5">${bp.tp1.toLocaleString()}원 (+${bp.tp1Pct.toFixed(1)}%)</div>
+            </div>
+          `;
+        } else {
+          bpBox.classList.add('hidden');
+        }
       }
       recalcPositionSizer();
     }
