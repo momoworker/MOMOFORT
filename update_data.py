@@ -183,10 +183,11 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
 
 def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     """
-    [v33] 주봉 리샘플링 & 정배열 2단계 분리 + 단조 증가 주봉 ATR 추적 손절선
-    - ShortAligned: 4주선 > 13주선 > 26주선 (초기 추세 전환)
-    - FullAligned52: 4주선 > 13주선 > 26주선 > 52주선 (완전 정배열)
-    - ATRStop: 상승 추세 중 직전 방어선을 하향 이동하지 않는 단조 추적 손절선(max(Stop_{t-1}, High20 - 2.5*ATR14))
+    [v36 Starfolio 핵심 규칙 100% 동기화 + Quant Pro 지표]
+    - FullAligned52 (Starfolio 정식 기준): MA4 >= MA13 >= MA26 >= MA52 (4선 완전정배열)
+    - ATRStop: 정배열 유지 중 하락하지 않는 단조 추적 손절선
+    - TurnMA4 / TurnMA13 / TurnMA26 / TurnMed26: 거래대금 회복 및 거래대금 DC(3주 연속) 판정용
+    - CV12 / PrevCV12: 직전 12주 변동성 수축(VCP) 판정용
     """
     w = df_daily.resample("W-FRI").agg({
         "Open": "first",
@@ -211,11 +212,11 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     w["High52"] = w["High"].rolling(52, min_periods=1).max()
 
     raw_stop = (w["High20"] - 2.5 * w["ATR14"]).clip(lower=0)
-    w["ShortAligned"] = (w["MA4"] > w["MA13"]) & (w["MA13"] > w["MA26"])
-    w["FullAligned52"] = w["ShortAligned"] & (w["MA26"] > w["MA52"])
-    w["Aligned"] = w["ShortAligned"]
+    w["ShortAligned"] = (w["MA4"] >= w["MA13"]) & (w["MA13"] >= w["MA26"])
+    w["FullAligned52"] = w["ShortAligned"] & (w["MA26"] >= w["MA52"])
+    # [v36] Starfolio와 100% 동일하게 4선 완전정배열을 기본 정배열로 사용
+    w["Aligned"] = w["FullAligned52"]
 
-    # 단조 추적 손절선: 비정배열에서 정배열 전환 시 초기화, 정배열 유지 중에는 하락하지 않음
     stops = []
     prev_stop = 0.0
     for idx_i in range(len(w)):
@@ -232,115 +233,251 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
 
     w["Turnover"] = w["Close"] * w["Volume"]
     w["TurnMA4"] = w["Turnover"].rolling(4, min_periods=1).mean()
+    w["TurnMA13"] = w["Turnover"].rolling(13, min_periods=1).mean()
     w["TurnMA26"] = w["Turnover"].rolling(26, min_periods=1).mean()
+    w["TurnMed26"] = w["Turnover"].shift(4).rolling(26, min_periods=4).median()
+
+    # 직전 12주 CV(변동계수) vs 그 이전 12주 CV (변동성 수축 VCP)
+    std12 = w["Close"].rolling(12, min_periods=6).std()
+    mean12 = w["Close"].rolling(12, min_periods=6).mean().replace(0, np.nan)
+    w["CV12"] = (std12 / mean12).fillna(0.0)
+    w["PrevCV12"] = w["CV12"].shift(12).fillna(w["CV12"])
     return w
 
 
 def compute_align_and_prep_weeks(w: pd.DataFrame) -> tuple:
+    """
+    [v36 Starfolio 정식 정의 100% 동기화]
+    - align_w (onset 경과 주수): 0주 = 금주 처음 4선 정배열 완성, 1주 = 1주 경과 ...
+      (즉, 연속 4선 정배열 봉 수 - 1; 비정배열이면 -1 반환)
+    - prep_w (준비기간): 정배열 직전 52주 저점(Low) -> onset 전환주까지의 주수
+    """
+    if len(w) == 0:
+        return -1, 0
     aligned_list = w["Aligned"].tolist()
     n = len(aligned_list)
-    if n == 0:
-        return 0, 0
-    align_w = 0
+    if not aligned_list[-1]:
+        return -1, 0
+    run_len = 0
     idx = n - 1
     while idx >= 0 and aligned_list[idx]:
-        align_w += 1
+        run_len += 1
         idx -= 1
-    # 직전 베이스 구간(최대 35주)에서 1~2주 잠깐 정배열이 스친 노이즈를 허용하며 비정배열 준비기간 집계
-    base_slice = aligned_list[max(0, idx - 34): idx + 1] if idx >= 0 else []
-    non_aligned_in_base = sum(1 for x in base_slice if not x)
-    prep_w = 0
-    while idx >= 0 and not aligned_list[idx]:
-        prep_w += 1
-        idx -= 1
-    effective_prep = max(prep_w, non_aligned_in_base if len(base_slice) >= 15 and (non_aligned_in_base / len(base_slice)) >= 0.70 else prep_w)
-    return align_w, effective_prep
+    onset_idx = idx + 1
+    align_w = max(0, run_len - 1)  # 금주 막 돌파 = 0주
+
+    # 정배열 직전 최대 52주 구간 내 52주 저점(Low)에서 onset_idx까지의 주수
+    win_start = max(0, onset_idx - 52)
+    if onset_idx > win_start:
+        lows = w["Low"].iloc[win_start:onset_idx].values
+        low_rel = int(np.argmin(lows))
+        low_idx = win_start + low_rel
+        prep_w = int(onset_idx - low_idx)
+    else:
+        prep_w = 0
+    return align_w, prep_w
 
 
-def build_exit_reasons(w: pd.DataFrame) -> tuple:
+def evaluate_starfolio_exit_signals(w: pd.DataFrame, align_w: int) -> dict:
+    """
+    [v36 Starfolio 복합 이탈 신호 7종 100% 구현]
+    - EXIT: 경성 붕괴 OR MDD >= 25% OR (4-26 DC + 보강신호 >= 1)
+    - WATCH: 동반 신호 >= 2개 (시간 경과 제외)
+    - HOLD: 신호 <= 1개 (진행/장기 유지)
+    """
+    n = len(w)
+    if n == 0:
+        return {"verdict_code": "HOLD", "mdd_abs": 0, "mdd_pct": 0.0, "signals": [], "verdict_text": ""}
     last = w.iloc[-1]
+    prev = w.iloc[-2] if n >= 2 else last
     close_p = float(last["Close"])
     high52 = float(last["High52"]) if float(last["High52"]) > 0 else close_p
-    mdd_abs = int(round(max(0.0, (1.0 - close_p / high52) * 100.0)))
-    reasons = []
-    if not bool(last["Aligned"]) or close_p < float(last["MA26"]):
-        reasons.append("정배열 경성붕괴")
-    if mdd_abs >= 25:
-        reasons.append(f"MDD {mdd_abs}%(≥25)")
-    if float(last["MA4"]) < float(last["MA26"]):
-        reasons.append("4-26DC+코로보레이션")
-    if float(last["TurnMA4"]) < float(last["TurnMA26"]):
-        reasons.append("거래대금DC")
+    mdd_pct = round((close_p / high52 - 1.0) * 100.0, 1)
+    mdd_abs = int(round(max(0.0, -mdd_pct)))
+
+    prev_high52 = float(prev["High52"]) if float(prev["High52"]) > 0 else float(prev["Close"])
+    prev_mdd_abs = (1.0 - float(prev["Close"]) / prev_high52) * 100.0 if prev_high52 > 0 else 0.0
+
+    # 1) 경성 붕괴: MA13 < MA26 또는 MA26 < MA52 (2주 연속)
+    hard_now = (float(last["MA13"]) < float(last["MA26"])) or (float(last["MA26"]) < float(last["MA52"]))
+    hard_prev = (float(prev["MA13"]) < float(prev["MA26"])) or (float(prev["MA26"]) < float(prev["MA52"]))
+    hard_break = hard_now and hard_prev
+
+    # 2) 연성 붕괴: MA4 < MA13 (하위 MA13>=MA26>=MA52는 유지)
+    soft_break = (float(last["MA4"]) < float(last["MA13"])) and (not hard_now)
+
+    # 3) 4-13 데드크로스: MA4 < MA13*0.99 (2주 연속, onset >= 38주)
+    dc_4_13 = (
+        align_w >= 38
+        and float(last["MA4"]) < float(last["MA13"]) * 0.99
+        and float(prev["MA4"]) < float(prev["MA13"]) * 0.99
+    )
+
+    # 4) 4-26 데드크로스: MA4 < MA26*0.985 (2주) 또는 종가 < MA26*0.95 + MDD >= 20%
+    dc_4_26 = (
+        (float(last["MA4"]) < float(last["MA26"]) * 0.985 and float(prev["MA4"]) < float(prev["MA26"]) * 0.985)
+        or (close_p < float(last["MA26"]) * 0.95 and mdd_abs >= 20)
+    )
+
+    # 5) 거래대금 DC: 거래대금 13주MA < 26주MA*0.9 (3주 연속)
+    turn_dc = False
+    if n >= 3:
+        t3 = w.tail(3)
+        turn_dc = bool(((t3["TurnMA13"] < t3["TurnMA26"] * 0.90)).all())
+
+    # 6) MDD >= 20% (2주 연속 WATCH) / >= 25% (EXIT)
+    mdd_25 = mdd_abs >= 25
+    mdd_20_2w = (mdd_abs >= 20) and (prev_mdd_abs >= 20.0)
+
+    # 7) 신고가 정체: >= 8주 미경신
     tail52 = w.tail(52)
     peak_pos = int(np.argmax(tail52["High"].values))
     weeks_since_high = len(tail52) - 1 - peak_pos
-    if weeks_since_high >= 18:
-        reasons.append(f"신고가 {weeks_since_high}주 미경신")
-    return mdd_abs, " · ".join(reasons) if reasons else f"MDD {mdd_abs}%(≥25)"
+    high_stagnant = weeks_since_high >= 8
+
+    signals = []
+    if hard_break:
+        signals.append("정배열 경성붕괴(2주)")
+    elif soft_break:
+        signals.append("연성붕괴(4<13)")
+    if mdd_25:
+        signals.append(f"MDD {mdd_abs}%(≥25)")
+    elif mdd_20_2w:
+        signals.append(f"MDD {mdd_abs}%(2주연속≥20)")
+    if dc_4_26:
+        signals.append("4-26DC")
+    if dc_4_13:
+        signals.append("4-13DC(38주+)")
+    if turn_dc:
+        signals.append("거래대금DC(3주)")
+    if high_stagnant:
+        signals.append(f"신고가 {weeks_since_high}주 정체")
+
+    corroborating = sum([soft_break, dc_4_13, turn_dc, mdd_20_2w, high_stagnant])
+    if hard_break or mdd_25 or (dc_4_26 and corroborating >= 1):
+        verdict_code = "EXIT"
+    elif len(signals) >= 2:
+        verdict_code = "WATCH"
+    else:
+        verdict_code = "HOLD"
+
+    return {
+        "verdict_code": verdict_code,
+        "mdd_abs": mdd_abs,
+        "mdd_pct": mdd_pct,
+        "signals": signals,
+        "weeks_since_high": weeks_since_high,
+        "verdict_text": " · ".join(signals) if signals else f"고점대비 {mdd_pct:+.1f}% · 이상 없음"
+    }
+
+
+def build_exit_reasons(w: pd.DataFrame) -> tuple:
+    ex = evaluate_starfolio_exit_signals(w, 20)
+    return ex["mdd_abs"], ex["verdict_text"]
 
 
 def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced: bool) -> dict:
+    """
+    [v36 Starfolio 하이브리드 평일 '잠정(주중)' 실시간 재판정]
+    - 평일에도 Starfolio와 동일하게 4선 완전정배열·복합 이탈신호(HOLD/WATCH/EXIT)·진행(11~52주)·장기(52주+)를 재판정합니다.
+    """
     cur_stage = stock.get("stage", "onset")
     if len(w) == 0:
         return {"stage": cur_stage}
     last = w.iloc[-1]
-    close_p = float(last["Close"])
-    ma26 = float(last["MA26"])
-    high52 = float(last["High52"]) if float(last["High52"]) > 0 else close_p
-    mdd_pct = round((close_p / high52 - 1.0) * 100.0, 1)
-    align_w, _ = compute_align_and_prep_weeks(w)
-    if align_w == 0:
-        align_w = int(stock.get("alignWeeks") or 1)
+    is_aligned = bool(last["Aligned"])
+    align_w, prep_w = compute_align_and_prep_weeks(w)
+    eff_align = align_w if align_w >= 0 else int(stock.get("alignWeeks") or 0)
+    ex = evaluate_starfolio_exit_signals(w, eff_align)
+    mdd_pct = ex["mdd_pct"]
+    mdd_abs = ex["mdd_abs"]
+    verdict_code = ex["verdict_code"]
 
-    if mdd_pct <= -25.0 and cur_stage != "onset":
-        mdd_abs, verdict = build_exit_reasons(w)
+    # 생애주기 라벨(참고용)
+    if eff_align <= 38:
+        life_lbl = "확산"
+    elif eff_align <= 52:
+        life_lbl = "후기확산"
+    elif eff_align <= 104:
+        life_lbl = "위험"
+    else:
+        life_lbl = "종결임박"
+
+    # 1) EXIT 또는 WATCH(진행/장기 종목에서 복합 이탈신호 2개 이상) -> 이탈(exit)
+    if verdict_code == "EXIT" or (not is_aligned and cur_stage != "exit"):
         return {
             "stage": "exit",
             "rightBadge": "EXIT",
             "rightBadgeType": "EXIT",
             "mddPct": mdd_abs,
-            "statusLabel": f"MDD {mdd_abs}% · 확산 · 정배열 {align_w}주",
-            "verdict": verdict
+            "alignWeeks": max(0, eff_align),
+            "statusLabel": f"MDD {mdd_abs}% · {life_lbl} · 정배열 {max(0, eff_align)}주",
+            "verdict": ex["verdict_text"]
         }
 
-    if cur_stage in ("progress", "warning", "longterm") and -25.0 < mdd_pct <= -20.0:
-        mdd_int = int(round(mdd_pct))
+    if verdict_code == "WATCH" and eff_align > 10:
         return {
-            "stage": "warning",
-            "rightBadge": "경계",
-            "rightBadgeType": "WARN",
-            "statusLabel": f"건강도 경계 · 고점 {mdd_int}%",
-            "verdict": f"확산 · 정배열 {align_w}주 · 건강도 경계 · 고점대비 {mdd_int}% — 정배열은 유지 중이나 진행 건강도 기준을 벗어남(매도 신호 아님)"
+            "stage": "exit",
+            "rightBadge": "WATCH",
+            "rightBadgeType": "EXIT",
+            "mddPct": mdd_abs,
+            "alignWeeks": eff_align,
+            "statusLabel": f"WATCH · MDD {mdd_abs}% · {life_lbl}",
+            "verdict": f"복합 주의신호(WATCH): {ex['verdict_text']}"
         }
 
-    if cur_stage == "warning" and mdd_pct > -18.0 and bool(last["Aligned"]):
+    # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 (Starfolio 규칙 100% 일치)
+    if is_aligned:
+        # 초입(0~6주) 및 관찰 과도기(7~10주)
+        if align_w <= 6:
+            return {
+                "stage": "onset",
+                "alignWeeks": align_w,
+                "prepWeeks": max(prep_w, int(stock.get("prepWeeks") or 0)),
+                "statusLabel": "신고가 근접" if mdd_pct >= -6.0 else f"고점 {int(round(mdd_pct))}%"
+            }
+        if 7 <= align_w <= 10:
+            return {
+                "stage": "onset",
+                "rightBadge": "W",
+                "rightBadgeType": "WATCH",
+                "alignWeeks": align_w,
+                "statusLabel": f"관찰(7~10주) · 고점 {int(round(mdd_pct))}%"
+            }
+
+        # onset > 10주: MDD >= 20% & HOLD -> 경계(warning)
+        if mdd_abs >= 20:
+            return {
+                "stage": "warning",
+                "rightBadge": "경계",
+                "rightBadgeType": "WARN",
+                "alignWeeks": align_w,
+                "statusLabel": f"건강도 경계 · 고점 {int(round(mdd_pct))}%",
+                "verdict": f"{life_lbl} · 정배열 {align_w}주 · 건강도 경계(MDD {mdd_abs}%) — 정배열 유지·이탈신호 없음(매도신호 아님)"
+            }
+
+        # onset > 52주 & MDD < 20% & HOLD -> 장기 주도(longterm)
+        if align_w > 52:
+            return {
+                "stage": "longterm",
+                "rightBadge": life_lbl,
+                "rightBadgeType": "DIFF",
+                "alignWeeks": align_w,
+                "statusLabel": f"장기 {align_w}주 · 고점 {int(round(mdd_pct))}%",
+                "verdict": f"장기 주도({life_lbl}) · 정배열 {align_w}주 · MDD {mdd_abs}% — 이탈 신호 없이 잔존강세 유지"
+            }
+
+        # onset 11~52주 & MDD < 20% & HOLD -> 진행(progress)
         return {
             "stage": "progress",
-            "rightBadge": "확산",
+            "rightBadge": life_lbl,
             "rightBadgeType": "DIFF",
-            "statusLabel": f"고점 {int(round(mdd_pct))}%",
-            "verdict": f"확산 · 정배열 {align_w}주 · 고점 {int(round(mdd_pct))}% — 이탈 신호 없이 진행 중"
+            "alignWeeks": align_w,
+            "statusLabel": f"{life_lbl} · 고점 {int(round(mdd_pct))}%",
+            "verdict": f"{life_lbl} · 정배열 {align_w}주 · 고점 {int(round(mdd_pct))}% — 복합 이탈 신호 없이 진행 중"
         }
 
-    if not is_friday_or_forced:
-        return {"stage": cur_stage}
-
-    if close_p < ma26 or not bool(last["Aligned"]):
-        mdd_abs, verdict = build_exit_reasons(w)
-        return {
-            "stage": "exit",
-            "rightBadge": "EXIT",
-            "rightBadgeType": "EXIT",
-            "mddPct": mdd_abs,
-            "statusLabel": f"MDD {mdd_abs}% · 확산 · 정배열 {align_w}주",
-            "verdict": verdict
-        }
-
-    if align_w >= 26:
-        return {"stage": "longterm", "rightBadge": "장기", "rightBadgeType": "DIFF"}
-    if align_w >= 7:
-        return {"stage": "progress", "rightBadge": "확산", "rightBadgeType": "DIFF"}
-    return {"stage": "onset"}
+    return {"stage": cur_stage}
 
 
 def compute_weighted_rs_raw(df_daily: pd.DataFrame):
@@ -493,26 +630,42 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
     return {"ok": True, "has_data": False, "yoy_pct": None, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
 
 
-def score_starfolio_12pt(align_w: int, prep_w: int, rs_score: int, yoy_pct, near_52w: bool) -> tuple:
+def score_starfolio_12pt(
+    align_w: int,
+    prep_w: int,
+    rs_score: int,
+    yoy_pct,
+    near_52w: bool,
+    not_overheated: bool = True,
+    vol_recovered: bool = False,
+    cv_contracted: bool = False,
+    marcap_krw: float = 0.0,
+    avg_turn_eok: float = 0.0,
+    ma52_rising: bool = True,
+    close_strength: float = 0.6,
+) -> tuple:
     """
-    [v33]
-    - 전년동기(YoY) 데이터가 없으면(None) 0% 성장과 혼동하지 않고 실적 점수 0점 처리
-    - 52주 신고가 근접(near_52w)은 독립 가점(s5=1.5)으로만 반영하고 B등급 무조건 부여 예외 제거
+    [v36 Starfolio 공식 12점 스코어링 + Quant Pro 알파 검증]
+    - 정배열 초입(0~6주): 최대 3.0 / 준비기간(20주+): 최대 3.0 / 주도력(RS): 최대 2.0
+    - 변동성 수축(VCP): 1.0 / 거래대금 회복: 1.0 / 과열 아님: 1.0 / 필터 보너스(시총·유동성): 최대 +1.0
+    - 등급 B: 정통 초입(0~6주) + 준비 통과(≥20주) + 과열 아님 + MA52 하락가속 아님
     """
-    s1 = 3.0 if 1 <= align_w <= 4 else (2.4 if align_w <= 6 else 1.8)
-    s2 = 2.5 if prep_w >= 25 else (2.0 if prep_w >= 12 else 1.0)
-    s3 = 2.5 if rs_score >= 75 else (2.0 if rs_score >= 55 else (1.5 if rs_score >= 45 else 1.0))
-    if yoy_pct is None:
-        s4 = 0.0  # 비교 데이터 없음 -> 평가 제외
-    elif yoy_pct >= 30:
-        s4 = 2.5
-    elif yoy_pct >= 0:
-        s4 = 2.0
-    else:
-        s4 = 0.8
-    s5 = 1.5 if near_52w else 0.5
-    total = round(s1 + s2 + s3 + s4 + s5, 1)
-    grade = "B" if total >= 9.2 else "W"
+    s1 = 3.0 if 0 <= align_w <= 6 else (1.8 if align_w <= 10 else 1.0)
+    s2 = 3.0 if prep_w >= 25 else (2.5 if prep_w >= 20 else (1.5 if prep_w >= 15 else 0.5))
+    s3 = 2.0 if rs_score >= 75 else (1.5 if rs_score >= 55 else 1.0)
+    s4 = 1.0 if cv_contracted else 0.0
+    s5 = 1.0 if vol_recovered else 0.0
+    s6 = 1.0 if not_overheated else 0.0
+    bonus = (0.5 if marcap_krw >= 1000_0000_0000 else 0.0) + (0.5 if avg_turn_eok >= 50.0 else 0.0)
+    # Quant Pro 보정: 돌파봉 종가강도(윗꼬리 설거지 방지)
+    pro_adj = 0.0
+    if close_strength < 0.45:
+        pro_adj -= 0.8
+    if not ma52_rising:
+        pro_adj -= 0.7
+    total = round(max(1.0, min(12.0, s1 + s2 + s3 + s4 + s5 + s6 + bonus + pro_adj)), 1)
+    is_orthodox_b = (0 <= align_w <= 6) and (prep_w >= 20) and not_overheated and ma52_rising
+    grade = "B" if is_orthodox_b else "W"
     return total, grade
 
 
@@ -628,17 +781,31 @@ def load_full_krx_universe() -> tuple:
 
 
 def scan_single_stock_worker(item: dict) -> dict:
+    """
+    [v36 Starfolio 핵심 규칙 + 사용자 실전 필터 + Quant Pro 3대 알파 필터]
+    1) Starfolio 핵심: 4선 완전정배열(MA4>=13>=26>=52), 상장>=60주, 준비기간(52주 저점->onset)>=20주(15주+ 관찰),
+       초입 0~6주 / 진행 11~52주(MDD<20% & HOLD) / 장기 52주+(MDD<20% & HOLD),
+       과열 아님(Close<=MA13*1.35 & <=MA26*1.60), 거래대금 회복(4주평균>=26주중앙값*1.2), 12주 CV 수축
+    2) 사용자 실전 필터: 시총 1,500억+, 20일 평균 거래대금 30억+(5,000억+ 20억+), 최근분기 흑자(후속 단계)
+    3) Quant Pro 알파: MA52 상승/횡보 기울기(데드캣 바운스 차단) + 돌파봉 종가강도(윗꼬리 설거지 감별)
+    """
     tk = item["ticker"]
     mkt = item["market"]
-    df = fetch_ohlcv_fast(tk, market=mkt, count=420, overlay_krx_close=False)
-    if df.empty or len(df) < 180:
+    df = fetch_ohlcv_fast(tk, market=mkt, count=480, overlay_krx_close=False)
+    if df.empty or len(df) < 250:
         return {"ticker": tk, "valid": False}
     w = build_weekly_df(df)
-    if len(w) < 52:
+    if len(w) < 60:  # Starfolio 하드필터: 상장 >= 60주
+        return {"ticker": tk, "valid": False}
+
+    # 최근 20일 거래일 품질 체크
+    recent_20 = df.tail(20)
+    if int((recent_20["Volume"] > 0).sum()) < 18:
         return {"ticker": tk, "valid": False}
 
     last = w.iloc[-1]
     close_p = float(last["Close"])
+    ma13 = float(last["MA13"])
     ma26 = float(last["MA26"])
     ma52 = float(last["MA52"])
     high52 = float(last["High52"]) if float(last["High52"]) > 0 else close_p
@@ -652,21 +819,60 @@ def scan_single_stock_worker(item: dict) -> dict:
     above_ma60 = close_p > ma60_d
     is_high52w = (high52 > 0) and (close_p >= high52 * 0.90)
     is_low52w = (low52 > 0) and (close_p <= low52 * 1.10)
-    is_aligned = bool(last["Aligned"]) and (close_p > ma52)
+
+    # [Starfolio 4선 완전정배열]
+    is_aligned = bool(last["FullAligned52"])
     align_w, prep_w = compute_align_and_prep_weeks(w)
     rs_raw = compute_weighted_rs_raw(df)
     dist_52w = round((close_p / high52 - 1.0) * 100.0, 1)
+    ex = evaluate_starfolio_exit_signals(w, max(0, align_w))
+    mdd_abs = ex["mdd_abs"]
 
-    had_past_run = int(w.tail(52)["Aligned"].sum()) >= 6
-    mdd_abs = int(round(max(0.0, (1.0 - close_p / high52) * 100.0)))
-    is_exited_leader = (not is_aligned) and had_past_run and (close_p < ma26 or mdd_abs >= 25)
-    # [v25 실전 유동성 필터] 최근 20일 평균 일거래대금(억원) 계산 -> 25억 미만 저유동성 잡주 배제
+    # [Starfolio 초입 3대 가격/거래대금/VCP 필터]
+    not_overheated = (ma13 > 0 and close_p <= ma13 * 1.35) and (ma26 > 0 and close_p <= ma26 * 1.60)
+    turn_med26 = float(last["TurnMed26"]) if pd.notna(last["TurnMed26"]) else 0.0
+    vol_recovered = (turn_med26 > 0) and (float(last["TurnMA4"]) >= turn_med26 * 1.2)
+    cv_contracted = float(last["CV12"]) < float(last["PrevCV12"])
+
+    # [Quant Pro 알파 #1] MA52 기울기 필터 (52주선 급락 중 역배열 데드캣 바운스 차단)
+    ma52_4w_ago = float(w["MA52"].iloc[-5]) if len(w) >= 5 else ma52
+    ma52_rising = (ma52_4w_ago <= 0) or (ma52 >= ma52_4w_ago * 0.99)
+
+    # [Quant Pro 알파 #2] 주봉 종가 강도 (장중 급등 후 긴 윗꼬리 설거지 감별)
+    wk_rng = float(last["High"]) - float(last["Low"])
+    close_strength = round((close_p - float(last["Low"])) / wk_rng, 2) if wk_rng > 0 else 0.7
+
+    # [사용자 실전 유동성 필터] 시총 1,500억+ & 일거래대금 30억+ (5,000억+ 대형주는 20억+)
     avg_turn_20d_eok = round(float((df["Close"] * df["Volume"]).tail(20).mean()) / 1_0000_0000, 1)
     is_liquid = (avg_turn_20d_eok >= 30.0) or (item["marcap"] >= 5000_0000_0000 and avg_turn_20d_eok >= 20.0)
-    is_new_onset = is_aligned and is_liquid and (1 <= align_w <= 6) and (prep_w >= 12)
-    is_strong_progress = is_aligned and (7 <= align_w <= 25) and (dist_52w >= -12.0)
 
-    keep_df = is_new_onset or is_strong_progress or is_exited_leader
+    # [하이브리드 초입/진행/장기/이탈 판정]
+    is_new_onset = (
+        is_aligned
+        and is_liquid
+        and (0 <= align_w <= 6)
+        and (prep_w >= 20)
+        and not_overheated
+        and ma52_rising
+    )
+    is_strong_progress = (
+        is_aligned
+        and is_liquid
+        and (11 <= align_w <= 52)
+        and (mdd_abs < 20)
+        and (ex["verdict_code"] == "HOLD")
+    )
+    is_strong_longterm = (
+        is_aligned
+        and is_liquid
+        and (align_w > 52)
+        and (mdd_abs < 20)
+        and (ex["verdict_code"] == "HOLD")
+    )
+    had_past_run = int(w.tail(52)["FullAligned52"].sum()) >= 6
+    is_exited_leader = (not is_aligned) and had_past_run and (ex["verdict_code"] == "EXIT")
+
+    keep_df = is_new_onset or is_strong_progress or is_strong_longterm or is_exited_leader
     return {
         "ticker": tk,
         "name": item["name"],
@@ -675,10 +881,16 @@ def scan_single_stock_worker(item: dict) -> dict:
         "marcap": item["marcap"],
         "valid": True,
         "is_aligned": is_aligned,
-        "full_aligned_52": bool(last["FullAligned52"]),
+        "full_aligned_52": is_aligned,
         "is_new_onset": is_new_onset,
         "is_strong_progress": is_strong_progress,
+        "is_strong_longterm": is_strong_longterm,
         "is_exited_leader": is_exited_leader,
+        "not_overheated": not_overheated,
+        "vol_recovered": vol_recovered,
+        "cv_contracted": cv_contracted,
+        "ma52_rising": ma52_rising,
+        "close_strength": close_strength,
         "dist_52w": dist_52w,
         "avg_turn_eok": avg_turn_20d_eok,
         "above_ma20": above_ma20,
@@ -687,8 +899,8 @@ def scan_single_stock_worker(item: dict) -> dict:
         "is_low52w": is_low52w,
         "ret_20d": ret_20d,
         "mdd_abs": mdd_abs,
-        "past_align_weeks": int(w.tail(52)["Aligned"].sum()),
-        "align_w": align_w,
+        "past_align_weeks": int(w.tail(52)["FullAligned52"].sum()),
+        "align_w": max(0, align_w),
         "prep_w": prep_w,
         "rs_raw": rs_raw,
         "close_p": int(close_p),
@@ -2029,7 +2241,15 @@ def rank_and_prune_onset_elite20(active_stocks: list) -> list:
         sc12 = float(sc_m.group(1)) if sc_m else 8.0
         rs_v = float(s.get("rsPercentile") or 65)
         sup_txt = str(s.get("supplyLine") or (s.get("investorDetail") or {}).get("summaryBadge") or "")
-        sup_bonus = 12.0 if "동반" in sup_txt else (6.0 if "순매수" in sup_txt else 0.0)
+        # [Quant Pro 알파 #3] 스마트머니 수급 검증: 외인·기관 동반순매수 최우선 가점, 동반순매도(설거지) 감점
+        if "동반" in sup_txt and "순매수" in sup_txt:
+            sup_bonus = 15.0
+        elif "순매수" in sup_txt:
+            sup_bonus = 7.0
+        elif "동반" in sup_txt and ("매도" in sup_txt or "이탈" in sup_txt):
+            sup_bonus = -15.0
+        else:
+            sup_bonus = 0.0
         cat_bonus = 10.0 if s.get("catalystBadge") else 0.0
         fresh_bonus = 8.0 if int(s.get("alignWeeks") or 3) <= 3 else 0.0
         rank_score = sc12 * 5.0 + rs_v * 0.45 + sup_bonus + cat_bonus + fresh_bonus
@@ -2263,12 +2483,11 @@ def main():
         upd = evaluate_stage_and_health(st, w, IS_FRIDAY_OR_FORCED)
         st.update(upd)
 
-        if IS_FRIDAY_OR_FORCED:
-            align_w, prep_w = compute_align_and_prep_weeks(w)
-            if align_w > 0:
-                st["alignWeeks"] = align_w
-                if st.get("stage") == "onset":
-                    st["prepWeeks"] = max(prep_w, st.get("prepWeeks") or 15)
+        align_w, prep_w = compute_align_and_prep_weeks(w)
+        if align_w >= 0:
+            st["alignWeeks"] = align_w
+            if st.get("stage") == "onset":
+                st["prepWeeks"] = max(prep_w, st.get("prepWeeks") or 20)
 
         bar_limit = 52 if st.get("stage") == "exit" else 105
         candles = build_candles_with_markers(w, st.get("stage", "onset"), st.get("alignWeeks") or 10, max_bars=bar_limit)
@@ -2337,7 +2556,20 @@ def main():
             return None
         rs_val = rs_map.get(tk, 75)
         near_52w = cand["dist_52w"] >= -6.0
-        score12, grade = score_starfolio_12pt(cand["align_w"], cand["prep_w"], rs_val, yoy.get("yoy_pct"), near_52w)
+        score12, grade = score_starfolio_12pt(
+            cand["align_w"],
+            cand["prep_w"],
+            rs_val,
+            yoy.get("yoy_pct"),
+            near_52w,
+            not_overheated=cand.get("not_overheated", True),
+            vol_recovered=cand.get("vol_recovered", False),
+            cv_contracted=cand.get("cv_contracted", False),
+            marcap_krw=cand.get("marcap", 0.0),
+            avg_turn_eok=cand.get("avg_turn_eok", 0.0),
+            ma52_rising=cand.get("ma52_rising", True),
+            close_strength=cand.get("close_strength", 0.6),
+        )
         if score12 < 7.0:
             return None
 
@@ -2424,9 +2656,9 @@ def main():
         r for r in scan_results
         if r["is_strong_progress"]
         and r["ticker"] not in existing_by_ticker
-        and rs_map.get(r["ticker"], 50) >= 75
     ]
-    prog_cands.sort(key=lambda x: rs_map.get(x["ticker"], 50), reverse=True)
+    # Starfolio 진행 정렬: 낮은 MDD -> 짧은 경과주수 -> 높은 RS
+    prog_cands.sort(key=lambda x: (x.get("mdd_abs", 20), x.get("align_w", 52), -rs_map.get(x["ticker"], 50)))
     added_progress = 0
     for cand in prog_cands[:15]:
         tk = cand["ticker"]
