@@ -1475,6 +1475,222 @@ def update_credit_balance(payload: dict):
     else:
         print(f"[신용잔고 경고] 모든 소스 파싱 실패 ({len(parsed)}건) -> 기존 값 유지")
 
+
+def update_night_watch(payload: dict):
+    """
+    [v35.1 LIVE 전광판(NIGHT_WATCH_DATA) 백엔드 자동 갱신]
+    - 기존에는 update_data.py가 NIGHT_WATCH_DATA를 갱신하지 않아 2026-11-18 스냅샷에 고정되어 있었고,
+      브라우저 CORS 프록시가 막히는 사내/행정망에서는 영구히 과거 수치로 남던 문제를 해결합니다.
+    - Yahoo Finance Chart JSON API를 병렬(6스레드) 호출하여 K200/EWY, SOX/SOXX, QQQ, USD/KRW의
+      최신 종가·등락률·1년 주봉(MA4/13/26)·동조화 판정 코멘트를 매일 자동 갱신합니다.
+    """
+    def _fetch_yf_daily_and_weekly(sym: str):
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval=1d&range=1y"
+        req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        res = (j.get("chart") or {}).get("result")
+        if not res:
+            return None
+        r0 = res[0]
+        meta = r0.get("meta") or {}
+        ts = r0.get("timestamp") or []
+        q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+        opens = q0.get("open") or []
+        highs = q0.get("high") or []
+        lows = q0.get("low") or []
+        closes = q0.get("close") or []
+
+        daily = []
+        for t, o, h, l, c in zip(ts, opens, highs, lows, closes):
+            if c is None:
+                continue
+            dt_obj = datetime.fromtimestamp(t, tz=timezone.utc)
+            o_v = float(o if o is not None else c)
+            h_v = float(h if h is not None else max(o_v, float(c)))
+            l_v = float(l if l is not None else min(o_v, float(c)))
+            c_v = float(c)
+            daily.append((dt_obj, o_v, h_v, l_v, c_v))
+
+        if len(daily) < 2:
+            return None
+
+        last_c = float(meta.get("regularMarketPrice") or daily[-1][4])
+        prev_c = float(daily[-2][4])
+        if abs(last_c - daily[-1][4]) / max(daily[-1][4], 1e-9) > 1e-6 and meta.get("chartPreviousClose"):
+            prev_c = float(daily[-1][4])
+        chg = last_c - prev_c
+        chg_pct = (chg / prev_c * 100.0) if prev_c > 0 else 0.0
+        high_52w = max(x[2] for x in daily)
+
+        # 주봉(월요일 기준) 집계 + MA4/MA13/MA26 계산
+        weeks = {}
+        for dt_obj, o_v, h_v, l_v, c_v in daily:
+            monday = (dt_obj - timedelta(days=dt_obj.weekday())).strftime("%Y-%m-%d")
+            if monday not in weeks:
+                weeks[monday] = [o_v, h_v, l_v, c_v]
+            else:
+                weeks[monday][1] = max(weeks[monday][1], h_v)
+                weeks[monday][2] = min(weeks[monday][2], l_v)
+                weeks[monday][3] = c_v
+
+        wk_keys = sorted(weeks.keys())[-55:]
+        series = []
+        wk_closes = []
+        for wk in wk_keys:
+            o_v, h_v, l_v, c_v = weeks[wk]
+            wk_closes.append(c_v)
+            ma4 = sum(wk_closes[-4:]) / len(wk_closes[-4:])
+            ma13 = sum(wk_closes[-13:]) / len(wk_closes[-13:])
+            ma26 = sum(wk_closes[-26:]) / len(wk_closes[-26:])
+            series.append({
+                "time": wk,
+                "open": round(o_v, 2),
+                "high": round(h_v, 2),
+                "low": round(l_v, 2),
+                "close": round(c_v, 2),
+                "ma4": round(ma4, 2),
+                "ma13": round(ma13, 2),
+                "ma26": round(ma26, 2),
+            })
+
+        return {
+            "price": round(last_c, 2),
+            "change": round(chg, 2),
+            "changePct": round(chg_pct, 2),
+            "high52w": round(high_52w, 2),
+            "series": series,
+        }
+
+    syms = ["^KS200", "EWY", "^SOX", "SOXX", "QQQ", "KRW=X"]
+    fetched = {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = {ex.submit(_fetch_yf_daily_and_weekly, s): s for s in syms}
+        for fut in as_completed(futs):
+            s = futs[fut]
+            try:
+                res = fut.result()
+                if res:
+                    fetched[s] = res
+            except Exception as e:
+                print(f"[전광판 {s} 경고]", e)
+
+    if not fetched:
+        print("[전광판 경고] Yahoo Finance 지표 수신 실패 -> 기존 NIGHT_WATCH_DATA 유지")
+        return
+
+    nw = payload.get("NIGHT_WATCH_DATA") or {}
+    existing_items = {it.get("id"): it for it in (nw.get("items") or []) if isinstance(it, dict)}
+
+    def _arrow_txt(pct: float) -> str:
+        arr = "▲" if pct > 0 else ("▼" if pct < 0 else "-")
+        return f"{arr} {abs(pct):.2f}%"
+
+    def _update_item(item_id, default_meta, data, price_fmt, extra_tag):
+        base_it = dict(existing_items.get(item_id) or default_meta)
+        if data:
+            base_it["price"] = data["price"]
+            base_it["priceText"] = price_fmt(data["price"])
+            base_it["change"] = data["change"]
+            base_it["changePct"] = data["changePct"]
+            base_it["changeText"] = _arrow_txt(data["changePct"])
+            if extra_tag:
+                base_it["extraTag"] = extra_tag
+            if data.get("series"):
+                base_it["series"] = data["series"]
+        return base_it
+
+    ks200 = fetched.get("^KS200")
+    ewy = fetched.get("EWY")
+    sox = fetched.get("^SOX")
+    soxx = fetched.get("SOXX")
+    qqq = fetched.get("QQQ")
+    krw = fetched.get("KRW=X")
+
+    ewy_tag = f"EWY ${ewy['price']:.2f} ({ewy['changePct']:+.2f}%)" if ewy else None
+    soxx_tag = f"SOXX ${soxx['price']:.2f} ({soxx['changePct']:+.2f}%)" if soxx else None
+    qqq_tag = None
+    if qqq and qqq["high52w"] > 0:
+        dd = (qqq["price"] / qqq["high52w"] - 1.0) * 100.0
+        qqq_tag = f"고점대비 {dd:+.1f}%"
+    krw_tag = None
+    if krw:
+        if krw["price"] < 1350:
+            krw_tag = "안정권 (<1,350원)"
+        elif krw["price"] < 1400:
+            krw_tag = "경계 (1,350~1,400원)"
+        else:
+            krw_tag = "고환율 경보 (1,400원+)"
+
+    new_items = [
+        _update_item(
+            "k200_night",
+            {"id": "k200_night", "icon": "🌙", "name": "K200 야간선물", "subName": "KOSPI200 · EWY 동조", "symbol": "KRX:K200F / EWY", "guide": "야간선물 및 EWY 등락률은 오전 9시 정규장 시초가 갭(Gap)과 직결됩니다."},
+            ks200 or ewy,
+            lambda p: f"{p:,.2f}",
+            ewy_tag,
+        ),
+        _update_item(
+            "sox_index",
+            {"id": "sox_index", "icon": "💾", "name": "필라델피아 반도체", "subName": "PHLX Semiconductor (SOX)", "symbol": "INDEXNASDAQ:SOX", "guide": "필반 지수(SOX)는 SK하이닉스·삼성전자 및 반도체 소부장 초입/진행 종목의 장초반 외국인 수급을 결정하는 1순위 선행 지표입니다."},
+            sox or soxx,
+            lambda p: f"{p:,.2f}",
+            soxx_tag,
+        ),
+        _update_item(
+            "nq_futures",
+            {"id": "nq_futures", "icon": "🇺🇸", "name": "나스닥100 (QQQ)", "subName": "미국 빅테크·AI 성장주 풍향계", "symbol": "NASDAQ:QQQ", "guide": "나스닥100의 13주선 지지 여부는 국내 AI 인프라와 성장주 전반의 밸류에이션 멀티플을 좌우합니다."},
+            qqq,
+            lambda p: f"{p:,.2f}",
+            qqq_tag,
+        ),
+        _update_item(
+            "usdkrw_night",
+            {"id": "usdkrw_night", "icon": "💵", "name": "원/달러 야간환율", "subName": "역외 NDF · 외국인 패시브 수급 기준", "symbol": "FX_IDC:USDKRW", "guide": "원/달러 환율 안정 여부는 외국인 현물 수급과 국내 주도주의 상대강도 유지에 핵심입니다."},
+            krw,
+            lambda p: f"{p:,.2f}원",
+            krw_tag,
+        ),
+    ]
+
+    sox_pct = (sox or soxx or {}).get("changePct", 0.0)
+    k200_pct = (ewy or ks200 or {}).get("changePct", 0.0)
+    qqq_pct = (qqq or {}).get("changePct", 0.0)
+    krw_px = (krw or {}).get("price", 0.0)
+    avg_score = sox_pct * 0.55 + k200_pct * 0.45
+
+    if avg_score >= 0.4:
+        sig = "BULL"
+        badge = f"🟢 국장 시초 강세 우호 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
+        comment = (
+            f"간밤 필라델피아 반도체지수(SOX {sox_pct:+.2f}%)와 한국 ETF(EWY {k200_pct:+.2f}%), 나스닥100(QQQ {qqq_pct:+.2f}%)이 강세를 보였습니다. "
+            f"원/달러 환율({krw_px:,.2f}원) 흐름을 함께 확인하며 장 초반 반도체·주도 섹터의 시초가 갭 유지 및 외국인 수급 유입 종목 중심으로 대응하는 전략이 유리합니다."
+        )
+    elif avg_score <= -0.4:
+        sig = "CAUTION"
+        badge = f"⚠️ 국장 시초 경계 · 반도체 눌림 확인 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
+        comment = (
+            f"간밤 필라델피아 반도체지수(SOX {sox_pct:+.2f}%)와 한국 ETF(EWY {k200_pct:+.2f}%)가 조정을 받았습니다. "
+            f"장 초반 시초가 갭하락 투매를 성급히 추격하기보다, 오전 9:30~10:00 외국인 선물 수급 진정과 4주선·ATR 방어선 지지 여부를 확인한 뒤 분할 대응하는 전략이 유리합니다."
+        )
+    else:
+        sig = "NEUTRAL"
+        badge = f"🟡 국장 시초 혼조 · 주도주 선별 대응 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
+        comment = (
+            f"간밤 필라델피아 반도체지수(SOX {sox_pct:+.2f}%)와 나스닥100(QQQ {qqq_pct:+.2f}%), 한국 ETF(EWY {k200_pct:+.2f}%)가 보합권 혼조세를 보였습니다. "
+            f"지수 방향성 베팅보다 원/달러 환율({krw_px:,.2f}원)과 장 초반 수급 오실레이터 상위 업종 중심의 선별적 대응이 유리합니다."
+        )
+
+    kst_now = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST")
+    payload["NIGHT_WATCH_DATA"] = {
+        "updatedAt": kst_now,
+        "overallSignal": sig,
+        "overallBadge": badge,
+        "overallComment": comment,
+        "items": new_items,
+    }
+    print(f"[전광판 완료] {kst_now} | SOX {sox_pct:+.2f}%, EWY {k200_pct:+.2f}%, QQQ {qqq_pct:+.2f}%, USD/KRW {krw_px:,.2f}원 ({len(fetched)}/6)")
+
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     """
     [v30 공탐지수 韓·美 & 시장 체온]
@@ -2307,6 +2523,7 @@ def main():
     update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
     update_oscillator_tab(payload, active_stocks)
     update_credit_balance(payload)
+    update_night_watch(payload)
     update_fear_greed_and_thermometer(payload, stage_counts)
 
     # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
