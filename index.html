@@ -359,26 +359,9 @@
           <button type="button" onclick="fetchAllLiveNightWatchQuotes(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-mono text-[11px] transition">
             갱신
           </button>
-          <button type="button" id="btn-nw-tv-tape" onclick="toggleNightWatchTvTape()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 text-[11px] transition">
-            티커바
-          </button>
           <button type="button" onclick="toggleNightWatchChart('sox_index')" id="nw-overall-badge" class="px-2 py-0.5 rounded bg-[#161b22] border border-gray-800 text-gray-300 font-medium text-[11px] transition">
             시황 요약
           </button>
-        </div>
-      </div>
-
-      <!-- 선택형: TradingView 공식 WebSocket 실시간 스트리밍 티커 테이프 (CORS 영향 없이 100% 실시간 작동) -->
-      <div id="nw-tv-tape-box" class="hidden rounded-lg overflow-hidden border border-gray-800">
-        <div id="nw-tv-tape-inner"></div>
-        <div id="nw-tv-tape-switcher" class="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 bg-[#0d1117] border-t border-gray-800/80 text-[11px]">
-          <span class="text-gray-500 font-semibold mr-1">차트 전환:</span>
-          <button type="button" data-tv-sym="AMEX:EWY" onclick="selectNightWatchTickerSymbol('AMEX:EWY', '🌙 한국야간 (EWY · K200동조)', 'k200_night')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🌙 한국야간(EWY)</button>
-          <button type="button" data-tv-sym="NASDAQ:SOXX" onclick="selectNightWatchTickerSymbol('NASDAQ:SOXX', '💾 필라델피아 반도체 (SOXX)', 'sox_index')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">💾 필반지수(SOXX)</button>
-          <button type="button" data-tv-sym="AMEX:SOXL" onclick="selectNightWatchTickerSymbol('AMEX:SOXL', '🔥 반도체 3X 레버리지 (SOXL)', 'sox_index')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🔥 반도체3X(SOXL)</button>
-          <button type="button" data-tv-sym="FOREXCOM:NSXUSD" onclick="selectNightWatchTickerSymbol('FOREXCOM:NSXUSD', '🇺🇸 나스닥100 선물 (NSXUSD)', 'nq_futures')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🇺🇸 나스닥100선물</button>
-          <button type="button" data-tv-sym="FX_IDC:USDKRW" onclick="selectNightWatchTickerSymbol('FX_IDC:USDKRW', '💵 원/달러 환율 (USD/KRW)', 'usdkrw_night')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">💵 원/달러 환율</button>
-          <button type="button" data-tv-sym="FOREXCOM:SPXUSD" onclick="selectNightWatchTickerSymbol('FOREXCOM:SPXUSD', '🇺🇸 S&P500 선물 (SPXUSD)', 'nq_futures')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🇺🇸 S&P500선물</button>
         </div>
       </div>
 
@@ -1833,9 +1816,11 @@
         k200_night: 'AMEX:EWY',
         sox_index: 'NASDAQ:SOXX',
         nq_futures: 'FOREXCOM:NSXUSD',
-        usdkrw_night: 'FX_IDC:USDKRW'
+        usdkrw_night: 'FX_IDC:USDKRW',
+        dxy_index: 'TVC:DXY',
+        wti_oil: 'TVC:USOIL'
       };
-      const tvSym = state.nwCustomTvSym || tvSymMap[item.id] || 'NASDAQ:SOXX';
+      const tvSym = tvSymMap[item.id] || 'NASDAQ:SOXX';
       const cid = 'nw_tv_live_inner_' + Date.now();
       container.innerHTML = `<div id="${cid}" class="w-full h-full"></div>`;
       if (window.TradingView && window.TradingView.widget) {
@@ -1896,7 +1881,9 @@
         { id: 'k200_night', yahoo: 'EWY', isK200Proxy: true },
         { id: 'sox_index', yahoo: '^SOX', fallbackYahoo: 'SOXX' },
         { id: 'nq_futures', yahoo: 'NQ=F', fallbackYahoo: 'QQQ' },
-        { id: 'usdkrw_night', yahoo: 'KRW=X', isKrw: true }
+        { id: 'usdkrw_night', yahoo: 'KRW=X', isKrw: true },
+        { id: 'dxy_index', yahoo: 'DX-Y.NYB', fallbackYahoo: 'UUP' },
+        { id: 'wti_oil', yahoo: 'CL=F', fallbackYahoo: 'USO', isUsd: true }
       ];
 
       let updatedCount = 0;
@@ -1925,6 +1912,9 @@
         } else if (cfg.isKrw) {
           item.price = Number(q.price.toFixed(2));
           item.priceText = `${q.price.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`;
+        } else if (cfg.isUsd) {
+          item.price = Number(q.price.toFixed(2));
+          item.priceText = `$${q.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         } else {
           item.price = Number(q.price.toFixed(2));
           item.priceText = q.price.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
