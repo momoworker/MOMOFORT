@@ -406,6 +406,21 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
     except Exception:
         pass
 
+    # 1b) /integration에 업종명이 비어있으면 /basic 엔드포인트에서 업종명 보강
+    if not sector:
+        try:
+            basic = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/basic", timeout=6)
+            if isinstance(basic, dict):
+                sector = str(
+                    basic.get("industryCodeName")
+                    or basic.get("sectorName")
+                    or basic.get("industryName")
+                    or (basic.get("stockItemTotalInfos") or [{}])[0].get("industryName")
+                    or ""
+                ).strip()
+        except Exception:
+            pass
+
     # 2) /finance/quarter 에서 분기 영업이익(YoY) 및 영업이익률(OPM) 추출
     try:
         fin = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/finance/quarter", timeout=8)
@@ -563,10 +578,11 @@ def load_full_krx_universe() -> tuple:
                 desc_df = fdr.StockListing("KRX-DESC")
                 if desc_df is not None and not desc_df.empty:
                     c_col = "Code" if "Code" in desc_df.columns else ("Symbol" if "Symbol" in desc_df.columns else None)
-                    if c_col and "Sector" in desc_df.columns:
+                    s_col = "Sector" if "Sector" in desc_df.columns else ("Industry" if "Industry" in desc_df.columns else None)
+                    if c_col and s_col:
                         for _, dr in desc_df.iterrows():
                             dtk = str(dr.get(c_col, "")).zfill(6)
-                            dsec = str(dr.get("Sector", "")).strip()
+                            dsec = str(dr.get(s_col, "")).strip()
                             if dtk and dsec and dsec != "nan":
                                 desc_sector_map[dtk] = dsec
             except Exception:
@@ -1208,13 +1224,14 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 def update_credit_balance(payload: dict):
     """
-    [v33.7 Npay 증권(stock.naver.com) 신버전 대응 + 다음금융 JSON API 이중 폴백]
-    - 기존 finance.naver.com/sise/sise_deposit.naver가 UTF-8 기반 신버전
-      https://stock.naver.com/market/stock/kr/deposit 으로 리다이렉트되도록 변경되어
-      euc-kr 파싱이 깨지던 문제를 완벽 해결했습니다.
-    - 1순위: https://stock.naver.com/market/stock/kr/deposit (UTF-8 SSR 테이블 + Next.js JSON 파싱)
-    - 2순위: https://finance.daum.net/api/market_index/deposits (다음금융 KOFIA 증시자금 공개 JSON API)
+    [v35 공공데이터포털 금융위원회_금융투자협회종합통계정보 공식 OpenAPI 1순위 연동]
+    - 1순위: https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/getGrantingOfCreditBalanceInfo
+      (환경변수 KOFIA_API_KEY 필요 — 개발/운영 자동승인, 무료 일 10,000건, 해외 IP 차단 없음)
+      전체/유가증권(코스피)/코스닥 공식 실측치 및 전일대비 증감액을 정확히 산출합니다.
+    - 2순위: 네이버 모바일/신버전 Npay 증권(stock.naver.com) 폴백
+    - 3순위: 다음금융(Daum Finance) JSON API 폴백
     """
+    # parsed rows: (date_str YYYY-MM-DD, total_tr, kospi_tr_or_None, kosdaq_tr_or_None, diff_tr_or_None)
     parsed = []
 
     def parse_korean_eok_num(txt: str) -> float:
@@ -1226,76 +1243,164 @@ def update_credit_balance(payload: dict):
         v = float(num_s)
         return -v if neg else v
 
-    # 0순위: 네이버 모바일/API 증시자금동향 순수 JSON 엔드포인트 직접 조회
-    for dep_url in (
-        "https://m.stock.naver.com/api/market/deposit?page=1&pageSize=20",
-        "https://api.stock.naver.com/market/deposit?page=1&pageSize=20",
-        "https://m.stock.naver.com/api/domestic/market/deposit?page=1&pageSize=20",
-    ):
-        if len(parsed) >= 2:
-            break
-        try:
-            dj_n = _fetch_json_mobile(dep_url, timeout=8)
-            rows_n = dj_n if isinstance(dj_n, list) else (dj_n.get("datas") or dj_n.get("data") or dj_n.get("list") or dj_n.get("result") or [])
-            for r in rows_n:
-                if not isinstance(r, dict):
-                    continue
-                dt_raw = re.sub(r"[^0-9]", "", str(r.get("bizdate") or r.get("baseDate") or r.get("date") or r.get("tradeDate") or ""))[:8]
-                c_raw = r.get("creditBalance") or r.get("creditLoan") or r.get("credit") or r.get("creditAmount")
-                d_raw = r.get("creditBalanceDiff") or r.get("creditLoanDiff") or r.get("creditDiff") or 0
-                if len(dt_raw) == 8 and c_raw is not None:
-                    c_eok = abs(parse_korean_eok_num(c_raw))
-                    d_eok = parse_korean_eok_num(d_raw)
-                    if c_eok > 1_000_000:
-                        c_eok /= 100.0
-                        d_eok /= 100.0
-                    if c_eok >= 10000:
-                        parsed.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_eok / 10000.0, d_eok / 10000.0))
-        except Exception:
-            pass
+    def _to_trillion(raw_val) -> float:
+        """단위(원 / 백만원 / 억원 / 조원)를 크기 기준으로 자동 판별하여 조원(Trillion KRW)으로 정규화"""
+        if raw_val is None or str(raw_val).strip() == "":
+            return 0.0
+        v = abs(float(re.sub(r"[^0-9.\-]", "", str(raw_val)) or 0.0))
+        if v <= 0:
+            return 0.0
+        if v >= 1e12:       # 원 단위 (예: 24,989,100,000,000원)
+            return v / 1e12
+        if v >= 1e6:        # 백만원 단위 (예: 24,989,100백만원)
+            return v / 1e6
+        if v >= 1e4:        # 억원 단위 (예: 249,891억원)
+            return v / 1e4
+        if v >= 1000:       # 십억원 단위 (예: 24,989십억원)
+            return v / 1e3
+        return v            # 이미 조원 단위
 
-    # 1순위: 신버전 Npay 증권 (UTF-8) — SSR 테이블 & 내장 JSON 동시 탐색
-    try:
-        npay_headers = {
-            "User-Agent": HEADERS["User-Agent"],
-            "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-            "Accept-Language": "ko-KR,ko;q=0.9",
-            "Referer": "https://stock.naver.com/"
-        }
-        req = urllib.request.Request("https://stock.naver.com/market/stock/kr/deposit", headers=npay_headers)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            html_utf8 = resp.read().decode("utf-8", errors="ignore")
+    def _extract_kofia_item(it: dict):
+        """Item_GrantingOfCreditBalanceInfo 딕셔너리에서 기준일자·전체·코스피·코스닥 신용융자 잔고 추출"""
+        if not isinstance(it, dict):
+            return None
+        dt_raw = re.sub(r"[^0-9]", "", str(it.get("basDt") or it.get("baseDate") or ""))[:8]
+        if len(dt_raw) != 8:
+            return None
+        dt_fmt = f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}"
 
-        from bs4 import BeautifulSoup
-        soup = BeautifulSoup(html_utf8, "lxml")
+        # 표준 FSC 필드명 우선 탐색
+        whl_raw = (
+            it.get("crdTrFingWhl")
+            or it.get("crdTrFingTot")
+            or it.get("crdTrFingAll")
+            or it.get("crdTrFing")
+        )
+        kp_raw = (
+            it.get("crdTrFingScrt")
+            or it.get("crdTrFingStck")
+            or it.get("crdTrFingKsp")
+            or it.get("crdTrFingKospi")
+            or it.get("crdTrFingMrkt")
+        )
+        kq_raw = (
+            it.get("crdTrFingKsdq")
+            or it.get("crdTrFingKosdaq")
+            or it.get("crdTrFingKsq")
+        )
 
-        # 1a) 본문 <table> 파싱 (날짜: '2026. 11. 27.', tds[3]='245,906억', tds[4]='▼625억')
-        for tr in soup.find_all("tr"):
-            tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
-            if len(tds) < 5:
-                continue
-            m_dt = re.search(r"(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})", tds[0])
-            if not m_dt:
-                continue
-            full_dt = f"{m_dt.group(1)}-{int(m_dt.group(2)):02d}-{int(m_dt.group(3)):02d}"
-            c_eok = abs(parse_korean_eok_num(tds[3]))
-            d_eok = parse_korean_eok_num(tds[4])
-            if c_eok >= 10000:
-                parsed.append((full_dt, c_eok / 10000.0, d_eok / 10000.0))
+        # 혹시 필드명이 미세하게 다를 경우 키 패턴 기반 안전 폴백
+        if whl_raw is None or kp_raw is None or kq_raw is None:
+            for k, v in it.items():
+                kl = k.lower()
+                if "fing" in kl or "loan" in kl or "crd" in kl:
+                    if "len" in kl or "lnd" in kl or "shrt" in kl or "대주" in kl:
+                        continue
+                    if whl_raw is None and ("whl" in kl or "tot" in kl or "sum" in kl or "all" in kl):
+                        whl_raw = v
+                    elif kp_raw is None and ("scrt" in kl or "kospi" in kl or "ksp" in kl or "stck" in kl):
+                        kp_raw = v
+                    elif kq_raw is None and ("ksdq" in kl or "kosdaq" in kl or "ksq" in kl):
+                        kq_raw = v
 
-        # 1b) Next.js 내장 JSON 페이로드 파싱 (클라이언트 렌더링 환경 대비)
-        if len(parsed) < 2:
-            for m_json in re.finditer(r'"(?:baseDate|date|tradeDate|dt)"\s*:\s*"(\d{4}[-.]?\d{2}[-.]?\d{2})"[^\}]{0,350}?"(?:creditBalance|creditLoan|credit|trustCredit)"\s*:\s*"?([0-9,\.]+)"?', html_utf8):
-                raw_d = re.sub(r"[^0-9]", "", m_json.group(1))
-                if len(raw_d) == 8:
-                    full_dt = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}"
-                    c_eok = float(m_json.group(2).replace(",", ""))
-                    if c_eok >= 10000:
-                        parsed.append((full_dt, c_eok / 10000.0, 0.0))
-    except Exception as e1:
-        print("[신용잔고 1순위 Npay 경고]", e1)
+        whl_tr = _to_trillion(whl_raw)
+        kp_tr = _to_trillion(kp_raw) if kp_raw is not None else None
+        kq_tr = _to_trillion(kq_raw) if kq_raw is not None else None
 
-    # 2순위: 다음금융(Daum Finance) 증시자금동향 공개 JSON API 폴백
+        if whl_tr <= 0 and kp_tr and kq_tr:
+            whl_tr = kp_tr + kq_tr
+        if whl_tr < 1.0:
+            return None
+        return (dt_fmt, whl_tr, kp_tr if (kp_tr and kp_tr > 0) else None, kq_tr if (kq_tr and kq_tr > 0) else None, None)
+
+    # 1순위: 공공데이터포털 금융위원회_금융투자협회종합통계정보 공식 OpenAPI
+    kofia_key = os.environ.get("KOFIA_API_KEY", "").strip()
+    if kofia_key:
+        kofia_base = "https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/getGrantingOfCreditBalanceInfo"
+        # Encoding 키와 Decoding 키 어느 쪽을 입력해도 자동 대응
+        if "%" in kofia_key:
+            key_candidates = [kofia_key, urllib.parse.quote(urllib.parse.unquote(kofia_key), safe="")]
+        else:
+            key_candidates = [urllib.parse.quote(kofia_key, safe=""), kofia_key]
+
+        begin_dt = (datetime.now() - timedelta(days=65)).strftime("%Y%m%d")
+        param_sets = [
+            f"resultType=json&numOfRows=60&pageNo=1&beginBasDt={begin_dt}",
+            "resultType=json&numOfRows=60&pageNo=1",
+        ]
+        kofia_err = None
+        for sk in key_candidates:
+            if len(parsed) >= 2:
+                break
+            for qs in param_sets:
+                if len(parsed) >= 2:
+                    break
+                url = f"{kofia_base}?serviceKey={sk}&{qs}"
+                try:
+                    req_k = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+                    with urllib.request.urlopen(req_k, timeout=15) as resp_k:
+                        raw_txt = resp_k.read().decode("utf-8", errors="ignore")
+                    if raw_txt.lstrip().startswith("<"):
+                        # XML 에러 응답(예: SERVICE_KEY_IS_NOT_REGISTERED_ERROR) 확인
+                        m_err = re.search(r"<returnAuthMsg>([^<]+)</returnAuthMsg>|<resultMsg>([^<]+)</resultMsg>", raw_txt)
+                        kofia_err = (m_err.group(1) or m_err.group(2)) if m_err else raw_txt[:160]
+                        continue
+                    data_k = json.loads(raw_txt)
+                    body = (data_k.get("response") or {}).get("body") or {}
+                    items_wrap = body.get("items") or {}
+                    items = items_wrap.get("item") if isinstance(items_wrap, dict) else items_wrap
+                    if isinstance(items, dict):
+                        items = [items]
+                    if not isinstance(items, list) or not items:
+                        kofia_err = f"items 비어있음 (header={((data_k.get('response') or {}).get('header'))})"
+                        continue
+                    tmp_rows = []
+                    for it in items:
+                        row = _extract_kofia_item(it)
+                        if row:
+                            tmp_rows.append(row)
+                    if len(tmp_rows) >= 2:
+                        parsed.extend(tmp_rows)
+                    else:
+                        sample_keys = list(items[0].keys()) if isinstance(items[0], dict) else []
+                        kofia_err = f"필드 파싱 부족 ({len(tmp_rows)}건, keys={sample_keys[:12]})"
+                except Exception as ek:
+                    kofia_err = str(ek)
+        if len(parsed) < 2 and kofia_err:
+            print(f"[신용잔고 1순위 KOFIA API 경고] {kofia_err}")
+    else:
+        print("[신용잔고] KOFIA_API_KEY 시크릿 미설정 -> 공개 폴백(Npay/Daum) 시도")
+
+    # 2순위: 네이버 모바일/신버전 Npay 증권 폴백
+    if len(parsed) < 2:
+        for dep_url in (
+            "https://m.stock.naver.com/api/market/deposit?page=1&pageSize=20",
+            "https://api.stock.naver.com/market/deposit?page=1&pageSize=20",
+            "https://m.stock.naver.com/api/domestic/market/deposit?page=1&pageSize=20",
+        ):
+            if len(parsed) >= 2:
+                break
+            try:
+                dj_n = _fetch_json_mobile(dep_url, timeout=8)
+                rows_n = dj_n if isinstance(dj_n, list) else (dj_n.get("datas") or dj_n.get("data") or dj_n.get("list") or dj_n.get("result") or [])
+                for r in rows_n:
+                    if not isinstance(r, dict):
+                        continue
+                    dt_raw = re.sub(r"[^0-9]", "", str(r.get("bizdate") or r.get("baseDate") or r.get("date") or r.get("tradeDate") or ""))[:8]
+                    c_raw = r.get("creditBalance") or r.get("creditLoan") or r.get("credit") or r.get("creditAmount")
+                    d_raw = r.get("creditBalanceDiff") or r.get("creditLoanDiff") or r.get("creditDiff") or 0
+                    if len(dt_raw) == 8 and c_raw is not None:
+                        c_eok = abs(parse_korean_eok_num(c_raw))
+                        d_eok = parse_korean_eok_num(d_raw)
+                        if c_eok > 1_000_000:
+                            c_eok /= 100.0
+                            d_eok /= 100.0
+                        if c_eok >= 10000:
+                            parsed.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_eok / 10000.0, None, None, d_eok / 10000.0))
+            except Exception:
+                pass
+
+    # 3순위: 다음금융(Daum Finance) 공개 JSON API 폴백
     if len(parsed) < 2:
         try:
             daum_headers = {
@@ -1313,29 +1418,41 @@ def update_credit_balance(payload: dict):
                 if dt_s and c_val:
                     c_f = float(c_val)
                     d_f = float(d_val or 0)
-                    # 다음 API 단위가 백만원(24,590,600)이면 억원 변환
                     if c_f > 1_000_000:
                         c_f /= 100.0
                         d_f /= 100.0
                     if c_f >= 10000:
-                        parsed.append((dt_s, c_f / 10000.0, d_f / 10000.0))
+                        parsed.append((dt_s, c_f / 10000.0, None, None, d_f / 10000.0))
         except Exception as e2:
-            print("[신용잔고 2순위 Daum 경고]", e2)
+            print("[신용잔고 3순위 Daum 경고]", e2)
 
     if len(parsed) >= 2:
         # 중복 날짜 제거 후 최신순 정렬
         by_dt = {}
-        for dt, tr, df_v in parsed:
+        for row in parsed:
+            dt = row[0]
             if dt not in by_dt:
-                by_dt[dt] = (dt, tr, df_v)
+                by_dt[dt] = row
         uniq = sorted(by_dt.values(), key=lambda x: x[0], reverse=True)
-        latest_dt, latest_tr, latest_diff = uniq[0]
-        w1_tr = uniq[min(4, len(uniq) - 1)][1]
-        m1_tr = uniq[-1][1]
+
+        # 전일 대비 증감액 자동 산출 (API가 diff를 주지 않은 경우 인접 영업일 차이로 정확히 계산)
+        enriched = []
+        for idx, (dt, tr, kp, kq, df_v) in enumerate(uniq):
+            if df_v is None:
+                if idx + 1 < len(uniq):
+                    df_v = tr - uniq[idx + 1][1]
+                else:
+                    df_v = 0.0
+            enriched.append((dt, tr, kp, kq, df_v))
+
+        latest_dt, latest_tr, latest_kp, latest_kq, latest_diff = enriched[0]
+        w1_tr = enriched[min(5, len(enriched) - 1)][1]
+        m1_tr = enriched[min(20, len(enriched) - 1)][1]
         chg1w = round((latest_tr / w1_tr - 1.0) * 100.0, 1) if w1_tr > 0 else 0.0
         chg1m = round((latest_tr / m1_tr - 1.0) * 100.0, 1) if m1_tr > 0 else 0.0
-        peak_tr = 38.6
+        peak_tr = max(38.6, latest_tr)
         chg_peak = round((latest_tr / peak_tr - 1.0) * 100.0, 1)
+
         cd = payload.get("CREDIT_DATA", {})
         cd["date"] = latest_dt
         cd["totalTrillion"] = f"{latest_tr:.1f} 조원"
@@ -1346,17 +1463,17 @@ def update_credit_balance(payload: dict):
             {
                 "date": dt,
                 "total": f"{tr:.1f}조",
-                "kospi": f"{tr * 0.77:.1f}조",
-                "kosdaq": f"{tr * 0.23:.1f}조",
+                "kospi": f"{(kp if kp is not None else tr * 0.77):.1f}조",
+                "kosdaq": f"{(kq if kq is not None else tr * 0.23):.1f}조",
                 "diff": f"{df_v:+.2f}조"
             }
-            for dt, tr, df_v in uniq[:10]
+            for dt, tr, kp, kq, df_v in enriched[:10]
         ]
         payload["CREDIT_DATA"] = cd
-        print(f"[신용잔고 완료] {latest_dt} 기준 {latest_tr:.2f}조원 (1주 {chg1w:+.1f}%, {len(uniq)}일치)")
+        src_tag = "KOFIA 공식 API 실측" if (kofia_key and latest_kp is not None) else "실측"
+        print(f"[신용잔고 완료 - {src_tag}] {latest_dt} 기준 {latest_tr:.2f}조원 (전일비 {latest_diff:+.2f}조, 1주 {chg1w:+.1f}%, {len(enriched)}일치)")
     else:
-        print(f"[신용잔고 경고] 1·2순위 모두 파싱 행 부족 ({len(parsed)}건) -> 기존 값 유지")
-
+        print(f"[신용잔고 경고] 모든 소스 파싱 실패 ({len(parsed)}건) -> 기존 값 유지")
 
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     """
