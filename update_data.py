@@ -372,84 +372,93 @@ def compute_weighted_rs_raw(df_daily: pd.DataFrame):
     return ret_back(63)
 
 
+def _fetch_json_mobile(url: str, timeout: int = 8):
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://m.stock.naver.com/"
+    }
+    req = urllib.request.Request(url, headers=hdrs)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+
 def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
     """
-    [v30] 네이버 기업현황에서 실제 분기 영업이익(YoY)·영업이익률(OPM)·실제 업종명을 파싱합니다.
-    파싱 실패 시 가짜 기본값(OPM 10.0% 등)을 넣지 않고 has_data=False('데이터 없음(-)')로 투명하게 반환합니다.
+    [v34 순수 JSON API 전환]
+    구버전 finance.naver.com HTML이 신버전 SPA(stock.naver.com)로 리다이렉트되어 파싱이 깨지던 문제를 해결하기 위해
+    네이버 모바일 증권 공식 JSON API(/integration + /finance/quarter)에서 실제 업종명·분기 영업이익(YoY)·OPM을 직접 조회합니다.
     """
     tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/main.naver?code={tk}"
     sector = ""
+    # 1) /integration 에서 실제 업종명 추출
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
+        integ = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/integration", timeout=7)
+        if isinstance(integ, dict):
+            sector = str(
+                integ.get("industryCodeName")
+                or integ.get("sectorName")
+                or (integ.get("industryCompareInfo") or {}).get("industryName")
+                or ""
+            ).strip()
+            if not sector and isinstance(integ.get("industryCompareInfo"), list) and integ["industryCompareInfo"]:
+                sector = str(integ["industryCompareInfo"][0].get("industryName") or "").strip()
+    except Exception:
+        pass
 
-        sec_m = re.search(r"업종명\s*:\s*<a[^>]*>([^<]+)</a>", html)
-        if not sec_m:
-            sec_m = re.search(r'sise_group_detail\.naver\?type=upjong&no=\d+[^>]*>([^<]+)</a>', html)
-        if sec_m:
-            sector = sec_m.group(1).strip()
+    # 2) /finance/quarter 에서 분기 영업이익(YoY) 및 영업이익률(OPM) 추출
+    try:
+        fin = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/finance/quarter", timeout=8)
+        finfo = fin.get("financeInfo") if isinstance(fin, dict) else None
+        if isinstance(finfo, dict):
+            tr_titles = [t.get("key") for t in finfo.get("trTitleList", []) if isinstance(t, dict) and t.get("key")]
+            rows = finfo.get("rowList", [])
+            op_map, opm_map = {}, {}
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                ttl = str(r.get("title") or "").strip()
+                cols = r.get("columns") or {}
+                if ttl == "영업이익":
+                    for k, v in cols.items():
+                        val_s = str((v or {}).get("value") if isinstance(v, dict) else v).replace(",", "").strip()
+                        try:
+                            op_map[k] = float(val_s)
+                        except Exception:
+                            pass
+                elif "영업이익률" in ttl:
+                    for k, v in cols.items():
+                        val_s = str((v or {}).get("value") if isinstance(v, dict) else v).replace(",", "").strip()
+                        try:
+                            opm_map[k] = float(val_s)
+                        except Exception:
+                            pass
 
-        # 1차: pandas.read_html로 기업실적분석(cop_analysis) 테이블 안정 파싱
-        op_vals, opm_vals = [], []
-        try:
-            tables = pd.read_html(html)
-            for tb in tables:
-                if tb.shape[1] >= 8 and tb.shape[0] >= 5:
-                    first_col = tb.iloc[:, 0].astype(str)
-                    if first_col.str.contains("영업이익률", na=False).any():
-                        for idx_r, lbl in enumerate(first_col):
-                            vals_row = []
-                            for v in tb.iloc[idx_r, 1:]:
-                                s = str(v).replace(",", "").strip()
-                                try:
-                                    f_v = float(s)
-                                    vals_row.append(None if np.isnan(f_v) else f_v)
-                                except Exception:
-                                    vals_row.append(None)
-                            if lbl.strip() == "영업이익" and not op_vals:
-                                op_vals = vals_row
-                            elif "영업이익률" in lbl and not opm_vals:
-                                opm_vals = vals_row
-                        if op_vals:
-                            break
-        except Exception:
-            pass
-
-        # 2차: 정규식 폴백
-        if not op_vals:
-            def extract_row_vals(label):
-                m = re.search(rf"<th[^>]*>\s*{label}\s*</th>(.*?)</tr>", html, re.S)
-                if not m:
-                    return []
-                cells = re.findall(r"<td[^>]*>(.*?)</td>", m.group(1), re.S)
-                out = []
-                for cell in cells:
-                    txt = re.sub(r"<[^>]+>", "", cell).replace(",", "").strip()
-                    try:
-                        out.append(float(txt))
-                    except Exception:
-                        out.append(None)
-                return out
-            op_vals = extract_row_vals("영업이익")
-            opm_vals = extract_row_vals("영업이익률")
-
-        # 앞 4열 연간, 뒤 6열 분기
-        if len(op_vals) >= 9:
-            q_ops = op_vals[4:10]
-            q_opms = opm_vals[4:10] if len(opm_vals) >= 9 else [None] * 6
-            valid_idx = [i for i in range(min(5, len(q_ops))) if q_ops[i] is not None]
-            if len(valid_idx) >= 2:
-                cur_i = valid_idx[-1]
-                yoy_i = cur_i - 4
-                op_cur = float(q_ops[cur_i])
-                opm_cur = float(q_opms[cur_i]) if (cur_i < len(q_opms) and q_opms[cur_i] is not None) else None
+            # 확정 분기(실적) 키만 시간순 정렬 (컨센서스 E 제외 또는 마지막 확정 분기 선택)
+            valid_keys = [k for k in tr_titles if k in op_map and not str(k).endswith("E")]
+            if not valid_keys:
+                valid_keys = [k for k in sorted(op_map.keys()) if not str(k).endswith("E")]
+            if valid_keys:
+                cur_k = valid_keys[-1]
+                op_cur = float(op_map[cur_k])
+                opm_cur = opm_map.get(cur_k)
                 opm_badge = f"OPM {opm_cur:.1f}%" if opm_cur is not None else ""
+                # 전년동기 키 찾기 (예: 202609 -> 202509)
+                yoy_k = None
+                m_k = re.match(r"^(\d{4})(\d{2})", str(cur_k))
+                if m_k:
+                    cand_yoy = f"{int(m_k.group(1)) - 1}{m_k.group(2)}"
+                    for k in valid_keys:
+                        if str(k).startswith(cand_yoy):
+                            yoy_k = k
+                            break
+                if yoy_k is None and len(valid_keys) >= 5:
+                    yoy_k = valid_keys[-5]
+
                 if op_cur <= 0:
                     return {"ok": False, "has_data": True, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "opm_badge": opm_badge, "sector": sector}
-                if yoy_i >= 0 and q_ops[yoy_i] is not None:
-                    op_yoy = float(q_ops[yoy_i])
+                if yoy_k and yoy_k in op_map:
+                    op_yoy = float(op_map[yoy_k])
                     if op_yoy <= 0:
                         return {"ok": True, "has_data": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "opm_badge": opm_badge, "sector": sector}
                     yoy_pct = round((op_cur / op_yoy - 1.0) * 100.0, 1)
@@ -462,10 +471,10 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                         "opm_badge": opm_badge,
                         "sector": sector
                     }
-                return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억 (전년비교없음)", "opm_badge": opm_badge, "sector": sector}
+                return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector}
     except Exception:
         pass
-    # 실제 데이터를 가져오지 못한 경우 가짜 숫자(OPM 10.0% 등) 절대 금지 -> '-' 표기
+
     return {"ok": True, "has_data": False, "yoy_pct": None, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
 
 
@@ -703,45 +712,53 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
 # =============================================================================
 def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
     """
-    [v33 실제 수급 오실레이터 구현]
-    네이버 금융 투자자별 매매동향(frgn.naver, 최대 3페이지 ≈ 60거래일)에서 일별 종가·기관 순매수·외인 순매수를 수집해
-    1) 외국인·기관 순매수대금 = 순매수수량 × 종가
-    2) 시가총액 대비 수급 비율 = (외인+기관 순매수대금) / 시가총액
-    3) 최근 5일 누적 수급 비율
-    4) EMA(12) - EMA(26) = MACD, Signal(9), Oscillator = MACD - Signal
-    을 실제 산식으로 계산합니다. 20일 미만 결측 시 가짜 기본값 없이 has_supply=False('데이터 없음')를 반환합니다.
+    [v34 순수 JSON API 기반 실제 60일 수급 오실레이터]
+    구버전 frgn.naver HTML 대신 https://m.stock.naver.com/api/stock/{ticker}/trend?pageSize=60&page=1
+    단일 JSON 요청으로 60거래일 외인·기관 순매수 수량과 종가를 즉시 수집하여
+    시총 대비 순매수대금 비율 -> 5일 누적 -> EMA(12)-EMA(26) -> Signal(9) 오실레이터를 정확히 계산합니다.
     """
     tk = str(ticker).zfill(6)
     daily_rows = []
-    for pg in (1, 2, 3):
-        url = f"https://finance.naver.com/item/frgn.naver?code={tk}&page={pg}"
-        try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                html = resp.read().decode("euc-kr", errors="ignore")
-            tr_list = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
-            for tr in tr_list:
-                tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
-                if len(tds) < 7:
-                    continue
-                dt_txt = re.sub(r"<[^>]+>", "", tds[0]).strip()
-                if not re.match(r"^\d{4}\.\d{2}\.\d{2}$", dt_txt):
-                    continue
-                close_txt = re.sub(r"[^0-9]", "", re.sub(r"<[^>]+>", "", tds[1]))
-                inst_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[5]))
-                frgn_txt = re.sub(r"[^0-9\-]", "", re.sub(r"<[^>]+>", "", tds[6]))
-                try:
-                    c_p = int(close_txt) if close_txt else 0
-                    inst_q = int(inst_txt) if inst_txt else 0
-                    frgn_q = int(frgn_txt) if frgn_txt else 0
-                    if c_p > 0:
-                        daily_rows.append((dt_txt.replace(".", "-"), c_p, inst_q, frgn_q))
-                except Exception:
-                    continue
-        except Exception:
-            break
 
-    if len(daily_rows) < 20 or marcap_krw <= 0:
+    def _parse_int_signed(v) -> int:
+        s = re.sub(r"[^0-9\-]", "", str(v or ""))
+        try:
+            return int(s) if s and s != "-" else 0
+        except Exception:
+            return 0
+
+    try:
+        items = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/trend?pageSize=60&page=1", timeout=8)
+        if isinstance(items, dict):
+            items = items.get("dealTrendInfos") or items.get("result") or []
+        if isinstance(items, list):
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                dt_raw = str(it.get("bizdate") or it.get("localTradedAt") or "").replace(".", "").replace("-", "")[:8]
+                c_p = abs(_parse_int_signed(it.get("closePrice")))
+                inst_q = _parse_int_signed(it.get("organPureBuyQuant"))
+                frgn_q = _parse_int_signed(it.get("foreignerPureBuyQuant"))
+                if len(dt_raw) == 8 and c_p > 0:
+                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q))
+    except Exception:
+        pass
+
+    # 폴백: /integration 의 dealTrendInfos (최근 5~10일)
+    if len(daily_rows) < 5:
+        try:
+            integ = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/integration", timeout=7)
+            for it in (integ.get("dealTrendInfos") or []) if isinstance(integ, dict) else []:
+                dt_raw = str(it.get("bizdate") or "").replace(".", "").replace("-", "")[:8]
+                c_p = abs(_parse_int_signed(it.get("closePrice")))
+                inst_q = _parse_int_signed(it.get("organPureBuyQuant"))
+                frgn_q = _parse_int_signed(it.get("foreignerPureBuyQuant"))
+                if len(dt_raw) == 8 and c_p > 0:
+                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q))
+        except Exception:
+            pass
+
+    if len(daily_rows) < 5 or marcap_krw <= 0:
         return {"ok": False, "has_supply": False, "osc": None, "osc_num": None, "status": "데이터 없음", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
 
     df_s = pd.DataFrame(daily_rows, columns=["date", "close", "inst_q", "frgn_q"]).drop_duplicates("date").sort_values("date")
@@ -762,7 +779,6 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
     inst5_ratio = (inst5_amt / float(marcap_krw)) * 100.0
     frgn5_ratio = (frgn5_amt / float(marcap_krw)) * 100.0
 
-    # 실제 시총 대비 수급 비율 기반 15점 점수 (외인 5 + 기관 5 + 오실레이터 교차/지속성 5)
     f_sc = min(5.0, max(0.0, frgn5_ratio * 10.0)) if frgn5_ratio > 0 else 0.0
     i_sc = min(5.0, max(0.0, inst5_ratio * 10.0)) if inst5_ratio > 0 else 0.0
     p_sc = 5.0 if (latest_osc > 0 and frgn5_amt > 0 and inst5_amt > 0) else (3.0 if latest_osc > 0 else 0.0)
@@ -770,13 +786,13 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
 
     if frgn5_amt > 0 and inst5_amt > 0:
         btype = "BOTH"
-        badge = f"외인·기관 5일 동반유입 (Osc {latest_osc:+.3f}%)"
+        badge = f"외인·기관 동반유입 (Osc {latest_osc:+.3f}%)"
     elif inst5_amt > 0:
         btype = "INST"
-        badge = f"기관 5일 순매수 (Osc {latest_osc:+.3f}%)"
+        badge = f"기관 순매수 (Osc {latest_osc:+.3f}%)"
     elif frgn5_amt > 0:
         btype = "FRGN"
-        badge = f"외인 5일 순매수 (Osc {latest_osc:+.3f}%)"
+        badge = f"외인 순매수 (Osc {latest_osc:+.3f}%)"
     else:
         btype = "NONE"
         badge = f"수급 유출 (Osc {latest_osc:+.3f}%)"
@@ -1209,6 +1225,34 @@ def update_credit_balance(payload: dict):
             return 0.0
         v = float(num_s)
         return -v if neg else v
+
+    # 0순위: 네이버 모바일/API 증시자금동향 순수 JSON 엔드포인트 직접 조회
+    for dep_url in (
+        "https://m.stock.naver.com/api/market/deposit?page=1&pageSize=20",
+        "https://api.stock.naver.com/market/deposit?page=1&pageSize=20",
+        "https://m.stock.naver.com/api/domestic/market/deposit?page=1&pageSize=20",
+    ):
+        if len(parsed) >= 2:
+            break
+        try:
+            dj_n = _fetch_json_mobile(dep_url, timeout=8)
+            rows_n = dj_n if isinstance(dj_n, list) else (dj_n.get("datas") or dj_n.get("data") or dj_n.get("list") or dj_n.get("result") or [])
+            for r in rows_n:
+                if not isinstance(r, dict):
+                    continue
+                dt_raw = re.sub(r"[^0-9]", "", str(r.get("bizdate") or r.get("baseDate") or r.get("date") or r.get("tradeDate") or ""))[:8]
+                c_raw = r.get("creditBalance") or r.get("creditLoan") or r.get("credit") or r.get("creditAmount")
+                d_raw = r.get("creditBalanceDiff") or r.get("creditLoanDiff") or r.get("creditDiff") or 0
+                if len(dt_raw) == 8 and c_raw is not None:
+                    c_eok = abs(parse_korean_eok_num(c_raw))
+                    d_eok = parse_korean_eok_num(d_raw)
+                    if c_eok > 1_000_000:
+                        c_eok /= 100.0
+                        d_eok /= 100.0
+                    if c_eok >= 10000:
+                        parsed.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_eok / 10000.0, d_eok / 10000.0))
+        except Exception:
+            pass
 
     # 1순위: 신버전 Npay 증권 (UTF-8) — SSR 테이블 & 내장 JSON 동시 탐색
     try:
@@ -2153,7 +2197,7 @@ def main():
         hit = 0
         if st.get("stage") in ("onset", "progress", "warning", "longterm"):
             ind_now = str(st.get("industry") or "")
-            need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""))
+            need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종|미분류", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""))
             if need_fnd:
                 f_info = fetch_naver_yoy_fundamentals(st.get("ticker", ""))
                 if f_info.get("sector"):
@@ -2162,7 +2206,7 @@ def main():
                 elif re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now):
                     st["industry"] = "미분류"
                     st["subIndustry"] = f"미분류 · {st.get('exchange', 'KOSPI')}"
-                if st.get("opBadge") in ("영익 흑자유지", "추세 주도", ""):
+                if st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""):
                     st["opBadge"] = f_info.get("badge", "데이터 없음(-)")
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
