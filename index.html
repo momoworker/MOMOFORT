@@ -371,6 +371,15 @@
       <!-- 선택형: TradingView 공식 WebSocket 실시간 스트리밍 티커 테이프 (CORS 영향 없이 100% 실시간 작동) -->
       <div id="nw-tv-tape-box" class="hidden rounded-lg overflow-hidden border border-gray-800">
         <div id="nw-tv-tape-inner"></div>
+        <div id="nw-tv-tape-switcher" class="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 bg-[#0d1117] border-t border-gray-800/80 text-[11px]">
+          <span class="text-gray-500 font-semibold mr-1">차트 전환:</span>
+          <button type="button" data-tv-sym="AMEX:EWY" onclick="selectNightWatchTickerSymbol('AMEX:EWY', '🌙 한국야간 (EWY · K200동조)', 'k200_night')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🌙 한국야간(EWY)</button>
+          <button type="button" data-tv-sym="NASDAQ:SOXX" onclick="selectNightWatchTickerSymbol('NASDAQ:SOXX', '💾 필라델피아 반도체 (SOXX)', 'sox_index')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">💾 필반지수(SOXX)</button>
+          <button type="button" data-tv-sym="AMEX:SOXL" onclick="selectNightWatchTickerSymbol('AMEX:SOXL', '🔥 반도체 3X 레버리지 (SOXL)', 'sox_index')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🔥 반도체3X(SOXL)</button>
+          <button type="button" data-tv-sym="FOREXCOM:NSXUSD" onclick="selectNightWatchTickerSymbol('FOREXCOM:NSXUSD', '🇺🇸 나스닥100 선물 (NSXUSD)', 'nq_futures')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🇺🇸 나스닥100선물</button>
+          <button type="button" data-tv-sym="FX_IDC:USDKRW" onclick="selectNightWatchTickerSymbol('FX_IDC:USDKRW', '💵 원/달러 환율 (USD/KRW)', 'usdkrw_night')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">💵 원/달러 환율</button>
+          <button type="button" data-tv-sym="FOREXCOM:SPXUSD" onclick="selectNightWatchTickerSymbol('FOREXCOM:SPXUSD', '🇺🇸 S&P500 선물 (SPXUSD)', 'nq_futures')" class="nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition">🇺🇸 S&P500선물</button>
+        </div>
       </div>
 
       <!-- 배지 클릭 시 펼쳐지는 실시간 TradingView 차트 + 1년 주봉 추이 드로어 (기본 숨김) -->
@@ -1580,6 +1589,8 @@
       activeNwId: null,
       nwRange: 'ALL',
       nwChartMode: 'LIVE_TV',
+      nwCustomTvSym: null,
+      nwCustomTitle: null,
       nwVisible: true,
       nwTvTapeOpen: false,
       themeMode: 'night',
@@ -1824,8 +1835,9 @@
         nq_futures: 'FOREXCOM:NSXUSD',
         usdkrw_night: 'FX_IDC:USDKRW'
       };
-      const tvSym = tvSymMap[item.id] || 'NASDAQ:SOXX';
-      container.innerHTML = '<div id="nw_tv_live_inner" class="w-full h-full"></div>';
+      const tvSym = state.nwCustomTvSym || tvSymMap[item.id] || 'NASDAQ:SOXX';
+      const cid = 'nw_tv_live_inner_' + Date.now();
+      container.innerHTML = `<div id="${cid}" class="w-full h-full"></div>`;
       if (window.TradingView && window.TradingView.widget) {
         new window.TradingView.widget({
           autosize: true,
@@ -1840,9 +1852,10 @@
           hide_top_toolbar: false,
           hide_side_toolbar: true,
           save_image: false,
-          container_id: 'nw_tv_live_inner'
+          container_id: cid
         });
       }
+      updateNightWatchTapeChipHighlight(tvSym);
     }
 
     // 100% 브라우저 실시간 시세 폴링 (Yahoo Finance v8 API 멀티 프록시 병렬 조회 -> 20초 주기 자동 갱신)
@@ -1998,14 +2011,39 @@
       }).join('');
     }
 
+    function updateNightWatchTapeChipHighlight(activeSym) {
+      document.querySelectorAll('.nw-tape-chip').forEach(btn => {
+        const isOn = btn.getAttribute('data-tv-sym') === activeSym;
+        btn.className = isOn
+          ? 'nw-tape-chip px-2 py-0.5 rounded bg-blue-600 border border-blue-500 text-white font-bold transition'
+          : 'nw-tape-chip px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition';
+      });
+    }
+
+    function selectNightWatchTickerSymbol(tvSym, title, linkedItemId) {
+      const drawer = document.getElementById('night-watch-drawer');
+      if (!drawer || !NIGHT_WATCH_DATA) return;
+      state.activeNwId = linkedItemId || 'sox_index';
+      state.nwCustomTvSym = tvSym;
+      state.nwCustomTitle = title;
+      drawer.classList.remove('hidden');
+      renderNightWatchStrip();
+      renderNightWatchChartCanvas();
+      const titleEl = document.getElementById('nw-det-title');
+      if (titleEl && title) titleEl.textContent = title;
+      setNightWatchChartMode('LIVE_TV');
+    }
+
     function toggleNightWatchChart(itemId) {
       const drawer = document.getElementById('night-watch-drawer');
       if (!drawer || !NIGHT_WATCH_DATA) return;
-      if (state.activeNwId === itemId && !drawer.classList.contains('hidden')) {
+      if (state.activeNwId === itemId && !state.nwCustomTvSym && !drawer.classList.contains('hidden')) {
         closeNightWatchDrawer();
         return;
       }
       state.activeNwId = itemId;
+      state.nwCustomTvSym = null;
+      state.nwCustomTitle = null;
       drawer.classList.remove('hidden');
       renderNightWatchStrip();
       renderNightWatchChartCanvas();
