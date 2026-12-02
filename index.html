@@ -2831,12 +2831,26 @@
         return;
       }
 
+      // 클라이언트 측에서도 날짜 중복 제거 + 엄격 오름차순 정렬 보장
+      const dedupMap = new Map();
+      candles.forEach(c => {
+        if (c && c.time && Number(c.close) > 0) dedupMap.set(String(c.time).slice(0, 10), {
+          time: String(c.time).slice(0, 10),
+          open: Number(c.open) || Number(c.close),
+          high: Number(c.high) || Number(c.close),
+          low: Number(c.low) || Number(c.close),
+          close: Number(c.close),
+          volume: Number(c.volume) || 0
+        });
+      });
+      candles = Array.from(dedupMap.values()).sort((a, b) => a.time.localeCompare(b.time));
+
       canvas.innerHTML = '';
       if (tvDailyChart) { try { tvDailyChart.remove(); } catch (e) {} tvDailyChart = null; }
       const tOpt = getTvThemeOptions();
       tvDailyChart = LightweightCharts.createChart(canvas, {
-        width: canvas.clientWidth || 720,
-        height: canvas.clientHeight || 360,
+        width: Math.max(320, canvas.clientWidth || container.clientWidth || 720),
+        height: Math.max(320, canvas.clientHeight || (container.clientHeight - 34) || 350),
         layout: tOpt.layout,
         grid: tOpt.grid,
         rightPriceScale: { borderColor: isDay ? '#e2e8f0' : '#1f2937' },

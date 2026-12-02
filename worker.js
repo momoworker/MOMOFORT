@@ -84,18 +84,20 @@ export default {
           if (!res || !res.timestamp || !res.timestamp.length) continue;
           const ts = res.timestamp;
           const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
-          const candles = [];
+          const byDate = new Map();
           for (let i = 0; i < ts.length; i++) {
             const c = q.close && q.close[i];
             if (c === null || c === undefined || c <= 0) continue;
-            const d = new Date(ts[i] * 1000);
+            // KST(+9h) 기준 날짜로 변환 및 동일 날짜 중복 제거 (Lightweight Charts 중복 타임스탬프 에러 방지)
+            const d = new Date((ts[i] + 9 * 3600) * 1000);
             const tStr = d.toISOString().slice(0, 10);
             const o = (q.open && q.open[i] != null) ? q.open[i] : c;
             const h = (q.high && q.high[i] != null) ? q.high[i] : Math.max(o, c);
             const l = (q.low && q.low[i] != null) ? q.low[i] : Math.min(o, c);
             const v = (q.volume && q.volume[i] != null) ? q.volume[i] : 0;
-            candles.push({ time: tStr, open: Math.round(o), high: Math.round(h), low: Math.round(l), close: Math.round(c), volume: Math.round(v) });
+            byDate.set(tStr, { time: tStr, open: Math.round(o), high: Math.round(h), low: Math.round(l), close: Math.round(c), volume: Math.round(v) });
           }
+          const candles = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
           if (candles.length >= 5) {
             return new Response(JSON.stringify({ ok: true, symbol: tk + sfx, candles }), {
               status: 200,
