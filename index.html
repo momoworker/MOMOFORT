@@ -323,8 +323,12 @@
 
       <!-- 2nd Tier Global Navigation Bar (상시 유지) -->
       <nav class="mt-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5" aria-label="2단 글로벌 탭">
+        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>보유 감시</span>
+          <span id="portfolio-count-badge" class="text-[12px] font-mono px-1 rounded bg-gray-800 text-gray-300">0</span>
+        </button>
         <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>내 기록</span>
+          <span>매매 복기</span>
           <span id="journal-count-badge" class="text-[12px] font-mono px-1 rounded bg-gray-800 text-gray-300">0</span>
         </button>
         <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
@@ -1244,8 +1248,22 @@
     <!-- 8. 2ND TIER TABS: 내 기록 / 매수·매도 규칙 / 매크로 / 리서치 -->
     <!-- =================================================================== -->
     <div id="view-journal" class="hidden space-y-4">
-      <!-- [TRADING OS #2] 내 보유 종목 자동 방어선 감시판 (텔레그램 연동) -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+      <div class="px-3 py-2 rounded-xl bg-[#0d1117] border border-blue-500/25 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-blue-300">☁️ 구글 드라이브 자동 동기화</span>
+              <span class="text-[11px] text-gray-500">(보유종목 · 매매복기 · 관심종목)</span>
+              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">PIN 미연결</span>
+            </div>
+            <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ PIN 설정</button>
+          </div>
+          <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
+            <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
+          </div>
+        </div>
+      <div id="panel-my-portfolio" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
@@ -1266,27 +1284,13 @@
         </form>
 
         <datalist id="hold-stock-datalist"></datalist>
-        <div class="px-3 py-2 rounded-xl bg-[#0d1117] border border-blue-500/25 space-y-2 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-semibold text-blue-300">☁️ 구글 드라이브 자동 동기화</span>
-              <span class="text-[11px] text-gray-500">(보유종목 · 매매복기 · 관심종목)</span>
-              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">PIN 미연결</span>
-            </div>
-            <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ PIN 설정</button>
-          </div>
-          <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
-            <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
-            <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
-            <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
-          </div>
-        </div>
+        
         <div id="my-portfolio-risk-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
 
       <!-- [TRADING OS #4] 내 실전 매매 복기 대시보드 (승률 · 실전 손익비 · 단계별 성과) -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+      <div id="panel-my-journal" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 승률 및 손익비 분석</h2>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
@@ -1774,6 +1778,8 @@
             } catch (e) {}
             const wlCnt = document.getElementById('watchlist-count');
             if (wlCnt) wlCnt.textContent = state.watchlist.size;
+            const pCnt = document.getElementById('portfolio-count-badge');
+            if (pCnt) pCnt.textContent = (state.myHoldings || []).length;
             const jCnt = document.getElementById('journal-count-badge');
             if (jCnt) jCnt.textContent = state.journalEntries.length;
             renderAll();
@@ -4372,14 +4378,16 @@
       if (document.getElementById('journal-buy-input')) document.getElementById('journal-buy-input').value = '';
       if (document.getElementById('journal-sell-input')) document.getElementById('journal-sell-input').value = '';
       document.getElementById('journal-note-input').value = '';
-      document.getElementById('journal-count-badge').textContent = state.journalEntries.length;
+      const _pc = document.getElementById('portfolio-count-badge'); if (_pc) _pc.textContent = (state.myHoldings || []).length;
+      const _jc = document.getElementById('journal-count-badge'); if (_jc) _jc.textContent = state.journalEntries.length;
       saveLocalState();
       renderJournalTab();
     }
 
     function deleteJournalEntry(id) {
       state.journalEntries = state.journalEntries.filter(x => x.id !== id);
-      document.getElementById('journal-count-badge').textContent = state.journalEntries.length;
+      const _pc = document.getElementById('portfolio-count-badge'); if (_pc) _pc.textContent = (state.myHoldings || []).length;
+      const _jc = document.getElementById('journal-count-badge'); if (_jc) _jc.textContent = state.journalEntries.length;
       saveLocalState();
       renderJournalTab();
     }
@@ -4968,6 +4976,8 @@
         note
       });
       saveLocalState();
+      const pCntEl = document.getElementById('portfolio-count-badge');
+      if (pCntEl) pCntEl.textContent = (state.myHoldings || []).length;
       const cntEl = document.getElementById('journal-count-badge');
       if (cntEl) cntEl.textContent = state.journalEntries.length;
       alert(`'${escapeHtml(stock.name)}' 매수 계획이 [내 기록] 탭에 저장되었습니다.`);
@@ -5077,7 +5087,7 @@
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
       });
 
-      const t2Tabs = ['journal', 'rules', 'macro', 'research'];
+      const t2Tabs = ['portfolio', 'journal', 'rules', 'macro', 'research'];
       t2Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
@@ -5097,7 +5107,12 @@
       document.getElementById('view-feargreed').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'feargreed');
       document.getElementById('view-participation').classList.toggle('hidden', state.detailOpen || !['participation', 'highlow'].includes(state.activeTab));
       document.getElementById('view-industry').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'industry');
-      document.getElementById('view-journal').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'journal');
+      const isMyTab = (state.activeTab === 'portfolio' || state.activeTab === 'journal');
+      document.getElementById('view-journal').classList.toggle('hidden', state.detailOpen || !isMyTab);
+      const pPort = document.getElementById('panel-my-portfolio');
+      const pJour = document.getElementById('panel-my-journal');
+      if (pPort) pPort.classList.toggle('hidden', state.activeTab !== 'portfolio');
+      if (pJour) pJour.classList.toggle('hidden', state.activeTab !== 'journal');
       document.getElementById('view-rules').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'rules');
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('view-research').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'research');
@@ -5120,7 +5135,7 @@
         renderParticipationTab();
       } else if (state.activeTab === 'industry') {
         renderIndustryTab();
-      } else if (state.activeTab === 'journal') {
+      } else if (state.activeTab === 'portfolio' || state.activeTab === 'journal') {
         renderJournalTab();
       } else if (state.activeTab === 'macro') {
         renderMacroTab();
@@ -5183,7 +5198,8 @@
       document.getElementById('cnt-longterm').textContent = STAGE_COUNTS.longterm ?? STOCKS_DATA.filter(s => s.stage === 'longterm').length;
       document.getElementById('cnt-exit').textContent = STAGE_COUNTS.exit ?? STOCKS_DATA.filter(s => s.stage === 'exit').length;
       document.getElementById('watchlist-count').textContent = state.watchlist.size;
-      document.getElementById('journal-count-badge').textContent = state.journalEntries.length;
+      const _pc = document.getElementById('portfolio-count-badge'); if (_pc) _pc.textContent = (state.myHoldings || []).length;
+      const _jc = document.getElementById('journal-count-badge'); if (_jc) _jc.textContent = state.journalEntries.length;
 
       if (FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.US) {
         const db = document.getElementById('badge-fg-dual');
@@ -5258,7 +5274,7 @@
     <button type="button" onclick="switchTab('scorecard')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
       <span>성적표</span>
     </button>
-    <button type="button" onclick="switchTab('journal')" class="flex flex-col items-center py-1 rounded-lg text-blue-400 hover:text-white">
+    <button type="button" onclick="switchTab('portfolio')" class="flex flex-col items-center py-1 rounded-lg text-blue-400 hover:text-white">
       <span>내 계좌</span>
     </button>
     <button type="button" onclick="switchTab('macro')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
