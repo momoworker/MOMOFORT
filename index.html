@@ -3613,14 +3613,15 @@
       }
 
       // 2. 최근 420거래일(약 1.7년) 주가 일봉(좌축) + 외국인·기관 수급 오실레이터(우축) 이중 축 차트
+      const oscIsDay = state.themeMode === 'day';
       tvOscChart = LightweightCharts.createChart(oscEl, {
         autoSize: true,
         layout: {
-          background: { type: 'solid', color: '#0d1117' },
-          textColor: '#9ca3af',
+          background: { type: 'solid', color: oscIsDay ? '#ffffff' : '#0d1117' },
+          textColor: oscIsDay ? '#475569' : '#9ca3af',
           fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
         },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+        grid: { vertLines: { color: oscIsDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: oscIsDay ? '#f1f5f9' : '#1f2937' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         leftPriceScale: { visible: true, borderColor: '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
         rightPriceScale: { visible: true, borderColor: '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
@@ -3653,7 +3654,51 @@
         title: '0기준'
       });
 
-      const dailyOsc = stock.dailyOsc || [];
+      let rawOsc = Array.isArray(stock.dailyOsc) ? stock.dailyOsc : [];
+      // 신규 포착 종목 등으로 dailyOsc가 비어 있을 경우, 실측 60일 수급(investorDetail.dailySupply) 또는 주봉에서 즉시 복원
+      if (rawOsc.length < 3) {
+        const ds = (stock.investorDetail && Array.isArray(stock.investorDetail.dailySupply)) ? stock.investorDetail.dailySupply : [];
+        if (ds.length >= 3) {
+          const sortedDs = ds.slice().filter(x => x && (x.date || x.time)).sort((a, b) => String(a.date || a.time).localeCompare(String(b.date || b.time)));
+          const mcapEok = Math.max(1000, parsePriceNum(stock.marketCap || stock.mcapText) || 3000);
+          let ema12 = 0, ema26 = 0;
+          const k12 = 2 / 13, k26 = 2 / 27;
+          rawOsc = sortedDs.map((row, idx) => {
+            const tStr = String(row.date || row.time).replace(/\./g, '-').slice(0, 10);
+            const netVal = Number(row.foreign || 0) + Number(row.inst || 0);
+            const ratio = (netVal / (mcapEok * 1e4)) * 100;
+            ema12 = idx === 0 ? ratio : (ratio * k12 + ema12 * (1 - k12));
+            ema26 = idx === 0 ? ratio : (ratio * k26 + ema26 * (1 - k26));
+            return {
+              time: tStr,
+              close: Number(row.close || parsePriceNum(stock.lastClose || stock.price) || 0),
+              osc: Number((ema12 - ema26).toFixed(4))
+            };
+          });
+        } else if (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length >= 5) {
+          const curOscVal = parseFloat(String(stock.oscCurrent || '0').replace(/[^0-9.\-]/g, '')) || 0;
+          const wc = stock.weeklyCandles;
+          rawOsc = wc.map((c, i) => {
+            const ma4 = Number(c.ma4 || c.close || 1);
+            const ma13 = Number(c.ma13 || c.close || 1);
+            const approxOsc = i === wc.length - 1 ? curOscVal : Number((((ma4 / Math.max(1, ma13)) - 1) * 0.25).toFixed(4));
+            return { time: c.time, close: Number(c.close), osc: approxOsc };
+          });
+        }
+      }
+
+      // 날짜 중복 제거 + 엄격 오름차순 정렬 (Lightweight Charts 에러 원천 차단)
+      const oscDedupMap = new Map();
+      rawOsc.forEach(d => {
+        if (!d || !d.time) return;
+        const t = String(d.time).slice(0, 10);
+        const cVal = Number(d.close);
+        const oVal = Number(d.osc);
+        if (t.length === 10 && Number.isFinite(cVal) && cVal > 0 && Number.isFinite(oVal)) {
+          oscDedupMap.set(t, { time: t, close: cVal, osc: oVal });
+        }
+      });
+      const dailyOsc = Array.from(oscDedupMap.values()).sort((a, b) => a.time.localeCompare(b.time));
       const oscByTime = {};
       dailyOsc.forEach(d => { oscByTime[d.time] = d; });
       const oscLegendEl = document.getElementById('tv-osc-crosshair-legend');
@@ -3689,19 +3734,28 @@
     function renderOscillatorTab() {
       const q = state.oscSearch.trim().toLowerCase();
       const list = OSCILLATOR_DATA.filter(d => !q || d.name.toLowerCase().includes(q) || d.code.includes(q));
-      document.getElementById('osc-grid-container').innerHTML = list.map(item => `
-        <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between text-xs">
+      document.getElementById('osc-grid-container').innerHTML = list.map(item => {
+        const safeTk = String(item.code || '').replace(/'/g, '');
+        const safeNm = String(item.name || '').replace(/'/g, '');
+        const closeNum = parsePriceNum(item.close);
+        const isPos = String(item.oscValue || '').startsWith('+');
+        return `
+        <div onclick="openHoldingStockDetail('${safeTk}', '${safeNm}', ${closeNum}, 0, ${closeNum}, 1)" class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] cursor-pointer flex items-center justify-between text-xs transition group">
           <div>
-            <span class="font-bold text-white text-sm">${item.name}</span>
-            <span class="font-mono text-gray-400 ml-1">${item.code}</span>
-            <div class="text-gray-400 font-mono mt-1">종가 ${item.close} · 오실레이터 <strong class="text-white">${item.oscValue}</strong></div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-white group-hover:text-blue-300 text-sm transition">${escapeHtml(item.name)}</span>
+              <span class="font-mono text-gray-400">${escapeHtml(item.code)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-sans font-semibold">차트·수급 →</span>
+            </div>
+            <div class="text-gray-400 font-mono mt-1">종가 ${escapeHtml(item.close)} · 오실레이터 <strong class="${isPos ? 'text-red-400' : 'text-blue-400'}">${escapeHtml(item.oscValue)}</strong></div>
           </div>
           <div class="text-right font-mono">
-            <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold">${item.status}</span>
+            <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold">${escapeHtml(item.status)}</span>
             <div class="text-gray-400 mt-1">77일 위치 ${item.percentile}%</div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function renderCreditTab() {
