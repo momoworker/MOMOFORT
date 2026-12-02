@@ -328,6 +328,10 @@
           <span>매매 복기</span>
           <span id="journal-count-badge" class="text-[12px] font-mono px-1 rounded bg-gray-800 text-gray-300">0</span>
         </button>
+        <button id="tab-export" type="button" onclick="switchTab('export')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>수출</span>
+          <span id="export-hot-badge" class="text-[11px] font-mono px-1 rounded bg-gray-800 text-emerald-300">HS8</span>
+        </button>
         <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
           <span>매수·매도 규칙</span>
           <span class="text-[12px] px-1 rounded bg-gray-800 text-gray-300">글로벌</span>
@@ -1532,6 +1536,48 @@
       </div>
     </div>
 
+    <div id="view-export" class="hidden space-y-4">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">한국 수출 선행 레이더 (관세청 8대 주도 품목)</h2>
+              <span id="exp-meta-badge" class="text-xs font-mono text-gray-400">HS 코드 월간 확정</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">실적 발표보다 1~2개월 앞서는 관세청 HS 코드 수출 추이와 MOMOFORT 초입·진행 종목을 자동 연결합니다.</p>
+          </div>
+          <a href="https://www.data.go.kr/data/15101609/openapi.do" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 font-semibold transition">관세청 API 안내 ↗</a>
+        </div>
+
+        <div id="exp-pending-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1">
+          <div class="font-bold">⚠️ 관세청 품목별 수출입실적(GW) 무료 API 활용신청이 필요합니다</div>
+          <div><a href="https://www.data.go.kr/data/15101609/openapi.do" target="_blank" rel="noopener noreferrer" class="underline text-amber-300 font-semibold">공공데이터포털 — 관세청_품목별 수출입실적(GW)</a>에서 <strong>활용신청(무료·자동승인)</strong>만 누르시면 기존 <code class="px-1 rounded bg-black/30">KOFIA_API_KEY</code> 그대로 다음 실행부터 자동 연동됩니다.</div>
+        </div>
+
+        <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
+          <h3 class="text-sm font-bold text-white">8대 핵심 품목 수출 증감률 (YoY %)</h3>
+          <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+            <canvas id="exportYoyBarChart"></canvas>
+          </div>
+        </div>
+        <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M)</h3>
+            <span class="text-[11px] text-gray-400">아래 카드 클릭 시 품목 전환</span>
+          </div>
+          <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+            <canvas id="exportMonthlyTrendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="exp-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </div>
+
     <div id="view-macro" class="hidden space-y-5">
       <!-- 매크로 탭 상단 헤더 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
@@ -1631,6 +1677,7 @@
     let OSCILLATOR_DATA = [];
     let INDUSTRY_DATA = [];
     let INDUSTRY_BOARD = null;
+    let EXPORT_RADAR = null;
     let THERMOMETER_AXES = [];
     let MACRO_YIELDS = [];
     let FEAR_GREED_DATA = null;
@@ -4679,6 +4726,162 @@
       });
     }
 
+    let _expSelectedId = null;
+    function selectExportItem(id) {
+      _expSelectedId = id;
+      renderExportTab();
+    }
+
+    function renderExportTab() {
+      const er = EXPORT_RADAR || { latestYm: '승인 대기', okCount: 0, totalCount: 8, status: 'PENDING', items: [] };
+      const items = er.items || [];
+      const liveItems = items.filter(x => x.expM !== null && x.expM !== undefined);
+
+      const metaEl = document.getElementById('exp-meta-badge');
+      if (metaEl) metaEl.textContent = `기준월 ${er.latestYm} · ${er.okCount}/${er.totalCount} 품목 연동`;
+
+      const pendEl = document.getElementById('exp-pending-banner');
+      if (pendEl) pendEl.classList.toggle('hidden', er.okCount > 0);
+
+      const expBadge = document.getElementById('export-hot-badge');
+      const hotCnt = liveItems.filter(x => x.yoyPct !== null && x.yoyPct > 0).length;
+      if (expBadge) expBadge.textContent = er.okCount > 0 ? `${hotCnt}/${er.totalCount}확장` : 'HS8';
+
+      const totExpM = liveItems.reduce((a, b) => a + (Number(b.expM) || 0), 0);
+      const topItem = liveItems[0];
+      const matchedTotal = items.reduce((a, b) => a + ((b.matchedStocks || []).length), 0);
+      const kpiEl = document.getElementById('exp-kpi-grid');
+      if (kpiEl) {
+        kpiEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-[11px] text-gray-400 font-sans">수출 확장 품목 (YoY +)</div>
+            <div class="text-base font-bold text-white mt-0.5">${er.okCount > 0 ? `${hotCnt} / ${er.okCount}개` : 'API 승인 대기'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-[11px] text-gray-400 font-sans">최고 성장 품목</div>
+            <div class="text-sm font-bold text-red-400 mt-0.5 truncate">${topItem ? `${topItem.name} (${topItem.yoyPct >= 0 ? '+' : ''}${topItem.yoyPct}%)` : '—'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-[11px] text-gray-400 font-sans">8대 품목 합산 수출액</div>
+            <div class="text-base font-bold text-white mt-0.5">${totExpM > 0 ? `$${Math.round(totExpM).toLocaleString()}M` : '—'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-[11px] text-gray-400 font-sans">연동 초입·진행 종목</div>
+            <div class="text-base font-bold text-blue-400 mt-0.5">${matchedTotal}종목 매칭</div>
+          </div>
+        `;
+      }
+
+      const isDay = state.themeMode === 'day';
+      const txtCol = isDay ? '#475569' : '#94a3b8';
+      const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(51,65,85,0.45)';
+
+      // 1) YoY 비교 가로 바 차트
+      const barCtx = document.getElementById('exportYoyBarChart');
+      if (barCtx && window.Chart) {
+        if (window._expBarChart) { try { window._expBarChart.destroy(); } catch (e) {} }
+        if (liveItems.length > 0) {
+          window._expBarChart = new Chart(barCtx, {
+            type: 'bar',
+            data: {
+              labels: liveItems.map(x => x.name),
+              datasets: [{
+                label: '전년동기 대비(YoY %)',
+                data: liveItems.map(x => Number(x.yoyPct || 0)),
+                backgroundColor: liveItems.map(x => (Number(x.yoyPct || 0) >= 0) ? 'rgba(239,68,68,0.65)' : 'rgba(59,130,246,0.65)'),
+                borderRadius: 4
+              }]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { ticks: { color: txtCol, callback: v => (v >= 0 ? '+' : '') + v + '%' }, grid: { color: gridCol } },
+                y: { ticks: { color: txtCol, font: { size: 11 } }, grid: { display: false } }
+              }
+            }
+          });
+        }
+      }
+
+      // 2) 선택 품목 12개월 수출 추이 라인 차트
+      const selItem = liveItems.find(x => x.id === _expSelectedId) || liveItems[0] || items[0];
+      const trendTitle = document.getElementById('exp-trend-title');
+      if (trendTitle && selItem) trendTitle.textContent = `${selItem.icon || ''} ${selItem.name} (HS ${selItem.hs}) 월별 수출 추이 ($M)`;
+      const lineCtx = document.getElementById('exportMonthlyTrendChart');
+      if (lineCtx && window.Chart) {
+        if (window._expLineChart) { try { window._expLineChart.destroy(); } catch (e) {} }
+        if (selItem && Array.isArray(selItem.series) && selItem.series.length >= 2) {
+          window._expLineChart = new Chart(lineCtx, {
+            type: 'line',
+            data: {
+              labels: selItem.series.map(p => p.ym.slice(2)),
+              datasets: [{
+                label: '수출액 ($M)',
+                data: selItem.series.map(p => p.expM),
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59,130,246,0.14)',
+                fill: true,
+                borderWidth: 2.5,
+                tension: 0.25,
+                pointRadius: 3
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { ticks: { color: txtCol, font: { size: 10 } }, grid: { display: false } },
+                y: { ticks: { color: txtCol, callback: v => '$' + v + 'M' }, grid: { color: gridCol } }
+              }
+            }
+          });
+        }
+      }
+
+      // 3) 8대 품목 카드 + MOMOFORT 초입·진행 종목 바로가기 칩
+      const gridEl = document.getElementById('exp-cards-grid');
+      if (gridEl) {
+        gridEl.innerHTML = items.map(it => {
+          const isSel = selItem && selItem.id === it.id;
+          const yoyTxt = it.yoyPct !== null && it.yoyPct !== undefined ? `YoY ${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%` : 'YoY 대기';
+          const momTxt = it.momPct !== null && it.momPct !== undefined ? `MoM ${it.momPct >= 0 ? '+' : ''}${it.momPct}%` : '';
+          const yoyCol = (it.yoyPct || 0) > 0 ? 'text-red-400' : ((it.yoyPct || 0) < 0 ? 'text-blue-400' : 'text-gray-400');
+          const sigCls = it.signal === 'HOT'
+            ? 'bg-red-500/15 border-red-500/40 text-red-300'
+            : (it.signal === 'UP' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-[#0d1117] border-gray-700 text-gray-400');
+          const chips = (it.matchedStocks || []).length
+            ? it.matchedStocks.map(ms => `<button type="button" onclick="event.stopPropagation(); openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-80">${escapeHtml(ms.stage)}</span></button>`).join('')
+            : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
+          return `
+            <div onclick="selectExportItem('${it.id}')" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-bold text-white">${it.icon || ''} ${escapeHtml(it.name)}</span>
+                    <span class="text-[11px] font-mono text-gray-500">HS ${escapeHtml(it.hs)}</span>
+                  </div>
+                  <div class="text-xs font-mono mt-1">
+                    <strong class="text-white">${it.expM !== null && it.expM !== undefined ? `$${Number(it.expM).toLocaleString()}M` : '—'}</strong>
+                    <span class="ml-2 font-bold ${yoyCol}">${yoyTxt}</span>
+                    ${momTxt ? `<span class="ml-1.5 text-gray-400">${momTxt}</span>` : ''}
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${sigCls}">${escapeHtml(it.signalLabel)}</span>
+              </div>
+              <div class="pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] text-gray-400 mr-0.5">초입·진행 매칭:</span>
+                ${chips}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     function renderMacroTab() {
       const refEl = document.getElementById('macro-ref-date');
       const genEl = document.getElementById('macro-gen-time');
@@ -5795,7 +5998,7 @@
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
       });
 
-      const t2Tabs = ['portfolio', 'journal', 'rules', 'macro', 'research'];
+      const t2Tabs = ['portfolio', 'journal', 'export', 'rules', 'macro', 'research'];
       t2Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
@@ -5824,6 +6027,7 @@
       if (pJour) pJour.classList.toggle('hidden', state.activeTab !== 'journal');
       document.getElementById('view-rules').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'rules');
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
+      const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
       document.getElementById('view-research').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'research');
 
       if (state.detailOpen) {
@@ -5845,6 +6049,8 @@
         renderIndustryTab();
       } else if (state.activeTab === 'portfolio' || state.activeTab === 'journal') {
         renderJournalTab();
+      } else if (state.activeTab === 'export') {
+        renderExportTab();
       } else if (state.activeTab === 'macro') {
         renderMacroTab();
       }
@@ -5865,6 +6071,7 @@
           OSCILLATOR_DATA = d.OSCILLATOR_DATA || [];
           INDUSTRY_DATA = d.INDUSTRY_DATA || [];
           INDUSTRY_BOARD = d.INDUSTRY_BOARD || null;
+          EXPORT_RADAR = d.EXPORT_RADAR || null;
           THERMOMETER_AXES = d.THERMOMETER_AXES || [];
           MACRO_YIELDS = d.MACRO_YIELDS || [];
           MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];

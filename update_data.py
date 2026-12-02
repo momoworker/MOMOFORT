@@ -2080,6 +2080,164 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
         payload["OSCILLATOR_DATA"] = osc_rows[:25]
 
 
+
+def update_export_radar(payload: dict, active_stocks: list):
+    """
+    [v42 한국 증시 선행 수출 레이더 — 관세청 품목별 수출입실적(GW) 공식 OpenAPI]
+    - https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList
+    - 기존 공공데이터포털 인증키(CUSTOMS_API_KEY 또는 KOFIA_API_KEY) 재사용 (무료·자동승인)
+    - 증시 8대 핵심 HS 코드(반도체·변압기·화장품·조선·라면·의료기기·자동차·양극재)의
+      최근 14개월 월별 수출액($M)·YoY(%)·MoM(%) 및 MOMOFORT 초입/진행 종목 자동 매칭
+    """
+    hs_specs = [
+        {"id": "semi", "hs": "8542", "name": "반도체 (집적회로)", "icon": "💾", "secRegex": r"반도체|웨이퍼|장비"},
+        {"id": "power", "hs": "8504", "name": "변압기·전력기기", "icon": "⚡", "secRegex": r"전기장비|전기제품|전력|변압|자본재"},
+        {"id": "cosmetics", "hs": "3304", "name": "화장품·K-뷰티", "icon": "💄", "secRegex": r"화장품|가정용품|미용|생활"},
+        {"id": "ship", "hs": "8901", "name": "조선·선박", "icon": "🚢", "secRegex": r"조선|선박|해운"},
+        {"id": "food", "hs": "190230", "name": "라면·K-푸드", "icon": "🍜", "secRegex": r"식품|음식료|음료"},
+        {"id": "med", "hs": "9021", "name": "의료·치과기기", "icon": "🩺", "secRegex": r"의료|바이오|제약|건강관리|헬스케어"},
+        {"id": "auto", "hs": "8703", "name": "자동차·부품", "icon": "🚗", "secRegex": r"자동차|운송장비"},
+        {"id": "battery", "hs": "2841", "name": "2차전지·양극재", "icon": "🔋", "secRegex": r"이차전지|2차전지|축전지|배터리|화학"},
+    ]
+
+    api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
+    end_ym = NOW_KST.strftime("%Y%m")
+    start_dt = NOW_KST - timedelta(days=430)
+    strt_ym = start_dt.strftime("%Y%m")
+
+    def _fetch_hs_monthly(spec):
+        if not api_key:
+            return spec, [], "API_KEY_MISSING"
+        base_url = "https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList"
+        key_cands = [api_key, urllib.parse.quote(urllib.parse.unquote(api_key), safe="")] if "%" in api_key else [urllib.parse.quote(api_key, safe=""), api_key]
+        last_err = None
+        for sk in key_cands:
+            for qs in (
+                f"strtYymm={strt_ym}&endYymm={end_ym}&hsSgn={spec['hs']}",
+                f"searchBgnDe={strt_ym}&searchEndDe={end_ym}&searchItemCd={spec['hs']}",
+            ):
+                url = f"{base_url}?serviceKey={sk}&{qs}"
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+                    with urllib.request.urlopen(req, timeout=12) as resp:
+                        raw_xml = resp.read().decode("utf-8", errors="ignore")
+                    if "SERVICE_ACCESS_DENIED" in raw_xml or "SERVICE_KEY_IS_NOT_REGISTERED" in raw_xml:
+                        last_err = "NOT_APPROVED"
+                        continue
+                    root = ET.fromstring(raw_xml)
+                    monthly = {}
+                    for it in root.findall(".//item"):
+                        yr_txt = (it.findtext("year") or "").strip()
+                        if not yr_txt or "총계" in yr_txt:
+                            continue
+                        ym = re.sub(r"[^0-9]", "", yr_txt)[:6]
+                        if len(ym) != 6:
+                            continue
+                        exp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("expDlr") or "0")) or 0.0)
+                        imp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("impDlr") or "0")) or 0.0)
+                        # expDlr는 달러 단위 -> 백만 달러($M) 변환 (단, 이미 천달러 단위여도 합리적 정규화)
+                        exp_m = round(exp_v / 1_000_000.0, 1) if exp_v >= 1_000_000 else round(exp_v / 1000.0, 1)
+                        imp_m = round(imp_v / 1_000_000.0, 1) if imp_v >= 1_000_000 else round(imp_v / 1000.0, 1)
+                        monthly[ym] = {"ym": f"{ym[:4]}-{ym[4:6]}", "expM": exp_m, "impM": imp_m}
+                    if monthly:
+                        series = [monthly[k] for k in sorted(monthly.keys())]
+                        return spec, series, "OK"
+                except Exception as e:
+                    last_err = str(e)
+        return spec, [], last_err or "EMPTY"
+
+    items_out = []
+    ok_count = 0
+    latest_ym = ""
+    err_reason = ""
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(_fetch_hs_monthly, sp) for sp in hs_specs]
+        results = [f.result() for f in futs]
+
+    for spec, series, status in results:
+        matched_stocks = []
+        for st in active_stocks:
+            if st.get("stage") not in ("onset", "progress", "longterm"):
+                continue
+            ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
+            if re.search(spec["secRegex"], ind_txt):
+                matched_stocks.append({
+                    "id": st.get("id"),
+                    "ticker": st.get("ticker"),
+                    "name": st.get("name"),
+                    "stage": "초입" if st.get("stage") == "onset" else "진행",
+                    "close": st.get("lastClose", "—"),
+                    "changeText": st.get("changeText", ""),
+                })
+        matched_stocks = matched_stocks[:6]
+
+        if status == "OK" and len(series) >= 2:
+            ok_count += 1
+            cur = series[-1]
+            prev_m = series[-2]
+            if cur["ym"] > latest_ym:
+                latest_ym = cur["ym"]
+            # 전년동기(12개월 전) 탐색
+            cur_y, cur_mo = int(cur["ym"][:4]), cur["ym"][5:7]
+            yoy_ym = f"{cur_y - 1}-{cur_mo}"
+            yoy_row = next((x for x in series if x["ym"] == yoy_ym), None)
+            yoy_pct = round((cur["expM"] / yoy_row["expM"] - 1.0) * 100.0, 1) if (yoy_row and yoy_row["expM"] > 0) else None
+            mom_pct = round((cur["expM"] / prev_m["expM"] - 1.0) * 100.0, 1) if prev_m["expM"] > 0 else None
+
+            if yoy_pct is not None and yoy_pct >= 15.0:
+                sig, sig_lbl = "HOT", "🔥 급증 가속"
+            elif yoy_pct is not None and yoy_pct > 0:
+                sig, sig_lbl = "UP", "🟢 확장세"
+            elif yoy_pct is not None and yoy_pct <= -10.0:
+                sig, sig_lbl = "DOWN", "🔵 역성장"
+            else:
+                sig, sig_lbl = "FLAT", "🟡 보합/둔화"
+
+            items_out.append({
+                "id": spec["id"],
+                "hs": spec["hs"],
+                "icon": spec["icon"],
+                "name": spec["name"],
+                "latestYm": cur["ym"],
+                "expM": cur["expM"],
+                "yoyPct": yoy_pct,
+                "momPct": mom_pct,
+                "signal": sig,
+                "signalLabel": sig_lbl,
+                "series": series[-13:],
+                "matchedStocks": matched_stocks
+            })
+        else:
+            if not err_reason:
+                err_reason = status
+            items_out.append({
+                "id": spec["id"],
+                "hs": spec["hs"],
+                "icon": spec["icon"],
+                "name": spec["name"],
+                "latestYm": "",
+                "expM": None,
+                "yoyPct": None,
+                "momPct": None,
+                "signal": "PENDING",
+                "signalLabel": "API 승인 대기",
+                "series": [],
+                "matchedStocks": matched_stocks
+            })
+
+    items_out.sort(key=lambda x: (x["yoyPct"] is not None, x["yoyPct"] if x["yoyPct"] is not None else -999), reverse=True)
+    payload["EXPORT_RADAR"] = {
+        "updatedAt": TODAY_STR,
+        "latestYm": latest_ym or "승인 대기",
+        "okCount": ok_count,
+        "totalCount": len(hs_specs),
+        "status": "LIVE" if ok_count > 0 else (err_reason or "PENDING"),
+        "items": items_out
+    }
+    print(f"[수출 레이더 완료] 관세청 HS 8대 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
+
+
 def update_credit_balance(payload: dict):
     """
     [v35 공공데이터포털 금융위원회_금융투자협회종합통계정보 공식 OpenAPI 1순위 연동]
@@ -3502,6 +3660,7 @@ def main():
     update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
     update_oscillator_tab(payload, active_stocks)
     update_credit_balance(payload)
+    update_export_radar(payload, active_stocks)
     update_night_watch(payload)
     update_fear_greed_and_thermometer(payload, stage_counts)
 
