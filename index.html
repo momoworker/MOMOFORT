@@ -1254,9 +1254,7 @@
           <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
             Secrets용 JSON 복사 (비공개)
           </button>
-          <button type="button" onclick="exportMyRecordsBackup()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition">💾 기록 백업</button>
-          <button type="button" onclick="document.getElementById('import-my-records-file').click()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition">📂 백업 불러오기</button>
-          <input id="import-my-records-file" type="file" accept=".json,application/json" class="hidden" onchange="importMyRecordsBackup(event)" />
+
         </div>
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
@@ -1268,17 +1266,14 @@
         </form>
 
         <datalist id="hold-stock-datalist"></datalist>
-        <div class="p-3 rounded-xl bg-[#0d1117] border border-blue-500/30 space-y-2 text-xs">
+        <div class="px-3 py-2 rounded-xl bg-[#0d1117] border border-blue-500/25 space-y-2 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-blue-300">☁️ 구글 드라이브 클라우드 자동 동기화</span>
-              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">미연결 (로컬 저장)</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-blue-300">☁️ 구글 드라이브 자동 동기화</span>
+              <span class="text-[11px] text-gray-500">(보유종목 · 매매복기 · 관심종목)</span>
+              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">PIN 미연결</span>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="syncFromGoogleDrive(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⬇️ 불러오기</button>
-              <button type="button" onclick="syncToGoogleDrive(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⬆️ 지금 저장</button>
-              <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-[11px] font-semibold transition">⚙️ 연결 설정</button>
-            </div>
+            <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ PIN 설정</button>
           </div>
           <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
             <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
@@ -1782,6 +1777,7 @@
             const jCnt = document.getElementById('journal-count-badge');
             if (jCnt) jCnt.textContent = state.journalEntries.length;
             renderAll();
+            if (typeof renderJournalTab === 'function') renderJournalTab();
           }
           const hm = new Date().toTimeString().slice(0, 5);
           setGDriveStatus(`☁️ 드라이브 동기화됨 (${hm})`, true);
