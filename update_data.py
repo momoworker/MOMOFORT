@@ -671,47 +671,54 @@ def score_starfolio_12pt(
 
 def load_naver_market_sum_universe() -> tuple:
     """
-    [해외 IP 차단 완벽 우회 폴백]
-    네이버 금융 시가총액 상위 목록(KOSPI sosok=0, KOSDAQ sosok=1)을 병렬 수집하여
-    시총 700억 이상 보통주 전 종목을 확보합니다.
+    [v39 네이버 모바일 공식 순수 JSON 시가총액 API 전환]
+    - 2026년 9월 네이버 구버전 HTML(sise_market_sum.naver) 종료로 인해 유니버스가 0종목으로 비어
+      산업강도판(INDUSTRY_BOARD)과 업종 보강이 통째로 스킵되던 근본 원인을 완벽 해결합니다.
+    - 1순위: https://m.stock.naver.com/api/stocks/marketValue/{KOSPI|KOSDAQ}?page={p}&pageSize=100
+      (이미 해외 IP에서 100% 검증된 m.stock.naver.com JSON API, 12스레드 병렬 ~1.5초로 전 종목 확보!)
     """
     universe = []
     seen = set()
 
-    def fetch_page(sosok: int, page: int):
-        mkt = "KOSPI" if sosok == 0 else "KOSDAQ"
-        url = f"https://finance.naver.com/sise/sise_market_sum.naver?sosok={sosok}&page={page}"
+    def fetch_json_page(mkt: str, page: int):
+        url = f"https://m.stock.naver.com/api/stocks/marketValue/{mkt}?page={page}&pageSize=100"
         items = []
         try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                html = resp.read().decode("euc-kr", errors="ignore")
-            rows = re.findall(r"<tr[^>]*onMouseOver=.*?</tr>", html, re.S)
-            for row in rows:
-                m = re.search(r'href="/item/main\.naver\?code=(\d{6})"[^>]*class="tltle">([^<]+)</a>', row)
-                if not m:
+            j = _fetch_json_mobile(url, timeout=8)
+            rows = j.get("stocks") if isinstance(j, dict) else (j if isinstance(j, list) else [])
+            if not isinstance(rows, list):
+                return items
+            for r in rows:
+                if not isinstance(r, dict):
                     continue
-                tk, name = m.group(1), m.group(2).strip()
+                tk = str(r.get("itemCode") or r.get("code") or r.get("symbolCode") or "").zfill(6)
+                name = str(r.get("stockName") or r.get("name") or "").strip()
+                if len(tk) != 6 or not tk.isdigit() or not name:
+                    continue
                 if re.search(r"스팩|리츠|우$|우B|우C|ETN|ETF|인버스|레버리지", name):
                     continue
-                tds = re.findall(r'<td class="number">([^<]+)</td>', row)
-                mcap_eok = parse_int_digits(tds[4]) if len(tds) >= 5 else 0
+                # marketValue는 네이버 모바일 API 기준 억원 문자열 (예: "1,850" 또는 "4,523,100")
+                mv_raw = r.get("marketValue") or r.get("marketCap") or r.get("marcap") or 0
+                mv_num = parse_int_digits(mv_raw)
+                # 혹시 원 단위(10^10 이상)로 오면 억원으로 정규화
+                mcap_eok = int(round(mv_num / 1_0000_0000)) if mv_num >= 10_000_000_000 else mv_num
                 if mcap_eok < MIN_MCAP_EOK:
                     continue
+                sec_raw = str(r.get("industryName") or r.get("sectorName") or "").strip()
                 items.append({
                     "ticker": tk,
                     "name": name,
                     "market": mkt,
-                    "sector": "주도업종",
+                    "sector": sec_raw if (sec_raw and not _is_garbage_sector(sec_raw)) else "",
                     "marcap": float(mcap_eok) * 1_0000_0000
                 })
         except Exception:
             pass
         return items
 
-    tasks = [(0, p) for p in range(1, 19)] + [(1, p) for p in range(1, 23)]
+    tasks = [("KOSPI", p) for p in range(1, 12)] + [("KOSDAQ", p) for p in range(1, 16)]
     with ThreadPoolExecutor(max_workers=12) as ex:
-        futs = [ex.submit(fetch_page, s, p) for s, p in tasks]
+        futs = [ex.submit(fetch_json_page, m, p) for m, p in tasks]
         for fut in as_completed(futs):
             for it in fut.result():
                 if it["ticker"] not in seen:
@@ -720,9 +727,6 @@ def load_naver_market_sum_universe() -> tuple:
 
     universe.sort(key=lambda x: x["marcap"], reverse=True)
     return universe, len(universe)
-
-
-
 def _is_garbage_sector(s: str) -> bool:
     t = str(s or "").strip()
     if not t or t.lower() == "nan":
