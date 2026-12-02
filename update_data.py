@@ -1523,6 +1523,12 @@ def update_credit_balance(payload: dict):
             whl_tr = kp_tr + kq_tr
         if whl_tr < 1.0:
             return None
+        # KOFIA 응답에서 코스피 필드가 전체 합계와 중복 매칭되는 경우(kp+kq != whl) 자동 교차보정
+        if kq_tr and kq_tr > 0 and kq_tr < whl_tr:
+            if (kp_tr is None) or (abs((kp_tr + kq_tr) - whl_tr) > 0.5):
+                kp_tr = round(max(0.0, whl_tr - kq_tr), 3)
+        elif kp_tr and kp_tr > 0 and kp_tr < whl_tr and (kq_tr is None):
+            kq_tr = round(max(0.0, whl_tr - kp_tr), 3)
         return (dt_fmt, whl_tr, kp_tr if (kp_tr and kp_tr > 0) else None, kq_tr if (kq_tr and kq_tr > 0) else None, None)
 
     # 1순위: 공공데이터포털 금융위원회_금융투자협회종합통계정보 공식 OpenAPI
@@ -1690,9 +1696,8 @@ def update_credit_balance(payload: dict):
 
 def update_night_watch(payload: dict):
     """
-    [v35.4 LIVE 전광판(NIGHT_WATCH_DATA) 6대 핵심 지표 백엔드 자동 갱신]
-    - 기존 4대 지표(K200/EWY · 필라델피아 반도체 · 나스닥100 QQQ · 원/달러 환율)에
-      달러인덱스(DXY)와 WTI 유가(CL=F)를 추가한 6종목 단일 상단바 구성을 병렬(8스레드) 갱신합니다.
+    [v36.1 LIVE 전광판(NIGHT_WATCH_DATA) 6대 핵심 지표 백엔드 자동 갱신]
+    - 구성: K200 야간(EWY) · 코스피200(^KS200) · 필라델피아 반도체(^SOX) · 나스닥100(QQQ) · 원/달러(KRW=X) · WTI 유가(CL=F)
     """
     def _fetch_yf_daily_and_weekly(sym: str):
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval=1d&range=1y"
@@ -1771,9 +1776,9 @@ def update_night_watch(payload: dict):
             "series": series,
         }
 
-    syms = ["^KS200", "EWY", "^SOX", "SOXX", "QQQ", "KRW=X", "DX-Y.NYB", "CL=F"]
+    syms = ["EWY", "^KS200", "^SOX", "SOXX", "QQQ", "KRW=X", "CL=F"]
     fetched = {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=7) as ex:
         futs = {ex.submit(_fetch_yf_daily_and_weekly, s): s for s in syms}
         for fut in as_completed(futs):
             s = futs[fut]
@@ -1810,16 +1815,19 @@ def update_night_watch(payload: dict):
                 base_it["series"] = data["series"]
         return base_it
 
-    ks200 = fetched.get("^KS200")
     ewy = fetched.get("EWY")
+    ks200 = fetched.get("^KS200")
     sox = fetched.get("^SOX")
     soxx = fetched.get("SOXX")
     qqq = fetched.get("QQQ")
     krw = fetched.get("KRW=X")
-    dxy = fetched.get("DX-Y.NYB")
     wti = fetched.get("CL=F")
 
     ewy_tag = f"EWY ${ewy['price']:.2f} ({ewy['changePct']:+.2f}%)" if ewy else None
+    ks200_tag = None
+    if ks200 and ks200["high52w"] > 0:
+        dd_k = (ks200["price"] / ks200["high52w"] - 1.0) * 100.0
+        ks200_tag = f"52주고점 대비 {dd_k:+.1f}%"
     soxx_tag = f"SOXX ${soxx['price']:.2f} ({soxx['changePct']:+.2f}%)" if soxx else None
     qqq_tag = None
     if qqq and qqq["high52w"] > 0:
@@ -1833,14 +1841,6 @@ def update_night_watch(payload: dict):
             krw_tag = "경계 (1,350~1,400원)"
         else:
             krw_tag = "고환율 경보 (1,400원+)"
-    dxy_tag = None
-    if dxy:
-        if dxy["price"] < 100:
-            dxy_tag = "약달러 우호 (<100)"
-        elif dxy["price"] < 105:
-            dxy_tag = "중립권 (100~105)"
-        else:
-            dxy_tag = "강달러 경계 (105+)"
     wti_tag = None
     if wti:
         if wti["price"] < 75:
@@ -1853,10 +1853,17 @@ def update_night_watch(payload: dict):
     new_items = [
         _update_item(
             "k200_night",
-            {"id": "k200_night", "icon": "🌙", "name": "K200 야간선물", "subName": "KOSPI200 · EWY 동조", "symbol": "KRX:K200F / EWY", "guide": "야간선물 및 EWY 등락률은 오전 9시 정규장 시초가 갭(Gap)과 직결됩니다."},
-            ks200 or ewy,
+            {"id": "k200_night", "icon": "🌙", "name": "K200 야간", "subName": "한국 ETF (EWY) · 야간선물 동조", "symbol": "AMEX:EWY", "guide": "간밤 미국장 EWY 등락률은 오전 9시 KRX 정규장 시초가 갭(Gap) 방향을 가장 빠르게 예고합니다."},
+            ewy or ks200,
             lambda p: f"{p:,.2f}",
             ewy_tag,
+        ),
+        _update_item(
+            "kospi200_spot",
+            {"id": "kospi200_spot", "icon": "🇰🇷", "name": "코스피200", "subName": "KOSPI 200 정규장 지수", "symbol": "KRX:KOSPI200", "guide": "코스피200 현물 지수의 4·13·26주선 정배열 여부와 52주 고점 대비 위치는 국내 대형주·외국인 선물 수급의 기준축입니다."},
+            ks200,
+            lambda p: f"{p:,.2f}",
+            ks200_tag,
         ),
         _update_item(
             "sox_index",
@@ -1867,24 +1874,17 @@ def update_night_watch(payload: dict):
         ),
         _update_item(
             "nq_futures",
-            {"id": "nq_futures", "icon": "🇺🇸", "name": "나스닥100 (QQQ)", "subName": "미국 빅테크·AI 성장주 풍향계", "symbol": "NASDAQ:QQQ", "guide": "나스닥100의 13주선 지지 여부는 국내 AI 인프라와 성장주 전반의 밸류에이션 멀티플을 좌우합니다."},
+            {"id": "nq_futures", "icon": "🇺🇸", "name": "나스닥100", "subName": "NASDAQ 100 (QQQ)", "symbol": "NASDAQ:QQQ", "guide": "나스닥100의 13주선 지지 여부는 국내 AI 인프라와 성장주 전반의 밸류에이션 멀티플을 좌우합니다."},
             qqq,
             lambda p: f"{p:,.2f}",
             qqq_tag,
         ),
         _update_item(
             "usdkrw_night",
-            {"id": "usdkrw_night", "icon": "💵", "name": "원/달러 환율", "subName": "역외 NDF · 외국인 패시브 수급 기준", "symbol": "FX_IDC:USDKRW", "guide": "원/달러 환율이 1,350원 이하에서 안정되면 외국인 현물 수급 이탈이 제한되어 국내 주도주의 추세 유지에 유리합니다."},
+            {"id": "usdkrw_night", "icon": "💵", "name": "원/달러", "subName": "역외 NDF · 외국인 수급 기준", "symbol": "FX_IDC:USDKRW", "guide": "원/달러 환율이 1,350원 이하에서 안정되면 외국인 현물 수급 이탈이 제한되어 국내 주도주의 추세 유지에 유리합니다."},
             krw,
             lambda p: f"{p:,.2f}원",
             krw_tag,
-        ),
-        _update_item(
-            "dxy_index",
-            {"id": "dxy_index", "icon": "🌐", "name": "달러인덱스", "subName": "US Dollar Index (DXY)", "symbol": "TVC:DXY", "guide": "달러인덱스(DXY)는 글로벌 유동성과 신흥국(한국) 외국인 자금 유입 방향을 가르는 핵심 축입니다. 100 하회·하락 안정 시 위험자산 선호가 강화됩니다."},
-            dxy,
-            lambda p: f"{p:,.2f}",
-            dxy_tag,
         ),
         _update_item(
             "wti_oil",
@@ -1897,9 +1897,8 @@ def update_night_watch(payload: dict):
 
     sox_pct = (sox or soxx or {}).get("changePct", 0.0)
     k200_pct = (ewy or ks200 or {}).get("changePct", 0.0)
-    qqq_pct = (qqq or {}).get("changePct", 0.0)
+    ks200_px = (ks200 or {}).get("price", 0.0)
     krw_px = (krw or {}).get("price", 0.0)
-    dxy_px = (dxy or {}).get("price", 0.0)
     wti_px = (wti or {}).get("price", 0.0)
     avg_score = sox_pct * 0.55 + k200_pct * 0.45
 
@@ -1907,22 +1906,22 @@ def update_night_watch(payload: dict):
         sig = "BULL"
         badge = f"🟢 국장 시초 강세 우호 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
         comment = (
-            f"간밤 필라델피아 반도체(SOX {sox_pct:+.2f}%)·한국 ETF(EWY {k200_pct:+.2f}%)·나스닥100(QQQ {qqq_pct:+.2f}%)이 강세를 보였습니다. "
-            f"원/달러({krw_px:,.2f}원)·달러인덱스({dxy_px:.2f})·WTI 유가(${wti_px:.2f}) 흐름을 함께 점검하며 장 초반 외국인 수급 유입 주도주 중심으로 대응하세요."
+            f"간밤 필라델피아 반도체(SOX {sox_pct:+.2f}%)와 한국 ETF(EWY {k200_pct:+.2f}%)가 강세를 보였습니다. "
+            f"코스피200({ks200_px:,.2f})·원/달러({krw_px:,.2f}원)·WTI 유가(${wti_px:.2f}) 흐름을 함께 점검하며 장 초반 외국인 수급 유입 주도주 중심으로 대응하세요."
         )
     elif avg_score <= -0.4:
         sig = "CAUTION"
         badge = f"⚠️ 국장 시초 경계 · 반도체 눌림 확인 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
         comment = (
             f"간밤 필라델피아 반도체(SOX {sox_pct:+.2f}%)와 한국 ETF(EWY {k200_pct:+.2f}%)가 조정을 받았습니다. "
-            f"원/달러({krw_px:,.2f}원)·달러인덱스({dxy_px:.2f})·WTI 유가(${wti_px:.2f}) 변동성을 확인하며 9:30~10:00 수급 진정과 4주선·ATR 방어선 지지 여부를 우선 점검하세요."
+            f"코스피200({ks200_px:,.2f})·원/달러({krw_px:,.2f}원)·WTI 유가(${wti_px:.2f}) 변동성을 확인하며 9:30~10:00 수급 진정과 4주선·ATR 방어선 지지 여부를 우선 점검하세요."
         )
     else:
         sig = "NEUTRAL"
         badge = f"🟡 국장 시초 혼조 · 주도주 선별 대응 (필반 {sox_pct:+.2f}% · EWY {k200_pct:+.2f}%)"
         comment = (
-            f"간밤 필라델피아 반도체(SOX {sox_pct:+.2f}%)·나스닥100(QQQ {qqq_pct:+.2f}%)·한국 ETF(EWY {k200_pct:+.2f}%)가 보합권 혼조세입니다. "
-            f"원/달러({krw_px:,.2f}원)·달러인덱스({dxy_px:.2f})·WTI 유가(${wti_px:.2f}) 흐름 속에서 수급 오실레이터 상위 업종 중심의 선별 대응이 유리합니다."
+            f"간밤 필라델피아 반도체(SOX {sox_pct:+.2f}%)와 한국 ETF(EWY {k200_pct:+.2f}%)가 보합권 혼조세입니다. "
+            f"코스피200({ks200_px:,.2f})·원/달러({krw_px:,.2f}원)·WTI 유가(${wti_px:.2f}) 흐름 속에서 수급 오실레이터 상위 업종 중심의 선별 대응이 유리합니다."
         )
 
     kst_now = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST")
@@ -1933,7 +1932,7 @@ def update_night_watch(payload: dict):
         "overallComment": comment,
         "items": new_items,
     }
-    print(f"[전광판 완료] {kst_now} | SOX {sox_pct:+.2f}%, EWY {k200_pct:+.2f}%, USD/KRW {krw_px:,.2f}원, DXY {dxy_px:.2f}, WTI ${wti_px:.2f} ({len(fetched)}/8)")
+    print(f"[전광판 완료] {kst_now} | EWY {k200_pct:+.2f}%, KOSPI200 {ks200_px:,.2f}, SOX {sox_pct:+.2f}%, USD/KRW {krw_px:,.2f}원, WTI ${wti_px:.2f} ({len(fetched)}/7)")
 
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     """

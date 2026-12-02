@@ -1819,7 +1819,7 @@
         sox_index: 'NASDAQ:SOXX',
         nq_futures: 'FOREXCOM:NSXUSD',
         usdkrw_night: 'FX_IDC:USDKRW',
-        dxy_index: 'TVC:DXY',
+        kospi200_spot: 'KRX:KOSPI200',
         wti_oil: 'TVC:USOIL'
       };
       const tvSym = tvSymMap[item.id] || 'NASDAQ:SOXX';
@@ -1884,7 +1884,7 @@
         { id: 'sox_index', yahoo: '^SOX', fallbackYahoo: 'SOXX' },
         { id: 'nq_futures', yahoo: 'NQ=F', fallbackYahoo: 'QQQ' },
         { id: 'usdkrw_night', yahoo: 'KRW=X', isKrw: true },
-        { id: 'dxy_index', yahoo: 'DX-Y.NYB', fallbackYahoo: 'UUP' },
+        { id: 'kospi200_spot', yahoo: '^KS200', fallbackYahoo: '069500.KS' },
         { id: 'wti_oil', yahoo: 'CL=F', fallbackYahoo: 'USO', isUsd: true }
       ];
 
@@ -1991,9 +1991,9 @@
         const cCol = isUp ? 'text-red-400' : (isDown ? 'text-blue-400' : 'text-gray-400');
         const active = state.activeNwId === item.id;
         const underlineCls = active ? 'border-b-2 border-blue-500 pb-0.5' : 'hover:opacity-80';
-        const divider = idx < NIGHT_WATCH_DATA.items.length - 1 ? '<span class="text-gray-700 ml-3">|</span>' : '';
+        const divider = idx < NIGHT_WATCH_DATA.items.length - 1 ? '<span class="text-gray-700 ml-1.5">|</span>' : '';
         return `
-          <button type="button" onclick="toggleNightWatchChart('${item.id}')" class="shrink-0 flex items-center gap-1.5 text-[13px] transition ${underlineCls}">
+          <button type="button" onclick="toggleNightWatchChart('${item.id}')" class="shrink-0 flex items-center gap-1 text-[12px] transition ${underlineCls}">
             <span class="text-gray-400 font-medium">${item.name}</span>
             <span class="font-mono font-bold text-white">${item.priceText}</span>
             <span class="font-mono font-semibold ${cCol}">${item.changeText}</span>
@@ -2192,6 +2192,9 @@
         return true;
       });
 
+      if (st === 'onset' || st === 'progress' || st === 'longterm') {
+        list.sort((a, b) => computeTopPickPriority(b) - computeTopPickPriority(a));
+      }
       document.getElementById('filtered-stock-count').textContent = list.length;
       const container = document.getElementById('stock-cards-container');
 
@@ -2213,7 +2216,7 @@
       const visibleList = list.slice(0, state.listPageSize);
       const hasMore = list.length > visibleList.length;
 
-      const buildCardHtml = (stock => {
+      const buildCardHtml = ((stock, cardIdx) => {
         const chgColor = stock.changePct > 0 ? 'text-red-400' : (stock.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
 
         // StockEasy 스타일 절제된 배지 컬러 (단일 포인트 컬러 + 무채색 베이스)
@@ -2250,6 +2253,7 @@
             <div class="flex items-start sm:items-center justify-between gap-4">
               <div class="space-y-1.5 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
+                  ${(st === 'onset' || st === 'progress') && cardIdx === 0 ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold">👑 최선호 #1</span>' : ((st === 'onset' || st === 'progress') && cardIdx < 3 ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold">⭐ TOP ${cardIdx + 1}</span>` : '')}
                   <span class="text-[17px] font-bold text-white tracking-tight">${escapeHtml(stock.name)}</span>
                   <span class="text-xs font-mono text-gray-500">${stock.ticker}</span>
                   <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium">${escapeHtml(stock.industry)}</span>
@@ -4506,6 +4510,36 @@
           ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
           : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
       };
+    }
+
+    function computeTopPickPriority(stock) {
+      if (!stock) return -999;
+      let total27 = Number(stock.totalScore27 || stock.score27 || 0);
+      if (!total27) {
+        const techM = String(stock.score || '').match(/([0-9.]+)/);
+        const tech12 = techM ? parseFloat(techM[1]) : 8.0;
+        const sup15 = Number(stock.supplyScore15 || stock.supplyScore || 0);
+        total27 = tech12 + sup15;
+      }
+      const sig = computeTimingSignal(stock);
+      const sigBonus = sig.level === 'GREEN' ? 12.0 : (sig.level === 'YELLOW' ? 4.0 : -10.0);
+      const supTxt = String((stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '');
+      let supBonus = 0.0;
+      if (supTxt.includes('동반') && (supTxt.includes('순매수') || supTxt.includes('유입'))) supBonus = 10.0;
+      else if (supTxt.includes('순매수') || supTxt.includes('유입')) supBonus = 5.0;
+      else if (supTxt.includes('동반') && (supTxt.includes('매도') || supTxt.includes('이탈'))) supBonus = -12.0;
+      const rsVal = Number(stock.rsPercentile || 60);
+      const catBonus = stock.catalystBadge ? 6.0 : 0.0;
+      let healthBonus = 0.0;
+      if (stock.stage === 'progress' || stock.stage === 'longterm') {
+        const dist = Number(stock.dist52wHighPct !== undefined ? stock.dist52wHighPct : -10);
+        const mddAbs = Math.max(0, -dist);
+        healthBonus = Math.max(0, (20 - mddAbs) * 0.4);
+      } else if (stock.stage === 'onset') {
+        if (stock.rightBadge === 'B') healthBonus += 5.0;
+        if (String(stock.alignLabel || '').includes('완전정배열') || stock.fullAligned52) healthBonus += 4.0;
+      }
+      return total27 * 3.0 + sigBonus + supBonus + rsVal * 0.15 + catBonus + healthBonus;
     }
 
     function computeTimingSignal(stock) {
