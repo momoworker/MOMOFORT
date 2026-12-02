@@ -722,8 +722,102 @@ def load_naver_market_sum_universe() -> tuple:
     return universe, len(universe)
 
 
+def load_wics_and_kind_sector_map() -> dict:
+    """
+    [v38.1 증권사 표준 WICS(28개 세분화 업종) + KRX KIND 공식 세부 업종 통합 로더]
+    - 1순위: KRX KIND 상장법인목록 공식 엔드포인트(1회 요청, ~0.8초) -> 전 종목 표준산업분류 세부 업종 확보
+    - 2순위: WISEindex WICS 공식 JSON API (증권사 HTS/MTS·네이버증권 표준 28개 세분화 업종, 12스레드 병렬 ~1.5초)
+    - '소속부없음 / 우량기업부 / 중견기업부 / 미분류 / 일반업종'을 전 종목에서 완전히 제거합니다.
+    """
+    sector_map = {}
+
+    def _is_garbage_sec(s: str) -> bool:
+        t = str(s or "").strip()
+        if not t or t.lower() == "nan":
+            return True
+        if t in ("일반업종", "주도업종", "기타업종", "미분류", "소속부없음", "-", "—"):
+            return True
+        return bool(re.search(r"기업부|환기|소속부|관리종목|투자주의|벤처기업", t))
+
+    # 1) WISEindex WICS 28개 세분화 업종 (증권사 표준)
+    wics_codes = [
+        "G1010", "G1510", "G2010", "G2020", "G2030",
+        "G2510", "G2520", "G2530", "G2550", "G2560",
+        "G3010", "G3020", "G3030", "G3510", "G3520",
+        "G4010", "G4020", "G4030", "G4040", "G4050",
+        "G4510", "G4520", "G4530", "G4535", "G4540",
+        "G5010", "G5020", "G5510"
+    ]
+    # 최근 영업일 후보 (오늘~5일 전) 중 WICS 응답이 있는 첫 날짜 자동 탐색
+    wics_dt = None
+    for d_back in range(0, 6):
+        cand_dt = (NOW_KST - timedelta(days=d_back)).strftime("%Y%m%d")
+        try:
+            probe_url = f"http://www.wiseindex.com/Index/GetIndexComponets?ceil_yn=0&dt={cand_dt}&sec_cd=G4530"
+            req_p = urllib.request.Request(probe_url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+            with urllib.request.urlopen(req_p, timeout=6) as resp_p:
+                pj = json.loads(resp_p.read().decode("utf-8", errors="ignore"))
+            if isinstance(pj, dict) and pj.get("list"):
+                wics_dt = cand_dt
+                break
+        except Exception:
+            continue
+
+    wics_hits = 0
+    if wics_dt:
+        def _fetch_wics_one(code):
+            out = []
+            try:
+                u = f"http://www.wiseindex.com/Index/GetIndexComponets?ceil_yn=0&dt={wics_dt}&sec_cd={code}"
+                req_w = urllib.request.Request(u, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+                with urllib.request.urlopen(req_w, timeout=8) as resp_w:
+                    wj = json.loads(resp_w.read().decode("utf-8", errors="ignore"))
+                for row in (wj.get("list") or []):
+                    tk = str(row.get("CMP_CD") or "").zfill(6)
+                    idx_nm = str(row.get("IDX_NM_KOR") or "").replace("WICS ", "").strip()
+                    sec_nm = str(row.get("SEC_NM_KOR") or "").strip()
+                    clean_nm = idx_nm if not _is_garbage_sec(idx_nm) else sec_nm
+                    if len(tk) == 6 and tk.isdigit() and not _is_garbage_sec(clean_nm):
+                        out.append((tk, clean_nm))
+            except Exception:
+                pass
+            return out
+
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            for items in ex.map(_fetch_wics_one, wics_codes):
+                for tk, nm in items:
+                    sector_map[tk] = nm
+                    wics_hits += 1
+
+    # 2) KRX KIND 상장법인목록 공식 다운로드 (WICS 누락 소형주·신규상장주 완벽 보완)
+    kind_hits = 0
+    try:
+        kind_url = "https://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13"
+        req_k = urllib.request.Request(kind_url, headers={"User-Agent": HEADERS["User-Agent"]})
+        with urllib.request.urlopen(req_k, timeout=12) as resp_k:
+            raw_html = resp_k.read().decode("euc-kr", errors="ignore")
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(raw_html, "lxml")
+        for tr in soup.find_all("tr")[1:]:
+            tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+            if len(tds) >= 3:
+                # KIND 컬럼: [0]회사명, [1]종목코드, [2]업종, [3]주요제품
+                tk = re.sub(r"[^0-9]", "", tds[1]).zfill(6)
+                sec = tds[2].strip()
+                if len(tk) == 6 and not _is_garbage_sec(sec):
+                    if tk not in sector_map:
+                        sector_map[tk] = sec
+                        kind_hits += 1
+    except Exception as ek:
+        print("[업종 KIND 보강 경고]", ek)
+
+    print(f"[증권사 세분화 업종 맵 완료] WICS {wics_hits}종목 + KIND 보강 {kind_hits}종목 = 총 {len(sector_map)}종목 확보")
+    return sector_map
+
+
 def load_full_krx_universe() -> tuple:
-    """1순위 FinanceDataReader('KRX'), 실패/빈결과 시 2순위 네이버 시총 전 종목 자동 폴백"""
+    """1순위 FinanceDataReader('KRX'), 실패/빈결과 시 2순위 네이버 시총 전 종목 자동 폴백 + 증권사 WICS/KIND 세분화 업종 일괄 주입"""
+    wics_kind_map = load_wics_and_kind_sector_map()
     if fdr is not None:
         try:
             desc_sector_map = {}
@@ -757,10 +851,10 @@ def load_full_krx_universe() -> tuple:
                         if not tk or len(tk) != 6 or not tk.isdigit():
                             continue
                         mkt = "KOSDAQ" if "KOSDAQ" in str(r.get("Market", "")).upper() else "KOSPI"
-                        raw_sec = str(r.get("Sector", "") or "").strip()
-                        if not raw_sec or raw_sec == "nan" or re.search(r"기업부|환기|소속", raw_sec):
+                        raw_sec = wics_kind_map.get(tk, "") or str(r.get("Sector", "") or "").strip()
+                        if not raw_sec or raw_sec == "nan" or re.search(r"기업부|환기|소속|관리종목", raw_sec):
                             raw_sec = desc_sector_map.get(tk, "")
-                        sec = raw_sec if raw_sec else "기타업종"
+                        sec = raw_sec if (raw_sec and not re.search(r"기업부|환기|소속|관리종목", raw_sec)) else "기타업종"
                         universe.append({
                             "ticker": tk,
                             "name": str(r.get("Name", tk)).strip(),
@@ -776,7 +870,11 @@ def load_full_krx_universe() -> tuple:
 
     print("[Universe] 네이버 금융 시가총액 전 종목 폴백 모드로 전환합니다...")
     uni, cnt = load_naver_market_sum_universe()
-    print(f"[Universe] 네이버 시총 폴백 로드 완료: {len(uni)}종목")
+    for item in uni:
+        tk = item.get("ticker", "")
+        if tk in wics_kind_map:
+            item["sector"] = wics_kind_map[tk]
+    print(f"[Universe] 네이버 시총 폴백 + WICS/KIND 업종 매핑 완료: {len(uni)}종목")
     return uni, cnt
 
 
@@ -1418,9 +1516,9 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
             return "항공우주/방산"
         if re.search(r"소프트웨어|컴퓨터|프로그래밍|데이터|클라우드|정보서비스|포털|보안|게임|인터넷", s):
             return "IT/소프트웨어"
-        if re.search(r"의약|제약|바이오|생물|의료용|진단|병원|헬스케어", s):
+        if re.search(r"의약|제약|바이오|생물|의료용|진단|병원|헬스케어|건강관리", s):
             return "바이오/제약"
-        if re.search(r"화장품|미용|비누|세제|생활용품", s):
+        if re.search(r"화장품|미용|비누|세제|생활용품|가정용품과개인용품", s):
             return "화장품/생활"
         if re.search(r"자동차|차체|트레일러|타이어", s):
             return "자동차"
@@ -1428,9 +1526,9 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
             return "운송/물류"
         if re.search(r"전동기|발전기|변압기|전선|케이블|배전|전기장비|전기공급", s):
             return "전기장비"
-        if re.search(r"전자부품|인쇄회로|PCB|디스플레이|통신장비|영상|음향|광학|전자", s):
+        if re.search(r"전자부품|인쇄회로|PCB|디스플레이|통신장비|영상|음향|광학|전자|기술하드웨어", s):
             return "전자/부품"
-        if re.search(r"기계|로봇|공작|펌프|밸브|베어링|운송장비|장비", s):
+        if re.search(r"기계|로봇|공작|펌프|밸브|베어링|운송장비|장비|자본재", s):
             return "기계/장비"
         if re.search(r"철강|제철|비철금속|알루미늄|동\s*압연|금속|주조|단조", s):
             return "철강/금속"
@@ -2772,11 +2870,25 @@ def main():
                     continue
                 idx = np.searchsorted(raw_list, r["rs_raw"])
                 rs_map[r["ticker"]] = int(max(1, min(99, round((idx / max(1, n_rs - 1)) * 98 + 1))))
-        # 기존 추적 종목 RS도 최신화
+        # 기존 추적 종목 RS 및 증권사 WICS/KIND 세분화 업종도 일괄 현행화 ('미분류/소속부' 영구 제거)
+        scan_sec_map = {
+            r["ticker"]: r["sector"]
+            for r in scan_results
+            if r.get("sector") and r["sector"] not in ("일반업종", "기타업종", "미분류", "소속부없음")
+            and not re.search(r"기업부|환기|소속|관리종목", str(r["sector"]))
+        }
         for st in active_stocks:
             tk = str(st.get("ticker", "")).zfill(6)
             if tk in rs_map:
                 st["rsPercentile"] = rs_map[tk]
+            if tk in scan_sec_map:
+                clean_s = scan_sec_map[tk]
+                cur_ind = str(st.get("industry") or "").strip()
+                if (not cur_ind) or cur_ind in ("미분류", "일반업종", "기타업종", "소속부없음") or re.search(r"기업부|환기|소속", cur_ind):
+                    st["industry"] = clean_s
+                    mkt_s = st.get("exchange") or "KOSPI"
+                    st["subIndustry"] = f"{clean_s} · {mkt_s}"
+                    st["tags"] = [clean_s]
 
     # 3. [복구 완료!] KRX 전 종목 신규 '초입(onset)' 발굴 및 편입
     onset_cands = [
