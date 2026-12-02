@@ -58,6 +58,58 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/daily") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const tk = (url.searchParams.get("ticker") || "").trim();
+      const mkt = (url.searchParams.get("market") || "KOSPI").toUpperCase();
+      if (!tk) {
+        return new Response(JSON.stringify({ ok: false, error: "ticker required" }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+      const suffixes = mkt.includes("KOSDAQ") ? [".KQ", ".KS"] : [".KS", ".KQ"];
+      for (const sfx of suffixes) {
+        try {
+          const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + sfx)}?range=1y&interval=1d`;
+          const r = await fetch(yUrl, {
+            headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+          });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const res = j && j.chart && j.chart.result && j.chart.result[0];
+          if (!res || !res.timestamp || !res.timestamp.length) continue;
+          const ts = res.timestamp;
+          const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+          const candles = [];
+          for (let i = 0; i < ts.length; i++) {
+            const c = q.close && q.close[i];
+            if (c === null || c === undefined || c <= 0) continue;
+            const d = new Date(ts[i] * 1000);
+            const tStr = d.toISOString().slice(0, 10);
+            const o = (q.open && q.open[i] != null) ? q.open[i] : c;
+            const h = (q.high && q.high[i] != null) ? q.high[i] : Math.max(o, c);
+            const l = (q.low && q.low[i] != null) ? q.low[i] : Math.min(o, c);
+            const v = (q.volume && q.volume[i] != null) ? q.volume[i] : 0;
+            candles.push({ time: tStr, open: Math.round(o), high: Math.round(h), low: Math.round(l), close: Math.round(c), volume: Math.round(v) });
+          }
+          if (candles.length >= 5) {
+            return new Response(JSON.stringify({ ok: true, symbol: tk + sfx, candles }), {
+              status: 200,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" },
+            });
+          }
+        } catch (e) {}
+      }
+      return new Response(JSON.stringify({ ok: false, error: "일봉 데이터를 찾지 못했습니다" }), {
+        status: 404,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+      });
+    }
+
     if (env && env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
