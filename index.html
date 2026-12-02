@@ -267,9 +267,6 @@
             <button type="button" onclick="adjustRootFontSize(0)" id="font-size-label" class="px-1.5 rounded-full text-blue-400 font-semibold">기본</button>
             <button type="button" onclick="adjustRootFontSize(1)" class="px-1.5 rounded-full hover:bg-gray-800 text-gray-300 hover:text-white font-semibold">가+</button>
           </div>
-          <span id="view-counter-badge" class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-[#161b22] border border-gray-800 text-gray-400 font-mono text-[11px]">
-            조회 1
-          </span>
           <button id="btn-watchlist-only" type="button" onclick="toggleWatchlistFilter()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-amber-400 font-semibold transition">
             ★ 관심 <span id="watchlist-count">0</span>
           </button>
@@ -1257,6 +1254,9 @@
           <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
             Secrets용 JSON 복사 (비공개)
           </button>
+          <button type="button" onclick="exportMyRecordsBackup()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition">💾 기록 백업</button>
+          <button type="button" onclick="document.getElementById('import-my-records-file').click()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition">📂 백업 불러오기</button>
+          <input id="import-my-records-file" type="file" accept=".json,application/json" class="hidden" onchange="importMyRecordsBackup(event)" />
         </div>
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
@@ -1607,6 +1607,8 @@
         if (wl) state.watchlist = new Set(JSON.parse(wl));
         const jl = localStorage.getItem('kr_screener_jl_v5');
         if (jl) state.journalEntries = JSON.parse(jl);
+        const mh = localStorage.getItem('kr_screener_holdings_v5');
+        if (mh) state.myHoldings = JSON.parse(mh);
         const lk = localStorage.getItem('kr_screener_likes_v5');
         if (lk) state.tabLikes = Object.assign(state.tabLikes, JSON.parse(lk));
         const lt = localStorage.getItem('kr_screener_liked_tabs_v5');
@@ -1623,6 +1625,7 @@
       try {
         localStorage.setItem('kr_screener_wl_v5', JSON.stringify(Array.from(state.watchlist)));
         localStorage.setItem('kr_screener_jl_v5', JSON.stringify(state.journalEntries));
+        localStorage.setItem('kr_screener_holdings_v5', JSON.stringify(state.myHoldings || []));
         localStorage.setItem('kr_screener_likes_v5', JSON.stringify(state.tabLikes));
         localStorage.setItem('kr_screener_liked_tabs_v5', JSON.stringify(Array.from(state.likedTabs)));
         localStorage.setItem('kr_screener_comments_v5', JSON.stringify(state.comments));
@@ -4112,6 +4115,44 @@
     // =========================================================================
     // [TRADING OS #2] 내 보유 종목 자동 방어선 감시판
     // =========================================================================
+    function exportMyRecordsBackup() {
+      const payload = {
+        version: 'v36.3',
+        exportedAt: new Date().toISOString(),
+        myHoldings: state.myHoldings || [],
+        journalEntries: state.journalEntries || [],
+        watchlist: Array.from(state.watchlist || [])
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `momofort_records_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function importMyRecordsBackup(e) {
+      const file = e && e.target && e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const obj = JSON.parse(String(reader.result || '{}'));
+          if (Array.isArray(obj.myHoldings)) state.myHoldings = obj.myHoldings;
+          if (Array.isArray(obj.journalEntries)) state.journalEntries = obj.journalEntries;
+          if (Array.isArray(obj.watchlist)) state.watchlist = new Set(obj.watchlist);
+          saveLocalState();
+          renderAll();
+          alert(`복원 완료! 보유 ${state.myHoldings.length}건 · 매매일지 ${state.journalEntries.length}건 · 관심 ${state.watchlist.size}건`);
+        } catch (err) {
+          alert('백업 JSON 형식이 올바르지 않습니다.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
     function addHoldingItem(e) {
       e.preventDefault();
       const raw = document.getElementById('hold-ticker-input').value.trim();
@@ -4974,7 +5015,7 @@
       const provEl = document.getElementById('provisional-week-badge');
       if (provEl) provEl.textContent = DATA_META.provisionalStatus || '잠정(주중)';
       const vCount = (DATA_META.viewCount && DATA_META.viewCount > 0) ? DATA_META.viewCount : state.viewCount;
-      document.getElementById('view-counter-badge').textContent = '조회 ' + Number(vCount).toLocaleString();
+      const _vcb = document.getElementById('view-counter-badge'); if (_vcb) _vcb.textContent = '조회 ' + Number(vCount).toLocaleString();
       document.getElementById('cnt-onset').textContent = STAGE_COUNTS.onset ?? STOCKS_DATA.filter(s => s.stage === 'onset').length;
       document.getElementById('cnt-progress').textContent = STAGE_COUNTS.progress ?? STOCKS_DATA.filter(s => s.stage === 'progress').length;
       document.getElementById('cnt-warning').textContent = STAGE_COUNTS.warning ?? STOCKS_DATA.filter(s => s.stage === 'warning').length;
