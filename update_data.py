@@ -565,13 +565,20 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
         if isinstance(finfo, dict):
             tr_titles = [t.get("key") for t in finfo.get("trTitleList", []) if isinstance(t, dict) and t.get("key")]
             rows = finfo.get("rowList", [])
-            op_map, opm_map = {}, {}
+            rev_map, op_map, opm_map = {}, {}, {}
             for r in rows:
                 if not isinstance(r, dict):
                     continue
                 ttl = str(r.get("title") or "").strip()
                 cols = r.get("columns") or {}
-                if ttl == "영업이익":
+                if ttl in ("매출액", "영업수익", "이자수익"):
+                    for k, v in cols.items():
+                        val_s = str((v or {}).get("value") if isinstance(v, dict) else v).replace(",", "").strip()
+                        try:
+                            rev_map[k] = float(val_s)
+                        except Exception:
+                            pass
+                elif ttl == "영업이익":
                     for k, v in cols.items():
                         val_s = str((v or {}).get("value") if isinstance(v, dict) else v).replace(",", "").strip()
                         try:
@@ -590,6 +597,56 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
             valid_keys = [k for k in tr_titles if k in op_map and not str(k).endswith("E")]
             if not valid_keys:
                 valid_keys = [k for k in sorted(op_map.keys()) if not str(k).endswith("E")]
+            def _build_earnings_detail(last_k_str, op_cur_v, badge_str, yoy_v):
+                def _qkey_to_tl(qk):
+                    m = re.match(r"(\d{4})(\d{2})", str(qk))
+                    if not m:
+                        return None, str(qk)
+                    yr, mo = m.group(1), m.group(2)
+                    qnum = {"03": "1Q", "06": "2Q", "09": "3Q", "12": "4Q"}.get(mo, mo + "M")
+                    is_e = str(qk).endswith("E")
+                    return f"{yr}-{mo}-01", f"{yr} {qnum}" + ("(E)" if is_e else "")
+                hist_q, fut_q = [], []
+                for qk in tr_titles:
+                    t_str, q_lbl = _qkey_to_tl(qk)
+                    if not t_str:
+                        continue
+                    rv = rev_map.get(qk)
+                    ov = op_map.get(qk)
+                    if rv is None and ov is None:
+                        continue
+                    prev_qk = f"{int(str(qk)[:4]) - 1}{str(qk)[4:6]}"
+                    prev_ov = op_map.get(prev_qk, op_map.get(prev_qk + "E"))
+                    rec = {
+                        "time": t_str,
+                        "label": q_lbl,
+                        "rev": round(float(rv or 0.0), 1),
+                        "op": round(float(ov or 0.0), 1),
+                        "prevOp": round(float(prev_ov), 1) if prev_ov is not None else None,
+                        "isEstimate": str(qk).endswith("E")
+                    }
+                    if rec["isEstimate"]:
+                        fut_q.append(rec)
+                    else:
+                        hist_q.append(rec)
+                latest_rev = rev_map.get(last_k_str)
+                prev_rev = rev_map.get(f"{int(str(last_k_str)[:4]) - 1}{str(last_k_str)[4:6]}") if len(str(last_k_str)) >= 6 and str(last_k_str)[:4].isdigit() else None
+                rev_yoy = round((latest_rev / prev_rev - 1.0) * 100.0, 1) if (latest_rev is not None and prev_rev and prev_rev > 0) else None
+                _, l_qlbl = _qkey_to_tl(last_k_str)
+                return {
+                    "periodLabel": l_qlbl,
+                    "opYoYText": badge_str,
+                    "consolidation": "연결",
+                    "revValue": f"{int(round(latest_rev)):,}억" if latest_rev is not None else "—",
+                    "revYoY": f"{rev_yoy:+.1f}%" if rev_yoy is not None else "—",
+                    "revPositive": (rev_yoy is None or rev_yoy >= 0),
+                    "opValue": f"{int(round(op_cur_v)):,}억",
+                    "opYoY": badge_str,
+                    "opPositive": (yoy_v is not None and yoy_v >= 0) or ("흑자전환" in str(badge_str)),
+                    "history12Q": hist_q[-12:],
+                    "future4Q": fut_q[:4]
+                }
+
             if valid_keys:
                 cur_k = valid_keys[-1]
                 op_cur = float(op_map[cur_k])
@@ -612,7 +669,7 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                 if yoy_k and yoy_k in op_map:
                     op_yoy = float(op_map[yoy_k])
                     if op_yoy <= 0:
-                        return {"ok": True, "has_data": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "opm_badge": opm_badge, "sector": sector}
+                        return {"ok": True, "has_data": True, "yoy_pct": 100.0, "opm": opm_cur, "badge": "영익 흑자전환", "opm_badge": opm_badge, "sector": sector, "earnings_detail": _build_earnings_detail(cur_k, op_cur, "영익 흑자전환", 100.0)}
                     yoy_pct = round((op_cur / op_yoy - 1.0) * 100.0, 1)
                     return {
                         "ok": True,
@@ -621,7 +678,8 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                         "opm": opm_cur,
                         "badge": f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%",
                         "opm_badge": opm_badge,
-                        "sector": sector
+                        "sector": sector,
+                        "earnings_detail": _build_earnings_detail(cur_k, op_cur, f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%", yoy_pct)
                     }
                 return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector}
     except Exception:
@@ -3272,6 +3330,7 @@ def main():
             "mcapText": mcap_s,
             "onsetDate": TODAY_STR,
             "opBadge": yoy.get("badge", "데이터 없음(-)"),
+            "earningsDetail": yoy.get("earnings_detail"),
             "opPositive": (yoy.get("yoy_pct") is not None and yoy.get("yoy_pct") >= 0),
             "opmBadge": yoy.get("opm_badge", ""),
             "tags": [sec_name],
