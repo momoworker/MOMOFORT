@@ -1248,21 +1248,7 @@
     <!-- 8. 2ND TIER TABS: 내 기록 / 매수·매도 규칙 / 매크로 / 리서치 -->
     <!-- =================================================================== -->
     <div id="view-journal" class="hidden space-y-4">
-      <div class="px-3 py-2 rounded-xl bg-[#0d1117] border border-blue-500/25 space-y-2 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-semibold text-blue-300">☁️ 구글 드라이브 자동 동기화</span>
-              <span class="text-[11px] text-gray-500">(보유종목 · 매매복기 · 관심종목)</span>
-              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">PIN 미연결</span>
-            </div>
-            <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ PIN 설정</button>
-          </div>
-          <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
-            <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
-            <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
-            <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
-          </div>
-        </div>
+      
       <div id="panel-my-portfolio" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -5258,9 +5244,24 @@
 
 
   <!-- [v32] 고정 면책 고지 푸터 -->
-  <footer class="w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-6 mt-6 border-t border-gray-800/70 text-[11px] text-gray-500 leading-relaxed space-y-1">
-    <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 — 투자 유의 및 면책 고지</div>
-    <p>본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1 max-w-3xl">
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 — 투자 유의 및 면책 고지</div>
+        <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
+      </div>
+      <div class="flex flex-col items-end gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5">
+          <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">☁️ PIN 미연결</span>
+          <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ 동기화 PIN</button>
+        </div>
+      </div>
+    </div>
+    <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/70 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
+      <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+      <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+      <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
+    </div>
   </footer>
 
   <!-- [v31 A3] 모바일 하단 고정 네비게이션 바 -->
