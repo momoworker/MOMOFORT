@@ -2804,7 +2804,7 @@
             <a href="https://kr.tradingview.com/chart/?symbol=KRX%3A${encodeURIComponent(stock.ticker)}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-sans">TradingView 새창 ↗</a>
           </div>
         </div>
-        <div id="native-daily-chart-canvas" class="flex-1 w-full flex items-center justify-center text-xs text-gray-400">일봉 데이터 불러오는 중...</div>
+        <div id="native-daily-chart-canvas" class="flex-1 w-full min-h-[340px] flex items-center justify-center text-xs text-gray-400">일봉 데이터 불러오는 중...</div>
       </div>`;
 
       const host = (window.location && window.location.hostname) || '';
@@ -2847,14 +2847,26 @@
 
       canvas.innerHTML = '';
       if (tvDailyChart) { try { tvDailyChart.remove(); } catch (e) {} tvDailyChart = null; }
-      const tOpt = getTvThemeOptions();
+      const bgCol = isDay ? '#ffffff' : '#0d1117';
+      const txtCol = isDay ? '#475569' : '#9ca3af';
+      const gridCol = isDay ? '#f1f5f9' : '#1f2937';
       tvDailyChart = LightweightCharts.createChart(canvas, {
-        width: Math.max(320, canvas.clientWidth || container.clientWidth || 720),
-        height: Math.max(320, canvas.clientHeight || (container.clientHeight - 34) || 350),
-        layout: tOpt.layout,
-        grid: tOpt.grid,
-        rightPriceScale: { borderColor: isDay ? '#e2e8f0' : '#1f2937' },
-        timeScale: { borderColor: isDay ? '#e2e8f0' : '#1f2937', timeVisible: false }
+        autoSize: true,
+        localization: {
+          priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
+        },
+        layout: {
+          background: { type: 'solid', color: bgCol },
+          textColor: txtCol,
+          fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
+        },
+        grid: {
+          vertLines: { color: gridCol },
+          horzLines: { color: gridCol }
+        },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: isDay ? '#cbd5e1' : '#374151' },
+        timeScale: { borderColor: isDay ? '#cbd5e1' : '#374151', timeVisible: false }
       });
 
       const cs = tvDailyChart.addCandlestickSeries({
