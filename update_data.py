@@ -813,8 +813,37 @@ def scan_single_stock_worker(item: dict) -> dict:
     d_close = df["Close"]
     ma20_d = float(d_close.tail(20).mean()) if len(d_close) >= 20 else close_p
     ma60_d = float(d_close.tail(60).mean()) if len(d_close) >= 60 else close_p
-    p_20d_ago = float(d_close.iloc[-21]) if len(d_close) >= 21 else close_p
-    ret_20d = round((close_p / p_20d_ago - 1.0) * 100.0, 1) if p_20d_ago > 0 else 0.0
+    def _calc_ret(series_c, days_ago, end_offset=0):
+        idx_end = len(series_c) - 1 - end_offset
+        idx_start = idx_end - days_ago
+        if idx_end < 0 or idx_start < 0:
+            return None
+        p0 = float(series_c.iloc[idx_start])
+        p1 = float(series_c.iloc[idx_end])
+        return round((p1 / p0 - 1.0) * 100.0, 1) if p0 > 0 else None
+
+    ret_5d = _calc_ret(d_close, 5, 0)
+    ret_20d = _calc_ret(d_close, 20, 0)
+    ret_60d = _calc_ret(d_close, 60, 0)
+    ret_200d = _calc_ret(d_close, 200, 0)
+    prev_ret_5d = _calc_ret(d_close, 5, 5)
+    prev_ret_20d = _calc_ret(d_close, 20, 20)
+    prev_ret_60d = _calc_ret(d_close, 60, 60)
+    prev_ret_200d = _calc_ret(d_close, 200, 60)
+    if ret_20d is None:
+        ret_20d = 0.0
+
+    # 최근 5거래일 52주 신고가 경신 횟수 (Starfolio 산업강도판 '최근 5일 신고가')
+    high5d_cnt = 0
+    today_high52w = False
+    if len(df) >= 60:
+        d_high = df["High"]
+        roll_h250 = d_high.shift(1).rolling(250, min_periods=50).max()
+        last5_h = d_high.tail(5)
+        last5_r = roll_h250.tail(5)
+        hits = (last5_h >= last5_r * 0.999) & last5_r.notna()
+        high5d_cnt = int(hits.sum())
+        today_high52w = bool(hits.iloc[-1])
     above_ma20 = close_p > ma20_d
     above_ma60 = close_p > ma60_d
     is_high52w = (high52 > 0) and (close_p >= high52 * 0.90)
@@ -897,7 +926,16 @@ def scan_single_stock_worker(item: dict) -> dict:
         "above_ma60": above_ma60,
         "is_high52w": is_high52w,
         "is_low52w": is_low52w,
+        "ret_5d": ret_5d,
         "ret_20d": ret_20d,
+        "ret_60d": ret_60d,
+        "ret_200d": ret_200d,
+        "prev_ret_5d": prev_ret_5d,
+        "prev_ret_20d": prev_ret_20d,
+        "prev_ret_60d": prev_ret_60d,
+        "prev_ret_200d": prev_ret_200d,
+        "high5d_cnt": high5d_cnt,
+        "today_high52w": today_high52w,
         "mdd_abs": mdd_abs,
         "past_align_weeks": int(w.tail(52)["FullAligned52"].sum()),
         "align_w": max(0, align_w),
@@ -1367,42 +1405,244 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
         "breadthSeries": new_series
     }
 
-    # [산업 강도] 업종별 RS·20일 수익률·정배열 비율 자동 집계
-    sec_map = {}
+    # [v38 Starfolio 스타일 산업 강도판] 22개 표준 대분류 산업군 + 세부 업종 + 구성 종목 (ALL/KOSPI/KOSDAQ × 5/20/60/200일)
+    def _map_macro_industry(raw_sec: str, st_name: str = "") -> str:
+        s = f"{raw_sec} {st_name}".strip()
+        if re.search(r"반도체|웨이퍼|파운드리|패키징|HBM", s):
+            return "반도체"
+        if re.search(r"이차전지|2차전지|축전지|일차전지|배터리|양극재|음극재|전해질|분리막", s):
+            return "2차전지"
+        if re.search(r"선박|조선|보트|해양플랜트", s):
+            return "조선"
+        if re.search(r"항공우주|우주|방위|방산|무기|총포탄|유도무기", s):
+            return "항공우주/방산"
+        if re.search(r"소프트웨어|컴퓨터|프로그래밍|데이터|클라우드|정보서비스|포털|보안|게임|인터넷", s):
+            return "IT/소프트웨어"
+        if re.search(r"의약|제약|바이오|생물|의료용|진단|병원|헬스케어", s):
+            return "바이오/제약"
+        if re.search(r"화장품|미용|비누|세제|생활용품", s):
+            return "화장품/생활"
+        if re.search(r"자동차|차체|트레일러|타이어", s):
+            return "자동차"
+        if re.search(r"항공\s*여객|해상\s*운송|화물|운송|물류|택배|창고|철도", s):
+            return "운송/물류"
+        if re.search(r"전동기|발전기|변압기|전선|케이블|배전|전기장비|전기공급", s):
+            return "전기장비"
+        if re.search(r"전자부품|인쇄회로|PCB|디스플레이|통신장비|영상|음향|광학|전자", s):
+            return "전자/부품"
+        if re.search(r"기계|로봇|공작|펌프|밸브|베어링|운송장비|장비", s):
+            return "기계/장비"
+        if re.search(r"철강|제철|비철금속|알루미늄|동\s*압연|금속|주조|단조", s):
+            return "철강/금속"
+        if re.search(r"시멘트|유리|내화|도자기|비금속|건자재|콘크리트", s):
+            return "건자재/비금속"
+        if re.search(r"화학|석유화학|플라스틱|고무|섬유|정유|합성수지|페인트", s):
+            return "화학/소재"
+        if re.search(r"음식료|식품|음료|제과|제빵|도축|수산|사료|담배|주류", s):
+            return "음식료"
+        if re.search(r"방송|영화|오디오|음반|엔터|출판|광고|미디어|콘텐츠", s):
+            return "미디어/엔터"
+        if re.search(r"은행|증권|보험|금융|카드|캐피탈|지주|투자|리스", s):
+            return "금융"
+        if re.search(r"건설|토목|건축|부동산|리츠|인테리어", s):
+            return "건설/부동산"
+        if re.search(r"도매|소매|백화점|마트|편의점|유통|무역|상사|홈쇼핑", s):
+            return "유통"
+        if re.search(r"전기|가스|전력|에너지|신재생|태양광|풍력|원자력", s):
+            return "에너지/유틸리티"
+        if re.search(r"통신|텔레콤", s):
+            return "통신"
+        if re.search(r"컨설팅|학원|교육|여행|호텔|레저|렌터카|서비스|인력", s):
+            return "서비스"
+        return "기타/일반"
+
+    periods = [("5d", "ret_5d", "prev_ret_5d"), ("20d", "ret_20d", "prev_ret_20d"), ("60d", "ret_60d", "prev_ret_60d"), ("200d", "ret_200d", "prev_ret_200d")]
+
+    def _compute_rank_scores(val_dict: dict) -> dict:
+        valid_keys = [k for k, v in val_dict.items() if v is not None]
+        m = len(valid_keys)
+        if m == 0:
+            return {}
+        if m == 1:
+            return {valid_keys[0]: 100.0}
+        ordered = sorted(valid_keys, key=lambda k: val_dict[k])
+        return {k: round((i / (m - 1)) * 100.0, 1) for i, k in enumerate(ordered)}
+
+    # 전 종목에 표준 대분류 산업군 및 세부 업종 부여
+    enriched_scan = []
     for r in scan_results:
-        sec = str(r.get("sector") or "일반업종").strip()
-        if not sec or sec in ("일반업종", "주도업종", "기타업종", "nan") or re.search(r"기업부|환기|소속", sec):
-            continue
-        if sec not in sec_map:
-            sec_map[sec] = {"cnt": 0, "aligned": 0, "sum_rs": 0.0, "sum_ret20": 0.0}
-        sec_map[sec]["cnt"] += 1
-        sec_map[sec]["aligned"] += 1 if r.get("is_aligned") else 0
-        sec_map[sec]["sum_rs"] += float(rs_map.get(r["ticker"], 50))
-        sec_map[sec]["sum_ret20"] += float(r.get("ret_20d", 0.0))
+        raw_sec = str(r.get("sector") or "").strip()
+        if not raw_sec or raw_sec in ("일반업종", "주도업종", "기타업종", "nan", "미분류") or re.search(r"기업부|환기|소속", raw_sec):
+            sub_sec = ""
+        else:
+            sub_sec = raw_sec
+        grp = _map_macro_industry(sub_sec, str(r.get("name") or ""))
+        if not sub_sec:
+            sub_sec = grp
+        r_copy = dict(r)
+        r_copy["_group"] = grp
+        r_copy["_sub"] = sub_sec
+        enriched_scan.append(r_copy)
 
-    sec_rows = []
-    for sec_name, info in sec_map.items():
-        if info["cnt"] < 3:
-            continue
-        avg_rs = round(info["sum_rs"] / info["cnt"], 1)
-        avg_ret = round(info["sum_ret20"] / info["cnt"], 1)
-        sec_rows.append({
-            "name": sec_name,
-            "score": int(min(100, max(1, round(avg_rs)))),
-            "delta": round(avg_ret / 2.0, 1),
-            "ret20d": f"{avg_ret:+.1f}%",
-            "count": f"{info['aligned']}/{info['cnt']}종목",
-            "group": "strong" if avg_rs >= 55 else "weak"
-        })
-    if sec_rows:
-        sec_rows.sort(key=lambda x: x["score"], reverse=True)
-        strong_top = sec_rows[:8]
-        weak_bot = sec_rows[-4:] if len(sec_rows) > 10 else []
-        for w_item in weak_bot:
-            w_item["group"] = "weak"
-        payload["INDUSTRY_DATA"] = strong_top + weak_bot
-    print(f"[시장참여도·산업강도 완료] 20일선상회 {ma20_r}% · 정배열 {align_r}% · 업종 {len(payload.get('INDUSTRY_DATA',[]))}개 집계")
+    def _build_market_board(rows_mkt: list):
+        grp_buckets = {}
+        sub_buckets = {}
+        for r in rows_mkt:
+            g = r["_group"]
+            sb = r["_sub"]
+            if g != "기타/일반":
+                grp_buckets.setdefault(g, []).append(r)
+            if sb and sb != "기타/일반":
+                sub_buckets.setdefault((sb, g), []).append(r)
 
+        by_period_groups = {}
+        by_period_subs = {}
+        for pkey, rfield, pfield in periods:
+            # 1) 대분류 산업군 집계 (최소 3종목 이상)
+            cur_means, prev_means, meta_g = {}, {}, {}
+            for g, items in grp_buckets.items():
+                if len(items) < 3:
+                    continue
+                cur_vals = [float(x[rfield]) for x in items if x.get(rfield) is not None]
+                prev_vals = [float(x[pfield]) for x in items if x.get(pfield) is not None]
+                if len(cur_vals) < 2:
+                    continue
+                cur_m = round(float(np.mean(cur_vals)), 1)
+                prev_m = round(float(np.mean(prev_vals)), 1) if len(prev_vals) >= 2 else cur_m
+                cur_means[g] = cur_m
+                prev_means[g] = prev_m
+                up_c = sum(1 for v in cur_vals if v > 0)
+                al_c = sum(1 for x in items if x.get("is_aligned"))
+                h5_c = sum(int(x.get("high5d_cnt") or 0) for x in items)
+                meta_g[g] = {"ret": cur_m, "up": up_c, "valid": len(cur_vals), "total": len(items), "aligned": al_c, "high5d": h5_c}
+
+            cur_sc = _compute_rank_scores(cur_means)
+            prev_sc = _compute_rank_scores(prev_means)
+            g_list = []
+            for g, m_info in meta_g.items():
+                sc = cur_sc.get(g, 50.0)
+                psc = prev_sc.get(g, sc)
+                dlt = round(sc - psc, 1)
+                g_list.append({
+                    "name": g,
+                    "score": int(round(sc)),
+                    "prevScore": int(round(psc)),
+                    "delta": dlt,
+                    "ret": m_info["ret"],
+                    "up": m_info["up"],
+                    "valid": m_info["valid"],
+                    "total": m_info["total"],
+                    "aligned": m_info["aligned"],
+                    "high5d": m_info["high5d"]
+                })
+            g_list.sort(key=lambda x: (x["score"], x["ret"]), reverse=True)
+            by_period_groups[pkey] = g_list
+
+            # 2) 세부 업종 비교 집계 (최소 3종목 이상, 상위/하위 포함 최대 50개)
+            sc_cur, sc_prev, meta_s = {}, {}, {}
+            for (sb, g), items in sub_buckets.items():
+                if len(items) < 3:
+                    continue
+                cur_vals = [float(x[rfield]) for x in items if x.get(rfield) is not None]
+                prev_vals = [float(x[pfield]) for x in items if x.get(pfield) is not None]
+                if len(cur_vals) < 2:
+                    continue
+                cur_m = round(float(np.mean(cur_vals)), 1)
+                prev_m = round(float(np.mean(prev_vals)), 1) if len(prev_vals) >= 2 else cur_m
+                sc_cur[(sb, g)] = cur_m
+                sc_prev[(sb, g)] = prev_m
+                up_c = sum(1 for v in cur_vals if v > 0)
+                h5_c = sum(int(x.get("high5d_cnt") or 0) for x in items)
+                meta_s[(sb, g)] = {"ret": cur_m, "up": up_c, "valid": len(cur_vals), "total": len(items), "high5d": h5_c}
+
+            s_cur_rank = _compute_rank_scores(sc_cur)
+            s_prev_rank = _compute_rank_scores(sc_prev)
+            s_list = []
+            for key_sg, m_info in meta_s.items():
+                sb, g = key_sg
+                sc = s_cur_rank.get(key_sg, 50.0)
+                psc = s_prev_rank.get(key_sg, sc)
+                s_list.append({
+                    "name": sb,
+                    "group": g,
+                    "score": round(sc, 1),
+                    "delta": round(sc - psc, 1),
+                    "ret": m_info["ret"],
+                    "up": m_info["up"],
+                    "valid": m_info["valid"],
+                    "total": m_info["total"],
+                    "high5d": m_info["high5d"]
+                })
+            s_list.sort(key=lambda x: (x["score"], x["ret"]), reverse=True)
+            by_period_subs[pkey] = s_list[:60]
+
+        # 각 산업군에 4기간 미니 스파크라인(200d->60d->20d->5d 강도 흐름) 주입
+        sc_lookup = {pk: {x["name"]: x["score"] for x in arr} for pk, arr in by_period_groups.items()}
+        for pk, arr in by_period_groups.items():
+            for item in arr:
+                nm = item["name"]
+                item["spark"] = [
+                    sc_lookup.get("200d", {}).get(nm, item["score"]),
+                    sc_lookup.get("60d", {}).get(nm, item["score"]),
+                    sc_lookup.get("20d", {}).get(nm, item["score"]),
+                    sc_lookup.get("5d", {}).get(nm, item["score"]),
+                ]
+        return {"groups": by_period_groups, "subs": by_period_subs}
+
+    board_all = _build_market_board(enriched_scan)
+    board_kospi = _build_market_board([r for r in enriched_scan if r.get("market") == "KOSPI"])
+    board_kosdaq = _build_market_board([r for r in enriched_scan if r.get("market") == "KOSDAQ"])
+
+    # 구성 종목 테이블용 경량 배열 (시가총액 상위/신고가/강세 우선 최대 450종목으로 용량 보호)
+    members_sorted = sorted(
+        [r for r in enriched_scan if r["_group"] != "기타/일반"],
+        key=lambda x: (1 if x.get("today_high52w") else 0, int(x.get("high5d_cnt") or 0), float(x.get("marcap") or 0)),
+        reverse=True
+    )[:450]
+    board_members = [
+        {
+            "n": r["name"],
+            "t": r["ticker"],
+            "m": r["market"],
+            "g": r["_group"],
+            "s": r["_sub"],
+            "c": int(r["close_p"]),
+            "r5": r.get("ret_5d"),
+            "r20": r.get("ret_20d"),
+            "r60": r.get("ret_60d"),
+            "r200": r.get("ret_200d"),
+            "h5": int(r.get("high5d_cnt") or 0),
+            "th": 1 if r.get("today_high52w") else 0
+        }
+        for r in members_sorted
+    ]
+
+    payload["INDUSTRY_BOARD"] = {
+        "date": TODAY_STR,
+        "totalScanned": n,
+        "markets": {
+            "ALL": board_all,
+            "KOSPI": board_kospi,
+            "KOSDAQ": board_kosdaq
+        },
+        "members": board_members
+    }
+
+    # 하위 호환용 INDUSTRY_DATA도 20일 ALL 기준으로 동기화
+    g20 = board_all["groups"].get("20d", [])
+    if g20:
+        payload["INDUSTRY_DATA"] = [
+            {
+                "name": g["name"],
+                "score": g["score"],
+                "delta": g["delta"],
+                "ret20d": f"{g['ret']:+.1f}%",
+                "count": f"{g['aligned']}/{g['total']}종목",
+                "group": "strong" if g["score"] >= 50 else "weak"
+            }
+            for g in g20
+        ]
+    print(f"[시장참여도·산업강도판 완료] 20일선상회 {ma20_r}% · 정배열 {align_r}% · 대분류 산업군 {len(g20)}개 · 구성종목 {len(board_members)}개")
 
 def update_oscillator_tab(payload: dict, active_stocks: list):
     """[v33 수급오실레이터] 실제 계산된 오실레이터 수치만 반영 (결측 종목은 +0.008% 기본값 대신 제외)"""

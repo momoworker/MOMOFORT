@@ -515,10 +515,6 @@
           <select id="sector-filter-select" onchange="handleSectorFilter(this.value)" aria-label="업종 필터" class="bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-300">
             <option value="ALL">전체 업종</option>
           </select>
-          <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-semibold transition flex items-center gap-1.5" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>0) 종목만 압축">
-            <span>돌파 임박 · 수급 유입</span>
-            <span id="cnt-breakout-imminent" class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-300 font-mono text-[12px]">0</span>
-          </button>
         </div>
         <div class="text-[13px] text-gray-400 font-mono">
           표시 <strong id="filtered-stock-count" class="text-white">0</strong>종목
@@ -541,6 +537,10 @@
             <button type="button" data-preset="VCP" onclick="setStrategyPreset('VCP')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">VCP 변동성수축</button>
             <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">연기금·사모 매집</button>
             <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 턴어라운드·고성장</button>
+            <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>0) 종목만 압축">
+              <span>돌파 임박 · 수급 유입</span>
+              <span id="cnt-breakout-imminent" class="px-1 rounded bg-gray-800 text-gray-200 font-mono text-[11px]">0</span>
+            </button>
           </div>
         </div>
         <div id="sector-heatmap-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
@@ -1214,32 +1214,122 @@
     <!-- =================================================================== -->
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
-    <div id="view-industry" class="hidden space-y-3">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-        <div class="bg-[#161b22] rounded-xl border border-emerald-500/30 p-3.5 flex items-center justify-between">
+    <div id="view-industry" class="hidden space-y-4">
+      <!-- 상단 헤더 & 시장/기간 필터 -->
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-[13px] font-semibold text-emerald-400">힘이 강해진 산업 (20일 기준)</span>
-            <p id="ind-strong-summary" class="text-sm font-bold text-white mt-0.5">운송/물류 (100) · 부동산 (95) · 서비스 (91) · 통신 (86)</p>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">산업 강도판</h2>
+              <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">강도는 0~100점의 상대 순위입니다. 실제 수익률 및 강도 변화폭과 함께 읽으세요.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
+              <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
+              <button type="button" onclick="setIndMarket('KOSPI')" id="btn-ind-mkt-KOSPI" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스피</button>
+              <button type="button" onclick="setIndMarket('KOSDAQ')" id="btn-ind-mkt-KOSDAQ" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스닥</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
+              <button type="button" onclick="setIndPeriod('5d')" id="btn-ind-per-5d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">5일</button>
+              <button type="button" onclick="setIndPeriod('20d')" id="btn-ind-per-20d" class="px-2.5 py-1 rounded bg-blue-600 text-white">20일</button>
+              <button type="button" onclick="setIndPeriod('60d')" id="btn-ind-per-60d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">60일</button>
+              <button type="button" onclick="setIndPeriod('200d')" id="btn-ind-per-200d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">200일</button>
+            </div>
           </div>
         </div>
-        <div class="bg-[#161b22] rounded-xl border border-rose-500/30 p-3.5 flex items-center justify-between">
-          <div>
-            <span class="text-[13px] font-semibold text-rose-400">힘이 약해진 산업 (20일 기준)</span>
-            <p id="ind-weak-summary" class="text-sm font-bold text-white mt-0.5">항공우주/방산 (0) · 조선 (5)</p>
+
+        <!-- 상단 요약 배너 (힘이 강해진 산업 / 힘이 약해진 산업) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+          <div class="rounded-xl bg-[#0d1117] border border-red-500/25 p-3">
+            <div id="ind-strong-label" class="text-[11px] font-semibold text-red-400 mb-1.5">🔥 힘이 강해진 산업 · 20거래일 비교</div>
+            <div id="ind-strong-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+          </div>
+          <div class="rounded-xl bg-[#0d1117] border border-blue-500/25 p-3">
+            <div id="ind-weak-label" class="text-[11px] font-semibold text-blue-400 mb-1.5">❄️ 힘이 약해진 산업 · 20거래일 비교</div>
+            <div id="ind-weak-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4">
-          <h3 class="text-sm font-bold text-white mb-2">4분면 산업 강도 매트릭스 (X: 강도 0~100 / Y: 변화폭)</h3>
-          <div class="relative h-72 w-full bg-[#0d1117] rounded-lg border border-gray-800 p-2">
+      <!-- 중단: 좌측 4사분면 강도와 변화 지도 + 우측 산업별 흐름 리스트 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-white">강도와 변화 지도 (4사분면 로테이션)</h3>
+            <span class="text-[11px] text-gray-400">점 클릭 시 하단 세부 업종·종목 필터링</span>
+          </div>
+          <div class="relative h-[400px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
             <canvas id="industryScatterChart"></canvas>
           </div>
+          <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 선택 기간 강도 변화(점) · 빨강: 개선 / 파랑: 둔화</div>
         </div>
-        <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
-          <h3 class="text-sm font-bold text-white pb-2 border-b border-gray-800">산업별 강도 점수 및 20일 수익률</h3>
-          <div id="industry-list-container" class="space-y-2"></div>
+
+        <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+            <h3 class="text-sm font-bold text-white">산업별 흐름</h3>
+            <span id="ind-group-count-badge" class="text-[11px] font-mono text-gray-400">—</span>
+          </div>
+          <div id="industry-list-container" class="space-y-1.5 max-h-[410px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- 하단 A: 세부 업종 비교 테이블 -->
+      <div id="ind-sub-section" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 id="ind-sub-title" class="text-sm font-bold text-white">세부 업종 비교</h3>
+            <button type="button" id="btn-ind-reset-filter" onclick="clearIndSelection()" class="hidden px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[11px] font-semibold hover:bg-blue-600/30">전체 산업 보기 ✕</button>
+          </div>
+          <span class="text-[11px] text-gray-400">행 클릭 시 아래 구성 종목 필터 · 헤더 클릭 시 정렬</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400 font-semibold">
+                <th class="py-2 px-2">세부 업종</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-white" onclick="sortIndSubs('score')">강도 ↕</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-white" onclick="sortIndSubs('delta')">강도 변화 ↕</th>
+                <th class="py-2 px-2 text-right cursor-pointer hover:text-white" onclick="sortIndSubs('ret')">수익률 ↕</th>
+                <th class="py-2 px-2 text-right">상승 / 유효 종목</th>
+                <th class="py-2 px-2 text-right">최근 5일 신고가</th>
+              </tr>
+            </thead>
+            <tbody id="ind-sub-tbody" class="divide-y divide-gray-800/70 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 하단 B: 구성 종목 테이블 -->
+      <div id="ind-members-section" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 id="ind-members-title" class="text-sm font-bold text-white">구성 종목</h3>
+            <span id="ind-members-count" class="text-xs font-mono text-gray-400">0종목</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="ind-member-search" type="text" oninput="renderIndustryMembers()" placeholder="종목명·코드 검색" class="bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1 text-white text-xs w-40" />
+            <label class="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer select-none">
+              <input id="ind-member-today-high" type="checkbox" onchange="renderIndustryMembers()" class="rounded border-gray-600 bg-[#0d1117]" />
+              <span>오늘 신고가만</span>
+            </label>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400 font-semibold">
+                <th class="py-2 px-2">종목</th>
+                <th class="py-2 px-2">업종</th>
+                <th class="py-2 px-2 text-right">종가(원)</th>
+                <th id="ind-mem-ret-hdr" class="py-2 px-2 text-right">20일 수익률</th>
+                <th class="py-2 px-2 text-right">최근 5일 신고가</th>
+                <th class="py-2 px-2 text-right">상세</th>
+              </tr>
+            </thead>
+            <tbody id="ind-members-tbody" class="divide-y divide-gray-800/70 font-mono"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -1549,6 +1639,7 @@
     let STOCKS_DATA = [];
     let OSCILLATOR_DATA = [];
     let INDUSTRY_DATA = [];
+    let INDUSTRY_BOARD = null;
     let THERMOMETER_AXES = [];
     let MACRO_YIELDS = [];
     let FEAR_GREED_DATA = null;
@@ -2308,8 +2399,8 @@
       const immBtn = document.getElementById('btn-breakout-imminent');
       if (immBtn) {
         immBtn.className = state.breakoutImminentOnly
-          ? 'px-3 py-1.5 rounded-lg bg-blue-600 text-white border border-blue-500 text-xs font-bold shadow transition flex items-center gap-1.5'
-          : 'px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-xs font-semibold transition flex items-center gap-1.5';
+          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white border border-blue-500 text-[11px] font-bold shadow transition inline-flex items-center gap-1'
+          : 'px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1';
       }
 
       const list = stageAll.filter(s => {
@@ -3884,39 +3975,379 @@
       tvBreadthHlChart.timeScale().fitContent();
     }
 
-    function renderIndustryTab() {
-      const strong = INDUSTRY_DATA.filter(d => d.group === 'strong');
-      const weak = INDUSTRY_DATA.filter(d => d.group === 'weak');
-      if (strong.length) document.getElementById('ind-strong-summary').textContent = strong.map(d => `${d.name} (${d.score})`).join(' · ');
-      if (weak.length) document.getElementById('ind-weak-summary').textContent = weak.map(d => `${d.name} (${d.score})`).join(' · ');
+    const indUiState = {
+      market: 'ALL',
+      period: '20d',
+      selectedGroup: null,
+      selectedSub: null,
+      subSortKey: 'score',
+      subSortDir: -1
+    };
 
-      document.getElementById('industry-list-container').innerHTML = INDUSTRY_DATA.map(ind => `
-        <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 flex items-center justify-between text-xs">
-          <div>
-            <span class="font-bold text-white">${ind.name}</span>
-            <span class="text-gray-400 font-mono ml-1">${ind.count} · 20일 ${ind.ret20d}</span>
-          </div>
-          <span class="font-mono font-bold text-emerald-300">강도 ${ind.score} (${ind.delta >= 0 ? '+' : ''}${ind.delta})</span>
-        </div>
-      `).join('');
-
-      const ctx = document.getElementById('industryScatterChart');
-      if (!ctx) return;
-      if (indChartInstance) indChartInstance.destroy();
-      indChartInstance = new Chart(ctx, {
-        type: 'scatter',
-        data: {
-          datasets: [{
-            label: '산업 강도 분포',
-            data: INDUSTRY_DATA.map(d => ({ x: d.score, y: d.delta, name: d.name })),
-            backgroundColor: '#3b82f6',
-            pointRadius: 6
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
+    function setIndMarket(mkt) {
+      indUiState.market = mkt;
+      ['ALL', 'KOSPI', 'KOSDAQ'].forEach(k => {
+        const b = document.getElementById('btn-ind-mkt-' + k);
+        if (b) b.className = (k === mkt)
+          ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
+          : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
       });
+      renderIndustryTab();
     }
 
+    function setIndPeriod(per) {
+      indUiState.period = per;
+      ['5d', '20d', '60d', '200d'].forEach(k => {
+        const b = document.getElementById('btn-ind-per-' + k);
+        if (b) b.className = (k === per)
+          ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
+          : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+      });
+      renderIndustryTab();
+    }
+
+    function selectIndGroup(groupName, doScroll = true) {
+      indUiState.selectedGroup = (indUiState.selectedGroup === groupName && !indUiState.selectedSub) ? null : groupName;
+      indUiState.selectedSub = null;
+      renderIndustryTab();
+      if (doScroll && indUiState.selectedGroup) {
+        document.getElementById('ind-sub-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function selectIndSub(subName, groupName) {
+      indUiState.selectedGroup = groupName || indUiState.selectedGroup;
+      indUiState.selectedSub = subName;
+      renderIndustryTab();
+      document.getElementById('ind-members-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function clearIndSelection() {
+      indUiState.selectedGroup = null;
+      indUiState.selectedSub = null;
+      renderIndustryTab();
+    }
+
+    function sortIndSubs(key) {
+      if (indUiState.subSortKey === key) indUiState.subSortDir *= -1;
+      else { indUiState.subSortKey = key; indUiState.subSortDir = -1; }
+      renderIndustrySubs();
+    }
+
+    function buildMiniSparkSvg(pts, delta) {
+      if (!Array.isArray(pts) || pts.length < 2) return '';
+      const w = 52, h = 18;
+      const step = w / (pts.length - 1);
+      const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - Math.max(0, Math.min(100, Number(v) || 0)) / 100 * (h - 4) - 2).toFixed(1)}`).join(' ');
+      const stroke = delta > 0 ? '#f87171' : (delta < 0 ? '#60a5fa' : '#9ca3af');
+      return `<svg width="${w}" height="${h}" class="shrink-0"><polyline fill="none" stroke="${stroke}" stroke-width="1.6" points="${coords}" /></svg>`;
+    }
+
+    function getActiveIndBoardData() {
+      const per = indUiState.period;
+      if (INDUSTRY_BOARD && INDUSTRY_BOARD.markets && INDUSTRY_BOARD.markets[indUiState.market]) {
+        const mb = INDUSTRY_BOARD.markets[indUiState.market];
+        return {
+          groups: (mb.groups && mb.groups[per]) || [],
+          subs: (mb.subs && mb.subs[per]) || [],
+          members: INDUSTRY_BOARD.members || [],
+          date: INDUSTRY_BOARD.date || (DATA_META && DATA_META.priceDate) || '',
+          totalScanned: INDUSTRY_BOARD.totalScanned || 0
+        };
+      }
+      const fallbackGroups = (INDUSTRY_DATA || []).map(d => ({
+        name: d.name,
+        score: Number(d.score || 50),
+        prevScore: Math.max(0, Math.min(100, Number(d.score || 50) - Number(d.delta || 0))),
+        delta: Number(d.delta || 0),
+        ret: parseFloat(String(d.ret20d || '0').replace(/[^0-9.\-]/g, '')) || 0,
+        valid: 0, total: 0, aligned: 0, high5d: 0, spark: [50, Number(d.score || 50)]
+      }));
+      return { groups: fallbackGroups, subs: [], members: [], date: (DATA_META && DATA_META.priceDate) || '', totalScanned: 0 };
+    }
+
+    function renderIndustrySubs() {
+      const { subs } = getActiveIndBoardData();
+      const tbody = document.getElementById('ind-sub-tbody');
+      const titleEl = document.getElementById('ind-sub-title');
+      const resetBtn = document.getElementById('btn-ind-reset-filter');
+      if (!tbody) return;
+
+      let rows = subs.slice();
+      if (indUiState.selectedGroup) {
+        rows = rows.filter(r => r.group === indUiState.selectedGroup);
+      }
+      if (titleEl) {
+        titleEl.textContent = indUiState.selectedGroup
+          ? `${indUiState.selectedGroup} · 세부 업종 비교 (${rows.length}개)`
+          : `세부 업종 비교 (${rows.length}개)`;
+      }
+      if (resetBtn) resetBtn.classList.toggle('hidden', !indUiState.selectedGroup && !indUiState.selectedSub);
+
+      const k = indUiState.subSortKey;
+      const dir = indUiState.subSortDir;
+      rows.sort((a, b) => ((Number(a[k]) || 0) - (Number(b[k]) || 0)) * dir);
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-gray-500 font-sans">Run workflow 실행 후 세부 업종 데이터가 자동으로 채워집니다.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.slice(0, 35).map(r => {
+        const dCol = r.delta > 0 ? 'text-red-400' : (r.delta < 0 ? 'text-blue-400' : 'text-gray-400');
+        const rCol = r.ret > 0 ? 'text-red-400' : (r.ret < 0 ? 'text-blue-400' : 'text-gray-300');
+        const upPct = r.valid > 0 ? Math.round((r.up / r.valid) * 100) : 0;
+        const isSel = indUiState.selectedSub === r.name;
+        const safeSub = String(r.name).replace(/'/g, '');
+        const safeGrp = String(r.group).replace(/'/g, '');
+        return `
+          <tr onclick="selectIndSub('${safeSub}', '${safeGrp}')" class="cursor-pointer transition ${isSel ? 'bg-blue-600/15' : 'hover:bg-[#0d1117]'}">
+            <td class="py-2 px-2 font-sans">
+              <div class="font-bold text-white">${escapeHtml(r.name)}</div>
+              <div class="text-[11px] text-gray-500">${escapeHtml(r.group)} · ${r.total}종목</div>
+            </td>
+            <td class="py-2 px-2 text-right font-bold text-white">${Number(r.score).toFixed(1)}</td>
+            <td class="py-2 px-2 text-right font-semibold ${dCol}">${r.delta >= 0 ? '+' : ''}${Number(r.delta).toFixed(1)}점</td>
+            <td class="py-2 px-2 text-right font-semibold ${rCol}">${r.ret >= 0 ? '+' : ''}${Number(r.ret).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right text-gray-300">${r.up} / ${r.valid} (${upPct}%)</td>
+            <td class="py-2 px-2 text-right ${r.high5d > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.high5d}회</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderIndustryMembers() {
+      const { members } = getActiveIndBoardData();
+      const tbody = document.getElementById('ind-members-tbody');
+      const titleEl = document.getElementById('ind-members-title');
+      const cntEl = document.getElementById('ind-members-count');
+      const hdrEl = document.getElementById('ind-mem-ret-hdr');
+      if (!tbody) return;
+
+      const perMap = { '5d': ['r5', '5일'], '20d': ['r20', '20일'], '60d': ['r60', '60일'], '200d': ['r200', '200일'] };
+      const [rKey, perLabel] = perMap[indUiState.period] || ['r20', '20일'];
+      if (hdrEl) hdrEl.textContent = `${perLabel} 수익률`;
+
+      const q = (document.getElementById('ind-member-search')?.value || '').trim().toLowerCase();
+      const onlyTodayH = Boolean(document.getElementById('ind-member-today-high')?.checked);
+
+      let rows = members.slice();
+      if (indUiState.market !== 'ALL') rows = rows.filter(x => x.m === indUiState.market);
+      if (indUiState.selectedSub) rows = rows.filter(x => x.s === indUiState.selectedSub);
+      else if (indUiState.selectedGroup) rows = rows.filter(x => x.g === indUiState.selectedGroup);
+      if (onlyTodayH) rows = rows.filter(x => x.th === 1);
+      if (q) rows = rows.filter(x => x.n.toLowerCase().includes(q) || x.t.includes(q));
+
+      rows.sort((a, b) => (Number(b[rKey] ?? -999) - Number(a[rKey] ?? -999)));
+
+      if (titleEl) {
+        titleEl.textContent = indUiState.selectedSub
+          ? `${indUiState.selectedSub} · 구성 종목`
+          : (indUiState.selectedGroup ? `${indUiState.selectedGroup} · 구성 종목` : '전체 구성 종목 (상위)');
+      }
+      if (cntEl) cntEl.textContent = `${rows.length}종목`;
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-gray-500 font-sans">표시할 구성 종목이 없습니다.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.slice(0, 40).map(r => {
+        const rv = r[rKey];
+        const rTxt = (rv !== null && rv !== undefined) ? `${rv >= 0 ? '+' : ''}${Number(rv).toFixed(1)}%` : '—';
+        const rCol = rv > 0 ? 'text-red-400' : (rv < 0 ? 'text-blue-400' : 'text-gray-400');
+        const safeTk = String(r.t).replace(/'/g, '');
+        const safeNm = String(r.n).replace(/'/g, '');
+        return `
+          <tr onclick="openHoldingStockDetail('${safeTk}', '${safeNm}', ${r.c}, 0, ${r.c}, 1)" class="cursor-pointer hover:bg-[#0d1117] transition">
+            <td class="py-2 px-2 font-sans">
+              <strong class="text-white">${escapeHtml(r.n)}</strong>
+              <span class="text-gray-500 font-mono text-[11px] ml-1">${escapeHtml(r.t)} · ${escapeHtml(r.m)}</span>
+            </td>
+            <td class="py-2 px-2 font-sans text-gray-400">${escapeHtml(r.s)}</td>
+            <td class="py-2 px-2 text-right text-white font-semibold">${Number(r.c).toLocaleString()}원</td>
+            <td class="py-2 px-2 text-right font-bold ${rCol}">${rTxt}</td>
+            <td class="py-2 px-2 text-right ${r.h5 > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.h5}회${r.th ? ' 🔥' : ''}</td>
+            <td class="py-2 px-2 text-right font-sans"><span class="text-blue-400 hover:underline">차트 ↗</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderIndustryTab() {
+      const { groups, date, totalScanned } = getActiveIndBoardData();
+      const perKo = { '5d': '5거래일', '20d': '20거래일', '60d': '60거래일', '200d': '200거래일' }[indUiState.period] || '20거래일';
+      const metaEl = document.getElementById('ind-board-meta');
+      if (metaEl) metaEl.textContent = `기준 ${date} · ${perKo} 비교${totalScanned ? ` · ${totalScanned.toLocaleString()}종목` : ''}`;
+      const slEl = document.getElementById('ind-strong-label');
+      const wlEl = document.getElementById('ind-weak-label');
+      if (slEl) slEl.textContent = `🔥 힘이 강해진 산업 · ${perKo} 비교`;
+      if (wlEl) wlEl.textContent = `❄️ 힘이 약해진 산업 · ${perKo} 비교`;
+
+      const byDeltaDesc = groups.slice().sort((a, b) => b.delta - a.delta);
+      const topStrong = byDeltaDesc.filter(x => x.delta > 0).slice(0, 3);
+      const topWeak = byDeltaDesc.slice().reverse().filter(x => x.delta < 0).slice(0, 3);
+
+      const sSum = document.getElementById('ind-strong-summary');
+      const wSum = document.getElementById('ind-weak-summary');
+      if (sSum) {
+        sSum.innerHTML = (topStrong.length ? topStrong : groups.slice(0, 3)).map(d =>
+          `<button type="button" onclick="selectIndGroup('${String(d.name).replace(/'/g, '')}')" class="px-2 py-0.5 rounded-md bg-red-500/15 border border-red-500/35 text-red-300 font-bold hover:bg-red-500/25 transition">${escapeHtml(d.name)} ${d.delta >= 0 ? '+' : ''}${d.delta.toFixed(1)}</button>`
+        ).join('');
+      }
+      if (wSum) {
+        wSum.innerHTML = (topWeak.length ? topWeak : groups.slice(-3)).map(d =>
+          `<button type="button" onclick="selectIndGroup('${String(d.name).replace(/'/g, '')}')" class="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/35 text-blue-300 font-bold hover:bg-blue-500/25 transition">${escapeHtml(d.name)} ${d.delta >= 0 ? '+' : ''}${d.delta.toFixed(1)}</button>`
+        ).join('');
+      }
+
+      const gCntEl = document.getElementById('ind-group-count-badge');
+      if (gCntEl) gCntEl.textContent = `${groups.length}개 산업군`;
+
+      const listBox = document.getElementById('industry-list-container');
+      if (listBox) {
+        listBox.innerHTML = groups.map(ind => {
+          const isSel = indUiState.selectedGroup === ind.name;
+          const dCol = ind.delta > 0 ? 'text-red-400' : (ind.delta < 0 ? 'text-blue-400' : 'text-gray-400');
+          const rCol = ind.ret > 0 ? 'text-red-400' : (ind.ret < 0 ? 'text-blue-400' : 'text-gray-400');
+          const safeName = String(ind.name).replace(/'/g, '');
+          return `
+            <div onclick="selectIndGroup('${safeName}')" class="p-2.5 rounded-lg border cursor-pointer flex items-center justify-between gap-2 text-xs transition ${isSel ? 'bg-blue-600/15 border-blue-500/70' : 'bg-[#0d1117] border-gray-800 hover:border-gray-600'}">
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${escapeHtml(ind.name)}</div>
+                <div class="text-[11px] font-mono text-gray-400 mt-0.5">
+                  <span class="${rCol}">${indUiState.period.replace('d','일')} ${ind.ret >= 0 ? '+' : ''}${Number(ind.ret).toFixed(1)}%</span>
+                  ${ind.total ? ` · ${ind.valid}/${ind.total}종목` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                ${buildMiniSparkSvg(ind.spark, ind.delta)}
+                <div class="text-right font-mono w-12">
+                  <div class="text-sm font-extrabold text-white leading-tight">${ind.score}</div>
+                  <div class="text-[11px] font-semibold ${dCol}">${ind.delta >= 0 ? '+' : ''}${Number(ind.delta).toFixed(1)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const ctx = document.getElementById('industryScatterChart');
+      if (ctx) {
+        if (indChartInstance) indChartInstance.destroy();
+        const isDay = state.themeMode === 'day';
+        const quadPlugin = {
+          id: 'starfolioQuadrants',
+          beforeDraw(chart) {
+            const { ctx: c, chartArea, scales: { x, y } } = chart;
+            if (!chartArea) return;
+            const x50 = x.getPixelForValue(50);
+            const y0 = y.getPixelForValue(0);
+            c.save();
+            c.fillStyle = isDay ? 'rgba(239,68,68,0.06)' : 'rgba(239,68,68,0.08)';
+            c.fillRect(x50, chartArea.top, chartArea.right - x50, y0 - chartArea.top);
+            c.fillStyle = isDay ? 'rgba(16,185,129,0.05)' : 'rgba(16,185,129,0.06)';
+            c.fillRect(chartArea.left, chartArea.top, x50 - chartArea.left, y0 - chartArea.top);
+            c.fillStyle = isDay ? 'rgba(59,130,246,0.05)' : 'rgba(59,130,246,0.06)';
+            c.fillRect(chartArea.left, y0, x50 - chartArea.left, chartArea.bottom - y0);
+            c.strokeStyle = isDay ? 'rgba(100,116,139,0.45)' : 'rgba(148,163,184,0.35)';
+            c.lineWidth = 1;
+            c.setLineDash([4, 4]);
+            c.beginPath();
+            c.moveTo(x50, chartArea.top); c.lineTo(x50, chartArea.bottom);
+            c.moveTo(chartArea.left, y0); c.lineTo(chartArea.right, y0);
+            c.stroke();
+            c.setLineDash([]);
+            c.font = '600 11px Pretendard, sans-serif';
+            c.fillStyle = isDay ? '#64748b' : '#94a3b8';
+            c.textAlign = 'left';
+            c.fillText('약하지만 개선', chartArea.left + 8, chartArea.top + 16);
+            c.fillText('약하면서 둔화', chartArea.left + 8, chartArea.bottom - 8);
+            c.textAlign = 'right';
+            c.fillStyle = isDay ? '#dc2626' : '#f87171';
+            c.fillText('강하면서 개선', chartArea.right - 8, chartArea.top + 16);
+            c.fillStyle = isDay ? '#2563eb' : '#60a5fa';
+            c.fillText('강하지만 둔화', chartArea.right - 8, chartArea.bottom - 8);
+            c.restore();
+          },
+          afterDatasetsDraw(chart) {
+            const { ctx: c, scales: { x, y } } = chart;
+            const meta = chart.getDatasetMeta(0);
+            c.save();
+            groups.forEach((g, idx) => {
+              const pt = meta.data[idx];
+              if (!pt) return;
+              const px0 = x.getPixelForValue(g.prevScore ?? g.score);
+              const py0 = y.getPixelForValue(0);
+              c.strokeStyle = g.delta > 0 ? 'rgba(248,113,113,0.45)' : (g.delta < 0 ? 'rgba(96,165,250,0.45)' : 'rgba(156,163,175,0.35)');
+              c.lineWidth = 1.4;
+              c.beginPath();
+              c.moveTo(px0, py0);
+              c.lineTo(pt.x, pt.y);
+              c.stroke();
+              c.font = (indUiState.selectedGroup === g.name ? '700' : '500') + ' 10.5px Pretendard, sans-serif';
+              c.fillStyle = isDay ? '#1e293b' : '#e2e8f0';
+              c.textAlign = pt.x > chart.chartArea.right - 70 ? 'right' : 'left';
+              const dx = pt.x > chart.chartArea.right - 70 ? -8 : 8;
+              c.fillText(g.name, pt.x + dx, pt.y + 3);
+            });
+            c.restore();
+          }
+        };
+
+        indChartInstance = new Chart(ctx, {
+          type: 'scatter',
+          data: {
+            datasets: [{
+              label: '산업 강도',
+              data: groups.map(d => ({ x: d.score, y: d.delta, meta: d })),
+              backgroundColor: groups.map(d => d.delta > 0 ? '#ef4444' : (d.delta < 0 ? '#3b82f6' : '#9ca3af')),
+              borderColor: groups.map(d => indUiState.selectedGroup === d.name ? '#fbbf24' : 'transparent'),
+              borderWidth: groups.map(d => indUiState.selectedGroup === d.name ? 2.5 : 0),
+              pointRadius: groups.map(d => indUiState.selectedGroup === d.name ? 7 : 5.5),
+              pointHoverRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (_, elements) => {
+              if (elements && elements.length) {
+                const g = groups[elements[0].index];
+                if (g) selectIndGroup(g.name, true);
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (c) => {
+                    const m = c.raw.meta;
+                    return `${m.name}: 강도 ${m.score} (변화 ${m.delta >= 0 ? '+' : ''}${m.delta}, 수익률 ${m.ret >= 0 ? '+' : ''}${m.ret}%)`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                min: 0, max: 100,
+                ticks: { stepSize: 25, color: isDay ? '#475569' : '#94a3b8' },
+                grid: { color: isDay ? 'rgba(148,163,184,0.2)' : 'rgba(51,65,85,0.4)' },
+                title: { display: true, text: '현재 강도 (0~100 상대 순위)', color: isDay ? '#475569' : '#94a3b8', font: { size: 11 } }
+              },
+              y: {
+                min: -100, max: 100,
+                ticks: { stepSize: 50, color: isDay ? '#475569' : '#94a3b8' },
+                grid: { color: isDay ? 'rgba(148,163,184,0.2)' : 'rgba(51,65,85,0.4)' },
+                title: { display: true, text: `${perKo} 강도 변화 (점)`, color: isDay ? '#475569' : '#94a3b8', font: { size: 11 } }
+              }
+            }
+          },
+          plugins: [quadPlugin]
+        });
+      }
+
+      renderIndustrySubs();
+      renderIndustryMembers();
+    }
     function scrollToMacroCard(cardId) {
       const el = document.getElementById(cardId);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -5142,6 +5573,7 @@
           STOCKS_DATA = d.STOCKS_DATA || [];
           OSCILLATOR_DATA = d.OSCILLATOR_DATA || [];
           INDUSTRY_DATA = d.INDUSTRY_DATA || [];
+          INDUSTRY_BOARD = d.INDUSTRY_BOARD || null;
           THERMOMETER_AXES = d.THERMOMETER_AXES || [];
           MACRO_YIELDS = d.MACRO_YIELDS || [];
           MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
