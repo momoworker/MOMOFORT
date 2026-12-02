@@ -1268,6 +1268,24 @@
         </form>
 
         <datalist id="hold-stock-datalist"></datalist>
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-blue-500/30 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-blue-300">☁️ 구글 드라이브 클라우드 자동 동기화</span>
+              <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">미연결 (로컬 저장)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="syncFromGoogleDrive(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⬇️ 불러오기</button>
+              <button type="button" onclick="syncToGoogleDrive(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⬆️ 지금 저장</button>
+              <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-[11px] font-semibold transition">⚙️ 연결 설정</button>
+            </div>
+          </div>
+          <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
+            <input id="gdrive-url-input" type="url" placeholder="Apps Script 웹앱 URL (https://script.google.com/macros/s/.../exec)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
+          </div>
+        </div>
         <div id="my-portfolio-risk-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
@@ -1303,7 +1321,7 @@
           </select>
           <input id="journal-buy-input" type="number" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="journal-sell-input" type="number" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="journal-note-input" type="text" required placeholder="매수 근거·복기 메모..." class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-note-input" type="text" placeholder="매수 근거·복기 메모(선택)..." class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2 py-1.5 font-semibold">저장</button>
         </form>
         <div id="journal-entries-list" class="space-y-2"></div>
@@ -1630,6 +1648,137 @@
         localStorage.setItem('kr_screener_liked_tabs_v5', JSON.stringify(Array.from(state.likedTabs)));
         localStorage.setItem('kr_screener_comments_v5', JSON.stringify(state.comments));
       } catch (e) {}
+      scheduleGoogleDriveAutoSave();
+    }
+
+    let _gdriveSaveTimer = null;
+    function getGDriveConfig() {
+      try {
+        const raw = localStorage.getItem('momofort_gdrive_cfg_v1');
+        return raw ? JSON.parse(raw) : { url: '', pin: '' };
+      } catch (e) { return { url: '', pin: '' }; }
+    }
+
+    function setGDriveStatus(text, ok) {
+      const el = document.getElementById('gdrive-sync-status');
+      if (!el) return;
+      el.textContent = text;
+      el.className = ok === true
+        ? 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-mono text-emerald-300'
+        : (ok === false
+          ? 'px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-[11px] font-mono text-red-300'
+          : 'px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400');
+    }
+
+    function toggleGDriveConfigBox() {
+      const box = document.getElementById('gdrive-config-box');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      const cfg = getGDriveConfig();
+      const uEl = document.getElementById('gdrive-url-input');
+      const pEl = document.getElementById('gdrive-pin-input');
+      if (uEl && !uEl.value) uEl.value = cfg.url || '';
+      if (pEl && !pEl.value) pEl.value = cfg.pin || '';
+    }
+
+    async function saveGDriveConfigAndSync() {
+      const url = (document.getElementById('gdrive-url-input')?.value || '').trim();
+      const pin = (document.getElementById('gdrive-pin-input')?.value || '').trim();
+      if (!url || !url.includes('script.google.com') || !pin) {
+        alert('Apps Script 웹앱 URL과 비밀 PIN을 모두 입력해 주세요.');
+        return;
+      }
+      localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url, pin }));
+      document.getElementById('gdrive-config-box')?.classList.add('hidden');
+      // 클라우드에 기존 데이터가 있으면 먼저 불러오고, 비어있으면 현재 로컬 기록을 업로드
+      const loaded = await syncFromGoogleDrive(false);
+      if (!loaded) {
+        await syncToGoogleDrive(true);
+      }
+    }
+
+    function scheduleGoogleDriveAutoSave() {
+      const cfg = getGDriveConfig();
+      if (!cfg.url || !cfg.pin) return;
+      if (_gdriveSaveTimer) clearTimeout(_gdriveSaveTimer);
+      _gdriveSaveTimer = setTimeout(() => { syncToGoogleDrive(false); }, 900);
+    }
+
+    async function syncToGoogleDrive(showAlert = false) {
+      const cfg = getGDriveConfig();
+      if (!cfg.url || !cfg.pin) {
+        if (showAlert) { toggleGDriveConfigBox(); alert('먼저 구글 드라이브 웹앱 URL과 PIN을 연결해 주세요.'); }
+        return false;
+      }
+      setGDriveStatus('☁️ 드라이브 저장 중...', null);
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            pin: cfg.pin,
+            myHoldings: state.myHoldings || [],
+            journalEntries: state.journalEntries || [],
+            watchlist: Array.from(state.watchlist || [])
+          })
+        });
+        const j = await res.json();
+        if (j && j.ok) {
+          const hm = new Date().toTimeString().slice(0, 5);
+          setGDriveStatus(`☁️ 드라이브 저장됨 (${hm})`, true);
+          return true;
+        }
+        setGDriveStatus(`⚠️ 저장 실패: ${(j && j.error) || '오류'}`, false);
+        if (showAlert) alert('구글 드라이브 저장 실패: ' + ((j && j.error) || 'PIN 또는 URL 확인'));
+      } catch (e) {
+        setGDriveStatus('⚠️ 드라이브 연결 실패', false);
+        if (showAlert) alert('구글 드라이브 연결에 실패했습니다. 배포 권한(모든 사용자)을 확인해 주세요.');
+      }
+      return false;
+    }
+
+    async function syncFromGoogleDrive(showAlert = false) {
+      const cfg = getGDriveConfig();
+      if (!cfg.url || !cfg.pin) {
+        if (showAlert) { toggleGDriveConfigBox(); alert('먼저 구글 드라이브 웹앱 URL과 PIN을 연결해 주세요.'); }
+        return false;
+      }
+      setGDriveStatus('☁️ 드라이브 동기화 중...', null);
+      try {
+        const sep = cfg.url.includes('?') ? '&' : '?';
+        const res = await fetch(`${cfg.url}${sep}pin=${encodeURIComponent(cfg.pin)}`, { cache: 'no-store' });
+        const j = await res.json();
+        if (j && j.ok && j.data) {
+          const d = j.data;
+          const hasCloudData = (Array.isArray(d.myHoldings) && d.myHoldings.length > 0)
+            || (Array.isArray(d.journalEntries) && d.journalEntries.length > 0)
+            || (Array.isArray(d.watchlist) && d.watchlist.length > 0);
+          if (hasCloudData || showAlert) {
+            if (Array.isArray(d.myHoldings)) state.myHoldings = d.myHoldings;
+            if (Array.isArray(d.journalEntries)) state.journalEntries = d.journalEntries;
+            if (Array.isArray(d.watchlist)) state.watchlist = new Set(d.watchlist);
+            try {
+              localStorage.setItem('kr_screener_wl_v5', JSON.stringify(Array.from(state.watchlist)));
+              localStorage.setItem('kr_screener_jl_v5', JSON.stringify(state.journalEntries));
+              localStorage.setItem('kr_screener_holdings_v5', JSON.stringify(state.myHoldings));
+            } catch (e) {}
+            const wlCnt = document.getElementById('watchlist-count');
+            if (wlCnt) wlCnt.textContent = state.watchlist.size;
+            const jCnt = document.getElementById('journal-count-badge');
+            if (jCnt) jCnt.textContent = state.journalEntries.length;
+            renderAll();
+          }
+          const hm = new Date().toTimeString().slice(0, 5);
+          setGDriveStatus(`☁️ 드라이브 동기화됨 (${hm})`, true);
+          return hasCloudData;
+        }
+        setGDriveStatus(`⚠️ 불러오기 실패: ${(j && j.error) || 'PIN 오류'}`, false);
+        if (showAlert) alert('불러오기 실패: ' + ((j && j.error) || 'PIN을 확인해 주세요.'));
+      } catch (e) {
+        setGDriveStatus('⚠️ 드라이브 연결 실패', false);
+        if (showAlert) alert('구글 드라이브 연결에 실패했습니다.');
+      }
+      return false;
     }
 
     function resetToKoreaMain() {
@@ -4205,8 +4354,8 @@
       const st = document.getElementById('journal-stage-input').value;
       const buyP = Number(document.getElementById('journal-buy-input')?.value || 0);
       const sellP = Number(document.getElementById('journal-sell-input')?.value || 0);
-      const n = document.getElementById('journal-note-input').value.trim();
-      if (!s || !n) return;
+      const n = document.getElementById('journal-note-input').value.trim() || '매매 기록';
+      if (!s) return;
       state.journalEntries.unshift({ id: Date.now(), date: DATA_META.priceDate || new Date().toISOString().slice(0, 10), stock: s, stage: st, buyPrice: buyP, sellPrice: sellP, note: n });
       document.getElementById('journal-stock-input').value = '';
       if (document.getElementById('journal-buy-input')) document.getElementById('journal-buy-input').value = '';
@@ -4969,6 +5118,7 @@
 
     async function loadDataAndInit() {
       loadSavedLocalState();
+      setTimeout(() => { if (getGDriveConfig().url) syncFromGoogleDrive(false); }, 600);
       try {
         const res = await fetch('./data.json?v=v16_' + Date.now(), { cache: 'no-store' });
         if (res.ok) {
