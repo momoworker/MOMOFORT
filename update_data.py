@@ -722,6 +722,198 @@ def load_naver_market_sum_universe() -> tuple:
     return universe, len(universe)
 
 
+
+def _is_garbage_sector(s: str) -> bool:
+    t = str(s or "").strip()
+    if not t or t.lower() == "nan":
+        return True
+    if t in ("일반업종", "주도업종", "기타업종", "미분류", "소속부없음", "기타", "기타/일반", "-", "—"):
+        return True
+    return bool(re.search(r"기업부|환기|소속부|관리종목|투자주의|벤처기업", t))
+
+
+def _translate_yf_industry_kr(industry_en: str, sector_en: str = "") -> str:
+    """Yahoo Finance GICS 영문 industry/sector를 국내 증권사 표준 한글 세분화 업종명으로 정확 변환"""
+    ind = str(industry_en or "").strip().lower()
+    sec = str(sector_en or "").strip().lower()
+    if not ind and not sec:
+        return ""
+    rules = [
+        (r"semiconductor", "반도체와반도체장비"),
+        (r"electronic components|scientific|technical instruments", "전자부품/장비"),
+        (r"consumer electronics|communication equipment", "전자/통신장비"),
+        (r"software", "소프트웨어"),
+        (r"information technology services|it services", "IT서비스"),
+        (r"electronic gaming|internet content|interactive media", "게임/미디어"),
+        (r"entertainment|broadcasting|advertising|publishing", "미디어/엔터"),
+        (r"telecom", "통신서비스"),
+        (r"biotechnology", "바이오"),
+        (r"drug manufacturers|pharmaceutical", "제약"),
+        (r"medical devices|medical instruments|diagnostics|healthcare", "의료기기/헬스케어"),
+        (r"aerospace|defense", "우주항공과국방"),
+        (r"shipbuilding|marine", "조선/해운"),
+        (r"airlines", "항공사"),
+        (r"integrated freight|logistics|railroads|trucking|airports", "운송/물류"),
+        (r"electrical equipment|solar|renewable", "전기장비/신재생"),
+        (r"auto manufacturers", "자동차"),
+        (r"auto parts|tires", "자동차부품"),
+        (r"specialty industrial machinery|farm.*machinery|tools|industrial distribution|conglomerates", "기계/장비"),
+        (r"steel|iron", "철강"),
+        (r"aluminum|copper|other industrial metals|gold|silver|mining", "비철금속"),
+        (r"building materials|building products|cement", "건자재/비금속"),
+        (r"engineering.*construction|infrastructure|residential construction", "건설"),
+        (r"real estate|reit", "부동산"),
+        (r"chemicals|agricultural inputs", "화학"),
+        (r"oil.*gas|refining|energy", "에너지/정유"),
+        (r"utilities", "유틸리티"),
+        (r"household.*personal products|cosmetics", "화장품/생활용품"),
+        (r"apparel|footwear|luxury|textile", "섬유/의류"),
+        (r"packaged foods|confectioners|beverages|farm products|grocery|food", "음식료"),
+        (r"banks", "은행"),
+        (r"capital markets|asset management|financial data", "증권/금융"),
+        (r"insurance", "보험"),
+        (r"credit services|financial conglomerates", "기타금융"),
+        (r"security.*protection|consulting|staffing|specialty business|rental|leasing|education", "보안/상업서비스"),
+        (r"restaurants|resorts|casinos|lodging|travel|leisure", "여행/레저"),
+        (r"department stores|discount stores|specialty retail|internet retail|retail", "유통/소매"),
+        (r"packaging|paper|lumber", "포장/제지"),
+    ]
+    for pat, kr in rules:
+        if re.search(pat, ind):
+            return kr
+    sec_map = {
+        "technology": "IT/전자",
+        "healthcare": "바이오/제약",
+        "industrials": "기계/산업재",
+        "consumer cyclical": "경기소비재",
+        "consumer defensive": "음식료/필수소비재",
+        "financial services": "금융",
+        "basic materials": "화학/소재",
+        "energy": "에너지/정유",
+        "communication services": "미디어/통신",
+        "utilities": "유틸리티",
+        "real estate": "건설/부동산",
+    }
+    return sec_map.get(sec, "")
+
+
+def _extract_naver_sector_recursive(obj, depth=0) -> str:
+    if depth > 4 or obj is None:
+        return ""
+    if isinstance(obj, dict):
+        for k in ("industryName", "industryCodeName", "sectorName", "wicsName", "upjongName", "industryGroupName"):
+            v = obj.get(k)
+            if isinstance(v, str) and not _is_garbage_sector(v):
+                return v.strip()
+        if obj.get("key") in ("업종", "세부업종", "WICS") and isinstance(obj.get("value"), str):
+            v = obj["value"].strip()
+            if not _is_garbage_sector(v):
+                return v
+        for k, v in obj.items():
+            if k in ("dealTrendInfos", "financeInfo", "chartInfo", "news", "researches", "consensusInfo"):
+                continue
+            if isinstance(v, (dict, list)):
+                found = _extract_naver_sector_recursive(v, depth + 1)
+                if found:
+                    return found
+    elif isinstance(obj, list):
+        for item in obj[:15]:
+            found = _extract_naver_sector_recursive(item, depth + 1)
+            if found:
+                return found
+    return ""
+
+
+def fetch_single_stock_sector_guaranteed(ticker: str, market: str = "KOSPI") -> str:
+    tk = str(ticker).zfill(6)
+    for ep in ("integration", "basic"):
+        try:
+            j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/{ep}", timeout=5)
+            sec = _extract_naver_sector_recursive(j)
+            if sec and not _is_garbage_sector(sec):
+                return sec
+        except Exception:
+            pass
+
+    suffix = ".KQ" if "KOSDAQ" in str(market).upper() else ".KS"
+    for sfx in (suffix, ".KS" if suffix == ".KQ" else ".KQ"):
+        try:
+            u = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{tk}{sfx}?modules=assetProfile"
+            req = urllib.request.Request(u, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                yj = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            res = ((yj.get("quoteSummary") or {}).get("result") or [{}])[0]
+            prof = res.get("assetProfile") or {}
+            kr_sec = _translate_yf_industry_kr(prof.get("industry", ""), prof.get("sector", ""))
+            if kr_sec and not _is_garbage_sector(kr_sec):
+                return kr_sec
+        except Exception:
+            pass
+    return ""
+
+
+def enrich_missing_sectors_with_cache(payload: dict, universe: list, active_stocks: list):
+    cache = payload.get("SECTOR_CACHE")
+    if not isinstance(cache, dict):
+        cache = {}
+    cache = {str(k).zfill(6): v for k, v in cache.items() if not _is_garbage_sector(v)}
+
+    for item in universe:
+        tk = str(item.get("ticker", "")).zfill(6)
+        sec = str(item.get("sector", "")).strip()
+        if not _is_garbage_sector(sec):
+            cache[tk] = sec
+        elif tk in cache:
+            item["sector"] = cache[tk]
+
+    need_map = {}
+    for st in active_stocks:
+        tk = str(st.get("ticker", "")).zfill(6)
+        cur_s = str(st.get("industry") or "").strip()
+        if len(tk) == 6 and tk.isdigit() and (tk not in cache) and _is_garbage_sector(cur_s):
+            need_map[tk] = st.get("exchange") or "KOSPI"
+    for item in universe:
+        tk = str(item.get("ticker", "")).zfill(6)
+        if len(tk) == 6 and tk.isdigit() and (tk not in cache) and _is_garbage_sector(item.get("sector")):
+            need_map[tk] = item.get("market") or "KOSPI"
+
+    todo_items = list(need_map.items())[:350]
+    fetched_cnt = 0
+    if todo_items:
+        print(f"[업종 캐시 보강] 미분류 {len(need_map)}종목 중 {len(todo_items)}종목 24-Thread 병렬 조회 시작...")
+        with ThreadPoolExecutor(max_workers=24) as ex:
+            futs = {ex.submit(fetch_single_stock_sector_guaranteed, tk, mkt): tk for tk, mkt in todo_items}
+            for fut in as_completed(futs):
+                tk = futs[fut]
+                try:
+                    sec = fut.result()
+                    if sec and not _is_garbage_sector(sec):
+                        cache[tk] = sec
+                        fetched_cnt += 1
+                except Exception:
+                    pass
+
+    for item in universe:
+        tk = str(item.get("ticker", "")).zfill(6)
+        if tk in cache:
+            item["sector"] = cache[tk]
+        elif _is_garbage_sector(item.get("sector")):
+            item["sector"] = ""
+
+    repaired_active = 0
+    for st in active_stocks:
+        tk = str(st.get("ticker", "")).zfill(6)
+        if tk in cache:
+            clean_s = cache[tk]
+            st["industry"] = clean_s
+            st["subIndustry"] = f"{clean_s} · {st.get('exchange') or 'KOSPI'}"
+            st["tags"] = [clean_s]
+            repaired_active += 1
+
+    payload["SECTOR_CACHE"] = cache
+    print(f"[업종 캐시 완료] 신규 조회 +{fetched_cnt}종목 · 누적 캐시 {len(cache)}종목 · 활성종목 교정 {repaired_active}건")
+
+
 def load_wics_and_kind_sector_map() -> dict:
     """
     [v38.2 해외 IP 100% 통과 증권사 79개 세분화 업종 통합 로더]
@@ -1600,7 +1792,7 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
             return "에너지/유틸리티"
         if re.search(r"무선통신|다각화된통신|통신|텔레콤", s):
             return "통신"
-        if re.search(r"상업서비스|컨설팅|학원|교육|여행|호텔|레스토랑|레저|렌터카|서비스|인력", s):
+        if re.search(r"상업서비스|보안/상업서비스|컨설팅|학원|교육|여행|호텔|레스토랑|레저|렌터카|서비스|인력", s):
             return "서비스"
         return "기타/일반"
     periods = [("5d", "ret_5d", "prev_ret_5d"), ("20d", "ret_20d", "prev_ret_20d"), ("60d", "ret_60d", "prev_ret_60d"), ("200d", "ret_200d", "prev_ret_200d")]
@@ -1788,6 +1980,11 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
                 "group": "strong" if g["score"] >= 50 else "weak"
             }
             for g in g20
+        ]
+    else:
+        payload["INDUSTRY_DATA"] = [
+            x for x in (payload.get("INDUSTRY_DATA") or [])
+            if not _is_garbage_sector(x.get("name", ""))
         ]
     print(f"[시장참여도·산업강도판 완료] 20일선상회 {ma20_r}% · 정배열 {align_r}% · 대분류 산업군 {len(g20)}개 · 구성종목 {len(board_members)}개")
 
@@ -2894,6 +3091,7 @@ def main():
 
     # 2. KRX 전 종목 16-Thread 병렬 전수 스크리닝
     universe, total_raw = load_full_krx_universe()
+    enrich_missing_sectors_with_cache(payload, universe, active_stocks)
     print(f"[Step 2] KRX 전 종목 {len(universe)}개 (원본 {total_raw}개) 16-Thread 병렬 스크리닝 시작...")
     scan_results = []
     if universe:
