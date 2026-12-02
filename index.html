@@ -456,17 +456,7 @@
       <!-- [v31 A] 데이터 신뢰성 상태 바 + 30초 MARKET PULSE 대시보드 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
         <!-- 데이터 기준일 · 출처 · 정상/지연 상태 바 -->
-        <div id="data-health-strip" class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/70 text-[11px] font-mono text-gray-400">
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-bold text-gray-200">데이터 상태</span>
-            <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">⚠️ 24시간 이상 미갱신</span>
-            <span id="dh-krx">KRX종가 확인중</span>
-            <span id="dh-supply">수급 확인중</span>
-            <span id="dh-credit">신용잔고 확인중</span>
-            <span id="dh-macro">매크로 확인중</span>
-          </div>
-          <span id="dh-updated-at" class="text-gray-500"></span>
-        </div>
+        
 
         <!-- 30초 MARKET PULSE 핵심 4대 지표 + 참고 비중 -->
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 font-mono">
@@ -509,17 +499,7 @@
       </div>
 
             <!-- Search, Sector & Breakout-Imminent Filter Bar -->
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#161b22] px-3.5 py-2.5 rounded-xl border border-gray-800">
-        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <input id="stock-search-input" type="text" oninput="handleSearchInput(this.value)" placeholder="종목명, 6자리 코드(251970), 테마 검색..." class="w-full sm:w-64 bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500" />
-          <select id="sector-filter-select" onchange="handleSectorFilter(this.value)" aria-label="업종 필터" class="bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-300">
-            <option value="ALL">전체 업종</option>
-          </select>
-        </div>
-        <div class="text-[13px] text-gray-400 font-mono">
-          표시 <strong id="filtered-stock-count" class="text-white">0</strong>종목
-        </div>
-      </div>
+      
 
       <!-- [EDGE #3] 오늘의 주도 업종·테마 자금 히트맵 & 멀티 전략 프리셋 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2.5">
@@ -1747,15 +1727,52 @@
       } catch (e) { return { url: '', pin: '' }; }
     }
 
+    let _gdriveSyncOk = false;
+    function toggleSystemHealthDetail() {
+      const bar = document.getElementById('system-health-detail-bar');
+      if (bar) bar.classList.toggle('hidden');
+    }
+
+    function updateSystemHealthLight() {
+      const dot = document.getElementById('system-health-dot');
+      const lbl = document.getElementById('system-health-label');
+      const btn = document.getElementById('system-health-light-btn');
+      if (!dot || !lbl || !btn) return;
+
+      const krxTxt = document.getElementById('dh-krx')?.textContent || '';
+      const supTxt = document.getElementById('dh-supply')?.textContent || '';
+      const credTxt = document.getElementById('dh-credit')?.textContent || '';
+      const macTxt = document.getElementById('dh-macro')?.textContent || '';
+      const staleHidden = document.getElementById('dh-stale-alert')?.classList.contains('hidden') !== false;
+
+      const okKrx = krxTxt.includes('202') && !krxTxt.includes('확인중') && staleHidden;
+      const okSup = supTxt.includes('실측') && !supTxt.includes('(0/');
+      const okCred = !credTxt.includes('지연') && !credTxt.includes('확인중') && !credTxt.includes('실패');
+      const okMacro = macTxt.includes('정상') && !macTxt.includes('확인중');
+      const okSync = _gdriveSyncOk === true;
+
+      const passed = [okKrx, okSup, okCred && okMacro, okSync].filter(Boolean).length;
+      const allGood = (passed === 4);
+
+      if (allGood) {
+        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
+        lbl.textContent = '정상 (4/4)';
+        btn.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-[11px] font-mono font-bold text-emerald-300 transition flex items-center gap-1.5';
+      } else {
+        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]';
+        lbl.textContent = `점검 (${passed}/4)`;
+        btn.className = 'px-2.5 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-[11px] font-mono font-bold text-red-300 transition flex items-center gap-1.5';
+      }
+    }
+
     function setGDriveStatus(text, ok) {
-      const el = document.getElementById('gdrive-sync-status');
-      if (!el) return;
-      el.textContent = text;
-      el.className = ok === true
-        ? 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-mono text-emerald-300'
-        : (ok === false
-          ? 'px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-[11px] font-mono text-red-300'
-          : 'px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400');
+      _gdriveSyncOk = (ok === true);
+      const el = document.getElementById('dh-gdrive');
+      if (el) {
+        el.textContent = text;
+        el.className = ok === true ? 'text-emerald-300' : (ok === false ? 'text-red-400' : 'text-gray-400');
+      }
+      updateSystemHealthLight();
     }
 
     function toggleGDriveConfigBox() {
@@ -2441,7 +2458,7 @@
       if (st === 'onset' || st === 'progress' || st === 'longterm') {
         list.sort((a, b) => computeTopPickPriority(b) - computeTopPickPriority(a));
       }
-      document.getElementById('filtered-stock-count').textContent = list.length;
+      const _fsc = document.getElementById('filtered-stock-count'); if (_fsc) _fsc.textContent = list.length;
       const container = document.getElementById('stock-cards-container');
 
       if (list.length === 0) {
@@ -4675,6 +4692,7 @@
         if (dhSup) dhSup.textContent = `수급 ${DATA_HEALTH.supplyStatus || '실측'}`;
         if (dhCred) dhCred.textContent = `신용잔고 ${DATA_HEALTH.creditDate || ''} (${DATA_HEALTH.creditStatus || '확인'})`;
         if (dhMac) dhMac.textContent = `매크로 ${DATA_HEALTH.macroStatus || '갱신'}`;
+        updateSystemHealthLight();
         if (dhUpd) dhUpd.textContent = DATA_HEALTH.updatedAt ? ('마지막 갱신 ' + DATA_HEALTH.updatedAt) : '';
         const staleEl = document.getElementById('dh-stale-alert');
         if (staleEl && DATA_HEALTH.updatedAt) {
@@ -5683,11 +5701,26 @@
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
-        <div class="flex items-center gap-1.5">
-          <span id="gdrive-sync-status" class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-[11px] font-mono text-gray-400">☁️ PIN 미연결</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="system-health-light-btn" onclick="toggleSystemHealthDetail()" title="클릭하여 KRX·수급·신용·매크로·동기화 상세 확인" class="px-2.5 py-0.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono font-bold text-gray-300 transition flex items-center gap-1.5">
+            <span id="system-health-dot" class="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
+            <span id="system-health-label">확인중</span>
+          </button>
+          <span id="gdrive-sync-status" class="hidden"></span>
           <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ 동기화 PIN</button>
         </div>
       </div>
+    </div>
+    <div id="system-health-detail-bar" class="hidden pt-2 border-t border-gray-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-400">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">⚠️ 24시간 이상 미갱신</span>
+        <span id="dh-krx">KRX종가 확인중</span>
+        <span id="dh-supply">수급 확인중</span>
+        <span id="dh-credit">신용잔고 확인중</span>
+        <span id="dh-macro">매크로 확인중</span>
+        <span id="dh-gdrive">드라이브 미연결</span>
+      </div>
+      <span id="dh-updated-at" class="text-gray-500"></span>
     </div>
     <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/70 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
       <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
