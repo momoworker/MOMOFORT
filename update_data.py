@@ -2273,7 +2273,7 @@ def update_credit_balance(payload: dict):
                 "kosdaq": f"{(kq if kq is not None else tr * 0.23):.1f}조",
                 "diff": f"{df_v:+.2f}조"
             }
-            for dt, tr, kp, kq, df_v in enriched[:10]
+            for dt, tr, kp, kq, df_v in enriched[:30]
         ]
         payload["CREDIT_DATA"] = cd
         src_tag = "KOFIA 공식 API 실측" if (kofia_key and latest_kp is not None) else "실측"
@@ -2364,7 +2364,61 @@ def update_night_watch(payload: dict):
             "series": series,
         }
 
-    syms = ["EWY", "^KS200", "^SOX", "SOXX", "QQQ", "KRW=X", "CL=F"]
+    def _fetch_naver_kpi200():
+        """네이버 모바일 공식 코스피200 지수 API(KPI200)로 해외 IP에서도 100% 정확한 코스피200 시세·주봉 확보"""
+        try:
+            rows = []
+            for pg in (1, 2, 3, 4):
+                arr = _fetch_json_mobile(f"https://m.stock.naver.com/api/index/KPI200/price?pageSize=60&page={pg}", timeout=8)
+                if isinstance(arr, list) and arr:
+                    rows.extend(arr)
+                else:
+                    break
+            daily = []
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                dt_s = str(r.get("localTradedAt") or "")[:10]
+                c_v = float(str(r.get("closePrice") or "0").replace(",", ""))
+                o_v = float(str(r.get("openPrice") or c_v).replace(",", ""))
+                h_v = float(str(r.get("highPrice") or max(o_v, c_v)).replace(",", ""))
+                l_v = float(str(r.get("lowPrice") or min(o_v, c_v)).replace(",", ""))
+                if len(dt_s) == 10 and c_v > 0:
+                    daily.append((datetime.strptime(dt_s, "%Y-%m-%d"), o_v, h_v, l_v, c_v))
+            daily.sort(key=lambda x: x[0])
+            if len(daily) < 2:
+                return None
+            last_c = daily[-1][4]
+            prev_c = daily[-2][4]
+            chg = last_c - prev_c
+            chg_pct = (chg / prev_c * 100.0) if prev_c > 0 else 0.0
+            high_52w = max(x[2] for x in daily)
+            weeks = {}
+            for dt_obj, o_v, h_v, l_v, c_v in daily:
+                monday = (dt_obj - timedelta(days=dt_obj.weekday())).strftime("%Y-%m-%d")
+                if monday not in weeks:
+                    weeks[monday] = [o_v, h_v, l_v, c_v]
+                else:
+                    weeks[monday][1] = max(weeks[monday][1], h_v)
+                    weeks[monday][2] = min(weeks[monday][2], l_v)
+                    weeks[monday][3] = c_v
+            wk_keys = sorted(weeks.keys())[-55:]
+            series, wk_closes = [], []
+            for wk in wk_keys:
+                o_v, h_v, l_v, c_v = weeks[wk]
+                wk_closes.append(c_v)
+                series.append({
+                    "time": wk, "open": round(o_v, 2), "high": round(h_v, 2), "low": round(l_v, 2), "close": round(c_v, 2),
+                    "ma4": round(sum(wk_closes[-4:]) / len(wk_closes[-4:]), 2),
+                    "ma13": round(sum(wk_closes[-13:]) / len(wk_closes[-13:]), 2),
+                    "ma26": round(sum(wk_closes[-26:]) / len(wk_closes[-26:]), 2),
+                })
+            return {"price": round(last_c, 2), "change": round(chg, 2), "changePct": round(chg_pct, 2), "high52w": round(high_52w, 2), "series": series}
+        except Exception as ek2:
+            print("[전광판 KPI200 네이버 경고]", ek2)
+            return None
+
+    syms = ["EWY", "^KS200", "069500.KS", "^SOX", "SOXX", "QQQ", "KRW=X", "CL=F"]
     fetched = {}
     with ThreadPoolExecutor(max_workers=7) as ex:
         futs = {ex.submit(_fetch_yf_daily_and_weekly, s): s for s in syms}
@@ -2404,7 +2458,7 @@ def update_night_watch(payload: dict):
         return base_it
 
     ewy = fetched.get("EWY")
-    ks200 = fetched.get("^KS200")
+    ks200 = _fetch_naver_kpi200() or fetched.get("^KS200") or fetched.get("069500.KS")
     sox = fetched.get("^SOX")
     soxx = fetched.get("SOXX")
     qqq = fetched.get("QQQ")

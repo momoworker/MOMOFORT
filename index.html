@@ -713,7 +713,7 @@
             <button type="button" onclick="saveCalcPlanToJournal()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">매매일지에 계획 저장</button>
           </div>
         </div>
-        <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-950/25 border border-blue-500/30 text-xs font-mono"></div>
+        <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
@@ -961,6 +961,20 @@
         </div>
 
         <div id="credit-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+        <!-- 신용잔고 추이 시각화 (전체·코스피·코스닥 라인 + 일별 증감 바) -->
+        <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-white">신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)</div>
+            <div id="credit-gauge-pill" class="text-[11px] font-mono text-gray-400">전고점(38.6조) 대비 위험도</div>
+          </div>
+          <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+            <div id="credit-peak-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-all" style="width: 65%"></div>
+          </div>
+          <div class="relative h-64 w-full pt-1">
+            <canvas id="creditTrendChart"></canvas>
+          </div>
+        </div>
 
         <div class="overflow-x-auto pt-2">
           <table class="w-full text-left border-collapse text-xs font-mono">
@@ -2258,8 +2272,8 @@
         return `
           <button type="button" onclick="toggleNightWatchChart('${item.id}')" class="shrink-0 flex items-center gap-1 text-[12px] transition ${underlineCls}">
             <span class="text-gray-400 font-medium">${item.name}</span>
-            <span class="font-mono font-bold text-white">${item.priceText}</span>
-            <span class="font-mono font-semibold ${cCol}">${item.changeText}</span>
+            <span class="font-mono font-bold text-white">${item.priceText || '—'}</span>
+            <span class="font-mono font-semibold ${cCol}">${item.changeText || ''}</span>
             ${divider}
           </button>
         `;
@@ -2357,15 +2371,16 @@
       if (!chartEl) return;
       chartEl.innerHTML = '';
 
+      const nwIsDay = state.themeMode === 'day';
       tvNwChart = LightweightCharts.createChart(chartEl, {
         autoSize: true,
         layout: {
-          background: { type: 'solid', color: '#0d1117' },
-          textColor: '#9ca3af',
+          background: { type: 'solid', color: nwIsDay ? '#ffffff' : '#0d1117' },
+          textColor: nwIsDay ? '#475569' : '#9ca3af',
           fontSize: 12,
           fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
         },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+        grid: { vertLines: { color: nwIsDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: nwIsDay ? '#f1f5f9' : '#1f2937' } },
         rightPriceScale: { borderColor: '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
         timeScale: { borderColor: '#374151', rightOffset: 2 }
       });
@@ -3476,17 +3491,18 @@
 
       // 1. 주봉 캔들차트 (최근 96주 ≈ 1.85년 · 양봉 초록 #22c55e, 음봉 빨강 #ef4444 + 4/13/26/52주 이평선 + 거래량)
       const krwPriceFormat = { type: 'price', precision: 0, minMove: 1 };
+      const wkIsDay = state.themeMode === 'day';
       tvWeeklyChart = LightweightCharts.createChart(weeklyEl, {
         autoSize: true,
         localization: {
           priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
         },
         layout: {
-          background: { type: 'solid', color: '#0d1117' },
-          textColor: '#9ca3af',
+          background: { type: 'solid', color: wkIsDay ? '#ffffff' : '#0d1117' },
+          textColor: wkIsDay ? '#475569' : '#9ca3af',
           fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
         },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+        grid: { vertLines: { color: wkIsDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: wkIsDay ? '#f1f5f9' : '#1f2937' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: {
           borderColor: '#374151',
@@ -3784,6 +3800,101 @@
           <td class="py-2 text-rose-400">${r.diff}</td>
         </tr>
       `).join('');
+    
+      // 신용잔고 전고점 대비 게이지 + 추이 복합 차트 렌더링
+      const parseTr = (s) => parseFloat(String(s || '0').replace(/[^0-9.\-]/g, '')) || 0;
+      const curTot = parseTr(c.totalTrillion);
+      const peakTot = Math.max(38.6, parseTr(c.peakInfo) || 38.6);
+      const ratioPct = Math.max(5, Math.min(100, Math.round((curTot / peakTot) * 100)));
+      const pBar = document.getElementById('credit-peak-bar');
+      const gPill = document.getElementById('credit-gauge-pill');
+      if (pBar) pBar.style.width = ratioPct + '%';
+      if (gPill) {
+        const zone = ratioPct >= 85 ? '🔴 과열 경계' : (ratioPct >= 70 ? '🟡 중립~주의' : '🟢 레버리지 안정');
+        gPill.textContent = `전고점(${peakTot.toFixed(1)}조) 대비 ${ratioPct}% · ${zone}`;
+      }
+
+      const ctx = document.getElementById('creditTrendChart');
+      if (ctx && window.Chart && Array.isArray(c.rows) && c.rows.length >= 2) {
+        if (window._creditChartInst) { try { window._creditChartInst.destroy(); } catch (e) {} }
+        const rev = c.rows.slice().reverse();
+        const labels = rev.map(r => String(r.date || '').slice(5));
+        const totals = rev.map(r => parseTr(r.total));
+        const kospis = rev.map(r => parseTr(r.kospi));
+        const kosdaqs = rev.map(r => parseTr(r.kosdaq));
+        const diffs = rev.map(r => parseTr(r.diff));
+        const isDay = state.themeMode === 'day';
+        const txtCol = isDay ? '#475569' : '#94a3b8';
+        const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(51,65,85,0.45)';
+
+        window._creditChartInst = new Chart(ctx, {
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'line',
+                label: '전체 잔고(조)',
+                data: totals,
+                borderColor: '#f59e0b',
+                backgroundColor: 'rgba(245,158,11,0.10)',
+                borderWidth: 2.5,
+                pointRadius: 3,
+                tension: 0.25,
+                yAxisID: 'y'
+              },
+              {
+                type: 'line',
+                label: '코스피(조)',
+                data: kospis,
+                borderColor: '#3b82f6',
+                borderWidth: 1.8,
+                pointRadius: 2,
+                tension: 0.25,
+                yAxisID: 'y'
+              },
+              {
+                type: 'line',
+                label: '코스닥(조)',
+                data: kosdaqs,
+                borderColor: '#10b981',
+                borderWidth: 1.8,
+                pointRadius: 2,
+                tension: 0.25,
+                yAxisID: 'y'
+              },
+              {
+                type: 'bar',
+                label: '일별 증감(조)',
+                data: diffs,
+                backgroundColor: diffs.map(v => v >= 0 ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)'),
+                borderRadius: 3,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { labels: { color: txtCol, font: { size: 11 } } }
+            },
+            scales: {
+              x: { ticks: { color: txtCol, font: { size: 10 } }, grid: { display: false } },
+              y: {
+                position: 'left',
+                ticks: { color: txtCol, callback: v => v + '조' },
+                grid: { color: gridCol }
+              },
+              y1: {
+                position: 'right',
+                ticks: { color: txtCol, callback: v => (v >= 0 ? '+' : '') + v + '조' },
+                grid: { drawOnChartArea: false }
+              }
+            }
+          }
+        });
+      }
     }
 
     function getFgBadgeStyle(score) {
@@ -5446,22 +5557,22 @@
         if (bp) {
           bpBox.classList.remove('hidden');
           bpBox.innerHTML = `
-            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+            <div class="bg-[#0d1117] rounded-lg p-2 border border-gray-800">
               <div class="text-[10px] text-blue-300 font-sans font-semibold flex items-center justify-between">
                 <span>🎯 ${stock.stage === 'onset' ? '초입 적정 매수 밴드' : '추세 눌림 매수 밴드'}</span>
                 <span class="px-1 py-0.2 rounded border text-[9px] ${bp.statusCls}">${bp.statusBadge}</span>
               </div>
               <div class="text-sm font-bold text-white mt-0.5">${bp.bandLow.toLocaleString()} ~ ${bp.bandHigh.toLocaleString()}원</div>
             </div>
-            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+            <div class="bg-[#0d1117] rounded-lg p-2 border border-gray-800">
               <div class="text-[10px] text-gray-400 font-sans">1차 돌파 / 2차 4주선 눌림</div>
               <div class="text-xs font-bold text-gray-100 mt-1">1차 ${bp.entry1.toLocaleString()}원 · 2차 ${bp.entry2.toLocaleString()}원</div>
             </div>
-            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+            <div class="bg-[#0d1117] rounded-lg p-2 border border-gray-800">
               <div class="text-[10px] text-gray-400 font-sans">주봉 ATR 손절 방어선</div>
               <div class="text-sm font-bold text-blue-400 mt-0.5">${bp.stopP.toLocaleString()}원 (-${bp.stopPct.toFixed(1)}%)</div>
             </div>
-            <div class="bg-[#0d1117]/90 rounded-lg p-2 border border-gray-800/80">
+            <div class="bg-[#0d1117] rounded-lg p-2 border border-gray-800">
               <div class="text-[10px] text-gray-400 font-sans">1차 익절 목표가 (손익비 1:2)</div>
               <div class="text-sm font-bold text-red-400 mt-0.5">${bp.tp1.toLocaleString()}원 (+${bp.tp1Pct.toFixed(1)}%)</div>
             </div>
