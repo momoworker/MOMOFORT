@@ -1,0 +1,8 @@
+worker.js
+wrangler.jsonc
+update_data.py
+google_drive_sync.gs
+requirements.txt
+.github
+.git
+.gitignore

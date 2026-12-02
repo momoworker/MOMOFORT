@@ -1281,7 +1281,7 @@
             </div>
           </div>
           <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/80 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
-            <input id="gdrive-url-input" type="url" placeholder="Apps Script 웹앱 URL (https://script.google.com/macros/s/.../exec)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <input id="gdrive-url-input" type="text" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
             <input id="gdrive-pin-input" type="password" placeholder="비밀 PIN" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
             <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
           </div>
@@ -1652,10 +1652,22 @@
     }
 
     let _gdriveSaveTimer = null;
+    function getDefaultSyncUrl() {
+      const host = (window.location && window.location.hostname) || '';
+      if (host.includes('workers.dev')) return '/api/sync';
+      return 'https://momofort.chulsung80.workers.dev/api/sync';
+    }
+
     function getGDriveConfig() {
       try {
         const raw = localStorage.getItem('momofort_gdrive_cfg_v1');
-        return raw ? JSON.parse(raw) : { url: '', pin: '' };
+        if (!raw) return { url: '', pin: '' };
+        const cfg = JSON.parse(raw);
+        // 행망에서 직접 접속이 막히는 script.google.com URL이 저장돼 있으면 자동으로 Cloudflare 중계(/api/sync)로 전환
+        if (cfg.url && cfg.url.includes('script.google.com')) {
+          cfg.url = getDefaultSyncUrl();
+        }
+        return cfg;
       } catch (e) { return { url: '', pin: '' }; }
     }
 
@@ -1682,10 +1694,13 @@
     }
 
     async function saveGDriveConfigAndSync() {
-      const url = (document.getElementById('gdrive-url-input')?.value || '').trim();
+      let url = (document.getElementById('gdrive-url-input')?.value || '').trim();
       const pin = (document.getElementById('gdrive-pin-input')?.value || '').trim();
-      if (!url || !url.includes('script.google.com') || !pin) {
-        alert('Apps Script 웹앱 URL과 비밀 PIN을 모두 입력해 주세요.');
+      if (!url || url.includes('script.google.com')) {
+        url = getDefaultSyncUrl();
+      }
+      if (!pin) {
+        alert('비밀 PIN을 입력해 주세요. (URL은 비워두시면 행망 우회 중계로 자동 연결됩니다)');
         return;
       }
       localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url, pin }));
