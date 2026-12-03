@@ -4290,9 +4290,6 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         print("[Telegram Warn]", e)
 
 
-if __name__ == "__main__":
-    main()
-
 
 def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dict, price_date: str, my_pf_status: list = None):
     """
@@ -4385,3 +4382,6 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
     except Exception as e:
         print("[GDrive Briefing Warn]", e)
 
+
+if __name__ == "__main__":
+    main()
