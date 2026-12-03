@@ -4216,6 +4216,7 @@ def main():
         f.write(serialized)
 
     send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets, my_pf_status)
+    sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, TODAY_STR, my_pf_status)
 
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
     print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
@@ -4291,3 +4292,96 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
 if __name__ == "__main__":
     main()
+
+
+def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dict, price_date: str, my_pf_status: list = None):
+    """
+    [v55] 매일 Gemini가 구글 드라이브에서 직접 읽고 오전 7시 브리핑을 생성할 수 있도록
+    MOMOFORT_데일리_브리핑.txt를 기존 Google Apps Script 웹 앱으로 자동 저장합니다.
+    """
+    pin = os.environ.get("GDRIVE_SYNC_PIN", "").strip()
+    if not pin:
+        print("[GDrive Briefing] GDRIVE_SYNC_PIN 시크릿 미설정 -> 드라이브 브리핑 저장 생략")
+        return
+    gas_url = (
+        os.environ.get("GDRIVE_SYNC_URL", "").strip()
+        or "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec"
+    )
+
+    dm = payload.get("DATA_META") or {}
+    fg = payload.get("FEAR_GREED_DATA") or {}
+    part = payload.get("PARTICIPATION") or {}
+    cred = payload.get("CREDIT_BALANCE") or {}
+    exp = payload.get("EXPORT_RADAR") or {}
+
+    kr_fg = (fg.get("KR") or {}).get("score", "—")
+    us_fg = (fg.get("US") or {}).get("score", "—")
+    lines = [
+        f"# MOMOFORT 데일리 시장·주도주 브리핑 ({price_date} KRX 종가 기준)",
+        f"- 생성시각: {datetime.now(KST).strftime('%Y-%m-%d %H:%M KST')}",
+        f"- 단계 현황: 초입 {stage_counts.get('onset', 0)} · 진행 {stage_counts.get('progress', 0)} · 경계 {stage_counts.get('warning', 0)} · 장기 {stage_counts.get('longterm', 0)} · 이탈 {stage_counts.get('exit', 0)}",
+        "",
+        "## 1. 시장 심리 · 참여도 · 신용잔고",
+        f"- 시장 체온: {dm.get('thermometerScore', '—')}pt | 공탐지수: 한국 {kr_fg} / 미국 {us_fg}",
+        f"- 시장 참여도: 20일선 상회 {part.get('aboveMa20Ratio', '—')}% · 주봉 정배열 {part.get('weeklyAlignedRatio', '—')}% · 52주 순신고가 {part.get('netHighLow', '—')}%p",
+        f"- 신용잔고: {cred.get('latestTotal', '—')}조원 (기준일 {cred.get('latestDate', '—')})",
+        "",
+    ]
+
+    p10 = exp.get("provisional10d") or {}
+    if p10.get("total") or p10.get("items"):
+        tot10 = p10.get("total") or {}
+        lines.append(f"## 2. 관세청 수출 속보 ({p10.get('periodLabel', '')})")
+        if tot10:
+            lines.append(f"- 전체 수출: ${tot10.get('expM')}M (YoY {tot10.get('yoyPct')}%)")
+        for it in (p10.get("items") or [])[:6]:
+            lines.append(f"  * {it.get('name')}: ${it.get('expM')}M (YoY {it.get('yoyPct')}%)")
+        lines.append("")
+    exp_items = [x for x in (exp.get("items") or []) if x.get("yoyPct") is not None]
+    if exp_items:
+        lines.append(f"## 2-2. 관세청 8대 주도 품목 월간 수출 ({exp.get('latestYm', '')})")
+        for it in exp_items:
+            lines.append(f"- {it.get('name')} (HS {it.get('hs')}): ${it.get('expM')}M / YoY {it.get('yoyPct'):+.1f}% / MoM {it.get('momPct')}%")
+        lines.append("")
+
+    if my_pf_status:
+        lines.append("## 3. 내 보유 종목 방어선 감시")
+        for p in my_pf_status:
+            lines.append(f"- {p['name']}({p['ticker']}): 현재 {p['currentPrice']:,}원 (평단 {p['avgPrice']:,}원, {p['pnlPct']:+.1f}%) | 방어선 {p['stopPrice']:,}원 | {p['alert']}")
+        lines.append("")
+
+    onsets = [s for s in stocks if s.get("stage") == "onset"]
+    lines.append(f"## 4. 초입 주도주 목록 ({len(onsets)}종목)")
+    for idx, s in enumerate(onsets[:20], 1):
+        cat_s = f" | 🟢호재:{s.get('catalystBadge')}" if s.get("catalystBadge") else ""
+        risk_s = f" | 🚨주의:{s.get('riskDisclosureBadge')}" if s.get("riskDisclosureBadge") else ""
+        lines.append(
+            f"{idx}. {s.get('name')}({s.get('ticker')}) [{s.get('industry','')}] "
+            f"현재가 {s.get('lastClose')} ({s.get('changeText')}) | 점수 {s.get('score')}({s.get('rightBadge')}) | RS {s.get('rsPercentile')} "
+            f"| 실적 {s.get('opBadge')} {s.get('opmBadge','')} | 수급 {s.get('supplyLine','')} | 방어선 {s.get('trailingStopPrice','—')}{cat_s}{risk_s}"
+        )
+    lines.append("")
+
+    progs = [s for s in stocks if s.get("stage") == "progress"]
+    warns = [s for s in stocks if s.get("stage") == "warning"]
+    if progs:
+        lines.append(f"## 5. 진행 주도주 ({len(progs)}종목)")
+        for s in progs[:10]:
+            lines.append(f"- {s.get('name')}({s.get('ticker')}): {s.get('lastClose')} ({s.get('changeText')}) | RS {s.get('rsPercentile')} | 방어선 {s.get('trailingStopPrice','—')}")
+        lines.append("")
+    if warns:
+        lines.append(f"## 6. 경계 종목 ({len(warns)}종목)")
+        for s in warns[:10]:
+            lines.append(f"- {s.get('name')}({s.get('ticker')}): {s.get('lastClose')} ({s.get('statusLabel','')})")
+        lines.append("")
+
+    content_txt = "\n".join(lines)
+    try:
+        body = json.dumps({"action": "save_briefing", "pin": pin, "content": content_txt}).encode("utf-8")
+        req = urllib.request.Request(gas_url, data=body, headers={"Content-Type": "text/plain;charset=utf-8"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            res_txt = resp.read().decode("utf-8", errors="ignore")
+        print(f"[GDrive Briefing] 구글 드라이브 저장 완료: {res_txt[:120]}")
+    except Exception as e:
+        print("[GDrive Briefing Warn]", e)
+
