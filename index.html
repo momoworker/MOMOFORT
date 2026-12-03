@@ -230,6 +230,9 @@
     html.day-mode .text-orange-400 { color: #ea580c !important; }
     html.day-mode .text-purple-400 { color: #7c3aed !important; }
     html.day-mode .text-cyan-400 { color: #0891b2 !important; }
+    html.day-mode #hub-sub-nav-bar { border-top-color: #e5e8eb !important; }
+    html.day-mode .bg-blue-600 > span { color: #ffffff !important; }
+    html.day-mode .bg-blue-600 > span.rounded-full { background-color: rgba(255,255,255,0.22) !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-16 md:pb-0 selection:bg-blue-600 selection:text-white">
@@ -273,73 +276,76 @@
         </div>
       </div>
 
-      <!-- 1st Tier Navigation Bar (한국장 전용 11개 탭 · 상세뷰 진입 시 숨김) -->
-      <nav id="tier1-nav-bar" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 border-b border-gray-800/70" aria-label="한국장 1단 탭">
-        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-          <span>초입</span>
-          <span id="cnt-onset" class="px-1.5 py-0.2 rounded-full text-[12px] font-mono bg-gray-800 text-gray-300">20</span>
+      <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 1줄 배치) -->
+      <nav id="tier1-nav-bar" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1" aria-label="메인 네비게이션">
+        <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <span>주도주·매매</span>
+          <span id="hub-active-badge" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">초입</span>
         </button>
-        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-          <span>진행</span>
-          <span id="cnt-progress" class="px-1.5 py-0.2 rounded-full text-[12px] font-mono bg-gray-800 text-gray-400">3</span>
-        </button>
-        <button id="tab-warning" type="button" onclick="switchTab('warning')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-          <span>경계</span>
-          <span id="cnt-warning" class="px-1.5 py-0.2 rounded-full text-[12px] font-mono bg-amber-900/50 text-amber-300">2</span>
-        </button>
-        <button id="tab-longterm" type="button" onclick="switchTab('longterm')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-          <span>장기</span>
-          <span id="cnt-longterm" class="px-1.5 py-0.2 rounded-full text-[12px] font-mono bg-gray-800 text-gray-400">0</span>
-        </button>
-        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-          <span>이탈</span>
-          <span id="cnt-exit" class="px-1.5 py-0.2 rounded-full text-[12px] font-mono bg-gray-800 text-gray-300">388</span>
-        </button>
-        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
           <span>전략 성적표</span>
           <span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-blue-600/20 text-blue-400">EDGE</span>
         </button>
-        <button id="tab-oscillator" type="button" onclick="switchTab('oscillator')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">
+        <button id="tab-oscillator" type="button" onclick="switchTab('oscillator')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수급오실레이터
         </button>
-        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">
+        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           신용잔고
         </button>
-        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
           <span>시장 심리</span>
           <span id="badge-thermometer-score" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-amber-300">49.8°</span>
           <span id="badge-fg-dual" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">韓34·美54</span>
         </button>
-        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
           <span>시장 참여도·신고가</span>
         </button>
-        <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">
+        <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           산업 강도
+        </button>
+        <button id="tab-export" type="button" onclick="switchTab('export')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
+          <span>수출</span>
+          <span id="export-hot-badge" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-emerald-300">HS8</span>
+        </button>
+        <button id="tab-macro" type="button" onclick="switchTab('macro')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          매크로
         </button>
       </nav>
 
-      <!-- 2nd Tier Global Navigation Bar (상시 유지) -->
-      <nav class="mt-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5" aria-label="2단 글로벌 탭">
+      <!-- 주도주·매매 하위 탭 바 (초입·진행·경계·장기·이탈 · 보유감시·매매복기·매수매도 규칙 선택 시만 표시) -->
+      <nav id="hub-sub-nav-bar" class="mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
+        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>초입</span>
+          <span id="cnt-onset" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">20</span>
+        </button>
+        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>진행</span>
+          <span id="cnt-progress" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-400">3</span>
+        </button>
+        <button id="tab-warning" type="button" onclick="switchTab('warning')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>경계</span>
+          <span id="cnt-warning" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-amber-900/50 text-amber-300">2</span>
+        </button>
+        <button id="tab-longterm" type="button" onclick="switchTab('longterm')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>장기</span>
+          <span id="cnt-longterm" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-400">0</span>
+        </button>
+        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
+          <span>이탈</span>
+          <span id="cnt-exit" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">388</span>
+        </button>
+        <span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
           <span>보유 감시</span>
-          <span id="portfolio-count-badge" class="text-[12px] font-mono px-1 rounded bg-gray-800 text-gray-300">0</span>
+          <span id="portfolio-count-badge" class="text-[11px] font-mono px-1.5 rounded-full bg-gray-800 text-gray-300">0</span>
         </button>
         <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
           <span>매매 복기</span>
-          <span id="journal-count-badge" class="text-[12px] font-mono px-1 rounded bg-gray-800 text-gray-300">0</span>
-        </button>
-        <button id="tab-export" type="button" onclick="switchTab('export')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>수출</span>
-          <span id="export-hot-badge" class="text-[11px] font-mono px-1 rounded bg-gray-800 text-emerald-300">HS8</span>
+          <span id="journal-count-badge" class="text-[11px] font-mono px-1.5 rounded-full bg-gray-800 text-gray-300">0</span>
         </button>
         <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
           <span>매수·매도 규칙</span>
-          <span class="text-[12px] px-1 rounded bg-gray-800 text-gray-300">글로벌</span>
         </button>
-        <button id="tab-macro" type="button" onclick="switchTab('macro')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          매크로
-        </button>
-        
       </nav>
     </div>
   </header>
@@ -1956,8 +1962,21 @@
       renderAll();
     }
 
+    const HUB_SUB_TABS = ['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules'];
+    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유감시', journal: '매매복기', rules: '매매규칙' };
+
+    function openHubMenu() {
+      const target = HUB_SUB_TABS.includes(state.activeTab) && !state.detailOpen
+        ? 'onset'
+        : (state.lastHubTab || 'onset');
+      switchTab(target);
+    }
+
     function switchTab(tabKey, skipHistory = false) {
       state.activeTab = tabKey;
+      if (HUB_SUB_TABS.includes(tabKey)) {
+        state.lastHubTab = tabKey;
+      }
       state.detailOpen = false;
       state.listPageSize = 30;
       if (!skipHistory) {
@@ -2023,17 +2042,27 @@
 
       // Re-render active charts so canvas backgrounds/grids match Day or Night theme immediately
       const tLayout = getChartThemeLayout();
-      [tvWeeklyChart, tvOscChart, tvEarnings12QChart, tvSupply60DChart, tvFgChart, tvBreadthMaChart, tvBreadthHlChart, tvNwChart].forEach(ch => {
+      [tvWeeklyChart, tvDailyChart, tvOscChart, tvEarnings12QChart, tvSupply60DChart, tvFgChart, tvBreadthMaChart, tvBreadthHlChart, tvNwChart].forEach(ch => {
         if (ch) {
           try {
-            ch.applyOptions({ layout: tLayout.layout, grid: tLayout.grid });
+            ch.applyOptions({
+              layout: tLayout.layout,
+              grid: tLayout.grid,
+              rightPriceScale: { borderColor: tLayout.borderColor },
+              timeScale: { borderColor: tLayout.borderColor }
+            });
           } catch (e) {}
         }
       });
       Object.values(macroTvCharts || {}).forEach(entry => {
         if (entry && entry.chart) {
           try {
-            entry.chart.applyOptions({ layout: tLayout.layout, grid: tLayout.grid });
+            entry.chart.applyOptions({
+              layout: tLayout.layout,
+              grid: tLayout.grid,
+              rightPriceScale: { borderColor: tLayout.borderColor },
+              timeScale: { borderColor: tLayout.borderColor }
+            });
           } catch (e) {}
         }
       });
@@ -3426,15 +3455,16 @@
       const series = idet.series60D || [];
       if (!series.length || !window.LightweightCharts) return;
 
+      const _supDay = state.themeMode === 'day';
       tvSupply60DChart = LightweightCharts.createChart(chartEl, {
         autoSize: true,
         layout: {
-          background: { type: 'solid', color: '#0d1117' },
-          textColor: '#9ca3af',
+          background: { type: 'solid', color: _supDay ? '#ffffff' : '#0d1117' },
+          textColor: _supDay ? '#334155' : '#9ca3af',
           fontSize: 12,
           fontFamily: "'Inter', 'Pretendard', sans-serif"
         },
-        grid: { vertLines: { visible: false }, horzLines: { color: '#1f2937' } },
+        grid: { vertLines: { visible: false }, horzLines: { color: _supDay ? '#f1f5f9' : '#1f2937' } },
         leftPriceScale: { visible: true, borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.12 } },
         rightPriceScale: { visible: true, borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.12 } },
         timeScale: { borderVisible: false, rightOffset: 2 }
@@ -4058,13 +4088,14 @@
       if (!chartEl || !window.LightweightCharts || !series.length) return;
 
       chartEl.innerHTML = '';
+      const _fgDay = state.themeMode === 'day';
       tvFgChart = LightweightCharts.createChart(chartEl, {
         autoSize: true,
-        layout: { background: { type: 'solid', color: '#0d1117' }, textColor: '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+        layout: { background: { type: 'solid', color: _fgDay ? '#ffffff' : '#0d1117' }, textColor: _fgDay ? '#334155' : '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
+        grid: { vertLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: '#374151', scaleMargins: { top: 0.08, bottom: 0.08 } },
-        timeScale: { borderColor: '#374151', rightOffset: 2 }
+        rightPriceScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', scaleMargins: { top: 0.08, bottom: 0.08 } },
+        timeScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', rightOffset: 2 }
       });
 
       const krLine = tvFgChart.addLineSeries({ color: '#3b82f6', lineWidth: 2.2, title: '🇰🇷 한국 공탐' });
@@ -4275,12 +4306,18 @@
       maEl.innerHTML = '';
       hlEl.innerHTML = '';
 
+      const _brDay = state.themeMode === 'day';
+      const _brBg = _brDay ? '#ffffff' : '#0d1117';
+      const _brTxt = _brDay ? '#334155' : '#9ca3af';
+      const _brGrid = _brDay ? '#f1f5f9' : '#1f2937';
+      const _brBorder = _brDay ? '#e2e8f0' : '#374151';
+
       tvBreadthMaChart = LightweightCharts.createChart(maEl, {
         autoSize: true,
-        layout: { background: { type: 'solid', color: '#0d1117' }, textColor: '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
-        rightPriceScale: { borderColor: '#374151' },
-        timeScale: { borderColor: '#374151', rightOffset: 2 }
+        layout: { background: { type: 'solid', color: _brBg }, textColor: _brTxt, fontFamily: "'JetBrains Mono', sans-serif" },
+        grid: { vertLines: { color: _brGrid }, horzLines: { color: _brGrid } },
+        rightPriceScale: { borderColor: _brBorder },
+        timeScale: { borderColor: _brBorder, rightOffset: 2 }
       });
 
       const ma20Line = tvBreadthMaChart.addLineSeries({ color: '#10b981', lineWidth: 2, title: '20일선 상회(%)' });
@@ -4294,10 +4331,10 @@
 
       tvBreadthHlChart = LightweightCharts.createChart(hlEl, {
         autoSize: true,
-        layout: { background: { type: 'solid', color: '#0d1117' }, textColor: '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
-        grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
-        rightPriceScale: { borderColor: '#374151' },
-        timeScale: { borderColor: '#374151', rightOffset: 2 }
+        layout: { background: { type: 'solid', color: _brBg }, textColor: _brTxt, fontFamily: "'JetBrains Mono', sans-serif" },
+        grid: { vertLines: { color: _brGrid }, horzLines: { color: _brGrid } },
+        rightPriceScale: { borderColor: _brBorder },
+        timeScale: { borderColor: _brBorder, rightOffset: 2 }
       });
 
       const hlHist = tvBreadthHlChart.addHistogramSeries({
@@ -5050,24 +5087,25 @@
         const prec = m.precision !== undefined ? m.precision : 2;
         const minMv = prec === 3 ? 0.001 : (prec === 1 ? 0.1 : 0.01);
 
+        const _mDay = state.themeMode === 'day';
         const chart = LightweightCharts.createChart(el, {
           autoSize: true,
           layout: {
-            background: { type: 'solid', color: '#0d1117' },
-            textColor: '#9ca3af',
+            background: { type: 'solid', color: _mDay ? '#ffffff' : '#0d1117' },
+            textColor: _mDay ? '#334155' : '#9ca3af',
             fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
           },
-          grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+          grid: { vertLines: { color: _mDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: _mDay ? '#f1f5f9' : '#1f2937' } },
           crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
           rightPriceScale: {
-            borderColor: '#374151',
+            borderColor: _mDay ? '#e2e8f0' : '#374151',
             scaleMargins: { top: 0.1, bottom: 0.1 }
           },
-          timeScale: { borderColor: '#374151', rightOffset: 2 }
+          timeScale: { borderColor: _mDay ? '#e2e8f0' : '#374151', rightOffset: 2 }
         });
 
         const mainLine = chart.addLineSeries({
-          color: '#e5e7eb',
+          color: _mDay ? '#0f172a' : '#e5e7eb',
           lineWidth: 2,
           priceLineVisible: true,
           lastValueVisible: true,
@@ -5979,31 +6017,49 @@
     }
 
     function renderAll() {
-      // 1단 탭 표시/숨김 (상세 뷰 열릴 때는 1단 탭 숨김 — leader.starfolio.io 동일 동작)
-      document.getElementById('tier1-nav-bar').classList.toggle('hidden', state.detailOpen);
+      const isHubActive = HUB_SUB_TABS.includes(state.activeTab);
+      const t1Nav = document.getElementById('tier1-nav-bar');
+      if (t1Nav) t1Nav.classList.toggle('hidden', false);
+      const subNav = document.getElementById('hub-sub-nav-bar');
+      if (subNav) subNav.classList.toggle('hidden', state.detailOpen || !isHubActive);
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', scorecard: '전략 성적표', oscillator: '수급오실레이터', credit: '신용잔고', thermometer: '체온', feargreed: '공탐지수(韓·美)', participation: '시장 참여도·신고가', industry: '산업 강도', journal: '내 기록', rules: '매수·매도 규칙', macro: '매크로', research: '리서치' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', oscillator: '수급오실레이터', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', research: '리서치' };
       const fbLabel = document.getElementById('feedback-tab-label');
       if (fbLabel) fbLabel.textContent = (tabNamesMap[state.activeTab] || '현재') + ' 탭 메모·의견';
       const lkEl = document.getElementById('like-count-display');
       if (lkEl) lkEl.textContent = state.tabLikes[state.activeTab] || 0;
       renderCommentsList();
 
-      const t1Tabs = ['onset', 'progress', 'warning', 'longterm', 'exit', 'scorecard', 'oscillator', 'credit', 'thermometer', 'feargreed', 'participation', 'industry'];
+      const hubBtn = document.getElementById('tab-hub');
+      if (hubBtn) {
+        hubBtn.className = (isHubActive && !state.detailOpen)
+          ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
+          : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
+      }
+      const hubBadge = document.getElementById('hub-active-badge');
+      if (hubBadge) {
+        const activeSub = isHubActive ? state.activeTab : (state.lastHubTab || 'onset');
+        const onsetCnt = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS.onset != null)
+          ? STAGE_COUNTS.onset
+          : STOCKS_DATA.filter(s => s.stage === 'onset').length;
+        hubBadge.textContent = activeSub === 'onset' ? `초입 ${onsetCnt}` : (HUB_LABELS[activeSub] || '초입');
+      }
+
+      const t1Tabs = ['scorecard', 'oscillator', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
-        el.className = state.activeTab === t
+        const isActive = !state.detailOpen && (state.activeTab === t || (t === 'feargreed' && state.activeTab === 'thermometer'));
+        el.className = isActive
           ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
       });
 
-      const t2Tabs = ['portfolio', 'journal', 'export', 'rules', 'macro', 'research'];
-      t2Tabs.forEach(t => {
+      HUB_SUB_TABS.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
         el.className = state.activeTab === t
-          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/20 text-blue-300 border border-blue-500/40'
+          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
           : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
       });
 
