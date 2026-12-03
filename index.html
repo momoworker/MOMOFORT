@@ -1024,7 +1024,7 @@
               미국 CNN Fear &amp; Greed 7대 표준 지표와 한국 증시(KOSPI·KOSDAQ·VKOSPI·수급·신용잔고) 7대 체감 지표를 각각 0~100점으로 산출해 양국 시장의 투자심리와 과매도·과열 변곡점을 동시에 비교합니다.
             </p>
           </div>
-          <span id="fg-updated-badge" class="text-xs font-mono px-2.5 py-1 rounded bg-[#0d1117] border border-gray-800 text-gray-300">기준 2026-11-16</span>
+          
         </div>
 
         <div class="p-3.5 rounded-xl bg-[#0d1117] border border-indigo-500/40 flex items-start gap-2.5 text-xs">
@@ -1098,7 +1098,7 @@
               <strong class="text-gray-200">시장 참여도(시장 폭)란?</strong> 지수(코스피·코스닥)만 보고 매매할 때 빠지기 쉬운 '착시'를 걸러내는 지표로, <strong class="text-blue-300">① 오늘 상승에 동참한 종목 비율</strong>, <strong class="text-emerald-300">② 이평선·정배열 위에 있는 건강한 종목 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 지금이 공격적으로 돌파 매수할 때인지, 소수 주도주만 짧게 대응할 때인지 알려줍니다.
             </p>
           </div>
-          <span id="part-meta-summary" class="text-xs font-mono px-2.5 py-1 rounded bg-[#0d1117] border border-gray-800 text-gray-300 shrink-0">전 종목 자동 스캔 데이터 로딩 중...</span>
+          
         </div>
 
         <!-- 현재 시장 체력 종합 진단 배너 -->
@@ -1575,42 +1575,17 @@
     </div>
 
     <div id="view-macro" class="hidden space-y-5">
-      <!-- 매크로 탭 상단 헤더 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
-            
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-[13px] font-mono">
-            <span id="macro-ref-date" class="px-2 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-300">기준 2026-11-13</span>
-            <span id="macro-gen-time" class="px-2 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-400">생성 2026-11-16 20:00</span>
-            <span id="macro-status-badge" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">데이터 정상</span>
-          </div>
-        </div>
-
-        <!-- 기간과 항목 선택 (상단 바로가기 및 전체 차트 기간 일괄 제어) -->
-        <div class="pt-3 border-t border-gray-800/80 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="text-xs font-bold text-gray-200">기간과 항목 선택</span>
-              
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="text-gray-400 text-[13px] font-mono">모든 차트 표시기간:</span>
-              <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
-                <button type="button" onclick="setAllMacroRange('1Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="1Y">1년</button>
-                <button type="button" onclick="setAllMacroRange('3Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="3Y">3년</button>
-                <button type="button" onclick="setAllMacroRange('10Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="10Y">10년</button>
-                <button type="button" onclick="setAllMacroRange('20Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="20Y">20년</button>
-                <button type="button" onclick="setAllMacroRange('ALL')" class="macro-gbtn px-2 py-0.5 rounded bg-blue-600 text-white font-bold" data-range="ALL">전체</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="text-[13px] font-mono text-amber-300 font-semibold">항목 바로가기 · 주황색은 현재 주봉 정배열 (MA4 ≥ MA13 ≥ MA26 ≥ MA52)</div>
-            <div id="macro-quick-nav" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+      <!-- 매크로 탭 상단 바 (기간 일괄 제어만 슬림하게 유지) -->
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-gray-400 text-[13px] font-mono">표시기간</span>
+          <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
+            <button type="button" onclick="setAllMacroRange('1Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="1Y">1년</button>
+            <button type="button" onclick="setAllMacroRange('3Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="3Y">3년</button>
+            <button type="button" onclick="setAllMacroRange('10Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="10Y">10년</button>
+            <button type="button" onclick="setAllMacroRange('20Y')" class="macro-gbtn px-2 py-0.5 rounded text-gray-400 hover:text-white" data-range="20Y">20년</button>
+            <button type="button" onclick="setAllMacroRange('ALL')" class="macro-gbtn px-2 py-0.5 rounded bg-blue-600 text-white font-bold" data-range="ALL">전체</button>
           </div>
         </div>
       </div>
@@ -4164,8 +4139,7 @@
       const netHL = p.netHighLow ?? +(nhR - nlR).toFixed(2);
       const adr = p.adr20d ?? 76.4;
 
-      document.getElementById('part-meta-summary').textContent =
-        `수집 목록 ${total.toLocaleString()}종목 · 기준일 ${DATA_META.priceDate}`;
+      const _pmEl = document.getElementById('part-meta-summary'); if (_pmEl) _pmEl.textContent = `${total.toLocaleString()}종목`;
       const regBadge = document.getElementById('part-regime-badge');
       const regSum = document.getElementById('part-regime-summary');
       if (regBadge) regBadge.textContent = p.regimeBadge || (ma20R >= 50 ? '🟢 전면 확산 강세장' : '⚠️ 소수 종목 쏠림 · 하락 우위 장세');
@@ -4543,7 +4517,7 @@
       const { groups, date, totalScanned } = getActiveIndBoardData();
       const perKo = { '5d': '5거래일', '20d': '20거래일', '60d': '60거래일', '200d': '200거래일' }[indUiState.period] || '20거래일';
       const metaEl = document.getElementById('ind-board-meta');
-      if (metaEl) metaEl.textContent = `기준 ${date} · ${perKo} 비교${totalScanned ? ` · ${totalScanned.toLocaleString()}종목` : ''}`;
+      if (metaEl) metaEl.textContent = `${perKo} 비교`;
       const slEl = document.getElementById('ind-strong-label');
       const wlEl = document.getElementById('ind-weak-label');
       if (slEl) slEl.textContent = `🔥 힘이 강해진 산업 · ${perKo} 비교`;
@@ -4773,7 +4747,7 @@
       const liveItems = items.filter(x => x.expM !== null && x.expM !== undefined);
 
       const metaEl = document.getElementById('exp-meta-badge');
-      if (metaEl) metaEl.textContent = `기준월 ${er.latestYm} · ${er.okCount}/${er.totalCount} 품목 연동`;
+      if (metaEl) metaEl.textContent = er.latestYm && er.latestYm !== '승인 대기' ? `${er.latestYm}` : '';
 
       const pendEl = document.getElementById('exp-pending-banner');
       if (pendEl) pendEl.classList.toggle('hidden', er.okCount > 0);
@@ -5039,14 +5013,11 @@
           `;
         }).join('');
 
+        const cleanSecTitle = (sec.title || secId).replace(/^\d+\.\s*/, '');
         return `
           <div class="macro-sec-wrap space-y-3" data-macro-sec="${secId}">
-            <div class="flex items-baseline justify-between border-b border-gray-800 pb-1.5">
-              <div>
-                <h3 class="text-sm sm:text-base font-bold text-white">${sec.title}</h3>
-                <p class="text-xs text-gray-400">${sec.sub}</p>
-              </div>
-              <span class="text-[13px] font-mono text-gray-500">${sec.items.length}개 지표</span>
+            <div class="border-b border-gray-800 pb-1.5">
+              <h3 class="text-sm sm:text-base font-bold text-white">${escapeHtml(cleanSecTitle)}</h3>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               ${cardsHtml}
@@ -5139,6 +5110,9 @@
       });
 
       // 5. Render contextual Macro Sub-Navigation Bar (#macro-sub-nav-bar)
+      if (!state.macroSubTab && sectionOrder && sectionOrder.length) {
+        state.macroSubTab = sectionOrder[0];
+      }
       renderMacroSubNav(sectionOrder, sectionsMap);
       applyMacroSubTabFilter();
     }
@@ -5159,7 +5133,7 @@
         return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}">${escapeHtml(shortTitle)}</button>`;
       }).join('');
       const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
-      bar.innerHTML = allBtn + secBtns + sigBtn;
+      bar.innerHTML = secBtns + allBtn + sigBtn;
     }
 
     function applyMacroSubTabFilter() {
@@ -5832,7 +5806,7 @@
         if (stock.aiBriefing && stock.aiBriefing.catalyst) {
           aiBox.classList.remove('hidden');
           const dEl = document.getElementById('det-ai-date');
-          if (dEl) dEl.textContent = stock.aiBriefing.updatedAt ? `기준 ${stock.aiBriefing.updatedAt}` : '';
+          if (dEl) dEl.textContent = '';
           const cEl = document.getElementById('det-ai-catalyst');
           if (cEl) cEl.textContent = stock.aiBriefing.catalyst || '—';
           const eEl = document.getElementById('det-ai-earnings');

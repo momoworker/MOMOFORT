@@ -2100,6 +2100,57 @@ def update_export_radar(payload: dict, active_stocks: list):
         {"id": "battery", "hs": "2841", "name": "2차전지·양극재", "icon": "🔋", "secRegex": r"이차전지|2차전지|축전지|배터리|화학"},
     ]
 
+    # [v46 스마트 월간 캐시] 관세청 월간 수출 통계는 매월 15일경 전월치가 확정됨.
+    # 이미 최신 월간 데이터(8/8)가 캐시되어 있으면 관세청 API 재호출을 건너뛰고(0초),
+    # 오늘자 MOMOFORT 초입·진행 종목 매칭만 즉시 갱신!
+    def _match_stocks_for_spec(spec_obj):
+        ms = []
+        for st in active_stocks:
+            if st.get("stage") not in ("onset", "progress", "longterm"):
+                continue
+            ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
+            if re.search(spec_obj["secRegex"], ind_txt):
+                ms.append({
+                    "id": st.get("id"),
+                    "ticker": st.get("ticker"),
+                    "name": st.get("name"),
+                    "stage": "초입" if st.get("stage") == "onset" else "진행",
+                    "close": st.get("lastClose", "—"),
+                    "changeText": st.get("changeText", ""),
+                })
+        return ms[:6]
+
+    prev_exp = payload.get("EXPORT_RADAR") if isinstance(payload.get("EXPORT_RADAR"), dict) else {}
+    prev_items = prev_exp.get("items") or []
+    prev_ok = int(prev_exp.get("okCount") or 0)
+    prev_fetched = str(prev_exp.get("fetchedDate") or "")
+    prev_latest_ym = str(prev_exp.get("latestYm") or "")
+    cur_ym_prefix = NOW_KST.strftime("%Y-%m")
+    prev_m_tot = NOW_KST.year * 12 + (NOW_KST.month - 1) - 1
+    expected_prev_ym = f"{prev_m_tot // 12:04d}-{(prev_m_tot % 12) + 1:02d}"
+
+    cache_fresh = False
+    if prev_exp.get("cacheVersion") == "v46_sum" and prev_ok >= len(hs_specs) and len(prev_items) >= len(hs_specs):
+        if NOW_KST.day < 15:
+            # 1~14일: 이번 달에 이미 한 번 조회했으면 15일 신규 발표 전까지 캐시 유지
+            if prev_fetched.startswith(cur_ym_prefix):
+                cache_fresh = True
+        else:
+            # 15일 이후: 전월치(expected_prev_ym)까지 이미 반영됐거나 오늘 이미 조회했으면 캐시 유지
+            if prev_latest_ym >= expected_prev_ym or prev_fetched == TODAY_STR:
+                cache_fresh = True
+
+    if cache_fresh:
+        spec_by_id = {sp["id"]: sp for sp in hs_specs}
+        for it in prev_items:
+            sp = spec_by_id.get(it.get("id"))
+            if sp:
+                it["matchedStocks"] = _match_stocks_for_spec(sp)
+        prev_exp["updatedAt"] = TODAY_STR
+        payload["EXPORT_RADAR"] = prev_exp
+        print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 초입/진행 종목만 즉시 재매칭)")
+        return
+
     api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
 
     # [v44 핵심 수정] 관세청 Itemtrade/getItemtradeList는 1회 조회기간이 최대 1년(12개월) 이내로 제한됨!
@@ -2258,6 +2309,8 @@ def update_export_radar(payload: dict, active_stocks: list):
 
     items_out.sort(key=lambda x: (x["yoyPct"] is not None, x["yoyPct"] if x["yoyPct"] is not None else -999), reverse=True)
     payload["EXPORT_RADAR"] = {
+        "cacheVersion": "v46_sum",
+        "fetchedDate": TODAY_STR,
         "updatedAt": TODAY_STR,
         "latestYm": latest_ym or "승인 대기",
         "okCount": ok_count,
