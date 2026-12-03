@@ -37,6 +37,8 @@ jobs:
           MY_PORTFOLIO_JSON: ${{ secrets.MY_PORTFOLIO_JSON }}
           KOFIA_API_KEY: ${{ secrets.KOFIA_API_KEY }}
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          GDRIVE_SYNC_PIN: ${{ secrets.GDRIVE_SYNC_PIN }}
+          GDRIVE_SYNC_URL: ${{ secrets.GDRIVE_SYNC_URL }}
         run: python update_data.py
 
       - name: Commit and push updated data.json
