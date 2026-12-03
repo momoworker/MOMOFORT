@@ -2081,6 +2081,163 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
 
 
 
+
+def fetch_export_provisional_10d(prev_prov: dict = None) -> dict:
+    """
+    [v52 관세청 10일 단위 수출 잠정치 속보 — 1·11·21일 발표]
+    - https://apis.data.go.kr/1220000/prlstMmUtPrviExpAcrs/getPrlstMmUtPrviExpAcrs
+    - 기존 공공데이터포털 인증키(CUSTOMS_API_KEY 또는 KOFIA_API_KEY) 재사용 (무료)
+    - 10일 발표 주기(1일·11일·21일) 기준 스마트 캐싱으로 평상시 0초 스킵
+    """
+    prev_prov = prev_prov if isinstance(prev_prov, dict) else {}
+    slot_day = "21" if NOW_KST.day >= 21 else ("11" if NOW_KST.day >= 11 else "01")
+    cur_slot = f"{NOW_KST.strftime('%Y-%m')}-{slot_day}"
+    if prev_prov.get("slot") == cur_slot and prev_prov.get("items"):
+        return prev_prov
+
+    api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
+    if not api_key:
+        return prev_prov
+
+    base_url = "https://apis.data.go.kr/1220000/prlstMmUtPrviExpAcrs/getPrlstMmUtPrviExpAcrs"
+    key_cands = [api_key, urllib.parse.quote(urllib.parse.unquote(api_key), safe="")] if "%" in api_key else [urllib.parse.quote(api_key, safe=""), api_key]
+
+    cur_ym = NOW_KST.strftime("%Y%m")
+    prev_y_ym = f"{NOW_KST.year - 1}{NOW_KST.month:02d}"
+    pm_tot = NOW_KST.year * 12 + (NOW_KST.month - 1) - 1
+    last_ym = f"{pm_tot // 12:04d}{(pm_tot % 12) + 1:02d}"
+
+    def _parse_10d_rows(xml_txt: str) -> list:
+        out = []
+        try:
+            root = ET.fromstring(xml_txt)
+        except Exception:
+            return out
+        for it in root.findall(".//item"):
+            rec = {}
+            for ch in list(it):
+                tag = (ch.tag or "").split("}")[-1].strip()
+                txt = (ch.text or "").strip()
+                if tag and txt:
+                    rec[tag] = txt
+            if rec:
+                out.append(rec)
+        return out
+
+    rows = []
+    for sk in key_cands:
+        for qs in (
+            "numOfRows=60&pageNo=1",
+            f"numOfRows=60&pageNo=1&strtYymm={prev_y_ym}&endYymm={cur_ym}",
+            f"numOfRows=60&pageNo=1&inqYymm={cur_ym}",
+            f"numOfRows=60&pageNo=1&inqYymm={last_ym}",
+        ):
+            url = f"{base_url}?serviceKey={sk}&{qs}"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    raw = resp.read().decode("utf-8", errors="ignore")
+                if "SERVICE_ACCESS_DENIED" in raw or "SERVICE_KEY_IS_NOT_REGISTERED" in raw:
+                    continue
+                parsed = _parse_10d_rows(raw)
+                if parsed:
+                    rows.extend(parsed)
+                    break
+            except Exception:
+                continue
+        if rows:
+            break
+
+    if not rows:
+        return prev_prov
+
+    def _row_date_key(r: dict) -> str:
+        vals = []
+        for k, v in r.items():
+            kl = k.lower()
+            if any(x in kl for x in ("yymm", "date", "dt", "yr", "year", "day", "de", "ym")) or any(x in k for x in ("조회", "년", "월", "일")):
+                dig = re.sub(r"[^0-9]", "", v)
+                if dig:
+                    vals.append((len(dig), k, dig))
+        for ln, k, dig in vals:
+            if ln == 8:
+                return dig
+        ym_s, d_s = "", ""
+        for ln, k, dig in vals:
+            if ln == 6 and not ym_s:
+                ym_s = dig
+            elif ln in (1, 2) and not d_s:
+                d_s = dig.zfill(2)
+        return (ym_s + d_s) if ym_s else ""
+
+    dated = []
+    for r in rows:
+        dk = _row_date_key(r)
+        if len(dk) >= 6:
+            dated.append((dk, r))
+    if not dated:
+        return prev_prov
+    dated.sort(key=lambda x: x[0])
+    latest_dk, latest_r = dated[-1]
+
+    yoy_dk = f"{int(latest_dk[:4]) - 1}{latest_dk[4:]}" if latest_dk[:4].isdigit() else ""
+    yoy_r = next((r for dk, r in dated if dk == yoy_dk), None)
+
+    SECTOR_SPECS_10D = [
+        ("total", "전체 수출", ("전체", "all", "tot")),
+        ("semi", "반도체", ("반도체", "semi", "smcd")),
+        ("ship", "선박", ("선박", "ship", "vssl")),
+        ("car", "승용차", ("승용차", "psng", "car")),
+        ("autopart", "자동차부품", ("자동차부품", "part", "auto")),
+        ("steel", "철강제품", ("철강", "stl", "steel")),
+        ("wireless", "무선통신", ("무선통신", "wrlss", "comm")),
+        ("oil", "석유제품", ("석유", "oil", "ptrl")),
+    ]
+
+    def _pick_val_m(r: dict, patterns: tuple):
+        if not r:
+            return None
+        for k, v in r.items():
+            kl = k.lower()
+            if any(p in k or p in kl for p in patterns):
+                num_s = re.sub(r"[^0-9.-]", "", v)
+                try:
+                    fv = float(num_s)
+                    return round(fv / 1000.0, 1)
+                except Exception:
+                    continue
+        return None
+
+    items_10d = []
+    total_obj = None
+    for sid, label, pats in SECTOR_SPECS_10D:
+        cur_m = _pick_val_m(latest_r, pats)
+        if cur_m is None:
+            continue
+        prev_m = _pick_val_m(yoy_r, pats) if yoy_r else None
+        yoy_pct = round((cur_m / prev_m - 1.0) * 100.0, 1) if (prev_m and prev_m > 0) else None
+        obj = {"id": sid, "name": label, "expM": cur_m, "yoyPct": yoy_pct}
+        if sid == "total":
+            total_obj = obj
+        else:
+            items_10d.append(obj)
+
+    if not items_10d and not total_obj:
+        return prev_prov
+
+    yr_s, mo_s = latest_dk[:4], latest_dk[4:6]
+    dd_s = latest_dk[6:8] if len(latest_dk) >= 8 else ""
+    period_lbl = f"{yr_s}-{mo_s} (1~{int(dd_s)}일 잠정)" if dd_s else f"{yr_s}-{mo_s} (월간 잠정)"
+
+    return {
+        "slot": cur_slot,
+        "periodLabel": period_lbl,
+        "total": total_obj,
+        "items": items_10d,
+        "updatedAt": TODAY_STR,
+    }
+
+
 def update_export_radar(payload: dict, active_stocks: list):
     """
     [v42 한국 증시 선행 수출 레이더 — 관세청 품목별 수출입실적(GW) 공식 OpenAPI]
@@ -2146,6 +2303,7 @@ def update_export_radar(payload: dict, active_stocks: list):
             sp = spec_by_id.get(it.get("id"))
             if sp:
                 it["matchedStocks"] = _match_stocks_for_spec(sp)
+        prev_exp["provisional10d"] = fetch_export_provisional_10d(prev_exp.get("provisional10d"))
         prev_exp["updatedAt"] = TODAY_STR
         payload["EXPORT_RADAR"] = prev_exp
         print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 초입/진행 종목만 즉시 재매칭)")
@@ -2316,6 +2474,7 @@ def update_export_radar(payload: dict, active_stocks: list):
         "okCount": ok_count,
         "totalCount": len(hs_specs),
         "status": "LIVE" if ok_count > 0 else (err_reason or "PENDING"),
+        "provisional10d": fetch_export_provisional_10d(prev_exp.get("provisional10d")),
         "items": items_out
     }
     print(f"[수출 레이더 완료] 관세청 HS 8대 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
@@ -3038,36 +3197,149 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
 
 # =============================================================================
-# [v27 TRADING OS #3] 30일 내 핵심 호재 공시 촉매 레이더 (OpenDART 또는 네이버 공시 자동 폴백)
+# [v52 TRADING OS #3] OpenDART + 네이버 모바일 JSON 호재·악재 핵심 공시 경보
 # =============================================================================
-CATALYST_KEYWORDS = [
+CATALYST_POS_KEYWORDS = [
     ("단일판매", "공급계약·수주"),
     ("공급계약", "공급계약·수주"),
+    ("자기주식취득", "자사주 매입"),
+    ("자기주식소각", "자사주 소각"),
+    ("주식소각", "자사주 소각"),
+    ("자기주식", "자사주 취득"),
+    ("영업(잠정)실적", "잠정실적 발표"),
+    ("매출액또는손익구조", "실적 대폭변동"),
     ("신규시설투자", "시설투자"),
-    ("자기주식", "자사주 매입"),
-    ("임원ㆍ주요주주", "내부자 매수"),
-    ("최대주주", "지분 확대"),
     ("무상증자", "무상증자"),
-    ("영업(잠정)실적", "잠정실적 발표")
+    ("특허권", "특허 취득"),
+    ("기술이전", "기술이전 계약"),
 ]
 
+CATALYST_NEG_KEYWORDS = [
+    ("유상증자", "유상증자 주의"),
+    ("전환사채", "전환사채(CB) 주의"),
+    ("신주인수권부사채", "BW 발행 주의"),
+    ("교환사채", "교환사채(EB) 주의"),
+    ("감자결정", "감자 주의"),
+    ("최대주주변경", "최대주주 변경"),
+    ("불성실공시", "불성실공시 주의"),
+    ("주권매매거래정지", "거래정지 주의"),
+    ("조회공시", "조회공시"),
+]
+
+_DART_CACHE_BY_TK = {}
+
+
+def prefetch_opendart_disclosures_21d() -> dict:
+    """
+    금융감독원 OpenDART 공식 API(list.json)로 최근 21일간 전 상장사 공시(최대 300건)를
+    단 3회 호출로 일괄 수집해 6자리 종목코드별 딕셔너리로 캐시합니다.
+    (DART_API_KEY 미설정 시 빈 딕셔너리 반환 -> 네이버 모바일 JSON 자동 폴백)
+    """
+    global _DART_CACHE_BY_TK
+    _DART_CACHE_BY_TK = {}
+    dart_key = os.environ.get("DART_API_KEY", "").strip()
+    if not dart_key:
+        return _DART_CACHE_BY_TK
+
+    bgn_de = (NOW_KST - timedelta(days=21)).strftime("%Y%m%d")
+    end_de = NOW_KST.strftime("%Y%m%d")
+    total_rows = 0
+    for pg in range(1, 4):
+        url = (
+            f"https://opendart.fss.or.kr/api/list.json"
+            f"?crtfc_key={urllib.parse.quote(dart_key)}"
+            f"&bgn_de={bgn_de}&end_de={end_de}&page_no={pg}&page_count=100"
+        )
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if j.get("status") != "000":
+                break
+            rows = j.get("list") or []
+            if not rows:
+                break
+            for r in rows:
+                sc = str(r.get("stock_code") or "").strip().zfill(6)
+                if not sc.isdigit() or sc == "000000":
+                    continue
+                _DART_CACHE_BY_TK.setdefault(sc, []).append({
+                    "title": str(r.get("report_nm") or "").strip(),
+                    "date": str(r.get("rcept_dt") or "").strip(),
+                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={r.get('rcept_no', '')}" if r.get("rcept_no") else "",
+                })
+                total_rows += 1
+            if len(rows) < 100:
+                break
+        except Exception:
+            break
+    if total_rows:
+        print(f"[OpenDART] 최근 21일 공식 공시 {total_rows}건 일괄 스캔 완료 ({len(_DART_CACHE_BY_TK)}종목)")
+    return _DART_CACHE_BY_TK
+
+
+def _classify_disclosure_list(items: list, cutoff_yyyymmdd: str) -> dict:
+    pos_hit, neg_hit = None, None
+    for it in items:
+        dt_clean = re.sub(r"[^0-9]", "", str(it.get("date") or ""))[:8]
+        if dt_clean and dt_clean < cutoff_yyyymmdd:
+            continue
+        title = str(it.get("title") or "").strip()
+        if not title:
+            continue
+        dt_fmt = f"{dt_clean[:4]}.{dt_clean[4:6]}.{dt_clean[6:8]}" if len(dt_clean) == 8 else str(it.get("date") or "")
+        compact = re.sub(r"\s+", "", title)
+        if not neg_hit:
+            for kw, lbl in CATALYST_NEG_KEYWORDS:
+                if kw in compact and "철회" not in compact:
+                    neg_hit = {"badge": lbl, "title": f"[{dt_fmt}] {title}", "url": it.get("url", "")}
+                    break
+        if not pos_hit:
+            for kw, lbl in CATALYST_POS_KEYWORDS:
+                if kw in compact and "취소" not in compact:
+                    pos_hit = {"badge": lbl, "title": f"[{dt_fmt}] {title}", "url": it.get("url", "")}
+                    break
+        if pos_hit and neg_hit:
+            break
+    out = {}
+    if pos_hit:
+        out["badge"] = pos_hit["badge"]
+        out["title"] = pos_hit["title"]
+        out["url"] = pos_hit["url"]
+    if neg_hit:
+        out["riskBadge"] = neg_hit["badge"]
+        out["riskTitle"] = neg_hit["title"]
+        out["riskUrl"] = neg_hit["url"]
+    return out
+
+
 def fetch_catalyst_disclosure_30d(ticker: str) -> dict:
-    """네이버 금융 종목 공시(news_notice.naver)에서 최근 30일 내 핵심 촉매 공시를 탐지합니다 (API 키 불필요)."""
+    """
+    최근 21~30일 내 핵심 호재(수주·자사주·잠정실적) 및 주의/악재(유증·CB·거래정지) 공시를 탐지합니다.
+    1순위: OpenDART 공식 API 일괄 캐시 / 2순위: 네이버 모바일 JSON 공시 API(무료·키 불필요)
+    """
     tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/news_notice.naver?code={tk}&page=1"
-    cutoff = (NOW_KST - timedelta(days=35)).strftime("%Y.%m.%d")
+    cutoff = (NOW_KST - timedelta(days=30)).strftime("%Y%m%d")
+
+    if tk in _DART_CACHE_BY_TK:
+        res = _classify_disclosure_list(_DART_CACHE_BY_TK[tk], cutoff)
+        if res:
+            return res
+
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=7) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        rows = re.findall(r'<tr[^>]*>.*?<td class="title">(.*?)</td>.*?<td class="date">(\d{4}\.\d{2}\.\d{2})</td>', html, re.S)
-        for title_html, dt_s in rows:
-            if dt_s < cutoff:
+        j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1", timeout=6)
+        raw_list = j if isinstance(j, list) else (j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
+        items = []
+        for it in raw_list:
+            if not isinstance(it, dict):
                 continue
-            title = re.sub(r"<[^>]+>", "", title_html).strip()
-            for kw, label in CATALYST_KEYWORDS:
-                if kw in title:
-                    return {"badge": label, "title": f"[{dt_s}] {title}"}
+            ttl = str(it.get("title") or it.get("subject") or it.get("reportNm") or "").strip()
+            dt_v = str(it.get("date") or it.get("datetime") or it.get("regDate") or it.get("rceptDt") or "").strip()
+            url_v = str(it.get("url") or it.get("link") or "").strip()
+            if ttl:
+                items.append({"title": ttl, "date": dt_v, "url": url_v})
+        if items:
+            return _classify_disclosure_list(items, cutoff)
     except Exception:
         pass
     return {}
@@ -3775,6 +4047,7 @@ def main():
     update_night_watch(payload)
     update_fear_greed_and_thermometer(payload, stage_counts)
 
+    prefetch_opendart_disclosures_21d()
     # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
     def _enrich_active_parallel(st):
         hit = 0
@@ -3805,10 +4078,24 @@ def main():
                 st["investorDetail"] = {"summaryBadge": s5["badge"]} if s5["badge"] else None
         if st.get("stage") in ("onset", "progress"):
             cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
-            if cat:
+            if cat.get("badge"):
                 st["catalystBadge"] = cat["badge"]
                 st["catalystTitle"] = cat["title"]
+                if cat.get("url"):
+                    st["catalystUrl"] = cat["url"]
                 hit = 1
+            else:
+                st.pop("catalystBadge", None)
+                st.pop("catalystTitle", None)
+            if cat.get("riskBadge"):
+                st["riskDisclosureBadge"] = cat["riskBadge"]
+                st["riskDisclosureTitle"] = cat["riskTitle"]
+                if cat.get("riskUrl"):
+                    st["riskDisclosureUrl"] = cat["riskUrl"]
+                hit = 1
+            else:
+                st.pop("riskDisclosureBadge", None)
+                st.pop("riskDisclosureTitle", None)
         return hit
 
     cat_hits = 0
@@ -3893,6 +4180,12 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         lines.append("🔥 초입 × 30일 내 핵심 호재 공시")
         for s in cat_stocks[:5]:
             lines.append(f"  - {s.get('name')}: [{s.get('catalystBadge')}] {s.get('lastClose')} ({s.get('changeText')})")
+        lines.append("")
+    risk_stocks = [s for s in stocks if s.get("stage") in ("onset", "progress") and s.get("riskDisclosureBadge")]
+    if risk_stocks:
+        lines.append("🚨 초입·진행 주의 공시 경보 (유증·CB 등)")
+        for s in risk_stocks[:5]:
+            lines.append(f"  - {s.get('name')}: [{s.get('riskDisclosureBadge')}] {s.get('lastClose')} ({s.get('changeText')})")
         lines.append("")
 
     top_onsets = onsets[:5]

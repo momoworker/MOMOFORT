@@ -247,6 +247,19 @@
       border-top-color: #e5e8eb !important;
       box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
     }
+    html.day-mode .bg-\[\#161b22\]\/90,
+    html.day-mode .bg-\[\#161b22\]\/85,
+    html.day-mode .bg-\[\#161b22\]\/80,
+    html.day-mode .bg-\[\#0d1117\]\/90,
+    html.day-mode .bg-\[\#0d1117\]\/85,
+    html.day-mode #nw-crosshair-legend,
+    html.day-mode #tv-crosshair-legend,
+    html.day-mode #btn-tv-log {
+      background-color: rgba(255, 255, 255, 0.94) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -521,7 +534,7 @@
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-white">주도 업종·테마 히트맵</span>
+            <span class="text-xs font-bold text-white">주도 섹터 히트맵</span>
             
           </div>
           <div id="strategy-preset-bar" class="flex flex-wrap items-center gap-1.5">
@@ -1552,6 +1565,19 @@
     </div>
 
     <div id="view-export" class="hidden space-y-4">
+      <!-- [v52] 관세청 10일 단위 수출 속보 (1·11·21일 발표 · 데이터 수신 시 자동 표시) -->
+      <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[11px] font-bold">⚡ 10일 속보</span>
+            <h3 class="text-sm font-bold text-white">관세청 10일 단위 수출 잠정치</h3>
+            <span id="exp-10d-period" class="text-xs font-mono text-gray-400"></span>
+          </div>
+          <div id="exp-10d-total" class="text-xs font-mono font-bold text-white"></div>
+        </div>
+        <div id="exp-10d-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 font-mono"></div>
+      </div>
+
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1955,6 +1981,22 @@
       switchTab(target);
     }
 
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','scorecard','oscillator','credit','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro'];
+
+    function usesCleanUrlPath() {
+      const host = (location && location.hostname) || '';
+      return host === 'momofort.com' || host.endsWith('.momofort.com') || host.includes('workers.dev');
+    }
+
+    function buildRouteUrl(tabKey, ticker) {
+      if (usesCleanUrlPath()) {
+        if (ticker) return '/' + ticker;
+        return (!tabKey || tabKey === 'onset') ? '/' : ('/' + tabKey);
+      }
+      if (ticker) return '#/' + ticker;
+      return (!tabKey || tabKey === 'onset') ? './' : ('#' + tabKey);
+    }
+
     function switchTab(tabKey, skipHistory = false) {
       state.activeTab = tabKey;
       if (HUB_SUB_TABS.includes(tabKey)) {
@@ -1964,7 +2006,7 @@
       state.listPageSize = 30;
       if (!skipHistory) {
         try {
-          history.pushState({ detailOpen: false, tab: tabKey, stockId: null }, '', '#' + tabKey);
+          history.pushState({ detailOpen: false, tab: tabKey, stockId: null }, '', buildRouteUrl(tabKey, null));
         } catch (e) {}
       }
       renderAll();
@@ -2522,7 +2564,7 @@
           const bigGrowth = m && parseInt(m[1], 10) >= 30;
           if (!(opTxt.includes('흑자전환') || bigGrowth)) return false;
         }
-        if (state.sectorFilter !== 'ALL' && s.industry !== state.sectorFilter) return false;
+        if (state.sectorFilter !== 'ALL' && normalizeMacroSector(s.industry) !== state.sectorFilter && s.industry !== state.sectorFilter) return false;
         if (state.searchQuery.trim() !== '') {
           const q = state.searchQuery.trim().toLowerCase();
           const m = s.name.toLowerCase().includes(q) || s.ticker.includes(q) || (s.tags || []).some(t => t.toLowerCase().includes(q));
@@ -2597,7 +2639,8 @@
                   <span class="text-xs font-mono text-gray-500">${stock.ticker}</span>
                   <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium">${escapeHtml(stock.industry)}</span>
                   ${(() => { const sig = computeTimingSignal(stock); return `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${sig.badgeCls}" title="${sig.reason}">${sig.icon} ${sig.label}</span>`; })()}
-                  ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 font-semibold" title="${stock.catalystTitle || stock.catalystBadge}">🔥 ${stock.catalystBadge}</span>` : ''}
+                  ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold" title="${escapeHtml(stock.catalystTitle || stock.catalystBadge)}">🟢 ${escapeHtml(stock.catalystBadge)}</span>` : ''}
+                  ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}">🚨 ${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
                   ${stock.divergenceLabel ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-400'}">${stock.divergenceLabel}</span>` : ''}
                   ${state.watchlist.has(stock.id) ? '<span class="text-amber-400 text-xs">★</span>' : ''}
                 </div>
@@ -2747,9 +2790,9 @@
       state.detailOpen = true;
       if (!skipHistory) {
         const st = STOCKS_DATA.find(s => s.id === stockId);
-        const targetHash = (st && st.ticker) ? ('#/' + st.ticker) : ('#' + state.activeTab);
+        const targetUrl = buildRouteUrl(state.activeTab, (st && st.ticker) ? st.ticker : null);
         try {
-          history.pushState({ detailOpen: true, tab: state.activeTab, stockId: stockId }, '', targetHash);
+          history.pushState({ detailOpen: true, tab: state.activeTab, stockId: stockId }, '', targetUrl);
         } catch (e) {}
       }
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -2763,7 +2806,7 @@
       }
       state.detailOpen = false;
       try {
-        history.replaceState({ detailOpen: false, tab: state.activeTab, stockId: null }, '', '#' + state.activeTab);
+        history.replaceState({ detailOpen: false, tab: state.activeTab, stockId: null }, '', buildRouteUrl(state.activeTab, null));
       } catch (e) {}
       renderAll();
     }
@@ -4759,8 +4802,42 @@
       renderExportTab();
     }
 
+    function renderExport10dBanner(er) {
+      const card = document.getElementById('exp-10d-card');
+      const perEl = document.getElementById('exp-10d-period');
+      const totEl = document.getElementById('exp-10d-total');
+      const grid = document.getElementById('exp-10d-grid');
+      const p10 = er && er.provisional10d;
+      if (!card || !grid) return;
+      if (!p10 || (!p10.total && !(p10.items && p10.items.length))) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      if (perEl) perEl.textContent = p10.periodLabel || '';
+      if (totEl && p10.total) {
+        const yv = p10.total.yoyPct;
+        const yCls = yv != null ? (yv >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-gray-400';
+        const yTxt = yv != null ? `YoY ${yv >= 0 ? '+' : ''}${yv.toFixed(1)}%` : '';
+        totEl.innerHTML = `전체 수출 $${Math.round(p10.total.expM || 0).toLocaleString()}M <span class="${yCls} ml-1">${yTxt}</span>`;
+      }
+      grid.innerHTML = (p10.items || []).map(it => {
+        const yv = it.yoyPct;
+        const yCls = yv != null ? (yv >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-gray-400';
+        const yTxt = yv != null ? `${yv >= 0 ? '+' : ''}${yv.toFixed(1)}%` : '—';
+        return `
+          <div class="p-2 rounded-lg bg-[#0d1117] border border-gray-800">
+            <div class="text-[11px] font-sans font-semibold text-gray-300 truncate">${escapeHtml(it.name)}</div>
+            <div class="text-xs font-bold ${yCls} mt-0.5">${yTxt}</div>
+            <div class="text-[10px] text-gray-500">$${Math.round(it.expM || 0).toLocaleString()}M</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderExportTab() {
       const er = EXPORT_RADAR || { latestYm: '승인 대기', okCount: 0, totalCount: 8, status: 'PENDING', items: [] };
+      renderExport10dBanner(er);
       const items = er.items || [];
       const liveItems = items.filter(x => x.expM !== null && x.expM !== undefined);
 
@@ -5604,15 +5681,31 @@
       renderScreenerList();
     }
 
+    function normalizeMacroSector(rawInd) {
+      const s = String(rawInd || '').trim();
+      if (!s || /기업부|환기|일반업종|주도업종|미분류|기타/.test(s)) return '기타 업종';
+      if (/반도체|웨이퍼|디스플레이|전자장비|전자부품|IT하드웨어|하드웨어|휴대폰|핸드셋|전기전자/.test(s)) return '반도체·IT장비';
+      if (/소프트웨어|IT서비스|게임|인터넷|통신|미디어|엔터|콘텐츠|광고|방송/.test(s)) return '소프트웨어·AI';
+      if (/조선|선박|해운|운송|항공|물류/.test(s)) return '조선·해운·운송';
+      if (/자동차|운송장비|타이어|모빌리티/.test(s)) return '자동차·모빌리티';
+      if (/자본재|기계|전기장비|전기제품|전력기기|변압|우주|항공우주|국방|방산|산업재/.test(s)) return '전력·기계·방산';
+      if (/이차전지|2차전지|배터리|축전지|화학|철강|비철|금속|소재|에너지|정유|석유/.test(s)) return '2차전지·화학·소재';
+      if (/제약|생물공학|바이오|의료|건강관리|헬스케어/.test(s)) return '바이오·헬스케어';
+      if (/화장품|의류|내구소비재|가정용품|생활용품|섬유|식품|음식료|음료|호텔|레저|여행|교육|필수소비재/.test(s)) return '화장품·소비재';
+      if (/소매|유통|백화점|상사|무역|커머스/.test(s)) return '유통·커머스';
+      if (/은행|증권|보험|금융|지주|리츠|부동산|카드/.test(s)) return '금융·지주';
+      if (/건설|건축|시멘트|유틸리티|가스|전력/.test(s)) return '건설·인프라';
+      return '기타 업종';
+    }
+
     function renderSectorHeatmap() {
       const grid = document.getElementById('sector-heatmap-grid');
       if (!grid) return;
       const activePool = STOCKS_DATA.filter(s => ['onset', 'progress', 'warning', 'longterm'].includes(s.stage));
       const map = {};
       activePool.forEach(s => {
-        const rawInd = String(s.industry || '기타');
-        if (/기업부|환기|일반업종|주도업종/.test(rawInd)) return;
-        const ind = rawInd;
+        const ind = normalizeMacroSector(s.industry);
+        if (ind === '기타 업종') return;
         if (!map[ind]) map[ind] = { name: ind, count: 0, sumChg: 0, sumRs: 0 };
         map[ind].count += 1;
         map[ind].sumChg += Number(s.changePct || 0);
@@ -5733,7 +5826,7 @@
       else if (supTxt.includes('순매수') || supTxt.includes('유입')) supBonus = 5.0;
       else if (supTxt.includes('동반') && (supTxt.includes('매도') || supTxt.includes('이탈'))) supBonus = -12.0;
       const rsVal = Number(stock.rsPercentile || 60);
-      const catBonus = stock.catalystBadge ? 6.0 : 0.0;
+      const catBonus = (stock.catalystBadge ? 6.0 : 0.0) - (stock.riskDisclosureBadge ? 18.0 : 0.0);
       let healthBonus = 0.0;
       if (stock.stage === 'progress' || stock.stage === 'longterm') {
         const dist = Number(stock.dist52wHighPct !== undefined ? stock.dist52wHighPct : -10);
@@ -6366,26 +6459,42 @@
         if (db) db.textContent = `韓${Math.round(FEAR_GREED_DATA.KR.score)}·美${Math.round(FEAR_GREED_DATA.US.score)}`;
       }
       populateSectorSelect();
-      function syncFromHash() {
-        const hashM = String(window.location.hash || '').match(/^#\/(\d{6})$/);
-        if (!hashM) return;
-        const target = STOCKS_DATA.find(s => String(s.ticker) === hashM[1]);
-        if (target) {
-          state.selectedStockId = target.id;
-          state.detailOpen = true;
-        } else {
+      function syncFromUrl() {
+        const hashStr = String(window.location.hash || '');
+        const pathSeg = String(window.location.pathname || '/').replace(/^\/+|\/+$/g, '');
+        const hashTkM = hashStr.match(/^#\/(\d{6})$/);
+        const pathTkM = pathSeg.match(/^(\d{6})$/);
+        const tk = (hashTkM && hashTkM[1]) || (pathTkM && pathTkM[1]) || null;
+
+        if (tk) {
+          const target = STOCKS_DATA.find(s => String(s.ticker) === tk);
+          if (target) {
+            state.selectedStockId = target.id;
+            state.detailOpen = true;
+            return;
+          }
           state.detailOpen = false;
           const box = document.getElementById('stock-cards-container');
           if (box) {
-            box.insertAdjacentHTML('afterbegin', `<div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-300 font-mono">요청하신 종목(${escapeHtml(hashM[1])}) 데이터가 현재 목록에 없습니다.</div>`);
+            box.insertAdjacentHTML('afterbegin', `<div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-300 font-mono">요청하신 종목(${escapeHtml(tk)}) 데이터가 현재 목록에 없습니다.</div>`);
           }
+          return;
+        }
+
+        state.detailOpen = false;
+        const rawTab = hashStr.replace(/^#\/?/, '') || pathSeg;
+        if (rawTab && VALID_ROUTE_TABS.includes(rawTab)) {
+          state.activeTab = rawTab;
+          if (HUB_SUB_TABS.includes(rawTab)) state.lastHubTab = rawTab;
+        } else if (!rawTab) {
+          state.activeTab = 'onset';
         }
       }
-      syncFromHash();
+      syncFromUrl();
       try {
-        if (!history.state) {
-          history.replaceState({ detailOpen: state.detailOpen, tab: state.activeTab, stockId: state.selectedStockId }, '', window.location.hash || ('#' + state.activeTab));
-        }
+        const curSt = state.detailOpen ? STOCKS_DATA.find(s => s.id === state.selectedStockId) : null;
+        const cleanUrl = buildRouteUrl(state.activeTab, (curSt && curSt.ticker) ? curSt.ticker : null);
+        history.replaceState({ detailOpen: state.detailOpen, tab: state.activeTab, stockId: state.selectedStockId }, '', cleanUrl);
       } catch (e) {}
 
       window.addEventListener('popstate', (ev) => {
@@ -6397,18 +6506,8 @@
           renderAll();
           return;
         }
-        const h = String(window.location.hash || '');
-        if (/^#\/\d{6}$/.test(h)) {
-          syncFromHash();
-          renderAll();
-        } else {
-          state.detailOpen = false;
-          const tabM = h.replace(/^#/, '');
-          if (tabM && ['onset','progress','warning','longterm','exit','scorecard','oscillator','credit','thermometer','feargreed','participation','industry','journal','rules','macro'].includes(tabM)) {
-            state.activeTab = tabM;
-          }
-          renderAll();
-        }
+        syncFromUrl();
+        renderAll();
       });
       renderAll();
       startLiveQuotesPolling();

@@ -226,7 +226,11 @@ export default {
     }
 
     if (env && env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetResp = await env.ASSETS.fetch(request);
+      if (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes(".")) {
+        return env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
+      }
+      return assetResp;
     }
     return new Response("Not Found", { status: 404 });
   },
