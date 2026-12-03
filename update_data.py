@@ -3864,10 +3864,21 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         print("[Telegram] TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 미설정 -> 알림 생략")
         return
 
+    now_cur = datetime.now(KST)
+    hm_int = now_cur.hour * 100 + now_cur.minute
+    is_intraday = (now_cur.weekday() < 5) and (900 <= hm_int < 1530)
+    hhmm_str = now_cur.strftime("%H:%M")
+    report_title = (
+        f"📊 [주도주 탐색기] {price_date} KRX 장중 현황 리포트 ({hhmm_str})"
+        if is_intraday
+        else f"📊 [주도주 탐색기] {price_date} KRX 정규장 마감 리포트"
+    )
+    price_tag = f"장중 {hhmm_str} 현재가" if is_intraday else "KRX 15:30 종가"
+
     onsets = [s for s in stocks if s.get("stage") == "onset"]
     warnings = [s for s in stocks if s.get("stage") == "warning"]
     lines = [
-        f"📊 [주도주 탐색기] {price_date} KRX 정규장 마감 리포트",
+        report_title,
         f"• 현황: 초입 {stage_counts.get('onset',0)}(신규+{added_onsets}) · 진행 {stage_counts.get('progress',0)} · 경계 {stage_counts.get('warning',0)} · 이탈 {stage_counts.get('exit',0)}",
         ""
     ]
@@ -3886,7 +3897,7 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
     top_onsets = onsets[:5]
     if top_onsets:
-        lines.append("🔥 초입 주요 종목 (KRX 15:30 종가)")
+        lines.append(f"🔥 초입 주요 종목 ({price_tag})")
         for s in top_onsets:
             lines.append(f"  - {s.get('name')}({s.get('ticker')}): {s.get('lastClose')} ({s.get('changeText')}) · 방어선 {s.get('trailingStopPrice','—')}")
         lines.append("")

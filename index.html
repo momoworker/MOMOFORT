@@ -233,9 +233,23 @@
     html.day-mode #hub-sub-nav-bar, html.day-mode #macro-sub-nav-bar { border-top-color: #e5e8eb !important; }
     html.day-mode .bg-blue-600 > span { color: #ffffff !important; }
     html.day-mode .bg-blue-600 > span.rounded-full { background-color: rgba(255,255,255,0.22) !important; }
+    html.day-mode .buy-band-box,
+    html.day-mode .bg-blue-950\/30,
+    html.day-mode .bg-indigo-950\/30 {
+      background-color: #f0f6ff !important;
+      border-color: #cfe0fc !important;
+    }
+    html.day-mode .buy-band-box .text-gray-400 {
+      color: #334155 !important;
+    }
+    html.day-mode .mobile-bottom-nav {
+      background-color: rgba(255, 255, 255, 0.94) !important;
+      border-top-color: #e5e8eb !important;
+      box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-16 md:pb-0 selection:bg-blue-600 selection:text-white">
+<body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
 
   <!-- Sticky Top Header (leader.starfolio.io 스타일) -->
   <header class="sticky top-0 z-30 bg-[#0d1117]/95 backdrop-blur border-b border-gray-800">
@@ -2601,7 +2615,7 @@
             ${stock.stage === 'onset' ? (() => {
               const bp = computeOnsetBuyPlan(stock);
               if (!bp) return '';
-              return `<div class="mt-2 px-3 py-1.5 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              return `<div class="buy-band-box mt-2 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
                   <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
                   <strong class="text-white">${bp.bandLow.toLocaleString()} ~ ${bp.bandHigh.toLocaleString()}원</strong>
@@ -6294,24 +6308,5 @@
       <button type="button" onclick="saveGDriveConfigAndSync()" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2.5 py-1.5 font-sans font-bold text-[11px]">연결·동기화</button>
     </div>
   </footer>
-
-  <!-- [v31 A3] 모바일 하단 고정 네비게이션 바 -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#09090b]/95 backdrop-blur border-t border-gray-800 px-2 py-1.5 grid grid-cols-5 gap-1 text-[11px] font-semibold">
-    <button type="button" onclick="switchTab('onset')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
-      <span>초입</span>
-    </button>
-    <button type="button" onclick="switchTab('progress')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
-      <span>진행</span>
-    </button>
-    <button type="button" onclick="switchTab('scorecard')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
-      <span>성적표</span>
-    </button>
-    <button type="button" onclick="switchTab('portfolio')" class="flex flex-col items-center py-1 rounded-lg text-blue-400 hover:text-white">
-      <span>내 계좌</span>
-    </button>
-    <button type="button" onclick="switchTab('macro')" class="flex flex-col items-center py-1 rounded-lg text-gray-300 hover:text-white">
-      <span>매크로</span>
-    </button>
-  </nav>
 </body>
 </html>
