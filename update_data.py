@@ -2138,7 +2138,7 @@ def update_export_radar(payload: dict, active_stocks: list):
                     root = ET.fromstring(raw_xml)
                     rc = (root.findtext(".//resultCode") or "").strip()
                     rm = (root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or "").strip()
-                    found_in_chunk = 0
+                    chunk_sums = {}
                     for it in root.findall(".//item"):
                         yr_txt = (it.findtext("year") or "").strip()
                         if not yr_txt or "총계" in yr_txt:
@@ -2148,10 +2148,18 @@ def update_export_radar(payload: dict, active_stocks: list):
                             continue
                         exp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("expDlr") or "0")) or 0.0)
                         imp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("impDlr") or "0")) or 0.0)
-                        exp_m = round(exp_v / 1_000_000.0, 1) if exp_v >= 1_000_000 else round(exp_v / 1000.0, 1)
-                        imp_m = round(imp_v / 1_000_000.0, 1) if imp_v >= 1_000_000 else round(imp_v / 1000.0, 1)
-                        monthly[ym] = {"ym": f"{ym[:4]}-{ym[4:6]}", "expM": exp_m, "impM": imp_m}
-                        found_in_chunk += 1
+                        if ym not in chunk_sums:
+                            chunk_sums[ym] = [0.0, 0.0]
+                        chunk_sums[ym][0] += exp_v
+                        chunk_sums[ym][1] += imp_v
+                    found_in_chunk = len(chunk_sums)
+                    for ym, (exp_tot, imp_tot) in chunk_sums.items():
+                        if ym not in monthly:
+                            monthly[ym] = {
+                                "ym": f"{ym[:4]}-{ym[4:6]}",
+                                "expM": round(exp_tot / 1_000_000.0, 1),
+                                "impM": round(imp_tot / 1_000_000.0, 1),
+                            }
                     if found_in_chunk > 0:
                         working_sk = sk
                         chunk_ok = True
