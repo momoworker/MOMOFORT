@@ -112,6 +112,119 @@ export default {
       });
     }
 
+
+    if (url.pathname === "/api/quotes") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const rawTks = (url.searchParams.get("tickers") || "").trim();
+      const tickers = Array.from(
+        new Set(
+          rawTks
+            .split(",")
+            .map(s => s.replace(/[^0-9]/g, "").padStart(6, "0"))
+            .filter(s => /^\d{6}$/.test(s))
+        )
+      ).slice(0, 30);
+
+      if (!tickers.length) {
+        return new Response(JSON.stringify({ ok: false, error: "tickers required", quotes: {} }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+
+      const quotes = {};
+      const toNum = (v) => {
+        if (v === null || v === undefined) return NaN;
+        const n = Number(String(v).replace(/[^0-9.-]/g, ""));
+        return Number.isFinite(n) ? n : NaN;
+      };
+
+      // 1) Primary: Naver domestic realtime batch endpoint (1-shot for all tickers)
+      try {
+        const batchUrl = `https://polling.finance.naver.com/api/realtime/domestic/stock/${tickers.join(",")}`;
+        const r = await fetch(batchUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+            "Accept": "application/json",
+            "Referer": "https://m.stock.naver.com/",
+          },
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const list = Array.isArray(j?.datas) ? j.datas : (Array.isArray(j) ? j : []);
+          for (const d of list) {
+            const code = String(d?.itemCode || d?.stockCode || "").replace(/[^0-9]/g, "").padStart(6, "0");
+            if (!/^\d{6}$/.test(code)) continue;
+            const price = toNum(d?.closePriceRaw ?? d?.closePrice);
+            if (!Number.isFinite(price) || price <= 0) continue;
+            let chgPct = toNum(d?.fluctuationsRatioRaw ?? d?.fluctuationsRatio);
+            const dirCode = String(d?.compareToPreviousPrice?.code || "");
+            if (Number.isFinite(chgPct)) {
+              if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
+              if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+            } else {
+              chgPct = 0;
+            }
+            quotes[code] = {
+              price: Math.round(price),
+              changePct: Number(chgPct.toFixed(2)),
+              marketStatus: String(d?.marketStatus || ""),
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2) Fallback: fetch any missing tickers in parallel from m.stock.naver.com/api/stock/{tk}/basic
+      const missing = tickers.filter(tk => !quotes[tk]);
+      if (missing.length) {
+        await Promise.all(
+          missing.map(async (tk) => {
+            try {
+              const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/basic`, {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+                  "Accept": "application/json",
+                },
+              });
+              if (!r.ok) return;
+              const d = await r.json();
+              const price = toNum(d?.closePrice);
+              if (!Number.isFinite(price) || price <= 0) return;
+              let chgPct = toNum(d?.fluctuationsRatio);
+              const dirCode = String(d?.compareToPreviousPrice?.code || "");
+              if (Number.isFinite(chgPct)) {
+                if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
+                if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+              } else {
+                chgPct = 0;
+              }
+              quotes[tk] = {
+                price: Math.round(price),
+                changePct: Number(chgPct.toFixed(2)),
+                marketStatus: String(d?.marketStatus || ""),
+              };
+            } catch (e) {}
+          })
+        );
+      }
+
+      const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+      const hhmmss = nowKst.toISOString().slice(11, 19);
+      return new Response(
+        JSON.stringify({ ok: Object.keys(quotes).length > 0, count: Object.keys(quotes).length, kstTime: hhmmss, quotes }),
+        {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": "application/json;charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        }
+      );
+    }
+
     if (env && env.ASSETS) {
       return env.ASSETS.fetch(request);
     }

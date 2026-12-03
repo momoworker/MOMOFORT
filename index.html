@@ -276,6 +276,10 @@
             <span id="theme-toggle-icon">☀️</span>
             <span id="theme-toggle-text">데이</span>
           </button>
+          <button id="btn-live-quotes" type="button" onclick="toggleLiveQuotesMode()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition flex items-center gap-1.5" title="초입·보유 종목 장중 실시간 시세 (평일 09:00~15:30 자동)">
+            <span id="live-quotes-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+            <span id="live-quotes-label">장중 LIVE</span>
+          </button>
           <button id="btn-nw-visibility" type="button" onclick="toggleNightWatchVisibility()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-medium transition flex items-center gap-1" title="상단 지수 바 표시/숨김">
             <span>지수바</span>
           </button>
@@ -6156,6 +6160,146 @@
       }
     }
 
+
+    // =========================================================================
+    // [v50] 초입·보유 종목 장중 준실시간 시세 폴링 (Cloudflare Worker /api/quotes)
+    // - 평일 KRX 정규장(09:00~15:30 KST) 동안 20초 주기 자동 갱신 (장 마감 후 자동 정지)
+    // - 탭이 백그라운드(document.hidden)일 때는 요청 자동 일시중지
+    // =========================================================================
+    let liveQuotesEnabled = true;
+    let liveQuotesTimer = null;
+    let liveQuotesInFlight = false;
+    let liveQuotesLastTime = '';
+
+    function isKrxRegularSessionNow() {
+      const kst = new Date(Date.now() + 9 * 3600 * 1000);
+      const dow = kst.getUTCDay(); // 0=Sun, 6=Sat
+      if (dow === 0 || dow === 6) return false;
+      const hm = kst.getUTCHours() * 100 + kst.getUTCMinutes();
+      return hm >= 900 && hm < 1530;
+    }
+
+    function getLiveQuotesApiBase() {
+      const host = (location && location.hostname) || '';
+      if (host.includes('workers.dev')) return '/api/quotes';
+      return 'https://momofort.chulsung80.workers.dev/api/quotes';
+    }
+
+    function updateLiveQuotesButtonUi(statusMode) {
+      const dot = document.getElementById('live-quotes-dot');
+      const lbl = document.getElementById('live-quotes-label');
+      const btn = document.getElementById('btn-live-quotes');
+      if (!dot || !lbl || !btn) return;
+      if (!liveQuotesEnabled) {
+        dot.className = 'w-2 h-2 rounded-full bg-gray-500';
+        lbl.textContent = 'LIVE 꺼짐';
+        return;
+      }
+      if (statusMode === 'LIVE') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        lbl.textContent = liveQuotesLastTime ? `LIVE ${liveQuotesLastTime}` : 'LIVE 장중';
+      } else if (statusMode === 'CLOSED') {
+        dot.className = 'w-2 h-2 rounded-full bg-gray-500';
+        lbl.textContent = '장마감';
+      } else if (statusMode === 'LOADING') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        lbl.textContent = '시세 수신중';
+      }
+    }
+
+    function toggleLiveQuotesMode() {
+      liveQuotesEnabled = !liveQuotesEnabled;
+      try { localStorage.setItem('kr_explorer_live_quotes', liveQuotesEnabled ? '1' : '0'); } catch (e) {}
+      if (liveQuotesEnabled) {
+        fetchLiveOnsetQuotes(true);
+      } else {
+        updateLiveQuotesButtonUi('OFF');
+      }
+    }
+
+    async function fetchLiveOnsetQuotes(forceManual = false) {
+      if (!liveQuotesEnabled || liveQuotesInFlight) return;
+      if (!forceManual && document.hidden) return;
+      const inSession = isKrxRegularSessionNow();
+      if (!inSession && !forceManual) {
+        updateLiveQuotesButtonUi('CLOSED');
+        return;
+      }
+
+      // 초입 종목(최대 20개) + 보유 감시 종목 티커 수집
+      const tkSet = new Set();
+      (STOCKS_DATA || []).forEach(s => {
+        if (s.stage === 'onset' && s.ticker) tkSet.add(String(s.ticker).padStart(6, '0'));
+      });
+      (state.myHoldings || []).forEach(h => {
+        if (h.ticker) tkSet.add(String(h.ticker).padStart(6, '0'));
+      });
+      const tickers = Array.from(tkSet).slice(0, 30);
+      if (!tickers.length) return;
+
+      liveQuotesInFlight = true;
+      if (!liveQuotesLastTime) updateLiveQuotesButtonUi('LOADING');
+      try {
+        const resp = await fetch(`${getLiveQuotesApiBase()}?tickers=${encodeURIComponent(tickers.join(','))}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const quotes = (data && data.quotes) || {};
+        let updatedAny = false;
+
+        (STOCKS_DATA || []).forEach(s => {
+          const tk = String(s.ticker || '').padStart(6, '0');
+          const q = quotes[tk];
+          if (!q || !q.price) return;
+          const p = Math.round(Number(q.price));
+          const chg = Number(q.changePct || 0);
+          const sign = chg > 0 ? '▲' : (chg < 0 ? '▼' : '');
+          s.price = p;
+          s.priceText = `${p.toLocaleString()}원`;
+          s.lastClose = `${p.toLocaleString()}원`;
+          s.changePct = chg;
+          s.changeText = `${sign}${Math.abs(chg).toFixed(1)}%`;
+          updatedAny = true;
+        });
+
+        liveQuotesLastTime = (data && data.kstTime) ? data.kstTime.slice(0, 5) : '';
+        updateLiveQuotesButtonUi(inSession ? 'LIVE' : 'CLOSED');
+
+        if (updatedAny) {
+          if (!state.detailOpen && state.activeTab === 'onset') {
+            renderScreenerList();
+          } else if (!state.detailOpen && state.activeTab === 'portfolio') {
+            renderJournalTab();
+          }
+        }
+      } catch (e) {
+        updateLiveQuotesButtonUi('CLOSED');
+      } finally {
+        liveQuotesInFlight = false;
+      }
+    }
+
+    function startLiveQuotesPolling() {
+      try {
+        const saved = localStorage.getItem('kr_explorer_live_quotes');
+        if (saved === '0') liveQuotesEnabled = false;
+      } catch (e) {}
+      if (liveQuotesTimer) clearInterval(liveQuotesTimer);
+      if (isKrxRegularSessionNow()) {
+        fetchLiveOnsetQuotes(false);
+      } else {
+        updateLiveQuotesButtonUi('CLOSED');
+      }
+      liveQuotesTimer = setInterval(() => {
+        if (!document.hidden && liveQuotesEnabled && isKrxRegularSessionNow()) {
+          if (!state.detailOpen && (state.activeTab === 'onset' || state.activeTab === 'portfolio')) {
+            fetchLiveOnsetQuotes(false);
+          }
+        } else if (!isKrxRegularSessionNow()) {
+          updateLiveQuotesButtonUi('CLOSED');
+        }
+      }, 20000);
+    }
+
     async function loadDataAndInit() {
       loadSavedLocalState();
       setTimeout(() => { if (getGDriveConfig().url) syncFromGoogleDrive(false); }, 600);
@@ -6267,6 +6411,7 @@
         }
       });
       renderAll();
+      startLiveQuotesPolling();
     }
 
     window.addEventListener('DOMContentLoaded', loadDataAndInit);
