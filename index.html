@@ -230,7 +230,7 @@
     html.day-mode .text-orange-400 { color: #ea580c !important; }
     html.day-mode .text-purple-400 { color: #7c3aed !important; }
     html.day-mode .text-cyan-400 { color: #0891b2 !important; }
-    html.day-mode #hub-sub-nav-bar { border-top-color: #e5e8eb !important; }
+    html.day-mode #hub-sub-nav-bar, html.day-mode #macro-sub-nav-bar { border-top-color: #e5e8eb !important; }
     html.day-mode .bg-blue-600 > span { color: #ffffff !important; }
     html.day-mode .bg-blue-600 > span.rounded-full { background-color: rgba(255,255,255,0.22) !important; }
   </style>
@@ -347,6 +347,9 @@
           <span>매수·매도 규칙</span>
         </button>
       </nav>
+
+      <!-- 매크로 하위 탭 바 (매크로 탭 활성화 시만 표시 · 섹션별 필터링) -->
+      <nav id="macro-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="매크로 하위 탭"></nav>
     </div>
   </header>
 
@@ -1629,7 +1632,7 @@
       <div id="macro-sections-container" class="space-y-6"></div>
 
       <!-- 하단 4대 교차 신호 요약 카드 (물가 · 할인율 · 위험 · 금리곡선) -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+      <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
         <h3 class="text-sm font-bold text-white">매크로 교차 신호 요약</h3>
         <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
@@ -2063,6 +2066,9 @@
               rightPriceScale: { borderColor: tLayout.borderColor },
               timeScale: { borderColor: tLayout.borderColor }
             });
+            if (entry.mainLine) {
+              entry.mainLine.applyOptions({ color: isDay ? '#0f172a' : '#e5e7eb' });
+            }
           } catch (e) {}
         }
       });
@@ -4723,6 +4729,11 @@
       renderIndustryMembers();
     }
     function scrollToMacroCard(cardId) {
+      const entry = macroTvCharts && macroTvCharts[cardId];
+      if (entry && state.macroSubTab && state.macroSubTab !== 'ALL' && state.macroSubTab !== entry.sectionId) {
+        state.macroSubTab = entry.sectionId;
+        applyMacroSubTabFilter();
+      }
       const el = document.getElementById(cardId);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -5042,7 +5053,7 @@
         }).join('');
 
         return `
-          <div class="space-y-3">
+          <div class="macro-sec-wrap space-y-3" data-macro-sec="${secId}">
             <div class="flex items-baseline justify-between border-b border-gray-800 pb-1.5">
               <div>
                 <h3 class="text-sm sm:text-base font-bold text-white">${sec.title}</h3>
@@ -5137,8 +5148,64 @@
         });
 
         chart.timeScale().fitContent();
-        macroTvCharts[m._cardId] = { chart, seriesData: series };
+        macroTvCharts[m._cardId] = { chart, mainLine, sectionId: m.sectionId || 'sec-rates', seriesData: series };
       });
+
+      // 5. Render contextual Macro Sub-Navigation Bar (#macro-sub-nav-bar)
+      renderMacroSubNav(sectionOrder, sectionsMap);
+      applyMacroSubTabFilter();
+    }
+
+    function renderMacroSubNav(sectionOrder, sectionsMap) {
+      const bar = document.getElementById('macro-sub-nav-bar');
+      if (!bar) return;
+      const cur = state.macroSubTab || 'ALL';
+      const totalCnt = (MACRO_YIELDS || []).length;
+      const btnCls = (active) => active
+        ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
+        : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+
+      const allBtn = `<button type="button" data-macro-sub="ALL" onclick="setMacroSubTab('ALL')" class="${btnCls(cur === 'ALL')}"><span>전체</span><span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">${totalCnt}</span></button>`;
+      const secBtns = (sectionOrder || []).map(secId => {
+        const sec = sectionsMap[secId];
+        const shortTitle = (sec.title || secId).replace(/^\d+\.\s*/, '');
+        return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}"><span>${escapeHtml(shortTitle)}</span><span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">${sec.items.length}</span></button>`;
+      }).join('');
+      const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
+      bar.innerHTML = allBtn + secBtns + sigBtn;
+    }
+
+    function applyMacroSubTabFilter() {
+      const cur = state.macroSubTab || 'ALL';
+      document.querySelectorAll('#macro-sub-nav-bar [data-macro-sub]').forEach(btn => {
+        const active = btn.getAttribute('data-macro-sub') === cur;
+        btn.className = active
+          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
+          : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+      });
+      document.querySelectorAll('.macro-sec-wrap').forEach(el => {
+        const secId = el.getAttribute('data-macro-sec');
+        const show = (cur === 'ALL') || (cur === secId);
+        el.classList.toggle('hidden', !show);
+      });
+      const sigPanel = document.getElementById('macro-signals-panel');
+      if (sigPanel) {
+        sigPanel.classList.toggle('hidden', !(cur === 'ALL' || cur === 'SIGNALS'));
+      }
+      // Refit visible charts cleanly after un-hiding
+      requestAnimationFrame(() => {
+        Object.values(macroTvCharts || {}).forEach(entry => {
+          if (entry && entry.chart && (cur === 'ALL' || entry.sectionId === cur)) {
+            try { entry.chart.timeScale().fitContent(); } catch (e) {}
+          }
+        });
+      });
+    }
+
+    function setMacroSubTab(secId) {
+      state.macroSubTab = secId || 'ALL';
+      applyMacroSubTabFilter();
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     }
 
     // =========================================================================
@@ -6022,6 +6089,8 @@
       if (t1Nav) t1Nav.classList.toggle('hidden', false);
       const subNav = document.getElementById('hub-sub-nav-bar');
       if (subNav) subNav.classList.toggle('hidden', state.detailOpen || !isHubActive);
+      const macroSubNav = document.getElementById('macro-sub-nav-bar');
+      if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
       const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', oscillator: '수급오실레이터', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', research: '리서치' };
       const fbLabel = document.getElementById('feedback-tab-label');

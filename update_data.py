@@ -665,7 +665,7 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                     yoy_k = valid_keys[-5]
 
                 if op_cur <= 0:
-                    return {"ok": False, "has_data": True, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "opm_badge": opm_badge, "sector": sector}
+                    return {"ok": False, "has_data": True, "yoy_pct": -100.0, "opm": opm_cur, "badge": "영익 적자", "opm_badge": opm_badge, "sector": sector, "earnings_detail": _build_earnings_detail(cur_k, op_cur, "영익 적자", -100.0)}
                 if yoy_k and yoy_k in op_map:
                     op_yoy = float(op_map[yoy_k])
                     if op_yoy <= 0:
@@ -681,7 +681,7 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                         "sector": sector,
                         "earnings_detail": _build_earnings_detail(cur_k, op_cur, f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%", yoy_pct)
                     }
-                return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector}
+                return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector, "earnings_detail": _build_earnings_detail(cur_k, op_cur, f"영익 {int(round(op_cur)):,}억", None)}
     except Exception:
         pass
 
@@ -2101,31 +2101,44 @@ def update_export_radar(payload: dict, active_stocks: list):
     ]
 
     api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
-    end_ym = NOW_KST.strftime("%Y%m")
-    start_dt = NOW_KST - timedelta(days=430)
-    strt_ym = start_dt.strftime("%Y%m")
+
+    # [v44 핵심 수정] 관세청 Itemtrade/getItemtradeList는 1회 조회기간이 최대 1년(12개월) 이내로 제한됨!
+    # 따라서 최근 11개월(청크 1) + 그 직전 4개월(청크 2)로 2회 분할 조회 후 병합해 15개월 시계열 + YoY% 확보
+    def _shift_ym(y: int, m: int, delta_m: int) -> str:
+        tot = y * 12 + (m - 1) + delta_m
+        return f"{tot // 12:04d}{(tot % 12) + 1:02d}"
+
+    cur_y, cur_m = NOW_KST.year, NOW_KST.month
+    chunk_ranges = [
+        (_shift_ym(cur_y, cur_m, -10), _shift_ym(cur_y, cur_m, 0)),   # 최근 11개월 (<= 1년)
+        (_shift_ym(cur_y, cur_m, -15), _shift_ym(cur_y, cur_m, -11)), # 직전 5개월 (<= 1년, YoY 비교용)
+    ]
 
     def _fetch_hs_monthly(spec):
         if not api_key:
             return spec, [], "API_KEY_MISSING"
         base_url = "https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList"
         key_cands = [api_key, urllib.parse.quote(urllib.parse.unquote(api_key), safe="")] if "%" in api_key else [urllib.parse.quote(api_key, safe=""), api_key]
+        monthly = {}
         last_err = None
-        for sk in key_cands:
-            for qs in (
-                f"strtYymm={strt_ym}&endYymm={end_ym}&hsSgn={spec['hs']}",
-                f"searchBgnDe={strt_ym}&searchEndDe={end_ym}&searchItemCd={spec['hs']}",
-            ):
-                url = f"{base_url}?serviceKey={sk}&{qs}"
+        working_sk = None
+
+        for s_ym, e_ym in chunk_ranges:
+            cands = [working_sk] if working_sk else key_cands
+            chunk_ok = False
+            for sk in cands:
+                url = f"{base_url}?serviceKey={sk}&strtYymm={s_ym}&endYymm={e_ym}&hsSgn={spec['hs']}"
                 try:
                     req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
-                    with urllib.request.urlopen(req, timeout=12) as resp:
+                    with urllib.request.urlopen(req, timeout=15) as resp:
                         raw_xml = resp.read().decode("utf-8", errors="ignore")
                     if "SERVICE_ACCESS_DENIED" in raw_xml or "SERVICE_KEY_IS_NOT_REGISTERED" in raw_xml:
                         last_err = "NOT_APPROVED"
                         continue
                     root = ET.fromstring(raw_xml)
-                    monthly = {}
+                    rc = (root.findtext(".//resultCode") or "").strip()
+                    rm = (root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or "").strip()
+                    found_in_chunk = 0
                     for it in root.findall(".//item"):
                         yr_txt = (it.findtext("year") or "").strip()
                         if not yr_txt or "총계" in yr_txt:
@@ -2135,15 +2148,24 @@ def update_export_radar(payload: dict, active_stocks: list):
                             continue
                         exp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("expDlr") or "0")) or 0.0)
                         imp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("impDlr") or "0")) or 0.0)
-                        # expDlr는 달러 단위 -> 백만 달러($M) 변환 (단, 이미 천달러 단위여도 합리적 정규화)
                         exp_m = round(exp_v / 1_000_000.0, 1) if exp_v >= 1_000_000 else round(exp_v / 1000.0, 1)
                         imp_m = round(imp_v / 1_000_000.0, 1) if imp_v >= 1_000_000 else round(imp_v / 1000.0, 1)
                         monthly[ym] = {"ym": f"{ym[:4]}-{ym[4:6]}", "expM": exp_m, "impM": imp_m}
-                    if monthly:
-                        series = [monthly[k] for k in sorted(monthly.keys())]
-                        return spec, series, "OK"
+                        found_in_chunk += 1
+                    if found_in_chunk > 0:
+                        working_sk = sk
+                        chunk_ok = True
+                        break
+                    if rc and rc not in ("00", "0"):
+                        last_err = f"{rc}:{rm}"
                 except Exception as e:
                     last_err = str(e)
+            if not chunk_ok and not monthly:
+                continue
+
+        if monthly:
+            series = [monthly[k] for k in sorted(monthly.keys())]
+            return spec, series, "OK"
         return spec, [], last_err or "EMPTY"
 
     items_out = []
@@ -3523,6 +3545,34 @@ def main():
                     added_onsets += 1
             except Exception:
                 pass
+
+    # 3a-2. [v44] 기존 추적 중인 초입·진행·경계·장기 종목의 12분기 실적(earningsDetail) 일괄 백필
+    need_ed = [
+        st for st in active_stocks
+        if st.get("stage") in ("onset", "progress", "warning", "longterm")
+        and not ((st.get("earningsDetail") or {}).get("history12Q"))
+    ]
+    if need_ed:
+        print(f"[Step 3a-2] 기존 추적 종목 {len(need_ed)}개 12분기 상세 실적(earningsDetail) 병렬 백필 중...")
+        def _backfill_ed(st_obj):
+            tk_s = str(st_obj.get("ticker", "")).zfill(6)
+            res_y = fetch_naver_yoy_fundamentals(tk_s)
+            ed_val = res_y.get("earnings_detail")
+            if ed_val and ed_val.get("history12Q"):
+                st_obj["earningsDetail"] = ed_val
+                if res_y.get("badge") and res_y.get("has_data"):
+                    st_obj["opBadge"] = res_y["badge"]
+                    st_obj["earningsTitle"] = f"실적 {ed_val.get('periodLabel', '최근분기')} · {res_y['badge']}"
+                if res_y.get("opm_badge"):
+                    st_obj["opmBadge"] = res_y["opm_badge"]
+                return True
+            return False
+        ed_ok = 0
+        with ThreadPoolExecutor(max_workers=8) as ex_ed:
+            for ok_flag in ex_ed.map(_backfill_ed, need_ed):
+                if ok_flag:
+                    ed_ok += 1
+        print(f"[Step 3a-2] 12분기 실적 백필 완료: {ed_ok}/{len(need_ed)}종목")
 
     # 3b. 강한 '진행(progress)' 주도주 상위 보강 (RS 88+ & 신고가 -10% 이내)
     prog_cands = [
