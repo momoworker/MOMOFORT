@@ -36,6 +36,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MY_PORTFOLIO_JSON: ${{ secrets.MY_PORTFOLIO_JSON }}
           KOFIA_API_KEY: ${{ secrets.KOFIA_API_KEY }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python update_data.py
 
       - name: Commit and push updated data.json
