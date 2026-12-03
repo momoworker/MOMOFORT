@@ -276,15 +276,13 @@
         </div>
       </div>
 
-      <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 1줄 배치) -->
+      <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 · 배지 없는 미니멀 1줄 배치) -->
       <nav id="tier1-nav-bar" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1" aria-label="메인 네비게이션">
-        <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
-          <span>주도주·매매</span>
-          <span id="hub-active-badge" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">초입</span>
+        <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          주도주·매매
         </button>
-        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
-          <span>전략 성적표</span>
-          <span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-blue-600/20 text-blue-400">EDGE</span>
+        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          전략 성적표
         </button>
         <button id="tab-oscillator" type="button" onclick="switchTab('oscillator')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수급오실레이터
@@ -292,59 +290,49 @@
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           신용잔고
         </button>
-        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
-          <span>시장 심리</span>
-          <span id="badge-thermometer-score" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-amber-300">49.8°</span>
-          <span id="badge-fg-dual" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">韓34·美54</span>
+        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          시장 심리
         </button>
-        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
-          <span>시장 참여도·신고가</span>
+        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          시장 참여도·신고가
         </button>
         <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           산업 강도
         </button>
-        <button id="tab-export" type="button" onclick="switchTab('export')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1">
-          <span>수출</span>
-          <span id="export-hot-badge" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-emerald-300">HS8</span>
+        <button id="tab-export" type="button" onclick="switchTab('export')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          수출
         </button>
         <button id="tab-macro" type="button" onclick="switchTab('macro')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           매크로
         </button>
       </nav>
 
-      <!-- 주도주·매매 하위 탭 바 (초입·진행·경계·장기·이탈 · 보유감시·매매복기·매수매도 규칙 선택 시만 표시) -->
+      <!-- 주도주·매매 하위 탭 바 -->
       <nav id="hub-sub-nav-bar" class="mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
-        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>초입</span>
-          <span id="cnt-onset" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">20</span>
+        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          초입
         </button>
-        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>진행</span>
-          <span id="cnt-progress" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-400">3</span>
+        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          진행
         </button>
-        <button id="tab-warning" type="button" onclick="switchTab('warning')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>경계</span>
-          <span id="cnt-warning" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-amber-900/50 text-amber-300">2</span>
+        <button id="tab-warning" type="button" onclick="switchTab('warning')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          경계
         </button>
-        <button id="tab-longterm" type="button" onclick="switchTab('longterm')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>장기</span>
-          <span id="cnt-longterm" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-400">0</span>
+        <button id="tab-longterm" type="button" onclick="switchTab('longterm')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          장기
         </button>
-        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>이탈</span>
-          <span id="cnt-exit" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">388</span>
+        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          이탈
         </button>
         <span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>
-        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>보유 감시</span>
-          <span id="portfolio-count-badge" class="text-[11px] font-mono px-1.5 rounded-full bg-gray-800 text-gray-300">0</span>
+        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          보유 감시
         </button>
-        <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>매매 복기</span>
-          <span id="journal-count-badge" class="text-[11px] font-mono px-1.5 rounded-full bg-gray-800 text-gray-300">0</span>
+        <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          매매 복기
         </button>
-        <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1">
-          <span>매수·매도 규칙</span>
+        <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          매수·매도 규칙
         </button>
       </nav>
 
@@ -516,7 +504,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-white">주도 업종·테마 히트맵</span>
-            <span class="text-[11px] font-mono text-gray-400">클릭 시 해당 업종만 필터링</span>
+            
           </div>
           <div id="strategy-preset-bar" class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-preset="ALL" onclick="setStrategyPreset('ALL')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-600 text-white border border-blue-500 transition">전체</button>
@@ -858,7 +846,7 @@
               <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-rose-600 text-[12px] font-extrabold text-white">TV</span>
               외국인·기관 수급 오실레이터 (최근 1.7년 · 420거래일)
             </h3>
-            <p class="text-xs text-gray-400">주가 일봉(왼쪽 축)과 외국인·기관 수급 강도 파동(오른쪽 축)을 1.7년 장기 시계열로 비교 · KIS Open API</p>
+            <p class="text-xs text-gray-400">주가 일봉(왼쪽 축)과 외국인·기관 수급 강도 파동(오른쪽 축)을 1.7년 장기 시계열로 비교</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono mr-1">
@@ -1156,7 +1144,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-sm font-bold text-white">52주 신고가 권역 · 정배열 돌파 핵심 주도주</h3>
-              <p class="text-[13px] text-gray-400">시장 참여도가 낮을 때도 신고가를 경신·유지하는 진짜 주도주입니다 (클릭 시 상세 차트 이동).</p>
+              <p class="text-[13px] text-gray-400">시장 참여도가 낮을 때도 신고가를 경신·유지하는 진짜 주도주입니다.</p>
             </div>
           </div>
           <div id="part-high52-leaders" class="space-y-1.5 text-xs"></div>
@@ -1262,7 +1250,7 @@
         <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-bold text-white">강도와 변화 지도 (4사분면 로테이션)</h3>
-            <span class="text-[11px] text-gray-400">점 클릭 시 하단 세부 업종·종목 필터링</span>
+            
           </div>
           <div class="relative h-[400px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
             <canvas id="industryScatterChart"></canvas>
@@ -1286,7 +1274,7 @@
             <h3 id="ind-sub-title" class="text-sm font-bold text-white">세부 업종 비교</h3>
             <button type="button" id="btn-ind-reset-filter" onclick="clearIndSelection()" class="hidden px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[11px] font-semibold hover:bg-blue-600/30">전체 산업 보기 ✕</button>
           </div>
-          <span class="text-[11px] text-gray-400">행 클릭 시 아래 구성 종목 필터 · 헤더 클릭 시 정렬</span>
+          
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
@@ -1347,7 +1335,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
-            <p class="text-xs text-gray-400 mt-0.5">보유 종목은 내 브라우저에만 안전하게 저장되며, 텔레그램 자동 감시가 필요할 때만 아래 버튼으로 JSON을 복사해 GitHub <code class="text-blue-400">Secrets (MY_PORTFOLIO_JSON)</code>에 비공개 등록하세요.</p>
+            <p class="text-xs text-gray-400 mt-0.5">보유 종목은 현재 브라우저 및 개인 드라이브에 안전하게 저장됩니다.</p>
           </div>
           <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
             Secrets용 JSON 복사 (비공개)
@@ -1555,12 +1543,11 @@
             </div>
             <p class="text-xs text-gray-400 mt-0.5">실적 발표보다 1~2개월 앞서는 관세청 HS 코드 수출 추이와 MOMOFORT 초입·진행 종목을 자동 연결합니다.</p>
           </div>
-          <a href="https://www.data.go.kr/data/15101609/openapi.do" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 font-semibold transition">관세청 API 안내 ↗</a>
+          
         </div>
 
         <div id="exp-pending-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1">
-          <div class="font-bold">⚠️ 관세청 품목별 수출입실적(GW) 무료 API 활용신청이 필요합니다</div>
-          <div><a href="https://www.data.go.kr/data/15101609/openapi.do" target="_blank" rel="noopener noreferrer" class="underline text-amber-300 font-semibold">공공데이터포털 — 관세청_품목별 수출입실적(GW)</a>에서 <strong>활용신청(무료·자동승인)</strong>만 누르시면 기존 <code class="px-1 rounded bg-black/30">KOFIA_API_KEY</code> 그대로 다음 실행부터 자동 연동됩니다.</div>
+          <div class="font-bold">수출 통계를 불러오는 중입니다.</div>
         </div>
 
         <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
@@ -1576,7 +1563,7 @@
         <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
           <div class="flex items-center justify-between">
             <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M)</h3>
-            <span class="text-[11px] text-gray-400">아래 카드 클릭 시 품목 전환</span>
+            
           </div>
           <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
             <canvas id="exportMonthlyTrendChart"></canvas>
@@ -1593,7 +1580,7 @@
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
-            <p class="text-xs text-gray-400 mt-0.5">탭을 열면 모든 항목의 전 기간 주봉과 4·13·26·52주 이동평균이 순서대로 표시됩니다.</p>
+            
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[13px] font-mono">
             <span id="macro-ref-date" class="px-2 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-300">기준 2026-11-13</span>
@@ -1607,7 +1594,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span class="text-xs font-bold text-gray-200">기간과 항목 선택</span>
-              <span class="text-[13px] text-gray-400 ml-1.5">위 차트는 전체 기간으로 먼저 표시됩니다. 여기서 기간을 바꾸거나 원하는 항목으로 바로 이동할 수 있습니다.</span>
+              
             </div>
             <div class="flex items-center gap-1.5 text-xs">
               <span class="text-gray-400 text-[13px] font-mono">모든 차트 표시기간:</span>
@@ -3221,7 +3208,7 @@
       const fut4 = (state.showFuture4QE && ed.future4Q) ? ed.future4Q : [];
       const combined = hist12.concat(fut4);
       if (!combined.length) {
-        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">최근 분기 상세 실적 데이터는 다음 워크플로우 갱신 시 자동 채워집니다.</div>';
+        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">분기 상세 실적 데이터를 집계 중입니다.</div>';
         return;
       }
 
@@ -4142,7 +4129,7 @@
 
     function renderThermometerTab() {
       const scoreVal = DATA_META.thermometerScore || 49.8;
-      document.getElementById('badge-thermometer-score').textContent = scoreVal;
+      const _thB = document.getElementById('badge-thermometer-score'); if (_thB) _thB.textContent = scoreVal;
       document.getElementById('thermo-title-score').textContent = `시장 체온계 · 종합 점수 ${scoreVal} / 100`;
       document.getElementById('thermo-big-degree').textContent = `${scoreVal}°`;
       document.getElementById('thermometer-axes-list').innerHTML = THERMOMETER_AXES.map(ax => `
@@ -5037,7 +5024,7 @@
                   <span class="flex items-center gap-1 text-orange-400"><span class="w-2.5 h-0.5 bg-orange-400 inline-block"></span> MA13</span>
                   <span class="flex items-center gap-1 text-blue-400"><span class="w-2.5 h-0.5 bg-blue-400 inline-block"></span> MA26</span>
                   <span class="flex items-center gap-1 text-purple-400"><span class="w-2.5 h-0.5 bg-purple-400 inline-block"></span> MA52</span>
-                  <span id="macro-hover-${m._cardId}" class="text-gray-400 ml-1">휠·핀치 확대 · 좌우 드래그 이동</span>
+                  <span id="macro-hover-${m._cardId}" class="text-gray-400 ml-1"></span>
                 </div>
                 <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
                   ${tfButtons}
@@ -5140,7 +5127,7 @@
         chart.subscribeCrosshairMove(param => {
           if (!hoverEl) return;
           if (!param || !param.time || !byTime[param.time]) {
-            hoverEl.textContent = '휠·핀치 확대 · 좌우 드래그 이동';
+            hoverEl.textContent = '';
             return;
           }
           const d = byTime[param.time];
@@ -5165,11 +5152,11 @@
         ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
         : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
 
-      const allBtn = `<button type="button" data-macro-sub="ALL" onclick="setMacroSubTab('ALL')" class="${btnCls(cur === 'ALL')}"><span>전체</span><span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">${totalCnt}</span></button>`;
+      const allBtn = `<button type="button" data-macro-sub="ALL" onclick="setMacroSubTab('ALL')" class="${btnCls(cur === 'ALL')}">전체</button>`;
       const secBtns = (sectionOrder || []).map(secId => {
         const sec = sectionsMap[secId];
         const shortTitle = (sec.title || secId).replace(/^\d+\.\s*/, '');
-        return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}"><span>${escapeHtml(shortTitle)}</span><span class="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-gray-800 text-gray-300">${sec.items.length}</span></button>`;
+        return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}">${escapeHtml(shortTitle)}</button>`;
       }).join('');
       const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
       bar.innerHTML = allBtn + secBtns + sigBtn;
@@ -6233,11 +6220,11 @@
       if (provEl) provEl.textContent = DATA_META.provisionalStatus || '잠정(주중)';
       const vCount = (DATA_META.viewCount && DATA_META.viewCount > 0) ? DATA_META.viewCount : state.viewCount;
       const _vcb = document.getElementById('view-counter-badge'); if (_vcb) _vcb.textContent = '조회 ' + Number(vCount).toLocaleString();
-      document.getElementById('cnt-onset').textContent = STAGE_COUNTS.onset ?? STOCKS_DATA.filter(s => s.stage === 'onset').length;
-      document.getElementById('cnt-progress').textContent = STAGE_COUNTS.progress ?? STOCKS_DATA.filter(s => s.stage === 'progress').length;
-      document.getElementById('cnt-warning').textContent = STAGE_COUNTS.warning ?? STOCKS_DATA.filter(s => s.stage === 'warning').length;
-      document.getElementById('cnt-longterm').textContent = STAGE_COUNTS.longterm ?? STOCKS_DATA.filter(s => s.stage === 'longterm').length;
-      document.getElementById('cnt-exit').textContent = STAGE_COUNTS.exit ?? STOCKS_DATA.filter(s => s.stage === 'exit').length;
+      const _cOn = document.getElementById('cnt-onset'); if (_cOn) _cOn.textContent = STAGE_COUNTS.onset ?? STOCKS_DATA.filter(s => s.stage === 'onset').length;
+      const _cPr = document.getElementById('cnt-progress'); if (_cPr) _cPr.textContent = STAGE_COUNTS.progress ?? STOCKS_DATA.filter(s => s.stage === 'progress').length;
+      const _cWa = document.getElementById('cnt-warning'); if (_cWa) _cWa.textContent = STAGE_COUNTS.warning ?? STOCKS_DATA.filter(s => s.stage === 'warning').length;
+      const _cLt = document.getElementById('cnt-longterm'); if (_cLt) _cLt.textContent = STAGE_COUNTS.longterm ?? STOCKS_DATA.filter(s => s.stage === 'longterm').length;
+      const _cEx = document.getElementById('cnt-exit'); if (_cEx) _cEx.textContent = STAGE_COUNTS.exit ?? STOCKS_DATA.filter(s => s.stage === 'exit').length;
       document.getElementById('watchlist-count').textContent = state.watchlist.size;
       const _pc = document.getElementById('portfolio-count-badge'); if (_pc) _pc.textContent = (state.myHoldings || []).length;
       const _jc = document.getElementById('journal-count-badge'); if (_jc) _jc.textContent = state.journalEntries.length;
