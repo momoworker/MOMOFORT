@@ -274,14 +274,6 @@
             <span class="w-7 h-7 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm">M</span>
             <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight group-hover:opacity-85 transition">MOMOFORT <span class="font-medium text-gray-400 text-xs sm:text-sm">주도주 탐색기</span></h1>
           </button>
-          <div class="flex items-center gap-1.5 pl-1">
-            <span id="provisional-week-badge" class="px-2.5 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-gray-300 font-medium text-[11px]">
-              잠정(주중)
-            </span>
-            <span id="price-date-badge" class="px-2.5 py-0.5 rounded-full bg-[#161b22] border border-gray-800 text-gray-400 font-mono text-[11px]">
-              KRX종가
-            </span>
-          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 text-[12px]">
@@ -546,10 +538,7 @@
             <button type="button" data-preset="VCP" onclick="setStrategyPreset('VCP')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">VCP 변동성수축</button>
             <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">연기금·사모 매집</button>
             <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 턴어라운드·고성장</button>
-            <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>0) 종목만 압축">
-              <span>돌파 임박 · 수급 유입</span>
-              <span id="cnt-breakout-imminent" class="px-1 rounded bg-gray-800 text-gray-200 font-mono text-[11px]">0</span>
-            </button>
+            <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>0) 종목만 압축">돌파 임박 · 수급 유입</button>
           </div>
         </div>
         <div id="sector-heatmap-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
@@ -6676,7 +6665,7 @@
         if (state.nwVisible) fetchAllLiveNightWatchQuotes(false);
       }, 25000);
 
-      document.getElementById('price-date-badge').textContent = '가격 ' + (DATA_META.priceDate || '2026-11-17');
+      const _pdEl = document.getElementById('price-date-badge'); if (_pdEl) _pdEl.textContent = '가격 ' + (DATA_META.priceDate || '2026-11-17');
       const provEl = document.getElementById('provisional-week-badge');
       if (provEl) provEl.textContent = DATA_META.provisionalStatus || '잠정(주중)';
       const vCount = (DATA_META.viewCount && DATA_META.viewCount > 0) ? DATA_META.viewCount : state.viewCount;
