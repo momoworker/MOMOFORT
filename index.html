@@ -1757,7 +1757,7 @@
     let _gdriveSaveTimer = null;
     function getDefaultSyncUrl() {
       const host = (window.location && window.location.hostname) || '';
-      if (host.includes('workers.dev')) return '/api/sync';
+      if (host.includes('workers.dev') || host === 'momofort.com' || host.endsWith('.momofort.com')) return '/api/sync';
       return 'https://momofort.chulsung80.workers.dev/api/sync';
     }
 
@@ -2884,7 +2884,7 @@
       </div>`;
 
       const host = (window.location && window.location.hostname) || '';
-      const apiBase = host.includes('workers.dev') ? '/api/daily' : 'https://momofort.chulsung80.workers.dev/api/daily';
+      const apiBase = (host.includes('workers.dev') || host === 'momofort.com' || host.endsWith('.momofort.com')) ? '/api/daily' : 'https://momofort.chulsung80.workers.dev/api/daily';
       let candles = [];
       try {
         const res = await fetch(`${apiBase}?ticker=${encodeURIComponent(stock.ticker)}&market=${encodeURIComponent(stock.exchange || 'KOSPI')}`, { cache: 'no-store' });
@@ -6181,7 +6181,7 @@
 
     function getLiveQuotesApiBase() {
       const host = (location && location.hostname) || '';
-      if (host.includes('workers.dev')) return '/api/quotes';
+      if (host.includes('workers.dev') || host === 'momofort.com' || host.endsWith('.momofort.com')) return '/api/quotes';
       return 'https://momofort.chulsung80.workers.dev/api/quotes';
     }
 

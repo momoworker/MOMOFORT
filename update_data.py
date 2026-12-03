@@ -3906,7 +3906,7 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         for s in warnings[:5]:
             lines.append(f"  - {s.get('name')}: {s.get('lastClose')} ({s.get('statusLabel','')})")
         lines.append("")
-    lines.append("🔗 바로가기: https://momofort.chulsung80.workers.dev/")
+    lines.append("🔗 바로가기: https://momofort.com/")
 
     try:
         api_url = f"https://api.telegram.org/bot{token}/sendMessage"
