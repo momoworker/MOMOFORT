@@ -728,81 +728,6 @@
         </div>
       </div>
 
-      <!-- [EDGE #2] 원클릭 실전 매매 · 포지션 및 손절/익절 계산기 -->
-      <div id="det-pos-calc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-white">실전 포지션 · 손절/익절 계산기</span>
-            <span id="det-timing-signal-pill" class="text-[11px] font-mono px-2 py-0.5 rounded border border-gray-700 text-gray-300">신호 판정 중...</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="applyCalcStopPreset('ATR')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">주봉 ATR 방어선</button>
-            <button type="button" onclick="applyCalcStopPreset('PCT7')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-7% 손절</button>
-            <button type="button" onclick="applyCalcStopPreset('PCT10')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-10% 손절</button>
-            <button type="button" onclick="saveCalcPlanToJournal()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">매매일지에 계획 저장</button>
-          </div>
-        </div>
-        <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
-
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
-            <div class="flex items-center justify-between text-[11px] text-gray-400">
-              <span>총 투자금 (원)</span>
-              <span class="space-x-1">
-                <button type="button" onclick="setCalcCapital(10000000)" class="hover:text-white underline">1천만</button>
-                <button type="button" onclick="setCalcCapital(30000000)" class="hover:text-white underline">3천만</button>
-                <button type="button" onclick="setCalcCapital(50000000)" class="hover:text-white underline">5천만</button>
-              </span>
-            </div>
-            <input id="calc-capital" type="number" step="1000000" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="10000000" />
-          </div>
-
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
-            <div class="flex items-center justify-between text-[11px] text-gray-400">
-              <span>1회 허용손실 (%)</span>
-              <span class="space-x-1">
-                <button type="button" onclick="setCalcRiskPct(1)" class="hover:text-white underline">1%</button>
-                <button type="button" onclick="setCalcRiskPct(2)" class="hover:text-white underline">2%</button>
-                <button type="button" onclick="setCalcRiskPct(3)" class="hover:text-white underline">3%</button>
-              </span>
-            </div>
-            <input id="calc-risk-pct" type="number" step="0.5" min="0.5" max="10" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="2.0" />
-          </div>
-
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
-            <div class="text-[11px] text-gray-400">진입가 (KRX 종가)</div>
-            <input id="calc-entry" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="0" />
-          </div>
-
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
-            <div class="text-[11px] text-gray-400">손절가 (방어선)</div>
-            <input id="calc-stop" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-blue-400 focus:outline-none" value="0" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
-            <div class="text-[11px] text-gray-400">적정 매수 수량 · 비중</div>
-            <div id="calc-out-qty" class="text-sm font-bold text-white mt-0.5">—</div>
-            <div id="calc-out-alloc" class="text-[11px] text-gray-400 mt-0.5">—</div>
-          </div>
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
-            <div class="text-[11px] text-gray-400">손절 시 최대 손실</div>
-            <div id="calc-out-loss" class="text-sm font-bold text-blue-400 mt-0.5">—</div>
-            <div id="calc-out-stopdist" class="text-[11px] text-gray-400 mt-0.5">—</div>
-          </div>
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
-            <div class="text-[11px] text-gray-400">1차 익절가 (손익비 1:2)</div>
-            <div id="calc-out-tp1" class="text-sm font-bold text-red-400 mt-0.5">—</div>
-            <div id="calc-out-tp1-profit" class="text-[11px] text-gray-400 mt-0.5">—</div>
-          </div>
-          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
-            <div class="text-[11px] text-gray-400">2차 익절가 (손익비 1:3)</div>
-            <div id="calc-out-tp2" class="text-sm font-bold text-red-400 mt-0.5">—</div>
-            <div id="calc-out-tp2-profit" class="text-[11px] text-gray-400 mt-0.5">—</div>
-          </div>
-        </div>
-      </div>
 
       <!-- TradingView Weekly Candlestick Chart Card (96주 · 약 1.85년) -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
@@ -906,6 +831,82 @@
             <span>TradingView Lightweight Charts™</span>
           </a>
           <div id="tv-osc-chart" class="w-full h-full"></div>
+        </div>
+      </div>
+
+      <!-- [EDGE #2] 원클릭 실전 매매 · 포지션 및 손절/익절 계산기 -->
+      <div id="det-pos-calc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-white">실전 포지션 · 손절/익절 계산기</span>
+            <span id="det-timing-signal-pill" class="text-[11px] font-mono px-2 py-0.5 rounded border border-gray-700 text-gray-300">신호 판정 중...</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="applyCalcStopPreset('ATR')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">주봉 ATR 방어선</button>
+            <button type="button" onclick="applyCalcStopPreset('PCT7')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-7% 손절</button>
+            <button type="button" onclick="applyCalcStopPreset('PCT10')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-10% 손절</button>
+            <button type="button" onclick="saveCalcPlanToJournal()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">매매일지에 계획 저장</button>
+          </div>
+        </div>
+        <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-gray-400">
+              <span>총 투자금 (원)</span>
+              <span class="space-x-1">
+                <button type="button" onclick="setCalcCapital(10000000)" class="hover:text-white underline">1천만</button>
+                <button type="button" onclick="setCalcCapital(30000000)" class="hover:text-white underline">3천만</button>
+                <button type="button" onclick="setCalcCapital(50000000)" class="hover:text-white underline">5천만</button>
+              </span>
+            </div>
+            <input id="calc-capital" type="number" step="1000000" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="10000000" />
+          </div>
+
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-gray-400">
+              <span>1회 허용손실 (%)</span>
+              <span class="space-x-1">
+                <button type="button" onclick="setCalcRiskPct(1)" class="hover:text-white underline">1%</button>
+                <button type="button" onclick="setCalcRiskPct(2)" class="hover:text-white underline">2%</button>
+                <button type="button" onclick="setCalcRiskPct(3)" class="hover:text-white underline">3%</button>
+              </span>
+            </div>
+            <input id="calc-risk-pct" type="number" step="0.5" min="0.5" max="10" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="2.0" />
+          </div>
+
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="text-[11px] text-gray-400">진입가 (KRX 종가)</div>
+            <input id="calc-entry" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="0" />
+          </div>
+
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
+            <div class="text-[11px] text-gray-400">손절가 (방어선)</div>
+            <input id="calc-stop" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-blue-400 focus:outline-none" value="0" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
+            <div class="text-[11px] text-gray-400">적정 매수 수량 · 비중</div>
+            <div id="calc-out-qty" class="text-sm font-bold text-white mt-0.5">—</div>
+            <div id="calc-out-alloc" class="text-[11px] text-gray-400 mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
+            <div class="text-[11px] text-gray-400">손절 시 최대 손실</div>
+            <div id="calc-out-loss" class="text-sm font-bold text-blue-400 mt-0.5">—</div>
+            <div id="calc-out-stopdist" class="text-[11px] text-gray-400 mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
+            <div class="text-[11px] text-gray-400">1차 익절가 (손익비 1:2)</div>
+            <div id="calc-out-tp1" class="text-sm font-bold text-red-400 mt-0.5">—</div>
+            <div id="calc-out-tp1-profit" class="text-[11px] text-gray-400 mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5">
+            <div class="text-[11px] text-gray-400">2차 익절가 (손익비 1:3)</div>
+            <div id="calc-out-tp2" class="text-sm font-bold text-red-400 mt-0.5">—</div>
+            <div id="calc-out-tp2-profit" class="text-[11px] text-gray-400 mt-0.5">—</div>
+          </div>
         </div>
       </div>
     </div>
@@ -3522,7 +3523,10 @@
 
       chartEl.innerHTML = '';
       const series = idet.series60D || [];
-      if (!series.length || !window.LightweightCharts) return;
+      if (!series.length || !window.LightweightCharts) {
+        chartEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">외인·기관 60일 수급 추이를 집계 중입니다.</div>';
+        return;
+      }
 
       const _supDay = state.themeMode === 'day';
       tvSupply60DChart = LightweightCharts.createChart(chartEl, {

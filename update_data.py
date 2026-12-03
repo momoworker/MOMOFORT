@@ -1407,8 +1407,10 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
                 c_p = abs(_parse_int_signed(it.get("closePrice")))
                 inst_q = _parse_int_signed(it.get("organPureBuyQuant"))
                 frgn_q = _parse_int_signed(it.get("foreignerPureBuyQuant"))
+                frgn_hr_raw = re.sub(r"[^0-9.]", "", str(it.get("foreignerHoldRatio") or ""))
+                frgn_hr = float(frgn_hr_raw) if frgn_hr_raw else 0.0
                 if len(dt_raw) == 8 and c_p > 0:
-                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q))
+                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q, frgn_hr))
     except Exception:
         pass
 
@@ -1421,15 +1423,17 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
                 c_p = abs(_parse_int_signed(it.get("closePrice")))
                 inst_q = _parse_int_signed(it.get("organPureBuyQuant"))
                 frgn_q = _parse_int_signed(it.get("foreignerPureBuyQuant"))
+                frgn_hr_raw = re.sub(r"[^0-9.]", "", str(it.get("foreignerHoldRatio") or ""))
+                frgn_hr = float(frgn_hr_raw) if frgn_hr_raw else 0.0
                 if len(dt_raw) == 8 and c_p > 0:
-                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q))
+                    daily_rows.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_p, inst_q, frgn_q, frgn_hr))
         except Exception:
             pass
 
     if len(daily_rows) < 5 or marcap_krw <= 0:
         return {"ok": False, "has_supply": False, "osc": None, "osc_num": None, "status": "데이터 없음", "badge": "", "buyerType": "NONE", "supplyScore15": 0}
 
-    df_s = pd.DataFrame(daily_rows, columns=["date", "close", "inst_q", "frgn_q"]).drop_duplicates("date").sort_values("date")
+    df_s = pd.DataFrame(daily_rows, columns=["date", "close", "inst_q", "frgn_q", "frgn_hr"]).drop_duplicates("date").sort_values("date")
     df_s["inst_amt"] = df_s["inst_q"] * df_s["close"]
     df_s["frgn_amt"] = df_s["frgn_q"] * df_s["close"]
     df_s["net_ratio_pct"] = ((df_s["inst_amt"] + df_s["frgn_amt"]) / float(marcap_krw)) * 100.0
@@ -1465,6 +1469,78 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         btype = "NONE"
         badge = f"수급 유출 (Osc {latest_osc:+.3f}%)"
 
+    # [v54] 60거래일 외인지분율·기관 일별/누적 순매수(억) + 연속 매수일수(actors) 생성
+    def _calc_streak(vals):
+        if not vals:
+            return 0
+        last_pos = vals[-1] > 0
+        cnt = 0
+        for v in reversed(vals):
+            if (v > 0) == last_pos and v != 0:
+                cnt += 1
+            else:
+                break
+        return cnt if last_pos else -cnt
+
+    def _fmt_eok(v_krw):
+        e = v_krw / 1_0000_0000.0
+        return f"{e:+,.1f}억" if abs(e) < 100 else f"{int(round(e)):+,}억"
+
+    df_tail = df_s.tail(60).copy()
+    inst_eok_list = [round(float(x) / 1_0000_0000.0, 1) for x in df_tail["inst_amt"].tolist()]
+    frgn_eok_list = [round(float(x) / 1_0000_0000.0, 1) for x in df_tail["frgn_amt"].tolist()]
+    inst_cum = 0.0
+    series_60d = []
+    for (_, r_row), ie in zip(df_tail.iterrows(), inst_eok_list):
+        inst_cum = round(inst_cum + ie, 1)
+        series_60d.append({
+            "time": str(r_row["date"]),
+            "foreignPct": round(float(r_row["frgn_hr"]), 2),
+            "instDailyEok": ie,
+            "instCumEok": inst_cum,
+        })
+
+    inst_stk = _calc_streak(inst_eok_list)
+    frgn_stk = _calc_streak(frgn_eok_list)
+    inst20_amt = float(df_s["inst_amt"].tail(20).sum())
+    frgn20_amt = float(df_s["frgn_amt"].tail(20).sum())
+    hr_now = float(df_tail["frgn_hr"].iloc[-1]) if len(df_tail) else 0.0
+    hr_20 = float(df_tail["frgn_hr"].iloc[max(0, len(df_tail) - 20)]) if len(df_tail) else hr_now
+    hr_diff = round(hr_now - hr_20, 2)
+
+    actors_list = [
+        {
+            "name": "기관 (연기금·투신·사모)",
+            "role": "최근 60거래일 KRX 기관 순매수 합계",
+            "streakText": f"{inst_stk}일 연속 순매수" if inst_stk > 0 else (f"{abs(inst_stk)}일 연속 순매도" if inst_stk < 0 else "중립"),
+            "streakPositive": inst_stk > 0,
+            "net5d": _fmt_eok(inst5_amt),
+            "net20d": _fmt_eok(inst20_amt),
+        },
+        {
+            "name": "외국인 수급",
+            "role": f"현재 외인지분 {hr_now:.2f}% (20일 {hr_diff:+.2f}%p)",
+            "streakText": f"{frgn_stk}일 연속 순매수" if frgn_stk > 0 else (f"{abs(frgn_stk)}일 연속 순매도" if frgn_stk < 0 else "중립"),
+            "streakPositive": frgn_stk > 0,
+            "net5d": _fmt_eok(frgn5_amt),
+            "net20d": _fmt_eok(frgn20_amt),
+        },
+        {
+            "name": "외인+기관 합산",
+            "role": "스마트머니 동반 유입 여부",
+            "streakText": "쌍끌이 유입" if (inst5_amt > 0 and frgn5_amt > 0) else ("기관 주도" if inst5_amt > 0 else ("외인 주도" if frgn5_amt > 0 else "혼조/유출")),
+            "streakPositive": (inst5_amt + frgn5_amt) > 0,
+            "net5d": _fmt_eok(inst5_amt + frgn5_amt),
+            "net20d": _fmt_eok(inst20_amt + frgn20_amt),
+        },
+    ]
+
+    investor_detail_obj = {
+        "summaryBadge": badge,
+        "actors": actors_list,
+        "series60D": series_60d,
+    }
+
     status = "강한 유입" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
     return {
         "ok": latest_osc > 0,
@@ -1474,7 +1550,8 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         "status": status,
         "badge": badge,
         "buyerType": btype,
-        "supplyScore15": tot_sup
+        "supplyScore15": tot_sup,
+        "investorDetail": investor_detail_obj
     }
 
 
@@ -3855,7 +3932,7 @@ def main():
             "supplyLine": sup5["badge"],
             "buyerType": sup5.get("buyerType", "NONE"),
             "supplyScore15": sup5.get("supplyScore15", 0),
-            "investorDetail": {"summaryBadge": sup5["badge"]} if sup5["badge"] else None,
+            "investorDetail": sup5.get("investorDetail") or ({"summaryBadge": sup5["badge"]} if sup5["badge"] else None),
             "trailingStopPrice": f"{stop_p:,}원",
             "trailingStopBadge": f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
             "rsPercentile": rs_val,
@@ -4067,7 +4144,7 @@ def main():
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now):
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now) or not ((st.get("investorDetail") or {}).get("series60D")):
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
                 s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
                 st["oscCurrent"] = s5["osc"]
@@ -4075,7 +4152,7 @@ def main():
                 st["supplyLine"] = s5["badge"]
                 st["buyerType"] = s5.get("buyerType", "NONE")
                 st["supplyScore15"] = s5.get("supplyScore15", 0)
-                st["investorDetail"] = {"summaryBadge": s5["badge"]} if s5["badge"] else None
+                st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
         if st.get("stage") in ("onset", "progress"):
             cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
             if cat.get("badge"):
