@@ -1388,38 +1388,78 @@
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
 
-      <!-- [TRADING OS #4] 내 실전 매매 복기 대시보드 (승률 · 실전 손익비 · 단계별 성과) -->
-      <div id="panel-my-journal" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-        <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 승률 및 손익비 분석</h2>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono">
+      <!-- [v53 TRADING OS #4] 내 실전 매매 복기 성과 대시보드 (누적곡선 · 월별수익 · R배수 · 업종별 승률) -->
+      <div id="panel-my-journal" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
+          <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
-            <div class="text-[11px] text-gray-400">실전 승률 (청산 기준)</div>
-            <div id="rev-winrate" class="text-lg font-bold text-white mt-0.5">—</div>
+            <div class="text-[11px] text-gray-400">실전 승률 (청산)</div>
+            <div id="rev-winrate" class="text-base sm:text-lg font-bold text-white mt-0.5">—</div>
           </div>
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
-            <div class="text-[11px] text-gray-400">실전 손익비 (익절/손절)</div>
-            <div id="rev-rr" class="text-lg font-bold text-white mt-0.5">—</div>
+            <div class="text-[11px] text-gray-400">평균 손익비 (R배수)</div>
+            <div id="rev-rr" class="text-base sm:text-lg font-bold text-white mt-0.5">—</div>
           </div>
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
-            <div class="text-[11px] text-gray-400">평균 익절폭 / 손절폭</div>
+            <div class="text-[11px] text-gray-400">누적 복리 수익률</div>
+            <div id="rev-cum-ret" class="text-base sm:text-lg font-bold text-white mt-0.5">—</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">평균 익절 / 손절폭</div>
             <div id="rev-avg-wl" class="text-sm font-bold text-white mt-1">—</div>
           </div>
-          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
-            <div class="text-[11px] text-gray-400">단계별 우위 (초입 vs 진행)</div>
+          <div class="col-span-2 lg:col-span-1 bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">단계별 우위</div>
             <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
           </div>
         </div>
 
+        <!-- 실전 매매 시각화 차트 2종 (누적 수익 곡선 + 월별 수익률 막대) -->
+        <div id="journal-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div class="lg:col-span-7 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-white">누적 수익 곡선 (청산 기준 %)</h3>
+              <span id="rev-curve-meta" class="text-[11px] font-mono text-gray-400"></span>
+            </div>
+            <div class="relative h-52 w-full">
+              <canvas id="journalEquityCurveChart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-white">월별 수익률 (%)</h3>
+              <span id="rev-monthly-meta" class="text-[11px] font-mono text-gray-400"></span>
+            </div>
+            <div class="relative h-52 w-full">
+              <canvas id="journalMonthlyBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 업종별 승률 · 평균 수익률 패턴 분석 -->
+        <div id="journal-sector-panel" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white">업종별 승률 · 평균 수익률</h3>
+            <span id="rev-sector-edge-summary" class="text-[11px] font-mono text-gray-400"></span>
+          </div>
+          <div id="journal-sector-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 font-mono text-xs"></div>
+        </div>
+
         <form onsubmit="addJournalEntry(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
-          <input id="journal-stock-input" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <select id="journal-stage-input" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200">
+          <input id="journal-stock-input" list="hold-stock-datalist" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <select id="journal-stage-input" class="sm:col-span-1 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200">
             <option value="초입">초입</option>
             <option value="진행">진행</option>
             <option value="경계">경계</option>
           </select>
+          <input id="journal-date-input" type="date" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200" title="청산/기록일" />
           <input id="journal-buy-input" type="number" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="journal-sell-input" type="number" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="journal-note-input" type="text" placeholder="매수 근거·복기 메모(선택)..." class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-note-input" type="text" placeholder="복기 메모(선택)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2 py-1.5 font-semibold">저장</button>
         </form>
         <div id="journal-entries-list" class="space-y-2"></div>
@@ -5437,15 +5477,29 @@
     // =========================================================================
     // [TRADING OS #4] 실전 매매 복기 통계 + 매매일지
     // =========================================================================
+    function resolveJournalSector(entry) {
+      if (entry && entry.sector && entry.sector !== '기타 업종') return entry.sector;
+      const nm = String((entry && entry.stock) || '').trim();
+      if (!nm) return '기타 업종';
+      const found = (STOCKS_DATA || []).find(s => s.name === nm || s.ticker === nm || (nm.includes(s.name) && s.name.length >= 2));
+      if (found && found.industry) {
+        return typeof normalizeMacroSector === 'function' ? normalizeMacroSector(found.industry) : found.industry;
+      }
+      return '기타 업종';
+    }
+
     function addJournalEntry(e) {
       e.preventDefault();
-      const s = document.getElementById('journal-stock-input').value.trim();
+      const rawS = document.getElementById('journal-stock-input').value.trim();
+      const s = rawS.replace(/\s*\(\d{6}\)$/, '').trim();
       const st = document.getElementById('journal-stage-input').value;
+      const dtVal = (document.getElementById('journal-date-input')?.value || '').trim();
       const buyP = Number(document.getElementById('journal-buy-input')?.value || 0);
       const sellP = Number(document.getElementById('journal-sell-input')?.value || 0);
       const n = document.getElementById('journal-note-input').value.trim() || '매매 기록';
       if (!s) return;
-      state.journalEntries.unshift({ id: Date.now(), date: DATA_META.priceDate || new Date().toISOString().slice(0, 10), stock: s, stage: st, buyPrice: buyP, sellPrice: sellP, note: n });
+      const sec = resolveJournalSector({ stock: s });
+      state.journalEntries.unshift({ id: Date.now(), date: dtVal || DATA_META.priceDate || new Date().toISOString().slice(0, 10), stock: s, sector: sec, stage: st, buyPrice: buyP, sellPrice: sellP, note: n });
       document.getElementById('journal-stock-input').value = '';
       if (document.getElementById('journal-buy-input')) document.getElementById('journal-buy-input').value = '';
       if (document.getElementById('journal-sell-input')) document.getElementById('journal-sell-input').value = '';
@@ -5564,28 +5618,204 @@
         }
       }
 
-      // 2) 실전 매매 복기 통계 집계
-      const closed = (state.journalEntries || []).filter(x => Number(x.buyPrice) > 0 && Number(x.sellPrice) > 0).map(x => ({
-        ...x,
-        ret: ((Number(x.sellPrice) / Number(x.buyPrice)) - 1) * 100
-      }));
+      // 2) 실전 매매 복기 통계 집계 + 시각화 (누적 수익곡선 · 월별 막대 · R배수 · 업종별 승률)
+      const closed = (state.journalEntries || [])
+        .filter(x => Number(x.buyPrice) > 0 && Number(x.sellPrice) > 0)
+        .map(x => ({
+          ...x,
+          sector: resolveJournalSector(x),
+          ret: ((Number(x.sellPrice) / Number(x.buyPrice)) - 1) * 100
+        }));
+      const closedChrono = [...closed].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (Number(a.id || 0) - Number(b.id || 0)));
+
       const wins = closed.filter(x => x.ret > 0);
       const losses = closed.filter(x => x.ret <= 0);
+      const winRate = closed.length ? (wins.length / closed.length) : 0;
       const avgWin = wins.length ? wins.reduce((a, b) => a + b.ret, 0) / wins.length : 0;
       const avgLoss = losses.length ? Math.abs(losses.reduce((a, b) => a + b.ret, 0) / losses.length) : 0;
+      const rMultiple = (avgWin > 0 && avgLoss > 0) ? (avgWin / avgLoss) : null;
+      const expectancy = closed.length ? ((winRate * avgWin) - ((1 - winRate) * avgLoss)) : null;
+
+      // 누적 복리 수익률 계산
+      let equityMult = 1.0;
+      const eqLabels = [];
+      const eqValues = [];
+      const eqStocks = [];
+      closedChrono.forEach((tr, idx) => {
+        equityMult *= (1 + tr.ret / 100);
+        eqLabels.push(String(tr.date || `#${idx + 1}`).slice(5));
+        eqValues.push(Number(((equityMult - 1) * 100).toFixed(2)));
+        eqStocks.push(`${tr.stock} (${tr.ret >= 0 ? '+' : ''}${tr.ret.toFixed(1)}%)`);
+      });
+      const cumRetPct = (equityMult - 1) * 100;
+
       const wrEl = document.getElementById('rev-winrate');
       const rrEl = document.getElementById('rev-rr');
+      const cumEl = document.getElementById('rev-cum-ret');
       const wlEl = document.getElementById('rev-avg-wl');
       const stEl = document.getElementById('rev-stage-edge');
-      if (wrEl) wrEl.textContent = closed.length ? `${((wins.length / closed.length) * 100).toFixed(1)}% (${wins.length}/${closed.length})` : '청산 기록 없음';
-      if (rrEl) rrEl.textContent = (avgWin > 0 && avgLoss > 0) ? `1 : ${(avgWin / avgLoss).toFixed(2)}` : (avgWin > 0 ? '무손실' : '—');
-      if (wlEl) wlEl.textContent = closed.length ? `+${avgWin.toFixed(1)}% / -${avgLoss.toFixed(1)}%` : '매수가·매도가 입력 시 자동계산';
+      const expEl = document.getElementById('rev-expectancy-badge');
+      if (wrEl) wrEl.textContent = closed.length ? `${(winRate * 100).toFixed(1)}% (${wins.length}/${closed.length})` : '—';
+      if (rrEl) rrEl.textContent = rMultiple !== null ? `${rMultiple.toFixed(2)}R (1:${rMultiple.toFixed(2)})` : (avgWin > 0 ? '무손실' : '—');
+      if (cumEl) {
+        cumEl.textContent = closed.length ? `${cumRetPct >= 0 ? '+' : ''}${cumRetPct.toFixed(1)}%` : '—';
+        cumEl.className = `text-base sm:text-lg font-bold mt-0.5 ${closed.length ? (cumRetPct >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-white'}`;
+      }
+      if (wlEl) wlEl.textContent = closed.length ? `+${avgWin.toFixed(1)}% / -${avgLoss.toFixed(1)}%` : '—';
+      if (expEl) {
+        expEl.textContent = expectancy !== null ? `1회 평균 기대수익 ${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}%` : '';
+      }
       if (stEl) {
         const onsetC = closed.filter(x => x.stage === '초입');
         const progC = closed.filter(x => x.stage === '진행');
         const oAvg = onsetC.length ? (onsetC.reduce((a, b) => a + b.ret, 0) / onsetC.length).toFixed(1) : '—';
         const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
         stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
+      }
+
+      // 차트 & 업종별 승률 렌더링
+      const isDayJ = state.themeMode === 'day';
+      const gridColJ = isDayJ ? 'rgba(148,163,184,0.22)' : 'rgba(148,163,184,0.14)';
+      const tickColJ = isDayJ ? '#475569' : '#9ca3af';
+
+      const curveMeta = document.getElementById('rev-curve-meta');
+      if (curveMeta) curveMeta.textContent = closedChrono.length ? `총 ${closedChrono.length}건 청산` : '청산 기록 입력 시 표시';
+      const eqCanvas = document.getElementById('journalEquityCurveChart');
+      if (eqCanvas && window.Chart) {
+        if (window._journalEqChart) { try { window._journalEqChart.destroy(); } catch (e) {} }
+        if (eqValues.length) {
+          const isPosEq = cumRetPct >= 0;
+          window._journalEqChart = new Chart(eqCanvas.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: eqLabels,
+              datasets: [{
+                label: '누적 수익률 (%)',
+                data: eqValues,
+                borderColor: isPosEq ? '#ef4444' : '#3b82f6',
+                backgroundColor: isPosEq ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.12)',
+                borderWidth: 2.2,
+                pointRadius: eqValues.length <= 20 ? 3.5 : 2,
+                tension: 0.25,
+                fill: true
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    afterLabel: ctx => eqStocks[ctx.dataIndex] || ''
+                  }
+                }
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: tickColJ, font: { size: 10 } } },
+                y: { grid: { color: gridColJ }, ticks: { color: tickColJ, font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${v}%` } }
+              }
+            }
+          });
+        }
+      }
+
+      // 월별 수익률 집계 & 막대 차트
+      const monthlyMap = {};
+      closedChrono.forEach(tr => {
+        const ym = String(tr.date || '').slice(0, 7) || '기타';
+        if (!monthlyMap[ym]) monthlyMap[ym] = { mult: 1.0, count: 0 };
+        monthlyMap[ym].mult *= (1 + tr.ret / 100);
+        monthlyMap[ym].count += 1;
+      });
+      const mKeys = Object.keys(monthlyMap).sort();
+      const mVals = mKeys.map(k => Number(((monthlyMap[k].mult - 1) * 100).toFixed(1)));
+      const mMeta = document.getElementById('rev-monthly-meta');
+      if (mMeta) mMeta.textContent = mKeys.length ? `${mKeys.length}개월 집계` : '';
+      const mCanvas = document.getElementById('journalMonthlyBarChart');
+      if (mCanvas && window.Chart) {
+        if (window._journalMoChart) { try { window._journalMoChart.destroy(); } catch (e) {} }
+        if (mKeys.length) {
+          window._journalMoChart = new Chart(mCanvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+              labels: mKeys.map(k => k.slice(2)),
+              datasets: [{
+                label: '월별 수익률 (%)',
+                data: mVals,
+                backgroundColor: mVals.map(v => v >= 0 ? 'rgba(239, 68, 68, 0.78)' : 'rgba(59, 130, 246, 0.78)'),
+                borderRadius: 5
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: ctx => {
+                      const k = mKeys[ctx.dataIndex];
+                      const v = ctx.parsed.y;
+                      return `${v >= 0 ? '+' : ''}${v}% (${monthlyMap[k].count}건)`;
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: tickColJ, font: { size: 10 } } },
+                y: { grid: { color: gridColJ }, ticks: { color: tickColJ, font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${v}%` } }
+              }
+            }
+          });
+        }
+      }
+
+      // 업종별 승률 · 평균 수익률 집계
+      const secGrid = document.getElementById('journal-sector-grid');
+      const secSumEl = document.getElementById('rev-sector-edge-summary');
+      if (secGrid) {
+        const secMap = {};
+        closed.forEach(tr => {
+          const sk = tr.sector || '기타 업종';
+          if (!secMap[sk]) secMap[sk] = { name: sk, total: 0, wins: 0, sumRet: 0 };
+          secMap[sk].total += 1;
+          if (tr.ret > 0) secMap[sk].wins += 1;
+          secMap[sk].sumRet += tr.ret;
+        });
+        const secArr = Object.values(secMap).sort((a, b) => (b.sumRet / b.total) - (a.sumRet / a.total));
+        if (!secArr.length) {
+          secGrid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-2 font-sans text-xs">매수가와 매도가를 입력한 청산 기록이 쌓이면 업종별 승률이 자동 집계됩니다.</div>';
+          if (secSumEl) secSumEl.textContent = '';
+        } else {
+          const best = secArr[0];
+          const worst = secArr[secArr.length - 1];
+          if (secSumEl) {
+            secSumEl.textContent = secArr.length >= 2
+              ? `강점 ${best.name} · 보완 ${worst.name}`
+              : `주력 ${best.name}`;
+          }
+          secGrid.innerHTML = secArr.map(s => {
+            const wr = (s.wins / s.total) * 100;
+            const avgR = s.sumRet / s.total;
+            const rCls = avgR >= 0 ? 'text-red-400' : 'text-blue-400';
+            return `
+              <div class="p-2.5 rounded-lg bg-[#161b22] border border-gray-800 space-y-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-sans font-bold text-white truncate">${escapeHtml(s.name)}</span>
+                  <span class="text-[10px] text-gray-400">${s.total}건</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-gray-300">승률 ${wr.toFixed(0)}%</span>
+                  <span class="font-bold ${rCls}">${avgR >= 0 ? '+' : ''}${avgR.toFixed(1)}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full ${wr >= 50 ? 'bg-red-500' : 'bg-blue-500'}" style="width:${Math.min(100, Math.round(wr))}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
       }
 
       // 3) 매매일지 목록 렌더링
@@ -5598,8 +5828,10 @@
         return `
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between text-xs">
             <div>
-              <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 font-bold mr-1.5">${item.stage}</span>
-              <strong class="text-white">${item.stock}</strong>
+              <span class="text-[11px] font-mono text-gray-500 mr-1.5">${escapeHtml(item.date || '')}</span>
+              <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 font-bold mr-1.5">${escapeHtml(item.stage)}</span>
+              <strong class="text-white">${escapeHtml(item.stock)}</strong>
+              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#161b22] border border-gray-800 text-gray-400">${escapeHtml(resolveJournalSector(item))}</span>
               ${retBadge}
               <span class="text-gray-400 ml-2">${item.note}</span>
             </div>
