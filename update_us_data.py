@@ -551,7 +551,24 @@ def enrich_us_fundamentals_card(card: dict):
         rec_map = {"STRONG_BUY": "강력매수", "BUY": "매수", "HOLD": "중립", "UNDERPERFORM": "비중축소", "SELL": "매도"}
         if tp_mean and cur_p > 0:
             upside = round((float(tp_mean) / cur_p - 1.0) * 100.0, 1)
-            card["consensusData"] = {
+            # 다음 실적 발표 예정일 추출 (yfinance calendar)
+        try:
+            cal = tkr.calendar
+            ed_val = None
+            if isinstance(cal, dict):
+                ed_raw = cal.get("Earnings Date")
+                if isinstance(ed_raw, (list, tuple)) and ed_raw:
+                    ed_val = ed_raw[0]
+                elif ed_raw is not None:
+                    ed_val = ed_raw
+            if ed_val is not None:
+                ed_str = str(ed_val)[:10]
+                if re.match(r"^\d{4}-\d{2}-\d{2}$", ed_str):
+                    card["nextEarningsDate"] = ed_str
+        except Exception:
+            pass
+
+        card["consensusData"] = {
                 "targetPrice": f"${float(tp_mean):,.2f}",
                 "targetPriceNum": round(float(tp_mean), 2),
                 "targetLow": f"${float(tp_low):,.2f}" if tp_low else "—",
@@ -999,6 +1016,19 @@ def main():
         "CREDIT_DATA": us_credit_data,
         "PARTICIPATION": us_participation,
         "INDUSTRY_BOARD": us_industry_board,
+        "EARNINGS_CALENDAR": sorted(
+            [
+                {
+                    "date": s["nextEarningsDate"],
+                    "ticker": s["ticker"],
+                    "name": s["name"],
+                    "stage": s["stage"],
+                    "sector": s.get("industry", ""),
+                }
+                for s in stocks_out if s.get("nextEarningsDate")
+            ],
+            key=lambda x: x["date"]
+        ),
         "STOCKS_DATA": stocks_out,
     }
 

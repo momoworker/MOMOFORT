@@ -331,8 +331,11 @@
         <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           전략 성적표
         </button>
-        <button id="tab-oscillator" type="button" onclick="switchTab('oscillator')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          수급오실레이터
+        <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          일정 · 실적
+        </button>
+        <button id="tab-etf" type="button" onclick="switchTab('etf')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          ETF 흐름
         </button>
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           신용잔고
@@ -996,6 +999,106 @@
     <!-- =================================================================== -->
     <!-- 4. CREDIT BALANCE TAB (신용잔고: 6개 KPI 카드 + 추이 차트 + 일별 표) -->
     <!-- =================================================================== -->
+    <!-- =================================================================== -->
+    <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
+    <!-- =================================================================== -->
+    <div id="view-calendar" class="hidden space-y-4">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="cal-view-title" class="text-base sm:text-lg font-bold text-white">일정 · 실적 캘린더</h2>
+            <p class="text-xs text-gray-400 mt-0.5">FOMC · 한국은행 금통위 · 옵션만기 등 핵심 거시 일정과 보유·주도주 실적 시즌을 한눈에 점검합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+            <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="px-2.5 py-1 rounded-md bg-blue-600 text-white">전체</button>
+            <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇺🇸 미국 거시</button>
+            <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇰🇷 한국 거시</button>
+            <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">실적 · 시즌</button>
+          </div>
+        </div>
+        <div id="cal-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">주요 거시경제 · 증시 일정 (공식 발표 기준)</h3>
+            <span class="text-[11px] font-mono text-gray-400">Fed · 한국은행 · KRX</span>
+          </div>
+          <div id="cal-macro-list" class="space-y-2"></div>
+        </div>
+
+        <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="cal-earn-title" class="text-sm font-bold text-white">보유 · 주도주 실적 및 주요 공시</h3>
+            <span id="cal-earn-badge" class="text-[11px] font-mono text-blue-400">자동 연계</span>
+          </div>
+          <div id="cal-earnings-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
+    <!-- =================================================================== -->
+    <div id="view-etf" class="hidden space-y-4">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="etf-view-title" class="text-base sm:text-lg font-bold text-white">ETF 자금흐름 보드</h2>
+              <span id="etf-updated-badge" class="text-[11px] font-mono text-gray-400">실시간 집계</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">지수 · 핵심 섹터 · 채권/원자재 대표 ETF의 주봉 정배열과 기간별 수익률로 큰 자금의 이동 방향을 추적합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-semibold">
+              <button type="button" onclick="setEtfCat('ALL')" id="btn-etf-cat-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">전체</button>
+              <button type="button" onclick="setEtfCat('INDEX')" id="btn-etf-cat-INDEX" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">지수</button>
+              <button type="button" onclick="setEtfCat('SECTOR')" id="btn-etf-cat-SECTOR" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">핵심 섹터</button>
+              <button type="button" onclick="setEtfCat('ASSET')" id="btn-etf-cat-ASSET" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">채권·원자재</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-mono font-semibold">
+              <button type="button" onclick="setEtfSort('r1w')" id="btn-etf-sort-r1w" class="px-2 py-1 rounded text-gray-400 hover:text-white">1주</button>
+              <button type="button" onclick="setEtfSort('r1m')" id="btn-etf-sort-r1m" class="px-2 py-1 rounded text-gray-400 hover:text-white">1개월</button>
+              <button type="button" onclick="setEtfSort('r3m')" id="btn-etf-sort-r3m" class="px-2 py-1 rounded bg-blue-600 text-white">3개월</button>
+              <button type="button" onclick="setEtfSort('r6m')" id="btn-etf-sort-r6m" class="px-2 py-1 rounded text-gray-400 hover:text-white">6개월</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+          <div class="rounded-xl bg-[#0d1117] border border-red-500/25 p-3">
+            <div class="text-[11px] font-semibold text-red-400 mb-1.5">자금 유입 상위 (강세 ETF)</div>
+            <div id="etf-top-inflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+          </div>
+          <div class="rounded-xl bg-[#0d1117] border border-blue-500/25 p-3">
+            <div class="text-[11px] font-semibold text-blue-400 mb-1.5">자금 이탈 하위 (약세 ETF)</div>
+            <div id="etf-top-outflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs font-mono">
+          <thead>
+            <tr class="border-b border-gray-800 text-gray-400">
+              <th class="py-2 px-2 font-sans">ETF 종목명</th>
+              <th class="py-2 px-2 font-sans">분류</th>
+              <th class="py-2 px-2 text-right">현재가</th>
+              <th class="py-2 px-2 text-right">1주</th>
+              <th class="py-2 px-2 text-right">1개월</th>
+              <th class="py-2 px-2 text-right">3개월</th>
+              <th class="py-2 px-2 text-right">6개월</th>
+              <th class="py-2 px-2 text-right">52주 고점비</th>
+              <th class="py-2 px-2 text-center font-sans">주봉 추세</th>
+            </tr>
+          </thead>
+          <tbody id="etf-table-body" class="divide-y divide-gray-800/60"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div id="view-credit" class="hidden space-y-3">
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div>
@@ -2121,6 +2224,7 @@
     let US_PARTICIPATION_CACHE = null;
     let US_INDUSTRY_CACHE = null;
     let US_CREDIT_CACHE = null;
+    let US_EARNINGS_CAL_CACHE = [];
     let US_DATA_LOADED = false;
 
     function formatStockPrice(val, stock) {
@@ -2183,6 +2287,7 @@
             US_PARTICIPATION_CACHE = j.PARTICIPATION || null;
             US_INDUSTRY_CACHE = j.INDUSTRY_BOARD || null;
             US_CREDIT_CACHE = j.CREDIT_DATA || null;
+            US_EARNINGS_CAL_CACHE = Array.isArray(j.EARNINGS_CALENDAR) ? j.EARNINGS_CALENDAR : [];
             US_DATA_LOADED = true;
           } else {
             US_STOCKS_CACHE = [];
@@ -2202,7 +2307,7 @@
       indUiState.market = 'ALL';
       indUiState.selectedGroup = null;
       indUiState.selectedSub = null;
-      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'credit', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
+      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
         state.activeTab = 'onset';
       }
       renderAll();
@@ -2230,7 +2335,7 @@
       switchTab(target);
     }
 
-    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','scorecard','oscillator','credit','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro'];
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','scorecard','calendar','etf','credit','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro'];
 
     function usesCleanUrlPath() {
       const host = (location && location.hostname) || '';
@@ -4427,6 +4532,305 @@
         </div>
       `;
       }).join('');
+    }
+
+
+    // =========================================================================
+    // [v63] 일정 · 실적 캘린더 (공식 FOMC · 한국은행 금통위 · 옵션만기 · 보유/주도주 실적)
+    // =========================================================================
+    let calUiFilter = 'ALL';
+    const OFFICIAL_MACRO_EVENTS = [
+      { date: '2026-12-09', region: 'US', type: 'MACRO', imp: 'HIGH', title: '미국 12월 FOMC 기준금리 결정 · 점도표(SEP)', note: '한국시간 12/10 새벽 4시 발표 · 2027년 금리 경로 주목' },
+      { date: '2026-12-10', region: 'KR', type: 'MACRO', imp: 'MED',  title: 'KRX 12월 선물·옵션 동시만기일 (네 마녀의 날)', note: '장 마감 동시호가 프로그램 수급 변동성 주의' },
+      { date: '2026-12-18', region: 'US', type: 'MACRO', imp: 'MED',  title: '미국 12월 네 마녀의 날 (Quadruple Witching)', note: '지수 선물·옵션 동시 만기 · 리밸런싱 거래량 급증' },
+      { date: '2026-12-28', region: 'KR', type: 'MACRO', imp: 'MED',  title: 'KRX 12월 결산 배당락 · 연말 대주주 수급 마감', note: '연말 양도세 회피 매물 소화 및 배당락 영향 체크' },
+      { date: '2027-01-14', region: 'KR', type: 'MACRO', imp: 'HIGH', title: '한국은행 1월 금융통화위원회 (기준금리 결정)', note: '연초 통화정책 방향 및 환율·물가 코멘트 확인' },
+      { date: '2027-01-20', region: 'US', type: 'EARN',  imp: 'MED',  title: '미국 4Q 어닝 시즌 본격 개막 (빅테크·반도체)', note: 'S&P 500 주요 주도주 실적 발표 전 신규 추격 자제' },
+      { date: '2027-01-25', region: 'KR', type: 'EARN',  imp: 'MED',  title: '국내 4Q 잠정실적 발표 시즌 개시', note: '실적 서프라이즈 및 가이던스 상향 종목 선별' },
+      { date: '2027-01-27', region: 'US', type: 'MACRO', imp: 'HIGH', title: '미국 1월 FOMC 기준금리 결정', note: '한국시간 1/28 새벽 4시 · 연초 유동성 기조 확인' },
+      { date: '2027-02-25', region: 'KR', type: 'MACRO', imp: 'HIGH', title: '한국은행 2월 금융통화위원회 · 수정 경제전망', note: '2027년 성장률·물가 전망치 수정 여부 주목' },
+      { date: '2027-03-11', region: 'KR', type: 'MACRO', imp: 'MED',  title: 'KRX 3월 선물·옵션 동시만기일', note: '분기 만기 수급 변동성 점검' },
+      { date: '2027-03-17', region: 'US', type: 'MACRO', imp: 'HIGH', title: '미국 3월 FOMC 기준금리 결정 · 점도표(SEP)', note: '분기 경제전망 및 점도표 업데이트' },
+      { date: '2027-03-19', region: 'US', type: 'MACRO', imp: 'MED',  title: '미국 3월 네 마녀의 날', note: '분기 옵션 만기 변동성' },
+      { date: '2027-03-31', region: 'KR', type: 'EARN',  imp: 'MED',  title: '국내 상장사 2026년 사업보고서 제출 마감', note: '감사의견 적정 여부 및 재무 리스크 최종 확인' },
+      { date: '2027-04-09', region: 'KR', type: 'MACRO', imp: 'HIGH', title: '한국은행 4월 금융통화위원회', note: '기준금리 결정 및 기자간담회' },
+      { date: '2027-04-28', region: 'US', type: 'MACRO', imp: 'HIGH', title: '미국 4월 FOMC 기준금리 결정', note: '상반기 통화정책 기조 점검' },
+      { date: '2027-05-27', region: 'KR', type: 'MACRO', imp: 'HIGH', title: '한국은행 5월 금융통화위원회 · 수정 경제전망', note: '기준금리 및 경제전망 발표' },
+      { date: '2027-06-09', region: 'US', type: 'MACRO', imp: 'HIGH', title: '미국 6월 FOMC 기준금리 결정 · 점도표(SEP)', note: '하반기 금리 점도표 확인' },
+    ];
+
+    function setCalFilter(f) {
+      calUiFilter = f;
+      ['ALL', 'US', 'KR', 'EARN'].forEach(k => {
+        const b = document.getElementById('btn-cal-' + k);
+        if (!b) return;
+        b.className = (k === f)
+          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white'
+          : 'px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800';
+      });
+      renderCalendarTab();
+    }
+
+    function renderCalendarTab() {
+      const isUs = state.marketCountry === 'US';
+      const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const dayDiff = (dtStr) => Math.round((new Date(dtStr + 'T00:00:00Z') - new Date(todayKst + 'T00:00:00Z')) / 86400000);
+
+      const upcoming = OFFICIAL_MACRO_EVENTS
+        .map(ev => ({ ...ev, dday: dayDiff(ev.date) }))
+        .filter(ev => ev.dday >= -2);
+
+      const nextMajor = upcoming.find(ev => ev.imp === 'HIGH' && ev.dday >= 0) || upcoming[0];
+      const nextUs = upcoming.find(ev => ev.region === 'US' && ev.imp === 'HIGH' && ev.dday >= 0);
+      const nextKr = upcoming.find(ev => ev.region === 'KR' && ev.imp === 'HIGH' && ev.dday >= 0);
+
+      const kpiEl = document.getElementById('cal-kpi-strip');
+      if (kpiEl) {
+        const dTxt = (ev) => !ev ? '—' : (ev.dday === 0 ? '오늘' : (ev.dday > 0 ? `D-${ev.dday}` : `D+${Math.abs(ev.dday)}`));
+        kpiEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-red-500/30">
+            <div class="text-gray-400">가장 임박한 최우선 일정</div>
+            <div class="text-sm font-bold text-white mt-0.5 truncate">${nextMajor ? `${dTxt(nextMajor)} · ${nextMajor.title}` : '예정 일정 없음'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-gray-400">다음 미국 FOMC</div>
+            <div class="text-sm font-bold text-blue-400 mt-0.5">${nextUs ? `${nextUs.date} (${dTxt(nextUs)})` : '—'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+            <div class="text-gray-400">다음 한국은행 금통위</div>
+            <div class="text-sm font-bold text-emerald-400 mt-0.5">${nextKr ? `${nextKr.date} (${dTxt(nextKr)})` : '—'}</div>
+          </div>
+        `;
+      }
+
+      const filteredMacro = upcoming.filter(ev => {
+        if (calUiFilter === 'US') return ev.region === 'US';
+        if (calUiFilter === 'KR') return ev.region === 'KR';
+        if (calUiFilter === 'EARN') return ev.type === 'EARN';
+        return true;
+      });
+
+      const mList = document.getElementById('cal-macro-list');
+      if (mList) {
+        mList.innerHTML = filteredMacro.slice(0, 12).map(ev => {
+          const dLabel = ev.dday === 0 ? '오늘' : (ev.dday > 0 ? `D-${ev.dday}` : `D+${Math.abs(ev.dday)}`);
+          const dCls = ev.dday <= 7 && ev.dday >= 0 ? 'bg-red-500/20 text-red-300 border-red-500/40' : 'bg-[#161b22] text-gray-300 border-gray-700';
+          const flag = ev.region === 'US' ? '🇺🇸' : '🇰🇷';
+          const impBadge = ev.imp === 'HIGH'
+            ? '<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 text-[10px] font-bold">최우선</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold">주요</span>';
+          return `
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex items-start justify-between gap-3 text-xs">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span>${flag}</span>
+                  ${impBadge}
+                  <strong class="text-white">${escapeHtml(ev.title)}</strong>
+                </div>
+                <p class="text-[11px] text-gray-400">${escapeHtml(ev.note)}</p>
+              </div>
+              <div class="text-right shrink-0 font-mono">
+                <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${dCls}">${dLabel}</span>
+                <div class="text-[11px] text-gray-500 mt-1">${ev.date}</div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="p-4 text-xs text-gray-500 text-center">해당 필터의 예정 일정이 없습니다.</div>';
+      }
+
+      // 우측 패널: 미국 모드 = 보유/주도주 실적 발표일, 한국 모드 = 보유/주도주 최근 호재·주의 공시 + 실적 시즌
+      const eTitle = document.getElementById('cal-earn-title');
+      const eList = document.getElementById('cal-earnings-list');
+      if (!eList) return;
+
+      const myHoldTickers = new Set((state.myHoldings || []).map(h => String(h.ticker || '').toUpperCase()));
+      const myWatchIds = new Set(state.watchlist || []);
+
+      if (isUs) {
+        if (eTitle) eTitle.textContent = '🇺🇸 미국 주도주 · 보유주 실적 발표 예정일';
+        const rows = (US_EARNINGS_CAL_CACHE || []).filter(r => dayDiff(r.date) >= -1).slice(0, 15);
+        if (!rows.length) {
+          eList.innerHTML = '<div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400 leading-relaxed">GitHub Actions에서 <strong>US Daily Data Update</strong>를 한 번 실행하시면 S&amp;P 500 · 나스닥 100 주도주의 다음 분기 실적 발표 예정일이 자동으로 채워집니다.</div>';
+        } else {
+          eList.innerHTML = rows.map(r => {
+            const dd = dayDiff(r.date);
+            const dLabel = dd === 0 ? '오늘' : (dd > 0 ? `D-${dd}` : `D+${Math.abs(dd)}`);
+            const isHold = myHoldTickers.has(String(r.ticker).toUpperCase());
+            const isWatch = myWatchIds.has('US-' + r.ticker);
+            const tag = isHold
+              ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">내 보유</span>'
+              : (isWatch ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-bold">관심</span>' : '');
+            return `
+              <div onclick="selectGlobalSearchItem('${r.ticker}', '${String(r.name).replace(/'/g, '')}', 'US')" class="cursor-pointer p-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 flex items-center justify-between gap-2 text-xs transition">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    ${tag}
+                    <strong class="text-white truncate">${escapeHtml(r.name)}</strong>
+                    <span class="font-mono text-[11px] text-gray-500">${escapeHtml(r.ticker)}</span>
+                  </div>
+                  <div class="text-[11px] text-gray-400 mt-0.5">${escapeHtml(r.sector || '')}</div>
+                </div>
+                <div class="text-right font-mono shrink-0">
+                  <div class="text-blue-300 font-bold">${dLabel}</div>
+                  <div class="text-[11px] text-gray-500">${r.date}</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      } else {
+        if (eTitle) eTitle.textContent = '🇰🇷 국내 주도주 · 보유주 최근 핵심 공시';
+        const discRows = [];
+        for (const s of (STOCKS_DATA || [])) {
+          const alerts = Array.isArray(s.disclosureAlerts) ? s.disclosureAlerts : [];
+          for (const a of alerts.slice(0, 2)) {
+            discRows.push({
+              stockId: s.id,
+              ticker: s.ticker,
+              name: s.name,
+              title: a.title || a.report_nm || '',
+              date: a.date || a.rcept_dt || '',
+              type: a.type || 'POS',
+              isHold: myHoldTickers.has(String(s.ticker)),
+              isWatch: myWatchIds.has(s.id),
+            });
+          }
+        }
+        discRows.sort((a, b) => (b.isHold - a.isHold) || String(b.date).localeCompare(String(a.date)));
+        if (!discRows.length) {
+          eList.innerHTML = '<div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400 leading-relaxed">현재 주도주·보유 종목 중 최근 7일 내 포착된 주요 공시가 없습니다. (DART 공시 발생 시 자동 표시)</div>';
+        } else {
+          eList.innerHTML = discRows.slice(0, 12).map(d => {
+            const badge = d.type === 'NEG'
+              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">주의</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">호재</span>';
+            const myTag = d.isHold ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">내 보유</span>' : '';
+            return `
+              <div onclick="openStockDetailView('${d.stockId}')" class="cursor-pointer p-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    ${badge} ${myTag}
+                    <strong class="text-white truncate">${escapeHtml(d.name)}</strong>
+                    <span class="font-mono text-[11px] text-gray-500">${escapeHtml(d.ticker)}</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(d.date)}</span>
+                </div>
+                <div class="text-[11px] text-gray-300 truncate">${escapeHtml(d.title)}</div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    // =========================================================================
+    // [v63] ETF 자금흐름 보드 (Cloudflare Worker /api/etf 실시간 연동)
+    // =========================================================================
+    let ETF_CACHE = { KR: null, US: null };
+    let etfUiCat = 'ALL';
+    let etfUiSort = 'r3m';
+
+    function setEtfCat(cat) {
+      etfUiCat = cat;
+      ['ALL', 'INDEX', 'SECTOR', 'ASSET'].forEach(k => {
+        const b = document.getElementById('btn-etf-cat-' + k);
+        if (b) b.className = (k === cat)
+          ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
+          : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+      });
+      renderEtfTab();
+    }
+
+    function setEtfSort(key) {
+      etfUiSort = key;
+      ['r1w', 'r1m', 'r3m', 'r6m'].forEach(k => {
+        const b = document.getElementById('btn-etf-sort-' + k);
+        if (b) b.className = (k === key)
+          ? 'px-2 py-1 rounded bg-blue-600 text-white'
+          : 'px-2 py-1 rounded text-gray-400 hover:text-white';
+      });
+      renderEtfTab();
+    }
+
+    async function renderEtfTab() {
+      const mkt = state.marketCountry === 'US' ? 'US' : 'KR';
+      const titleEl = document.getElementById('etf-view-title');
+      if (titleEl) titleEl.textContent = mkt === 'US' ? '🇺🇸 미국 대표 ETF 자금흐름 (16종)' : '🇰🇷 국내 대표 ETF 자금흐름 (14종)';
+
+      const tbody = document.getElementById('etf-table-body');
+      const updEl = document.getElementById('etf-updated-badge');
+      if (!ETF_CACHE[mkt]) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-400 font-sans">대표 ETF 주봉 수익률과 추세를 불러오는 중...</td></tr>';
+        try {
+          const resp = await fetch(`/api/etf?market=${mkt}`);
+          if (resp.ok) {
+            const j = await resp.json();
+            if (j && j.ok && Array.isArray(j.items)) {
+              ETF_CACHE[mkt] = j;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const data = ETF_CACHE[mkt];
+      if (!data || !Array.isArray(data.items) || !data.items.length) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-500 font-sans">ETF 데이터를 불러오지 못했습니다. worker.js 배포 후 새로고침해 주세요.</td></tr>';
+        return;
+      }
+      if (updEl && data.updatedAt) updEl.textContent = `기준 ${data.updatedAt}`;
+
+      let rows = data.items.slice();
+      if (etfUiCat !== 'ALL') rows = rows.filter(x => x.cat === etfUiCat);
+      rows.sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
+
+      const topEl = document.getElementById('etf-top-inflow');
+      const botEl = document.getElementById('etf-top-outflow');
+      const allSorted = data.items.slice().sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
+      const fmtR = (v) => (v === null || v === undefined) ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`;
+      const rCol = (v) => v > 0 ? 'text-red-400' : (v < 0 ? 'text-blue-400' : 'text-gray-400');
+
+      if (topEl) {
+        topEl.innerHTML = allSorted.slice(0, 3).map(d =>
+          `<button type="button" onclick="selectGlobalSearchItem('${d.t}', '${String(d.n).replace(/'/g, '')}', '${d.m}')" class="px-2 py-0.5 rounded-md bg-red-500/15 border border-red-500/35 text-red-300 font-bold hover:bg-red-500/25 transition">${escapeHtml(d.n)} ${fmtR(d[etfUiSort])}</button>`
+        ).join('');
+      }
+      if (botEl) {
+        botEl.innerHTML = allSorted.slice(-3).reverse().map(d =>
+          `<button type="button" onclick="selectGlobalSearchItem('${d.t}', '${String(d.n).replace(/'/g, '')}', '${d.m}')" class="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/35 text-blue-300 font-bold hover:bg-blue-500/25 transition">${escapeHtml(d.n)} ${fmtR(d[etfUiSort])}</button>`
+        ).join('');
+      }
+
+      const catKo = { INDEX: '지수', SECTOR: '섹터', ASSET: '채권·원자재' };
+      const trendBadge = (tr) => {
+        if (tr === 'ALIGNED') return '<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold">정배열</span>';
+        if (tr === 'UP') return '<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-semibold">단기상승</span>';
+        return '<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-[11px]">조정</span>';
+      };
+
+      if (tbody) {
+        tbody.innerHTML = rows.map(r => {
+          const pxTxt = mkt === 'US'
+            ? ('$' + Number(r.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+            : (Math.round(Number(r.c)).toLocaleString('ko-KR') + '원');
+          const safeNm = String(r.n).replace(/'/g, '');
+          return `
+            <tr onclick="selectGlobalSearchItem('${r.t}', '${safeNm}', '${r.m}')" class="cursor-pointer hover:bg-[#0d1117] transition">
+              <td class="py-2.5 px-2 font-sans">
+                <strong class="text-white">${escapeHtml(r.n)}</strong>
+                <span class="text-gray-500 font-mono text-[11px] ml-1">${escapeHtml(r.t)}</span>
+              </td>
+              <td class="py-2.5 px-2 font-sans text-gray-400">${catKo[r.cat] || r.cat}</td>
+              <td class="py-2.5 px-2 text-right text-white font-semibold">${pxTxt}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r1w)}">${fmtR(r.r1w)}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r1m)}">${fmtR(r.r1m)}</td>
+              <td class="py-2.5 px-2 text-right font-bold ${rCol(r.r3m)}">${fmtR(r.r3m)}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r6m)}">${fmtR(r.r6m)}</td>
+              <td class="py-2.5 px-2 text-right text-gray-300">${r.dist52w >= 0 ? '+' : ''}${Number(r.dist52w).toFixed(1)}%</td>
+              <td class="py-2.5 px-2 text-center font-sans">${trendBadge(r.trend)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
     }
 
     function renderCreditTab() {
@@ -7037,7 +7441,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', oscillator: '수급오실레이터', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', research: '리서치' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', research: '리서치' };
       const fbLabel = document.getElementById('feedback-tab-label');
       if (fbLabel) fbLabel.textContent = (tabNamesMap[state.activeTab] || '현재') + ' 탭 메모·의견';
       const lkEl = document.getElementById('like-count-display');
@@ -7060,8 +7464,8 @@
       }
 
       const isUsMode = state.marketCountry === 'US';
-      const KR_ONLY_TABS = ['scorecard', 'oscillator', 'export'];
-      const t1Tabs = ['scorecard', 'oscillator', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro'];
+      const KR_ONLY_TABS = ['scorecard', 'export'];
+      const t1Tabs = ['scorecard', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
@@ -7093,7 +7497,9 @@
       document.getElementById('view-screener-list').classList.toggle('hidden', !(isScreenerStage && !state.detailOpen));
       document.getElementById('view-stock-detail').classList.toggle('hidden', !state.detailOpen);
       document.getElementById('view-scorecard').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'scorecard');
-      document.getElementById('view-oscillator').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'oscillator');
+      const vOsc = document.getElementById('view-oscillator'); if (vOsc) vOsc.classList.add('hidden');
+      document.getElementById('view-calendar').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'calendar');
+      document.getElementById('view-etf').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'etf');
       document.getElementById('view-credit').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'credit');
       const isSentimentTab = (state.activeTab === 'feargreed' || state.activeTab === 'thermometer');
       document.getElementById('view-thermometer').classList.toggle('hidden', state.detailOpen || !isSentimentTab);
@@ -7121,8 +7527,10 @@
         renderScreenerList();
       } else if (state.activeTab === 'scorecard') {
         renderScorecardTab();
-      } else if (state.activeTab === 'oscillator') {
-        renderOscillatorTab();
+      } else if (state.activeTab === 'calendar') {
+        renderCalendarTab();
+      } else if (state.activeTab === 'etf') {
+        renderEtfTab();
       } else if (state.activeTab === 'credit') {
         renderCreditTab();
       } else if (state.activeTab === 'thermometer' || state.activeTab === 'feargreed') {

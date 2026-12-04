@@ -664,6 +664,108 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/etf") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      try {
+        const mkt = (url.searchParams.get("market") || "KR").toUpperCase() === "US" ? "US" : "KR";
+        const ETF_LIST = mkt === "US" ? [
+          { t: "SPY",  n: "S&P 500 (SPY)",       cat: "INDEX",  sym: "SPY" },
+          { t: "QQQ",  n: "나스닥 100 (QQQ)",     cat: "INDEX",  sym: "QQQ" },
+          { t: "IWM",  n: "러셀 2000 (IWM)",      cat: "INDEX",  sym: "IWM" },
+          { t: "DIA",  n: "다우존스 30 (DIA)",    cat: "INDEX",  sym: "DIA" },
+          { t: "SMH",  n: "반도체 (SMH)",         cat: "SECTOR", sym: "SMH" },
+          { t: "XLK",  n: "정보기술 (XLK)",       cat: "SECTOR", sym: "XLK" },
+          { t: "XLF",  n: "금융 (XLF)",           cat: "SECTOR", sym: "XLF" },
+          { t: "XLI",  n: "산업재 (XLI)",         cat: "SECTOR", sym: "XLI" },
+          { t: "XLE",  n: "에너지 (XLE)",         cat: "SECTOR", sym: "XLE" },
+          { t: "XLV",  n: "헬스케어 (XLV)",       cat: "SECTOR", sym: "XLV" },
+          { t: "XLU",  n: "유틸리티 (XLU)",       cat: "SECTOR", sym: "XLU" },
+          { t: "XLY",  n: "임의소비재 (XLY)",     cat: "SECTOR", sym: "XLY" },
+          { t: "TLT",  n: "미 국채 20년+ (TLT)",  cat: "ASSET",  sym: "TLT" },
+          { t: "GLD",  n: "금 현물 (GLD)",        cat: "ASSET",  sym: "GLD" },
+          { t: "SLV",  n: "은 현물 (SLV)",        cat: "ASSET",  sym: "SLV" },
+          { t: "IBIT", n: "비트코인 현물 (IBIT)", cat: "ASSET",  sym: "IBIT" },
+        ] : [
+          { t: "069500", n: "KODEX 200",               cat: "INDEX",  sym: "069500.KS" },
+          { t: "229200", n: "KODEX 코스닥150",          cat: "INDEX",  sym: "229200.KS" },
+          { t: "091160", n: "KODEX 반도체",             cat: "SECTOR", sym: "091160.KS" },
+          { t: "466920", n: "SOL 조선TOP3플러스",       cat: "SECTOR", sym: "466920.KS" },
+          { t: "449450", n: "PLUS K방산",               cat: "SECTOR", sym: "449450.KS" },
+          { t: "487240", n: "KODEX AI전력핵심설비",     cat: "SECTOR", sym: "487240.KS" },
+          { t: "305720", n: "KODEX 2차전지산업",        cat: "SECTOR", sym: "305720.KS" },
+          { t: "091180", n: "KODEX 자동차",             cat: "SECTOR", sym: "091180.KS" },
+          { t: "244580", n: "KODEX 바이오",             cat: "SECTOR", sym: "244580.KS" },
+          { t: "091170", n: "KODEX 은행",               cat: "SECTOR", sym: "091170.KS" },
+          { t: "102970", n: "KODEX 증권",               cat: "SECTOR", sym: "102970.KS" },
+          { t: "305080", n: "TIGER 미국채10년선물",     cat: "ASSET",  sym: "305080.KS" },
+          { t: "132030", n: "KODEX 골드선물(H)",        cat: "ASSET",  sym: "132030.KS" },
+          { t: "360750", n: "TIGER 미국S&P500",         cat: "ASSET",  sym: "360750.KS" },
+        ];
+
+        const fetchOneEtf = async (item) => {
+          try {
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.sym)}?range=1y&interval=1wk`;
+            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (!r.ok) return null;
+            const j = await r.json();
+            const res = j?.chart?.result?.[0];
+            const q = res?.indicators?.quote?.[0] || {};
+            const rawC = Array.isArray(q.close) ? q.close.filter(v => v != null && Number.isFinite(v) && v > 0) : [];
+            const rawH = Array.isArray(q.high) ? q.high.filter(v => v != null && Number.isFinite(v) && v > 0) : rawC;
+            if (rawC.length < 5) return null;
+            const last = rawC[rawC.length - 1];
+            const pct = (ago) => {
+              const idx = rawC.length - 1 - ago;
+              if (idx < 0 || rawC[idx] <= 0) return null;
+              return Number((((last / rawC[idx]) - 1) * 100).toFixed(1));
+            };
+            const avgTail = (w) => rawC.length >= w ? rawC.slice(-w).reduce((a, b) => a + b, 0) / w : null;
+            const m4 = avgTail(4), m13 = avgTail(13), m26 = avgTail(26);
+            let trend = "WEAK";
+            if (m4 && m13 && m26 && m4 >= m13 && m13 >= m26 && last >= m4 * 0.98) trend = "ALIGNED";
+            else if (m4 && last >= m4) trend = "UP";
+            const hi52 = rawH.length ? Math.max(...rawH) : last;
+            const dist52w = hi52 > 0 ? Number((((last / hi52) - 1) * 100).toFixed(1)) : 0;
+            return {
+              t: item.t,
+              n: item.n,
+              cat: item.cat,
+              m: mkt === "US" ? "US" : "KOSPI",
+              c: mkt === "US" ? Number(last.toFixed(2)) : Math.round(last),
+              r1w: pct(1),
+              r1m: pct(4),
+              r3m: pct(12),
+              r6m: pct(26),
+              dist52w,
+              trend,
+            };
+          } catch (e) {
+            return null;
+          }
+        };
+
+        const rawItems = await Promise.all(ETF_LIST.map(fetchOneEtf));
+        const items = rawItems.filter(Boolean);
+        return new Response(JSON.stringify({
+          ok: items.length > 0,
+          market: mkt,
+          updatedAt: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ") + " KST",
+          items,
+        }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": items.length ? "public, max-age=1800" : "no-store" },
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err), items: [] }), {
+          status: 500,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
+    }
+
     if (env && env.ASSETS) {
       const assetResp = await env.ASSETS.fetch(request);
       if (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes(".")) {
