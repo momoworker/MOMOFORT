@@ -291,6 +291,126 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     }
 
 
+
+
+def enrich_us_fundamentals_card(card: dict):
+    """yfinance에서 미국 종목의 실제 분기 매출·영업이익(earningsDetail) 및 월가 컨센서스(consensusData)·시총을 채웁니다."""
+    try:
+        import yfinance as yf
+    except Exception:
+        return
+    tk = card.get("ticker", "")
+    if not tk:
+        return
+    try:
+        t = yf.Ticker(tk)
+        info = t.info or {}
+
+        # 1) 시가총액 ($B / $T)
+        mcap = info.get("marketCap")
+        if mcap and mcap > 0:
+            if mcap >= 1e12:
+                mc_s = f"${mcap / 1e12:.2f}T"
+            else:
+                mc_s = f"${mcap / 1e9:.1f}B"
+            card["marketCap"] = mc_s
+            card["mcapText"] = mc_s
+
+        # 2) 월가 컨센서스 & 밸류에이션 (consensusData)
+        cur_p = float(card.get("price") or 0)
+        tp_mean = info.get("targetMeanPrice")
+        tp_low = info.get("targetLowPrice")
+        tp_high = info.get("targetHighPrice")
+        fwd_pe = info.get("forwardPE")
+        pbr = info.get("priceToBook")
+        roe = info.get("returnOnEquity")
+        div_y = info.get("dividendYield")
+        n_analysts = info.get("numberOfAnalystOpinions")
+        rec_key = str(info.get("recommendationKey") or "").upper()
+        rec_map = {"STRONG_BUY": "강력매수", "BUY": "매수", "HOLD": "중립", "UNDERPERFORM": "비중축소", "SELL": "매도"}
+        if tp_mean and cur_p > 0:
+            upside = round((float(tp_mean) / cur_p - 1.0) * 100.0, 1)
+            card["consensusData"] = {
+                "targetPrice": f"${float(tp_mean):,.2f}",
+                "targetPriceNum": round(float(tp_mean), 2),
+                "targetLow": f"${float(tp_low):,.2f}" if tp_low else "—",
+                "targetHigh": f"${float(tp_high):,.2f}" if tp_high else "—",
+                "upsidePct": upside,
+                "upsideText": f"{upside:+.1f}%",
+                "rating": rec_map.get(rec_key, "매수"),
+                "analystCount": int(n_analysts) if n_analysts else 0,
+                "fwdPer": f"{float(fwd_pe):.1f}배" if fwd_pe and fwd_pe > 0 else "—",
+                "pbr": f"{float(pbr):.2f}배" if pbr and pbr > 0 else "—",
+                "roe": f"{float(roe) * 100:.1f}%" if roe is not None else "—",
+                "divYield": f"{float(div_y):.2f}%" if div_y is not None else "—",
+                "reportSummary": f"월가 애널리스트 {n_analysts or '-'}명 평균 목표가 ${float(tp_mean):,.2f} ({upside:+.1f}%)",
+                "future4Q": [],
+            }
+
+        # 3) 분기별 매출액 & 영업이익 (earningsDetail.history12Q — 단위 $M)
+        qdf = t.quarterly_income_stmt
+        if qdf is None or qdf.empty:
+            qdf = t.quarterly_financials
+        if qdf is not None and not qdf.empty:
+            rev_row = None
+            op_row = None
+            for idx_name in qdf.index:
+                s_nm = str(idx_name).lower().strip()
+                if rev_row is None and s_nm in ("total revenue", "operating revenue", "revenue"):
+                    rev_row = qdf.loc[idx_name]
+                if op_row is None and s_nm in ("operating income", "ebit", "net income"):
+                    op_row = qdf.loc[idx_name]
+            if rev_row is not None or op_row is not None:
+                cols = sorted([c for c in qdf.columns], key=lambda x: str(x))
+                hist_q = []
+                for col in cols:
+                    dt_s = str(col)[:10]
+                    if len(dt_s) < 7:
+                        continue
+                    yr, mo = dt_s[:4], int(dt_s[5:7])
+                    qnum = f"{(mo - 1) // 3 + 1}Q"
+                    rv = rev_row.get(col) if rev_row is not None else None
+                    ov = op_row.get(col) if op_row is not None else None
+                    rv_m = round(float(rv) / 1e6, 1) if (rv is not None and pd.notna(rv)) else None
+                    ov_m = round(float(ov) / 1e6, 1) if (ov is not None and pd.notna(ov)) else None
+                    if rv_m is None and ov_m is None:
+                        continue
+                    hist_q.append({
+                        "time": dt_s,
+                        "label": f"{yr} {qnum}",
+                        "rev": rv_m if rv_m is not None else 0.0,
+                        "op": ov_m if ov_m is not None else 0.0,
+                        "isEstimate": False,
+                    })
+                if hist_q:
+                    last_q = hist_q[-1]
+                    prev_y_q = hist_q[-5] if len(hist_q) >= 5 else (hist_q[0] if len(hist_q) >= 2 else None)
+                    rev_yoy = round((last_q["rev"] / prev_y_q["rev"] - 1.0) * 100.0, 1) if (prev_y_q and prev_y_q["rev"] > 0 and last_q["rev"] > 0) else None
+                    op_yoy = round((last_q["op"] / prev_y_q["op"] - 1.0) * 100.0, 1) if (prev_y_q and prev_y_q["op"] > 0 and last_q["op"] != 0) else None
+                    opm = round((last_q["op"] / last_q["rev"]) * 100.0, 1) if (last_q["rev"] > 0) else None
+                    op_badge = f"영익 {op_yoy:+.0f}%" if op_yoy is not None else (f"영익 ${last_q['op']:,.0f}M")
+                    card["opBadge"] = op_badge
+                    card["opPositive"] = (op_yoy is None or op_yoy >= 0)
+                    if opm is not None:
+                        card["opmBadge"] = f"OPM {opm:.1f}%"
+                    card["earningsTitle"] = f"실적 {last_q['label']} · {op_badge}"
+                    card["earningsDetail"] = {
+                        "periodLabel": last_q["label"],
+                        "opYoYText": op_badge,
+                        "consolidation": "US GAAP",
+                        "revValue": f"${last_q['rev']:,.0f}M",
+                        "revYoY": f"{rev_yoy:+.1f}%" if rev_yoy is not None else "—",
+                        "revPositive": (rev_yoy is None or rev_yoy >= 0),
+                        "opValue": f"${last_q['op']:,.0f}M",
+                        "opYoY": op_badge,
+                        "opPositive": (op_yoy is None or op_yoy >= 0),
+                        "history12Q": hist_q[-12:],
+                        "future4Q": [],
+                    }
+    except Exception:
+        pass
+
+
 def main():
     t0 = time.time()
     universe = fetch_us_universe()
@@ -406,6 +526,12 @@ def main():
         + buckets["longterm"][:15]
         + buckets["exit"][:30]
     )
+
+    # 최종 선별된 미국 주도주(초입·진행·경계·장기 최대 80종목)의 실제 분기 실적 및 월가 컨센서스 병렬 수집
+    active_us = [s for s in stocks_out if s.get("stage") in ("onset", "progress", "warning", "longterm")]
+    print(f"[US Step 2] 선별 {len(active_us)}종목 분기 실적·컨센서스 10-Thread 병렬 수집 중...")
+    with ThreadPoolExecutor(max_workers=10) as ex_f:
+        list(ex_f.map(enrich_us_fundamentals_card, active_us))
 
     payload = {
         "DATA_META": {

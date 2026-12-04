@@ -3631,7 +3631,7 @@
         priceScaleId: 'right',
         priceLineVisible: false,
         lastValueVisible: false,
-        priceFormat: { type: 'custom', minMove: 0.1, formatter: v => Math.round(v).toLocaleString('ko-KR') + '억' }
+        priceFormat: { type: 'custom', minMove: 0.1, formatter: v => (stock && (stock.country === 'US' || stock.currency === 'USD')) ? ('$' + Math.round(v).toLocaleString('en-US') + 'M') : (Math.round(v).toLocaleString('ko-KR') + '억') }
       });
 
       const instCumLine = tvSupply60DChart.addLineSeries({
