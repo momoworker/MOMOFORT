@@ -414,13 +414,13 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     above_ma13 = bool(last_c >= float(m13.iloc[-1]))
 
     # 최근 100주 주간 시장 참여도(breadthSeries) 산출용 벡터
-    n_len = len(closes)
+    n_len = len(c)
     start_b = max(52, n_len - 100)
-    roll_hi52 = highs.rolling(52, min_periods=20).max()
-    roll_lo52 = lows.rolling(52, min_periods=20).min()
+    roll_hi52 = h.rolling(52, min_periods=20).max()
+    roll_lo52 = l.rolling(52, min_periods=20).min()
     weekly_breadth = []
     for bi in range(start_b, n_len):
-        c_v = float(closes.iloc[bi])
+        c_v = float(c.iloc[bi])
         m4_v = float(m4.iloc[bi]) if pd.notna(m4.iloc[bi]) else c_v
         m13_v = float(m13.iloc[bi]) if pd.notna(m13.iloc[bi]) else c_v
         m26_v = float(m26.iloc[bi]) if pd.notna(m26.iloc[bi]) else c_v
