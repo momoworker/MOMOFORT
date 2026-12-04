@@ -23,7 +23,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet pandas numpy lxml html5lib
+          pip install --quiet pandas numpy lxml html5lib yfinance
 
       - name: Run US Screener (S&P 500 + Nasdaq 100)
         run: |
@@ -35,4 +35,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add us_data.json
           git diff --staged --quiet || git commit -m "chore: daily US S&P500/NDX100 update"
+          git pull --rebase --autostash origin main
           git push
