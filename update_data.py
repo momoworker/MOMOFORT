@@ -3589,7 +3589,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
     """
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     onsets = [s for s in active_stocks if s.get("stage") == "onset"][:MAX_ONSET_ELITE]
-    models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"]
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
 
     if not api_key:
         print("[AI Briefing] GEMINI_API_KEY 미설정 -> 10-Thread 병렬 자동 3줄 요약 생성 중...")
