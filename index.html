@@ -4267,6 +4267,163 @@
       }
     }
 
+    function getFgBadgeStyle(score) {
+      if (score <= 24) return { label: '극단적 공포 (Extreme Fear)', textCol: 'text-blue-400', bgCol: 'bg-gray-800 text-gray-300 border-blue-500/40', barCol: 'bg-blue-500' };
+      if (score <= 44) return { label: '공포 (Fear)', textCol: 'text-cyan-300', bgCol: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', barCol: 'bg-cyan-400' };
+      if (score <= 55) return { label: '중립 (Neutral)', textCol: 'text-gray-200', bgCol: 'bg-gray-800 text-gray-200 border-gray-700', barCol: 'bg-gray-300' };
+      if (score <= 75) return { label: '탐욕 (Greed)', textCol: 'text-amber-300', bgCol: 'bg-amber-500/20 text-amber-300 border-amber-500/40', barCol: 'bg-amber-400' };
+      return { label: '극단적 탐욕 (Extreme Greed)', textCol: 'text-rose-400', bgCol: 'bg-gray-800 text-gray-300 border-rose-500/40', barCol: 'bg-rose-500' };
+    }
+
+    function buildFgMarketCardHtml(m) {
+      const st = getFgBadgeStyle(m.score);
+      const diffPrev = (m.score - (m.prevClose || m.score)).toFixed(1);
+      const diffSign = diffPrev > 0 ? `+${diffPrev}` : diffPrev;
+
+      const histPills = [
+        { lbl: '전일 종가', val: m.prevClose },
+        { lbl: '1주일 전', val: m.week1Ago },
+        { lbl: '1개월 전', val: m.month1Ago },
+        { lbl: '1년 전', val: m.year1Ago }
+      ].map(h => {
+        const hst = getFgBadgeStyle(h.val);
+        return `
+          <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-center font-mono">
+            <div class="text-[12px] text-gray-400">${h.lbl}</div>
+            <div class="text-sm font-bold ${hst.textCol} mt-0.5">${h.val}</div>
+            <div class="text-[12px] text-gray-500">${hst.label.split(' ')[0]}</div>
+          </div>
+        `;
+      }).join('');
+
+      const indsHtml = (m.indicators || []).map(ind => {
+        const ist = getFgBadgeStyle(ind.score);
+        return `
+          <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800/90 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-gray-200">${ind.name}</span>
+              <div class="flex items-center gap-1.5 font-mono shrink-0">
+                <span class="px-1.5 py-0.5 rounded text-[12px] border ${ist.bgCol}">${ind.status}</span>
+                <strong class="text-sm ${ist.textCol}">${ind.score}</strong>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+              <div class="h-full ${ist.barCol} rounded-full" style="width:${ind.score}%"></div>
+            </div>
+            <p class="text-[13px] text-gray-400 leading-relaxed">${ind.desc}</p>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-gray-800">
+          <div>
+            <h3 class="text-base font-bold text-white">${m.marketTitle}</h3>
+            <p class="text-xs text-gray-400 mt-0.5">${m.subTitle}</p>
+          </div>
+          <div class="text-right font-mono">
+            <div class="text-3xl font-extrabold ${st.textCol}">${m.score} <span class="text-xs font-normal text-gray-400">(${diffSign}pt)</span></div>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded text-xs font-bold border ${st.bgCol}">${m.status || st.label}</span>
+          </div>
+        </div>
+
+        <!-- 0~100 5단계 컬러 스펙트럼 게이지 바 & 현재 포인터 -->
+        <div class="space-y-1.5 pt-1">
+          <div class="flex justify-between text-[12px] font-mono text-gray-400">
+            <span class="text-blue-400">0 극단적공포</span>
+            <span class="text-cyan-300">25 공포</span>
+            <span class="text-gray-300">50 중립</span>
+            <span class="text-amber-300">75 탐욕</span>
+            <span class="text-rose-400">100 극단적탐욕</span>
+          </div>
+          <div class="relative w-full h-3.5 rounded-full overflow-hidden flex border border-gray-700" style="background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 28%, #9ca3af 50%, #f59e0b 74%, #ef4444 100%);">
+            <div class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#fff]" style="left: calc(${m.score}% - 2px);"></div>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed pt-1">${m.summary}</p>
+        </div>
+
+        <!-- 시점별 비교 (전일 · 1주전 · 1개월전 · 1년전) -->
+        <div class="grid grid-cols-4 gap-2">
+          ${histPills}
+        </div>
+
+        <!-- 7대 구성 지표 리스트 -->
+        <div class="space-y-2 pt-1">
+          <div class="text-xs font-bold text-gray-300 font-mono">7대 구성 지표 세부 점수 (0=극단적 공포 · 100=극단적 탐욕)</div>
+          ${indsHtml}
+        </div>
+      `;
+    }
+
+    function renderFearGreedTab() {
+      const fg = FEAR_GREED_DATA;
+      if (!fg) return;
+
+      const dualBadge = document.getElementById('badge-fg-dual');
+      if (dualBadge && fg.KR && fg.US) {
+        dualBadge.textContent = `韓${Math.round(fg.KR.score)}·美${Math.round(fg.US.score)}`;
+      }
+      const upBadge = document.getElementById('fg-updated-badge');
+      if (upBadge) upBadge.textContent = `기준 ${fg.updatedAt || DATA_META.priceDate}`;
+      const insBanner = document.getElementById('fg-insight-banner');
+      if (insBanner) insBanner.textContent = fg.insightBanner || '';
+
+      const krEl = document.getElementById('fg-kr-card');
+      const usEl = document.getElementById('fg-us-card');
+      if (krEl && fg.KR) krEl.innerHTML = buildFgMarketCardHtml(fg.KR);
+      if (usEl && fg.US) usEl.innerHTML = buildFgMarketCardHtml(fg.US);
+
+      const chartEl = document.getElementById('tv-fg-history-chart');
+      const series = fg.historySeries || [];
+      if (!chartEl || !window.LightweightCharts || !series.length) return;
+
+      chartEl.innerHTML = '';
+      const _fgDay = state.themeMode === 'day';
+      tvFgChart = LightweightCharts.createChart(chartEl, {
+        autoSize: true,
+        layout: { background: { type: 'solid', color: _fgDay ? '#ffffff' : '#0d1117' }, textColor: _fgDay ? '#334155' : '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
+        grid: { vertLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', scaleMargins: { top: 0.08, bottom: 0.08 } },
+        timeScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', rightOffset: 2 }
+      });
+
+      const krLine = tvFgChart.addLineSeries({ color: '#3b82f6', lineWidth: 2.2, title: '🇰🇷 한국 공탐' });
+      const usLine = tvFgChart.addLineSeries({ color: '#f59e0b', lineWidth: 2.2, title: '🇺🇸 미국 공탐' });
+
+      krLine.createPriceLine({ price: 75, color: '#ef4444', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, title: '극단적 탐욕 75' });
+      krLine.createPriceLine({ price: 50, color: '#6b7280', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, title: '중립 50' });
+      krLine.createPriceLine({ price: 25, color: '#06b6d4', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, title: '극단적 공포 25' });
+
+      const normSeries = series
+        .map(d => ({
+          time: d.time,
+          krScore: Number(d.krScore !== undefined ? d.krScore : d.kr),
+          usScore: Number(d.usScore !== undefined ? d.usScore : d.us)
+        }))
+        .filter(d => d.time && Number.isFinite(d.krScore) && Number.isFinite(d.usScore));
+
+      krLine.setData(normSeries.map(d => ({ time: d.time, value: d.krScore })));
+      usLine.setData(normSeries.map(d => ({ time: d.time, value: d.usScore })));
+
+      const byTime = {};
+      normSeries.forEach(d => { byTime[d.time] = d; });
+      const hoverEl = document.getElementById('fg-chart-hover');
+      const lastPt = normSeries[normSeries.length - 1];
+      if (hoverEl && lastPt) {
+        hoverEl.innerHTML = `${lastPt.time} · 🇰🇷 <strong class="text-blue-400">${lastPt.krScore.toFixed(1)}</strong> vs 🇺🇸 <strong class="text-amber-400">${lastPt.usScore.toFixed(1)}</strong> (괴리 ${(lastPt.krScore - lastPt.usScore).toFixed(1)}pt)`;
+      }
+
+      tvFgChart.subscribeCrosshairMove(param => {
+        if (!hoverEl) return;
+        const pt = (param && param.time && byTime[param.time]) ? byTime[param.time] : lastPt;
+        if (!pt) return;
+        hoverEl.innerHTML = `${pt.time} · 🇰🇷 <strong class="text-blue-400">${pt.krScore.toFixed(1)}</strong> vs 🇺🇸 <strong class="text-amber-400">${pt.usScore.toFixed(1)}</strong> (괴리 ${(pt.krScore - pt.usScore).toFixed(1)}pt)`;
+      });
+
+      tvFgChart.timeScale().fitContent();
+    }
+
     function renderThermometerTab() {
       const scoreVal = DATA_META.thermometerScore || 49.8;
       const _thB = document.getElementById('badge-thermometer-score'); if (_thB) _thB.textContent = scoreVal;
