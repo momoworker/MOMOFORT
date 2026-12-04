@@ -280,24 +280,24 @@
           </div>
         </div>
 
-        <!-- [v62] 글로벌 전 종목 검색창 (국내 2,600종목 + 미국 티커 실시간 조회) -->
-        <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:flex-1 sm:max-w-md sm:mx-2">
+        <!-- [v62.2] 글로벌 전 종목 검색창 (컴팩트 사이즈 · 드롭다운 자동 확장) -->
+        <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-52 md:w-64">
           <div class="relative flex items-center">
-            <span class="pointer-events-none absolute left-3 text-gray-400 text-xs">🔍</span>
+            <span class="pointer-events-none absolute left-2.5 text-gray-400 text-xs">🔍</span>
             <input
               id="global-stock-search-input"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              placeholder="국내 전 종목 검색 (종목명 · 6자리 코드)"
+              placeholder="종목명 · 코드 검색"
               oninput="onGlobalSearchInput(this.value)"
               onfocus="onGlobalSearchFocus()"
               onkeydown="onGlobalSearchKeydown(event)"
-              class="w-full pl-8 pr-10 py-1.5 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-500 transition"
+              class="w-full pl-7 pr-8 py-1 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-500 transition"
             />
-            <span class="pointer-events-none absolute right-2.5 px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-[10px] font-mono text-gray-500 hidden sm:inline">/</span>
+            <span class="pointer-events-none absolute right-2 px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-[10px] font-mono text-gray-500 hidden sm:inline">/</span>
           </div>
-          <div id="global-stock-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
+          <div id="global-stock-search-dropdown" class="hidden absolute left-0 sm:min-w-[300px] w-full mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 text-[12px]">
@@ -3001,8 +3001,8 @@
       const inp = document.getElementById('global-stock-search-input');
       if (!inp) return;
       inp.placeholder = state.marketCountry === 'US'
-        ? 'US 전 종목 검색 (티커 예: NVDA, PLTR · 종목명)'
-        : '국내 전 종목 검색 (종목명 · 6자리 코드)';
+        ? 'US 티커 · 종목명 검색'
+        : '종목명 · 코드 검색';
     }
 
     function hideGlobalSearchDropdown() {
@@ -3220,6 +3220,44 @@
         }
       }
     });
+
+
+    async function hydrateStockDetailIfMissing(stock) {
+      if (!stock || stock._liveHydrated || stock._liveHydrating) return;
+      if (stock.country === 'US' || stock.currency === 'USD') return;
+      const tk = String(stock.ticker || '').trim();
+      if (!/^\d{6}$/.test(tk)) return;
+      const hasEarn = Boolean(stock.earningsDetail && Array.isArray(stock.earningsDetail.history12Q) && stock.earningsDetail.history12Q.length > 0);
+      const hasSup = Boolean(stock.investorDetail && Array.isArray(stock.investorDetail.series60D) && stock.investorDetail.series60D.length > 0);
+      if (hasEarn && hasSup) return;
+
+      stock._liveHydrating = true;
+      try {
+        const mkt = (stock.exchange && String(stock.exchange).toUpperCase().includes('KOSDAQ')) ? 'KOSDAQ' : 'KOSPI';
+        const resp = await fetch(`/api/stock?ticker=${encodeURIComponent(tk)}&market=${encodeURIComponent(mkt)}`);
+        if (!resp.ok) return;
+        const j = await resp.json();
+        if (!j || !j.ok || !j.stock) return;
+        const live = j.stock;
+        if (!hasEarn && live.earningsDetail) stock.earningsDetail = live.earningsDetail;
+        if ((!stock.consensusData || !stock.consensusData.targetPrice) && live.consensusData) stock.consensusData = live.consensusData;
+        if (!hasSup && live.investorDetail) {
+          stock.investorDetail = live.investorDetail;
+          if (!stock.supplyLine && live.investorDetail.summaryBadge) stock.supplyLine = live.investorDetail.summaryBadge;
+        }
+        if ((!Array.isArray(stock.weeklyCandles) || !stock.weeklyCandles.length) && Array.isArray(live.weeklyCandles) && live.weeklyCandles.length) {
+          stock.weeklyCandles = live.weeklyCandles;
+        }
+        stock._liveHydrated = true;
+        // Re-render current detail view in place if user is still viewing this stock
+        if (state.detailOpen && state.selectedStockId === stock.id) {
+          openStockDetailView(stock.id, true);
+        }
+      } catch (e) {
+      } finally {
+        stock._liveHydrating = false;
+      }
+    }
 
     function openHoldingStockDetail(ticker, name, curP, stopP, avgPrice, qty) {
       const tk = String(ticker || '').trim();
@@ -3650,6 +3688,7 @@
       if (earnBoxEl) earnBoxEl.classList.remove('hidden');
       if (caretEl) caretEl.textContent = '▴';
       renderFundamentalSubTabs(stock);
+      hydrateStockDetailIfMissing(stock);
 
       document.getElementById('det-volume-label').textContent = `거래량 ${stock.volumeText || '—'}`;
       document.getElementById('det-verdict-line').textContent = stock.verdict;
@@ -6593,33 +6632,36 @@
       if (!stock) return null;
       const curP = parsePriceNum(stock.lastClose || stock.price);
       if (curP <= 0) return null;
+      const isUs = Boolean(stock.country === 'US' || stock.currency === 'USD');
+      const rPx = (v) => isUs ? Number(Number(v || 0).toFixed(2)) : roundKrxTick(v);
+
       const rawStop = parsePriceNum(stock.trailingStopPrice);
-      const stopP = roundKrxTick(rawStop > 0 && rawStop < curP ? rawStop : curP * 0.92);
+      const stopP = rPx(rawStop > 0 && rawStop < curP ? rawStop : curP * 0.92);
       const wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
       const lastW = wc.length ? wc[wc.length - 1] : null;
-      const ma4 = lastW && Number(lastW.ma4) > 0 ? Number(lastW.ma4) : curP * 0.965;
-      // 직전 4~12주 베이스 고점(피벗) 추출
+      const ma4 = lastW && Number(lastW.ma4) > 0 ? Number(lastW.ma4) : curP * 0.975;
       const prevSlice = wc.length >= 5 ? wc.slice(Math.max(0, wc.length - 13), wc.length - 1) : [];
       const basePivot = prevSlice.length ? Math.max(...prevSlice.map(c => Number(c.high || c.close || 0))) : 0;
 
-      // 1차 매수가: 현재 종가(돌파 직후), 2차 눌림가: 4주선 지지선 부근 (단, 손절선+3% 이상 & 현재가 이하)
-      const entry1 = roundKrxTick(curP);
-      const rawEntry2 = Math.min(curP * 0.98, Math.max(ma4, stopP * 1.03, curP * 0.95));
-      const entry2 = roundKrxTick(Math.min(entry1, rawEntry2));
+      // 1차 매수: 현재가 / 2차 눌림(밴드 하단): 4주선 지지선 부근 (현재가 대비 -1.5% ~ -4.0% 이내로 타이트하게 제한)
+      const entry1 = rPx(curP);
+      const clampedMa4 = Math.max(curP * 0.96, Math.min(curP * 0.985, ma4));
+      const rawEntry2 = Math.min(curP * 0.985, Math.max(clampedMa4, stopP * 1.015));
+      const entry2 = rPx(Math.min(entry1, rawEntry2));
       const bandLow = entry2;
-      // 추격 금지 상한선: 베이스 피벗 +4% 또는 현재가 +3% (이격 과대 시 피벗+5% 캡)
-      let rawHigh = curP * 1.03;
-      if (basePivot > 0 && curP <= basePivot * 1.05) {
-        rawHigh = Math.max(curP * 1.02, basePivot * 1.04);
-      } else if (basePivot > 0 && curP > basePivot * 1.08) {
-        rawHigh = Math.max(entry2, basePivot * 1.05);
+
+      // 밴드 상한(추격 금지선): 현재가 대비 최대 +2.5% 캡 (과거 피벗 대비 이미 +6% 초과 급등 시 눌림대기 판정)
+      let rawHigh = curP * 1.025;
+      const overPivot = basePivot > 0 && curP > basePivot * 1.06;
+      if (overPivot) {
+        rawHigh = Math.max(bandLow, Math.min(curP * 0.995, basePivot * 1.05));
       }
-      const bandHigh = roundKrxTick(Math.max(bandLow, rawHigh));
+      const bandHigh = rPx(Math.max(bandLow, rawHigh));
       const stopPct = entry1 > 0 ? ((entry1 - stopP) / entry1) * 100 : 8.0;
-      const riskUnit = Math.max(1, entry1 - stopP);
-      const tp1 = roundKrxTick(entry1 + riskUnit * 2);
+      const riskUnit = Math.max(isUs ? 0.01 : 1, entry1 - stopP);
+      const tp1 = rPx(entry1 + riskUnit * 2);
       const tp1Pct = entry1 > 0 ? ((tp1 / entry1) - 1) * 100 : 16.0;
-      const isExtended = (curP > bandHigh) || (stopPct > 13.0);
+      const isExtended = overPivot || (curP > bandHigh) || (stopPct > 13.0);
       return {
         entry1,
         entry2,
@@ -6629,7 +6671,7 @@
         stopPct,
         tp1,
         tp1Pct,
-        basePivot: basePivot > 0 ? roundKrxTick(basePivot) : 0,
+        basePivot: basePivot > 0 ? rPx(basePivot) : 0,
         isExtended,
         statusBadge: isExtended ? '🟡 눌림대기' : '🟢 매수적정권',
         statusCls: isExtended
