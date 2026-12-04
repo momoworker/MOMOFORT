@@ -237,8 +237,42 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         if aligned.iloc[-5:-1].any():
             stage = "exit"
 
+    # 전 종목 시장 참여도(Breadth) 및 GICS 섹터 강도 계산용 수익률
+    ret1w = round((last_c / float(c.iloc[-2]) - 1.0) * 100.0, 2) if len(c) >= 2 else 0.0
+    ret4w = round((last_c / float(c.iloc[-5]) - 1.0) * 100.0, 2) if len(c) >= 5 else ret1w
+    ret12w = round((last_c / float(c.iloc[-13]) - 1.0) * 100.0, 2) if len(c) >= 13 else ret4w
+    ret40w = round((last_c / float(c.iloc[-41]) - 1.0) * 100.0, 2) if len(c) >= 41 else ret12w
+    low52 = float(l.tail(52).min())
+    near_low52 = (low52 > 0) and (last_c <= low52 * 1.08)
+    near_high52 = dist_52w >= -6.0
+    above_ma4 = bool(last_c >= float(m4.iloc[-1]))
+    above_ma13 = bool(last_c >= float(m13.iloc[-1]))
+
+    base_metrics = {
+        "valid": True,
+        "ticker": item["ticker"],
+        "name": item["name"],
+        "sectorEn": item["sectorEn"],
+        "sectorKo": GICS_KO_MAP.get(item["sectorEn"], "기타 업종"),
+        "rs_raw": rs_raw,
+        "last_c": round(last_c, 2),
+        "chg_pct": chg_pct,
+        "ret1w": ret1w,
+        "ret4w": ret4w,
+        "ret12w": ret12w,
+        "ret40w": ret40w,
+        "cur_aligned": cur_aligned,
+        "above_ma4": above_ma4,
+        "above_ma13": above_ma13,
+        "near_high52": near_high52,
+        "near_low52": near_low52,
+        "dist_52w": dist_52w,
+        "priceDate": str(df["date"].iloc[-1]),
+    }
+
     if not stage:
-        return {"valid": True, "ticker": item["ticker"], "rs_raw": rs_raw, "stage": None}
+        base_metrics["stage"] = None
+        return base_metrics
 
     # 주봉 캔들 105개 생성
     tail_df = df.tail(105).copy()
@@ -266,11 +300,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
 
     return {
-        "valid": True,
-        "ticker": item["ticker"],
-        "name": item["name"],
-        "sectorEn": item["sectorEn"],
-        "sectorKo": GICS_KO_MAP.get(item["sectorEn"], "기타 업종"),
+        **base_metrics,
         "stage": stage,
         "rs_raw": rs_raw,
         "last_c": round(last_c, 2),
@@ -533,14 +563,143 @@ def main():
     with ThreadPoolExecutor(max_workers=10) as ex_f:
         list(ex_f.map(enrich_us_fundamentals_card, active_us))
 
+    # [v57] 미국 시장 참여도·신고가 (PARTICIPATION) 및 미국 11대 GICS 산업 강도판 (INDUSTRY_BOARD) 생성
+    n_tot = max(1, len(results))
+    up_cnt = sum(1 for r in results if r.get("chg_pct", 0) > 0)
+    dn_cnt = sum(1 for r in results if r.get("chg_pct", 0) < 0)
+    up_r = round(up_cnt / n_tot * 100.0, 2)
+    dn_r = round(dn_cnt / n_tot * 100.0, 2)
+    fl_r = round(max(0.0, 100.0 - up_r - dn_r), 2)
+    ma20_r = round(sum(1 for r in results if r.get("above_ma4")) / n_tot * 100.0, 1)
+    ma60_r = round(sum(1 for r in results if r.get("above_ma13")) / n_tot * 100.0, 1)
+    al_r = round(sum(1 for r in results if r.get("cur_aligned")) / n_tot * 100.0, 1)
+    nh_r = round(sum(1 for r in results if r.get("near_high52")) / n_tot * 100.0, 2)
+    nl_r = round(sum(1 for r in results if r.get("near_low52")) / n_tot * 100.0, 2)
+    net_hl = round(nh_r - nl_r, 2)
+
+    us_leaders = sorted(
+        [s for s in stocks_out if s.get("stage") in ("onset", "progress") and s.get("breakoutImminent")],
+        key=lambda x: x.get("rsPercentile", 0),
+        reverse=True,
+    )[:12]
+
+    us_participation = {
+        "totalScanned": len(results),
+        "upCount": up_cnt,
+        "downCount": dn_cnt,
+        "upRatio": up_r,
+        "downRatio": dn_r,
+        "flatRatio": fl_r,
+        "netBreadth": round(up_r - dn_r, 2),
+        "aboveMa20Ratio": ma20_r,
+        "aboveMa60Ratio": ma60_r,
+        "weeklyAlignedRatio": al_r,
+        "high52wRatio": nh_r,
+        "low52wRatio": nl_r,
+        "netHighLow": net_hl,
+        "adr20d": round((up_cnt / max(1, dn_cnt)) * 100.0, 1),
+        "regimeBadge": "🟢 미국 전면 확산 강세장" if ma20_r >= 55 else ("⚠️ 미국 종목 선별 장세" if ma20_r >= 35 else "🔵 미국 과매도 조정 구간"),
+        "regimeSummary": f"S&P 500·나스닥 100 {len(results)}종목 중 20일선 상회 {ma20_r}%, 주봉 정배열 {al_r}%, 52주 순신고가 {net_hl:+.1f}%p입니다.",
+        "high52wLeaders": [
+            {
+                "ticker": s["ticker"],
+                "name": s["name"],
+                "market": "US",
+                "sector": s.get("industry", ""),
+                "stage": "초입" if s["stage"] == "onset" else "진행",
+                "close": s["lastClose"],
+                "gap52w": f"{s.get('dist52wHighPct', 0):.1f}%",
+            }
+            for s in us_leaders
+        ],
+        "breadthSeries": [],
+    }
+
+    # 미국 11대 GICS 섹터 강도판 (INDUSTRY_BOARD 호환 포맷)
+    sec_groups = {}
+    for r in results:
+        sec_nm = r.get("sectorEn") or "Other"
+        sec_groups.setdefault(sec_nm, []).append(r)
+
+    def _build_us_board_period(ret_key, prev_key):
+        raw_g = []
+        for s_nm, arr in sec_groups.items():
+            avg_r = float(np.mean([x.get(ret_key, 0.0) for x in arr]))
+            avg_p = float(np.mean([x.get(prev_key, 0.0) for x in arr]))
+            raw_g.append((s_nm, avg_r, avg_p, arr))
+        raw_g.sort(key=lambda x: x[1])
+        n_g = max(1, len(raw_g) - 1)
+        prev_sorted = sorted([x[2] for x in raw_g])
+        groups_out, subs_out = [], []
+        for idx_g, (s_nm, avg_r, avg_p, arr) in enumerate(raw_g):
+            sc = round((idx_g / n_g) * 90 + 5, 1)
+            p_idx = int(np.searchsorted(prev_sorted, avg_p))
+            p_sc = round((p_idx / n_g) * 90 + 5, 1)
+            chg_sc = round(sc - p_sc, 1)
+            ko_nm = f"{GICS_KO_MAP.get(s_nm, s_nm)} ({s_nm})"
+            g_obj = {
+                "name": ko_nm,
+                "score": sc,
+                "change": chg_sc,
+                "ret": round(avg_r, 1),
+                "count": len(arr),
+                "trail": [max(1, round(p_sc, 1)), sc],
+            }
+            groups_out.append(g_obj)
+            subs_out.append({
+                "name": s_nm,
+                "group": ko_nm,
+                "score": sc,
+                "change": chg_sc,
+                "ret": round(avg_r, 1),
+                "count": len(arr),
+                "alignedPct": round(sum(1 for x in arr if x.get("cur_aligned")) / max(1, len(arr)) * 100.0, 1),
+            })
+        groups_out.sort(key=lambda x: x["score"], reverse=True)
+        subs_out.sort(key=lambda x: x["score"], reverse=True)
+        return {"groups": groups_out, "subs": subs_out}
+
+    us_members = []
+    for r in sorted(results, key=lambda x: x.get("ret4w", 0), reverse=True)[:150]:
+        us_members.append({
+            "t": r["ticker"],
+            "n": r["name"],
+            "m": "US",
+            "g": f"{GICS_KO_MAP.get(r['sectorEn'], r['sectorEn'])} ({r['sectorEn']})",
+            "s": r["sectorEn"],
+            "c": r["last_c"],
+            "r5": r["ret1w"],
+            "r20": r["ret4w"],
+            "r60": r["ret12w"],
+            "r200": r["ret40w"],
+            "hi": bool(r.get("near_high52")),
+        })
+
+    us_industry_board = {
+        "date": latest_date,
+        "totalScanned": len(results),
+        "markets": {
+            "ALL": {
+                "5d": _build_us_board_period("ret1w", "ret4w"),
+                "20d": _build_us_board_period("ret4w", "ret12w"),
+                "60d": _build_us_board_period("ret12w", "ret40w"),
+                "200d": _build_us_board_period("ret40w", "ret12w"),
+            }
+        },
+        "members": us_members,
+    }
+
     payload = {
         "DATA_META": {
             "market": "US",
             "priceDate": latest_date,
             "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
             "totalScanned": len(results),
+            "thermometerScore": round(min(99, max(10, ma20_r * 0.7 + al_r * 1.2)), 1),
         },
         "STAGE_COUNTS": stage_counts,
+        "PARTICIPATION": us_participation,
+        "INDUSTRY_BOARD": us_industry_board,
         "STOCKS_DATA": stocks_out,
     }
 

@@ -788,7 +788,7 @@
       </div>
 
       <!-- Bottom Section: 외국인·기관 수급 오실레이터 (420거래일 · 약 1.7년 이중축 파동 비교) -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
+      <div id="det-kr-osc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
@@ -2005,8 +2005,12 @@
     // =========================================================================
     let KR_STOCKS_CACHE = null;
     let KR_STAGE_COUNTS_CACHE = null;
+    let KR_PARTICIPATION_CACHE = null;
+    let KR_INDUSTRY_CACHE = null;
     let US_STOCKS_CACHE = null;
     let US_STAGE_COUNTS_CACHE = null;
+    let US_PARTICIPATION_CACHE = null;
+    let US_INDUSTRY_CACHE = null;
     let US_DATA_LOADED = false;
 
     function formatStockPrice(val, stock) {
@@ -2022,6 +2026,8 @@
       if (!KR_STOCKS_CACHE) {
         KR_STOCKS_CACHE = STOCKS_DATA;
         KR_STAGE_COUNTS_CACHE = Object.assign({}, STAGE_COUNTS);
+        KR_PARTICIPATION_CACHE = PARTICIPATION;
+        KR_INDUSTRY_CACHE = INDUSTRY_BOARD;
       }
       state.marketCountry = target;
       state.detailOpen = false;
@@ -2043,6 +2049,8 @@
       if (target === 'KR') {
         STOCKS_DATA = KR_STOCKS_CACHE || [];
         STAGE_COUNTS = KR_STAGE_COUNTS_CACHE || {};
+        PARTICIPATION = KR_PARTICIPATION_CACHE || PARTICIPATION;
+        INDUSTRY_BOARD = KR_INDUSTRY_CACHE || INDUSTRY_BOARD;
         renderAll();
         return;
       }
@@ -2056,6 +2064,8 @@
             const j = await resp.json();
             US_STOCKS_CACHE = Array.isArray(j.STOCKS_DATA) ? j.STOCKS_DATA : [];
             US_STAGE_COUNTS_CACHE = j.STAGE_COUNTS || {};
+            US_PARTICIPATION_CACHE = j.PARTICIPATION || null;
+            US_INDUSTRY_CACHE = j.INDUSTRY_BOARD || null;
             US_DATA_LOADED = true;
           } else {
             US_STOCKS_CACHE = [];
@@ -2069,7 +2079,9 @@
 
       STOCKS_DATA = US_STOCKS_CACHE || [];
       STAGE_COUNTS = US_STAGE_COUNTS_CACHE || {};
-      if (!['onset', 'progress', 'warning', 'longterm', 'exit'].includes(state.activeTab)) {
+      if (US_PARTICIPATION_CACHE) PARTICIPATION = US_PARTICIPATION_CACHE;
+      if (US_INDUSTRY_CACHE) INDUSTRY_BOARD = US_INDUSTRY_CACHE;
+      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
         state.activeTab = 'onset';
       }
       renderAll();
@@ -3326,6 +3338,12 @@
     }
 
     function renderFundamentalSubTabs(stock) {
+      const isUsStock = Boolean(stock && (stock.country === 'US' || stock.currency === 'USD'));
+      const supBtn = document.getElementById('btn-fnd-tab-supply');
+      if (supBtn) supBtn.classList.toggle('hidden', isUsStock);
+      const oscCard = document.getElementById('det-kr-osc-card');
+      if (oscCard) oscCard.classList.toggle('hidden', isUsStock);
+      if (isUsStock && state.fndSubTab === 'supply') state.fndSubTab = 'earnings';
       const sub = state.fndSubTab || 'earnings';
       ['earnings', 'consensus', 'supply'].forEach(k => {
         const b = document.getElementById('btn-fnd-tab-' + k);
@@ -4429,7 +4447,7 @@
       const leadEl = document.getElementById('part-high52-leaders');
       if (leadEl) {
         leadEl.innerHTML = leaders.map(item => `
-          <div onclick="openStockDetailView('KR-${item.ticker}')" class="cursor-pointer p-2.5 rounded-lg bg-[#0d1117] hover:bg-gray-800/80 border border-gray-800 flex items-center justify-between transition">
+          <div onclick="openStockDetailView('${item.market === 'US' ? 'US-' : 'KR-'}${item.ticker}')" class="cursor-pointer p-2.5 rounded-lg bg-[#0d1117] hover:bg-gray-800/80 border border-gray-800 flex items-center justify-between transition">
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 font-mono font-bold text-[13px]">${item.stage}</span>
               <strong class="text-white">${item.name}</strong>
@@ -6497,15 +6515,21 @@
         hubBadge.textContent = activeSub === 'onset' ? `초입 ${onsetCnt}` : (HUB_LABELS[activeSub] || '초입');
       }
 
+      const isUsMode = state.marketCountry === 'US';
+      const KR_ONLY_TABS = ['scorecard', 'oscillator', 'credit', 'export'];
       const t1Tabs = ['scorecard', 'oscillator', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
+        const hideTab = isUsMode && KR_ONLY_TABS.includes(t);
         const isActive = !state.detailOpen && (state.activeTab === t || (t === 'feargreed' && state.activeTab === 'thermometer'));
-        el.className = isActive
+        el.className = (hideTab ? 'hidden ' : '') + (isActive
           ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
-          : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
+          : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]');
       });
+      // Hide KR-only Live Quotes pill & KR summary strip on US mode
+      const liveBtn = document.getElementById('btn-live-quotes');
+      if (liveBtn) liveBtn.classList.toggle('hidden', isUsMode);
 
       HUB_SUB_TABS.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
