@@ -1117,9 +1117,9 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white">MARKET BREADTH &amp; 52W HIGH-LOW</span>
-              <h2 class="text-base sm:text-lg font-bold text-white">시장 참여도 · 52주 신고가/신저가 통합 대시보드</h2>
+              <h2 id="part-view-title" class="text-base sm:text-lg font-bold text-white">시장 참여도 · 52주 신고가/신저가 통합 대시보드</h2>
             </div>
-            <p class="text-xs text-gray-400 mt-1">
+            <p id="part-view-subtitle" class="text-xs text-gray-400 mt-1">
               <strong class="text-gray-200">시장 참여도(시장 폭)란?</strong> 지수(코스피·코스닥)만 보고 매매할 때 빠지기 쉬운 '착시'를 걸러내는 지표로, <strong class="text-blue-300">① 오늘 상승에 동참한 종목 비율</strong>, <strong class="text-emerald-300">② 이평선·정배열 위에 있는 건강한 종목 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 지금이 공격적으로 돌파 매수할 때인지, 소수 주도주만 짧게 대응할 때인지 알려줍니다.
             </p>
           </div>
@@ -1157,7 +1157,7 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-bold text-white">코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교</h3>
+              <h3 id="part-cmp-title" class="text-sm font-bold text-white">코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교</h3>
               <p class="text-[13px] text-gray-400">어느 시장에 매수 자금과 추세 정배열 종목이 더 많이 포진해 있는지 비교합니다.</p>
             </div>
           </div>
@@ -4446,7 +4446,20 @@
     let tvBreadthHlChart = null;
 
     function renderParticipationTab() {
+      const isUs = state.marketCountry === 'US';
       const p = PARTICIPATION || {};
+      const ptEl = document.getElementById('part-view-title');
+      const psEl = document.getElementById('part-view-subtitle');
+      const pcEl = document.getElementById('part-cmp-title');
+      if (isUs) {
+        if (ptEl) ptEl.textContent = '🇺🇸 미국 시장 참여도 · 52주 신고가/신저가 통합 대시보드';
+        if (psEl) psEl.innerHTML = '<strong class="text-gray-200">미국 시장 참여도(Market Breadth)란?</strong> S&amp;P 500 · 나스닥 100 지수만 보고 매매할 때 빠지기 쉬운 빅테크 착시를 걸러내는 지표로, <strong class="text-blue-300">① 상승 동참 비율</strong>, <strong class="text-emerald-300">② 이평선·주봉 정배열 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 미국장 내부 체력을 진단합니다.';
+        if (pcEl) pcEl.textContent = 'S&P 500 vs 나스닥 100(NDX100) 참여도 비교';
+      } else {
+        if (ptEl) ptEl.textContent = '시장 참여도 · 52주 신고가/신저가 통합 대시보드';
+        if (psEl) psEl.innerHTML = '<strong class="text-gray-200">시장 참여도(시장 폭)란?</strong> 지수(코스피·코스닥)만 보고 매매할 때 빠지기 쉬운 \'착시\'를 걸러내는 지표로, <strong class="text-blue-300">① 오늘 상승에 동참한 종목 비율</strong>, <strong class="text-emerald-300">② 이평선·정배열 위에 있는 건강한 종목 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 지금이 공격적으로 돌파 매수할 때인지, 소수 주도주만 짧게 대응할 때인지 알려줍니다.';
+        if (pcEl) pcEl.textContent = '코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교';
+      }
       const total = p.totalScanned || 1835;
       const upR = p.upRatio ?? 20.66;
       const downR = p.downRatio ?? 77.16;
@@ -4542,15 +4555,25 @@
         </div>
       `;
 
-      // 2. 코스피 vs 코스닥 비교 렌더링
-      const kp = p.kospiBreakdown || { total: 825, upRatio: 24.8, downRatio: 72.4, aboveMa20: 33.5, alignedRatio: 10.4, high52w: 21.6, low52w: 26.8 };
-      const kd = p.kosdaqBreakdown || { total: 1010, upRatio: 17.3, downRatio: 81.0, aboveMa20: 24.2, alignedRatio: 7.1, high52w: 17.1, low52w: 34.9 };
+      // 2. 시장별 체력 비교 렌더링 (KR: KOSPI vs KOSDAQ / US: S&P 500 vs Nasdaq 100)
+      const cmpItems = isUs ? [
+        {
+          name: 'S&P 500',
+          d: p.sp500Breakdown || { total: total, upRatio: upR, downRatio: downR, aboveMa20: ma20R, alignedRatio: alignR, high52w: nhR, low52w: nlR },
+          badge: '미국 대형주 전반'
+        },
+        {
+          name: 'Nasdaq 100',
+          d: p.ndx100Breakdown || { total: 0, upRatio: 0, downRatio: 0, aboveMa20: 0, alignedRatio: 0, high52w: 0, low52w: 0 },
+          badge: '빅테크 · 성장주 핵심'
+        }
+      ] : [
+        { name: 'KOSPI (유가증권)', d: p.kospiBreakdown || { total: 825, upRatio: 24.8, downRatio: 72.4, aboveMa20: 33.5, alignedRatio: 10.4, high52w: 21.6, low52w: 26.8 }, badge: '대형·밸류업 상대 강세' },
+        { name: 'KOSDAQ (코스닥)', d: p.kosdaqBreakdown || { total: 1010, upRatio: 17.3, downRatio: 81.0, aboveMa20: 24.2, alignedRatio: 7.1, high52w: 17.1, low52w: 34.9 }, badge: '중소형 선별 장세' }
+      ];
       const cmpEl = document.getElementById('part-market-compare');
       if (cmpEl) {
-        cmpEl.innerHTML = [
-          { name: 'KOSPI (유가증권)', d: kp, badge: '대형·밸류업 상대 강세' },
-          { name: 'KOSDAQ (코스닥)', d: kd, badge: '중소형 선별 장세' }
-        ].map(m => `
+        cmpEl.innerHTML = cmpItems.map(m => `
           <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-bold text-white">${m.name} <span class="text-gray-500 font-mono text-[13px]">(${m.d.total}종목)</span></span>
@@ -4590,10 +4613,16 @@
       const maEl = document.getElementById('tv-breadth-ma-chart');
       const hlEl = document.getElementById('tv-breadth-hl-chart');
       const series = p.breadthSeries || [];
-      if (!maEl || !hlEl || !window.LightweightCharts || !series.length) return;
+      if (!maEl || !hlEl || !window.LightweightCharts) return;
 
       maEl.innerHTML = '';
       hlEl.innerHTML = '';
+      if (!series.length) {
+        const emptyMsg = '<div class="h-full flex items-center justify-center text-xs text-gray-500">🇺🇸 US Daily Data Update 실행 후 최근 100주 미국 시장 참여도 추이 차트가 자동으로 채워집니다.</div>';
+        maEl.innerHTML = emptyMsg;
+        hlEl.innerHTML = emptyMsg;
+        return;
+      }
 
       const _brDay = state.themeMode === 'day';
       const _brBg = _brDay ? '#ffffff' : '#0d1117';

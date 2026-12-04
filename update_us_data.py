@@ -413,9 +413,33 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     above_ma4 = bool(last_c >= float(m4.iloc[-1]))
     above_ma13 = bool(last_c >= float(m13.iloc[-1]))
 
+    # 최근 100주 주간 시장 참여도(breadthSeries) 산출용 벡터
+    n_len = len(closes)
+    start_b = max(52, n_len - 100)
+    roll_hi52 = highs.rolling(52, min_periods=20).max()
+    roll_lo52 = lows.rolling(52, min_periods=20).min()
+    weekly_breadth = []
+    for bi in range(start_b, n_len):
+        c_v = float(closes.iloc[bi])
+        m4_v = float(m4.iloc[bi]) if pd.notna(m4.iloc[bi]) else c_v
+        m13_v = float(m13.iloc[bi]) if pd.notna(m13.iloc[bi]) else c_v
+        m26_v = float(m26.iloc[bi]) if pd.notna(m26.iloc[bi]) else c_v
+        m52_v = float(m52.iloc[bi]) if pd.notna(m52.iloc[bi]) else c_v
+        hi52_v = float(roll_hi52.iloc[bi]) if pd.notna(roll_hi52.iloc[bi]) else c_v
+        lo52_v = float(roll_lo52.iloc[bi]) if pd.notna(roll_lo52.iloc[bi]) else c_v
+        dt_s = str(df["date"].iloc[bi])
+        weekly_breadth.append((
+            dt_s,
+            1 if c_v >= m4_v else 0,
+            1 if (m4_v >= m13_v >= m26_v >= m52_v) else 0,
+            1 if (hi52_v > 0 and c_v >= hi52_v * 0.92) else 0,
+            1 if (lo52_v > 0 and c_v <= lo52_v * 1.12) else 0,
+        ))
+
     base_metrics = {
         "valid": True,
         "ticker": item["ticker"],
+        "weekly_breadth": weekly_breadth,
         "name": item["name"],
         "sectorEn": item["sectorEn"],
         "subIndustry": item.get("subIndustry") or item["sectorEn"],
@@ -730,7 +754,7 @@ def main():
     with ThreadPoolExecutor(max_workers=10) as ex_f:
         list(ex_f.map(enrich_us_fundamentals_card, active_us))
 
-    # [v57] 미국 시장 참여도·신고가 (PARTICIPATION) 및 미국 11대 GICS 산업 강도판 (INDUSTRY_BOARD) 생성
+    # [v60] 미국 시장 참여도·신고가 (PARTICIPATION: S&P500 vs NDX100 비교 + 100주 실측 breadthSeries)
     n_tot = max(1, len(results))
     up_cnt = sum(1 for r in results if r.get("chg_pct", 0) > 0)
     dn_cnt = sum(1 for r in results if r.get("chg_pct", 0) < 0)
@@ -744,13 +768,58 @@ def main():
     nl_r = round(sum(1 for r in results if r.get("near_low52")) / n_tot * 100.0, 2)
     net_hl = round(nh_r - nl_r, 2)
 
+    def _calc_us_breakdown(subset: list) -> dict:
+        m_n = max(1, len(subset))
+        return {
+            "total": len(subset),
+            "upRatio": round(sum(1 for r in subset if r.get("chg_pct", 0) > 0) / m_n * 100.0, 1),
+            "downRatio": round(sum(1 for r in subset if r.get("chg_pct", 0) < 0) / m_n * 100.0, 1),
+            "aboveMa20": round(sum(1 for r in subset if r.get("above_ma4")) / m_n * 100.0, 1),
+            "alignedRatio": round(sum(1 for r in subset if r.get("cur_aligned")) / m_n * 100.0, 1),
+            "high52w": round(sum(1 for r in subset if r.get("near_high52")) / m_n * 100.0, 1),
+            "low52w": round(sum(1 for r in subset if r.get("near_low52")) / m_n * 100.0, 1),
+        }
+
+    sp500_all = [r for r in results if "SP500" in (r.get("indices") or ["SP500"])]
+    ndx100_all = [r for r in results if "NDX100" in (r.get("indices") or [])]
+
+    # 최근 100주 주간 브레드스 시계열 집계 (S&P 500 + Nasdaq 100 전체 실측)
+    wb_agg = {}
+    for r in results:
+        for dt_s, a_m4, a_al, a_hi, a_lo in (r.get("weekly_breadth") or []):
+            rec = wb_agg.get(dt_s)
+            if rec is None:
+                wb_agg[dt_s] = [1, a_m4, a_al, a_hi, a_lo]
+            else:
+                rec[0] += 1
+                rec[1] += a_m4
+                rec[2] += a_al
+                rec[3] += a_hi
+                rec[4] += a_lo
+
+    min_sample = max(30, int(len(results) * 0.5))
+    us_breadth_series = []
+    for dt_s in sorted(wb_agg.keys()):
+        cnt_w, s_m4, s_al, s_hi, s_lo = wb_agg[dt_s]
+        if cnt_w < min_sample:
+            continue
+        us_breadth_series.append({
+            "time": dt_s,
+            "ma20Pct": round(s_m4 / cnt_w * 100.0, 1),
+            "alignedPct": round(s_al / cnt_w * 100.0, 1),
+            "netHighLow": round((s_hi - s_lo) / cnt_w * 100.0, 1),
+        })
+    us_breadth_series = us_breadth_series[-100:]
+
     us_leaders = sorted(
-        [s for s in stocks_out if s.get("stage") in ("onset", "progress") and s.get("breakoutImminent")],
-        key=lambda x: x.get("rsPercentile", 0),
+        [s for s in stocks_out if s.get("stage") in ("onset", "progress", "longterm")],
+        key=lambda x: (1 if x.get("breakoutImminent") else 0, x.get("rsPercentile", 0)),
         reverse=True,
-    )[:12]
+    )[:10]
 
     us_participation = {
+        "marketName": "S&P 500 · 나스닥 100 통합",
+        "date": latest_date,
         "totalScanned": len(results),
         "upCount": up_cnt,
         "downCount": dn_cnt,
@@ -766,20 +835,22 @@ def main():
         "netHighLow": net_hl,
         "adr20d": round((up_cnt / max(1, dn_cnt)) * 100.0, 1),
         "regimeBadge": "🟢 미국 전면 확산 강세장" if ma20_r >= 55 else ("⚠️ 미국 종목 선별 장세" if ma20_r >= 35 else "🔵 미국 과매도 조정 구간"),
-        "regimeSummary": f"S&P 500·나스닥 100 {len(results)}종목 중 20일선 상회 {ma20_r}%, 주봉 정배열 {al_r}%, 52주 순신고가 {net_hl:+.1f}%p입니다.",
+        "regimeSummary": f"S&P 500·나스닥 100 {len(results)}종목 중 단기 추세(20일선) 상회 {ma20_r}%, 주봉 정배열 {al_r}%, 52주 순신고가 {net_hl:+.1f}%p입니다.",
+        "sp500Breakdown": _calc_us_breakdown(sp500_all or results),
+        "ndx100Breakdown": _calc_us_breakdown(ndx100_all or results),
         "high52wLeaders": [
             {
                 "ticker": s["ticker"],
                 "name": s["name"],
                 "market": "US",
                 "sector": s.get("industry", ""),
-                "stage": "초입" if s["stage"] == "onset" else "진행",
-                "close": s["lastClose"],
-                "gap52w": f"{s.get('dist52wHighPct', 0):.1f}%",
+                "stage": "초입" if s["stage"] == "onset" else ("진행" if s["stage"] == "progress" else "장기"),
+                "close": s["lastClose"] if str(s.get("lastClose", "")).startswith("$") else f"${s.get('lastClose', '')}",
+                "gap52w": f"{s.get('dist52wHighPct', 0):+.1f}%",
             }
             for s in us_leaders
         ],
-        "breadthSeries": [],
+        "breadthSeries": us_breadth_series,
     }
 
     # [v59] 미국 공식 신용잔고 (FINRA Margin Debt) 수집
