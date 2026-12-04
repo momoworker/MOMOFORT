@@ -555,14 +555,14 @@
           </div>
           <div id="strategy-preset-bar" class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-preset="ALL" onclick="setStrategyPreset('ALL')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-600 text-white border border-blue-500 transition">전체</button>
-            <button type="button" data-preset="GREEN" onclick="setStrategyPreset('GREEN')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">🟢 조건부합만</button>
-            <button type="button" data-preset="CATALYST" onclick="setStrategyPreset('CATALYST')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">🔥 호재공시만</button>
-            <button type="button" data-preset="TYPE_B" onclick="setStrategyPreset('TYPE_B')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">⭐ B유형(실적·횡보)</button>
-            <button type="button" data-preset="BOTH_BUY" onclick="setStrategyPreset('BOTH_BUY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">🤝 외인·기관 쌍끌이</button>
-            <button type="button" data-preset="VCP" onclick="setStrategyPreset('VCP')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">VCP 변동성수축</button>
-            <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">연기금·사모 매집</button>
-            <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 턴어라운드·고성장</button>
-            <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>0) 종목만 압축">돌파 임박 · 수급 유입</button>
+            <button type="button" data-preset="GREEN" onclick="setStrategyPreset('GREEN')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">핵심 후보</button>
+            <button type="button" data-preset="CATALYST" onclick="setStrategyPreset('CATALYST')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">호재 공시</button>
+            <button type="button" data-preset="TYPE_B" onclick="setStrategyPreset('TYPE_B')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적·횡보형</button>
+            <button type="button" data-preset="BOTH_BUY" onclick="setStrategyPreset('BOTH_BUY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">쌍끌이 수급</button>
+            <button type="button" data-preset="VCP" onclick="setStrategyPreset('VCP')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">변동성 수축</button>
+            <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">기관 매집</button>
+            <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 고성장</button>
+            <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition" title="52주 신고가 근접(또는 돌파 3주 이내) + 외인·기관 오실레이터 양수(>돌파 임박</button>
           </div>
         </div>
         <div id="sector-heatmap-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
@@ -7074,6 +7074,11 @@
       // Hide KR-only Live Quotes pill & KR summary strip on US mode
       const liveBtn = document.getElementById('btn-live-quotes');
       if (liveBtn) liveBtn.classList.toggle('hidden', isUsMode);
+      const KR_ONLY_PRESETS = ['CATALYST', 'BOTH_BUY', 'SUPPLY'];
+      document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
+        const pKey = btn.getAttribute('data-preset');
+        btn.classList.toggle('hidden', isUsMode && KR_ONLY_PRESETS.includes(pKey));
+      });
 
       HUB_SUB_TABS.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
