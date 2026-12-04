@@ -4216,6 +4216,7 @@ def main():
         f.write(serialized)
 
     send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets, my_pf_status)
+    save_full_krx_search_index()
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, TODAY_STR, my_pf_status)
 
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
@@ -4381,6 +4382,52 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         print(f"[GDrive Briefing] 구글 드라이브 저장 완료: {res_txt[:120]}")
     except Exception as e:
         print("[GDrive Briefing Warn]", e)
+
+
+
+def save_full_krx_search_index():
+    """코스피·코스닥 전체 상장사(시총 무관 약 2,600종목) 초경량 검색 인덱스 krx_index.json을 저장합니다."""
+    items = []
+    seen = set()
+    try:
+        if fdr is not None:
+            df_all = fdr.StockListing("KRX")
+            if df_all is not None and not df_all.empty:
+                c_col = "Code" if "Code" in df_all.columns else ("Symbol" if "Symbol" in df_all.columns else None)
+                if c_col:
+                    if "Marcap" in df_all.columns:
+                        df_all = df_all.sort_values("Marcap", ascending=False)
+                    for _, r in df_all.iterrows():
+                        tk = str(r.get(c_col, "")).strip().zfill(6)
+                        if not re.match(r"^\d{6}$", tk) or tk in seen:
+                            continue
+                        nm = str(r.get("Name", "")).strip()
+                        if not nm:
+                            continue
+                        mkt_raw = str(r.get("Market", "")).upper()
+                        if "KONEX" in mkt_raw:
+                            continue
+                        mkt = "KOSDAQ" if "KOSDAQ" in mkt_raw else "KOSPI"
+                        cl = r.get("Close", 0)
+                        ch = r.get("ChagesRatio", r.get("Change", 0))
+                        try:
+                            cl_v = int(float(cl)) if pd.notna(cl) else 0
+                        except Exception:
+                            cl_v = 0
+                        try:
+                            ch_v = round(float(ch), 2) if pd.notna(ch) else 0.0
+                        except Exception:
+                            ch_v = 0.0
+                        seen.add(tk)
+                        items.append({"t": tk, "n": nm, "m": mkt, "c": cl_v, "p": ch_v})
+    except Exception as e:
+        print(f"[KRX Index Warn] FDR 전체 목록 수집 실패: {e}")
+
+    if len(items) >= 500:
+        with open("krx_index.json", "w", encoding="utf-8") as f:
+            json.dump({"date": TODAY_STR, "count": len(items), "items": items}, f, ensure_ascii=False, separators=(",", ":"))
+        kb = os.path.getsize("krx_index.json") / 1024.0
+        print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
 if __name__ == "__main__":

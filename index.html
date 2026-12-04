@@ -280,6 +280,26 @@
           </div>
         </div>
 
+        <!-- [v62] 글로벌 전 종목 검색창 (국내 2,600종목 + 미국 티커 실시간 조회) -->
+        <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:flex-1 sm:max-w-md sm:mx-2">
+          <div class="relative flex items-center">
+            <span class="pointer-events-none absolute left-3 text-gray-400 text-xs">🔍</span>
+            <input
+              id="global-stock-search-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="국내 전 종목 검색 (종목명 · 6자리 코드)"
+              oninput="onGlobalSearchInput(this.value)"
+              onfocus="onGlobalSearchFocus()"
+              onkeydown="onGlobalSearchKeydown(event)"
+              class="w-full pl-8 pr-10 py-1.5 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-500 transition"
+            />
+            <span class="pointer-events-none absolute right-2.5 px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-[10px] font-mono text-gray-500 hidden sm:inline">/</span>
+          </div>
+          <div id="global-stock-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
+        </div>
+
         <div class="flex flex-wrap items-center gap-1.5 text-[12px]">
           <button id="btn-theme-toggle" type="button" onclick="toggleDayNightTheme()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 font-medium transition flex items-center gap-1" title="데이/나이트 전환">
             <span id="theme-toggle-icon">☀️</span>
@@ -2137,6 +2157,7 @@
           : 'px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition';
       }
 
+      updateGlobalSearchPlaceholder();
       if (target === 'KR') {
         STOCKS_DATA = KR_STOCKS_CACHE || [];
         STAGE_COUNTS = KR_STAGE_COUNTS_CACHE || {};
@@ -2952,6 +2973,253 @@
       ).join('');
       dl.dataset.ready = '1';
     }
+
+
+    // =========================================================================
+    // [v62] 글로벌 전 종목 검색 엔진 (국내 2,600종목 krx_index.json + /api/krx-search + /api/stock 실시간 조회)
+    // =========================================================================
+    let KRX_INDEX_LIST = [];
+    let KRX_INDEX_LOADED = false;
+    let GLOBAL_STOCK_CACHE = {};
+    let globalSearchTimer = null;
+    let globalSearchResults = [];
+    let globalSearchActiveIdx = -1;
+
+    async function ensureKrxIndexLoaded() {
+      if (KRX_INDEX_LOADED) return;
+      KRX_INDEX_LOADED = true;
+      try {
+        const resp = await fetch('/krx_index.json?v=' + Date.now(), { cache: 'no-store' });
+        if (resp.ok) {
+          const j = await resp.json();
+          if (Array.isArray(j.items)) KRX_INDEX_LIST = j.items;
+        }
+      } catch (e) {}
+    }
+
+    function updateGlobalSearchPlaceholder() {
+      const inp = document.getElementById('global-stock-search-input');
+      if (!inp) return;
+      inp.placeholder = state.marketCountry === 'US'
+        ? 'US 전 종목 검색 (티커 예: NVDA, PLTR · 종목명)'
+        : '국내 전 종목 검색 (종목명 · 6자리 코드)';
+    }
+
+    function hideGlobalSearchDropdown() {
+      const dd = document.getElementById('global-stock-search-dropdown');
+      if (dd) dd.classList.add('hidden');
+      globalSearchActiveIdx = -1;
+    }
+
+    function onGlobalSearchFocus() {
+      if (state.marketCountry !== 'US') ensureKrxIndexLoaded();
+      const inp = document.getElementById('global-stock-search-input');
+      if (inp && inp.value.trim()) onGlobalSearchInput(inp.value);
+    }
+
+    function renderGlobalSearchDropdown(items, query, loadingRemote = false) {
+      const dd = document.getElementById('global-stock-search-dropdown');
+      if (!dd) return;
+      globalSearchResults = items;
+      globalSearchActiveIdx = items.length ? 0 : -1;
+
+      const stageKo = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
+      const rowsHtml = items.map((it, idx) => {
+        const isAct = idx === globalSearchActiveIdx;
+        const badge = it.stage && stageKo[it.stage]
+          ? `<span class="px-1.5 py-0.5 rounded bg-blue-600/25 border border-blue-500/40 text-blue-300 font-bold text-[10px]">${stageKo[it.stage]}</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-400 text-[10px]">${escapeHtml(it.m || 'KRX')}</span>`;
+        const pxTxt = it.c ? (state.marketCountry === 'US' ? ('$' + Number(it.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(it.c).toLocaleString('ko-KR') + '원')) : '';
+        const pCol = Number(it.p || 0) > 0 ? 'text-red-400' : (Number(it.p || 0) < 0 ? 'text-blue-400' : 'text-gray-400');
+        const pTxt = (it.p !== undefined && it.p !== null && it.c) ? `<span class="${pCol} ml-1">${Number(it.p) >= 0 ? '+' : ''}${Number(it.p).toFixed(1)}%</span>` : '';
+        const safeTk = String(it.t).replace(/'/g, '');
+        const safeNm = String(it.n).replace(/'/g, '');
+        const safeMk = String(it.m || 'KOSPI').replace(/'/g, '');
+        return `
+          <button type="button" data-gidx="${idx}" onclick="selectGlobalSearchItem('${safeTk}', '${safeNm}', '${safeMk}')"
+            class="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-xs transition ${isAct ? 'bg-blue-600/20' : 'hover:bg-[#0d1117]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              ${badge}
+              <strong class="text-white truncate">${escapeHtml(it.n)}</strong>
+              <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(it.t)}</span>
+            </div>
+            <div class="font-mono text-[11px] text-gray-300 shrink-0">${pxTxt}${pTxt}</div>
+          </button>
+        `;
+      }).join('');
+
+      let footer = '';
+      if (loadingRemote) {
+        footer = '<div class="px-3.5 py-2 text-[11px] text-gray-400">전 종목 서버 검색 중...</div>';
+      } else if (!items.length) {
+        if (state.marketCountry === 'US' && /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(query.trim())) {
+          const tkUp = query.trim().toUpperCase();
+          footer = `<button type="button" onclick="selectGlobalSearchItem('${tkUp}', '${tkUp}', 'US')" class="w-full px-3.5 py-2.5 text-left text-xs text-blue-400 hover:bg-[#0d1117]">🇺🇸 <strong>${tkUp}</strong> 실시간 주봉·실적 바로 조회 ↗</button>`;
+        } else {
+          footer = '<div class="px-3.5 py-2.5 text-xs text-gray-500">일치하는 종목이 없습니다.</div>';
+        }
+      }
+      dd.innerHTML = rowsHtml + footer;
+      dd.classList.remove('hidden');
+    }
+
+    function onGlobalSearchInput(rawVal) {
+      const q = String(rawVal || '').trim();
+      if (!q) { hideGlobalSearchDropdown(); return; }
+      const qLow = q.toLowerCase();
+      const isUs = state.marketCountry === 'US';
+
+      const byTk = new Map();
+      for (const s of (STOCKS_DATA || [])) {
+        if (s.stage === 'search' || s.stage === 'holding') continue;
+        const nm = String(s.name || '');
+        const tk = String(s.ticker || '');
+        if (nm.toLowerCase().includes(qLow) || tk.toLowerCase().includes(qLow)) {
+          byTk.set(tk, { t: tk, n: nm, m: s.exchange || (isUs ? 'US' : 'KOSPI'), c: parsePriceNum(s.lastClose || s.price), p: s.changePct, stage: s.stage });
+        }
+      }
+      const localPool = isUs
+        ? ((INDUSTRY_BOARD && INDUSTRY_BOARD.members) || [])
+        : (KRX_INDEX_LIST.length ? KRX_INDEX_LIST : ((INDUSTRY_BOARD && INDUSTRY_BOARD.members) || []));
+      for (const it of localPool) {
+        const tk = String(it.t || '');
+        const nm = String(it.n || '');
+        if (!tk || byTk.has(tk)) continue;
+        if (nm.toLowerCase().includes(qLow) || tk.toLowerCase().includes(qLow)) {
+          byTk.set(tk, { t: tk, n: nm, m: it.m || (isUs ? 'US' : 'KOSPI'), c: it.c, p: it.p });
+          if (byTk.size >= 14) break;
+        }
+      }
+
+      const localMatches = Array.from(byTk.values()).slice(0, 14);
+      const needRemoteKr = !isUs && (!KRX_INDEX_LIST.length || localMatches.length < 5);
+      renderGlobalSearchDropdown(localMatches, q, needRemoteKr);
+
+      if (globalSearchTimer) clearTimeout(globalSearchTimer);
+      if (needRemoteKr) {
+        globalSearchTimer = setTimeout(async () => {
+          try {
+            const resp = await fetch(`/api/krx-search?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) return;
+            const j = await resp.json();
+            if (!Array.isArray(j.items)) return;
+            const merged = new Map(localMatches.map(x => [x.t, x]));
+            for (const r of j.items) {
+              if (!merged.has(r.t)) merged.set(r.t, r);
+            }
+            const curVal = (document.getElementById('global-stock-search-input')?.value || '').trim();
+            if (curVal === q) {
+              renderGlobalSearchDropdown(Array.from(merged.values()).slice(0, 14), q, false);
+            }
+          } catch (e) {}
+        }, 220);
+      }
+    }
+
+    function onGlobalSearchKeydown(ev) {
+      const dd = document.getElementById('global-stock-search-dropdown');
+      if (ev.key === 'Escape') {
+        hideGlobalSearchDropdown();
+        ev.target.blur();
+        return;
+      }
+      if (!dd || dd.classList.contains('hidden')) return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        if (globalSearchResults.length) {
+          globalSearchActiveIdx = (globalSearchActiveIdx + 1) % globalSearchResults.length;
+          dd.querySelectorAll('button[data-gidx]').forEach((b, i) => {
+            b.className = b.className.replace(/bg-blue-600\/20|hover:bg-\[#0d1117\]/g, '').trim() + (i === globalSearchActiveIdx ? ' bg-blue-600/20' : ' hover:bg-[#0d1117]');
+          });
+        }
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (globalSearchResults.length) {
+          globalSearchActiveIdx = (globalSearchActiveIdx - 1 + globalSearchResults.length) % globalSearchResults.length;
+          dd.querySelectorAll('button[data-gidx]').forEach((b, i) => {
+            b.className = b.className.replace(/bg-blue-600\/20|hover:bg-\[#0d1117\]/g, '').trim() + (i === globalSearchActiveIdx ? ' bg-blue-600/20' : ' hover:bg-[#0d1117]');
+          });
+        }
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const picked = globalSearchResults[globalSearchActiveIdx] || globalSearchResults[0];
+        if (picked) {
+          selectGlobalSearchItem(picked.t, picked.n, picked.m || (state.marketCountry === 'US' ? 'US' : 'KOSPI'));
+        } else if (state.marketCountry === 'US') {
+          const raw = (ev.target.value || '').trim().toUpperCase();
+          if (/^[A-Z]{1,5}(-[A-Z])?$/.test(raw)) selectGlobalSearchItem(raw, raw, 'US');
+        }
+      }
+    }
+
+    async function selectGlobalSearchItem(ticker, name, market) {
+      hideGlobalSearchDropdown();
+      const inp = document.getElementById('global-stock-search-input');
+      if (inp) inp.value = '';
+
+      const tk = String(ticker || '').trim();
+      const existing = (STOCKS_DATA || []).find(s => s.ticker === tk && s.stage !== 'holding');
+      if (existing) {
+        state.tvWidgetMode = false;
+        openStockDetailView(existing.id);
+        return;
+      }
+
+      const cacheKey = `${market}:${tk}`;
+      if (GLOBAL_STOCK_CACHE[cacheKey]) {
+        const cached = GLOBAL_STOCK_CACHE[cacheKey];
+        if (!STOCKS_DATA.find(s => s.id === cached.id)) STOCKS_DATA.push(cached);
+        state.tvWidgetMode = false;
+        openStockDetailView(cached.id);
+        return;
+      }
+
+      let toast = document.getElementById('global-stock-loading-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'global-stock-loading-toast';
+        toast.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xl flex items-center gap-2';
+        document.body.appendChild(toast);
+      }
+      toast.textContent = `🔍 ${name || tk} 실시간 주봉·실적·수급 불러오는 중...`;
+      toast.classList.remove('hidden');
+
+      try {
+        const resp = await fetch(`/api/stock?ticker=${encodeURIComponent(tk)}&market=${encodeURIComponent(market || 'KOSPI')}`);
+        if (resp.ok) {
+          const j = await resp.json();
+          if (j && j.ok && j.stock) {
+            GLOBAL_STOCK_CACHE[cacheKey] = j.stock;
+            const prevIdx = STOCKS_DATA.findIndex(s => s.id === j.stock.id);
+            if (prevIdx >= 0) STOCKS_DATA[prevIdx] = j.stock;
+            else STOCKS_DATA.push(j.stock);
+            toast.classList.add('hidden');
+            state.tvWidgetMode = false;
+            openStockDetailView(j.stock.id);
+            return;
+          }
+        }
+        toast.textContent = `⚠️ ${name || tk} 실시간 데이터를 불러오지 못했습니다.`;
+        setTimeout(() => toast.classList.add('hidden'), 2600);
+      } catch (e) {
+        toast.textContent = `⚠️ 네트워크 오류로 조회하지 못했습니다.`;
+        setTimeout(() => toast.classList.add('hidden'), 2600);
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('global-stock-search-wrap');
+      if (wrap && !wrap.contains(e.target)) hideGlobalSearchDropdown();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement && document.activeElement.tagName) || '')) {
+        const inp = document.getElementById('global-stock-search-input');
+        if (inp) {
+          e.preventDefault();
+          inp.focus();
+        }
+      }
+    });
 
     function openHoldingStockDetail(ticker, name, curP, stopP, avgPrice, qty) {
       const tk = String(ticker || '').trim();

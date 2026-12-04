@@ -227,6 +227,404 @@ export default {
       );
     }
 
+
+    if (url.pathname === "/api/krx-search") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const q = (url.searchParams.get("q") || "").trim();
+      if (!q) {
+        return new Response(JSON.stringify({ ok: true, items: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+      try {
+        const acUrl = `https://ac.stock.naver.com/ac?q=${encodeURIComponent(q)}&target=stock`;
+        const r = await fetch(acUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "application/json",
+            "Referer": "https://m.stock.naver.com/",
+          },
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const raw = Array.isArray(j?.items) ? j.items : [];
+          const items = [];
+          for (const it of raw) {
+            const code = String(it?.code || "").trim();
+            const name = String(it?.name || "").trim();
+            const typeCode = String(it?.typeCode || it?.market || "").toUpperCase();
+            if (!/^\d{6}$/.test(code) || !name) continue;
+            if (it?.nationCode && String(it.nationCode).toUpperCase() !== "KOR") continue;
+            const mkt = typeCode.includes("KOSDAQ") ? "KOSDAQ" : (typeCode.includes("KONEX") ? "KONEX" : "KOSPI");
+            items.push({ t: code, n: name, m: mkt });
+            if (items.length >= 15) break;
+          }
+          return new Response(JSON.stringify({ ok: true, items }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" },
+          });
+        }
+      } catch (e) {}
+      return new Response(JSON.stringify({ ok: false, items: [] }), {
+        status: 200,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+      });
+    }
+
+    if (url.pathname === "/api/stock") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const rawTk = (url.searchParams.get("ticker") || "").trim();
+      const rawMkt = (url.searchParams.get("market") || "KOSPI").toUpperCase();
+      if (!rawTk) {
+        return new Response(JSON.stringify({ ok: false, error: "ticker required" }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+      const isUs = rawMkt === "US" || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(rawTk);
+      const tk = isUs ? rawTk.toUpperCase() : rawTk.replace(/[^0-9]/g, "").padStart(6, "0");
+
+      const toNum = (v) => {
+        if (v === null || v === undefined) return NaN;
+        const n = Number(String(v).replace(/[^0-9.\-]/g, ""));
+        return Number.isFinite(n) ? n : NaN;
+      };
+      const fmtEok = (v) => {
+        if (!Number.isFinite(v)) return "—";
+        const r = Math.round(v);
+        return r.toLocaleString("ko-KR") + "억";
+      };
+
+      const naverHdrs = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+        "Accept": "application/json",
+        "Referer": "https://m.stock.naver.com/",
+      };
+
+      async function fetchYahooWeekly(ticker, mktHint) {
+        const suffixes = isUs ? [""] : (mktHint.includes("KOSDAQ") ? [".KQ", ".KS"] : [".KS", ".KQ"]);
+        for (const sfx of suffixes) {
+          try {
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + sfx)}?range=3y&interval=1wk`;
+            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (!r.ok) continue;
+            const j = await r.json();
+            const res = j?.chart?.result?.[0];
+            if (!res?.timestamp?.length) continue;
+            const ts = res.timestamp;
+            const q = res.indicators?.quote?.[0] || {};
+            const meta = res.meta || {};
+            const byDate = new Map();
+            for (let i = 0; i < ts.length; i++) {
+              const c = q.close?.[i];
+              if (c == null || !Number.isFinite(c) || c <= 0) continue;
+              const d = new Date((ts[i] + 9 * 3600) * 1000);
+              const tStr = d.toISOString().slice(0, 10);
+              const o = q.open?.[i] != null ? q.open[i] : c;
+              const h = q.high?.[i] != null ? q.high[i] : Math.max(o, c);
+              const l = q.low?.[i] != null ? q.low[i] : Math.min(o, c);
+              const v = q.volume?.[i] != null ? q.volume[i] : 0;
+              const rnd = (val) => isUs ? Number(val.toFixed(2)) : Math.round(val);
+              byDate.set(tStr, { time: tStr, open: rnd(o), high: rnd(h), low: rnd(l), close: rnd(c), volume: Math.round(v) });
+            }
+            const bars = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+            if (bars.length >= 10) {
+              return { bars, symbol: ticker + sfx, metaName: meta.shortName || meta.longName || ticker };
+            }
+          } catch (e) {}
+        }
+        return { bars: [], symbol: ticker, metaName: ticker };
+      }
+
+      async function fetchNaverJson(path) {
+        try {
+          const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/${path}`, { headers: naverHdrs });
+          if (!r.ok) return null;
+          return await r.json();
+        } catch (e) {
+          return null;
+        }
+      }
+
+      const [yRes, basic, integ, finQ, trend] = await Promise.all([
+        fetchYahooWeekly(tk, rawMkt),
+        isUs ? Promise.resolve(null) : fetchNaverJson("basic"),
+        isUs ? Promise.resolve(null) : fetchNaverJson("integration"),
+        isUs ? Promise.resolve(null) : fetchNaverJson("finance/quarter"),
+        isUs ? Promise.resolve(null) : fetchNaverJson("trend?pageSize=60"),
+      ]);
+
+      const bars = yRes.bars || [];
+      if (!bars.length && !basic) {
+        return new Response(JSON.stringify({ ok: false, error: "종목 데이터를 찾지 못했습니다." }), {
+          status: 404,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+
+      // Compute weekly MA4, MA13, MA26, MA52 & ATR(14) trailing stop
+      const closes = bars.map(b => b.close);
+      const highs = bars.map(b => b.high);
+      const lows = bars.map(b => b.low);
+      const sma = (arr, idx, win) => {
+        if (idx + 1 < win) return null;
+        let s = 0;
+        for (let k = idx - win + 1; k <= idx; k++) s += arr[k];
+        return s / win;
+      };
+      const trs = bars.map((b, i) => {
+        if (i === 0) return b.high - b.low;
+        const pc = closes[i - 1];
+        return Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc));
+      });
+      const weeklyCandles = bars.map((b, i) => {
+        const m4 = sma(closes, i, 4);
+        const m13 = sma(closes, i, 13);
+        const m26 = sma(closes, i, 26);
+        const m52 = sma(closes, i, 52);
+        const atr = sma(trs, i, Math.min(14, i + 1)) || (b.high - b.low);
+        let hi6 = closes[i];
+        for (let k = Math.max(0, i - 5); k <= i; k++) hi6 = Math.max(hi6, closes[k]);
+        const ts = Math.max(isUs ? 0.01 : 1, hi6 - atr * 2.2);
+        const rnd = (val) => val == null ? null : (isUs ? Number(val.toFixed(2)) : Math.round(val));
+        return {
+          time: b.time,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume,
+          ma4: rnd(m4),
+          ma13: rnd(m13),
+          ma26: rnd(m26),
+          ma52: rnd(m52),
+          trailingStop: rnd(ts),
+        };
+      });
+
+      let alignWeeks = 0;
+      for (let i = weeklyCandles.length - 1; i >= 0; i--) {
+        const w = weeklyCandles[i];
+        if (w.ma4 != null && w.ma13 != null && w.ma26 != null && w.ma52 != null && w.ma4 >= w.ma13 && w.ma13 >= w.ma26 && w.ma26 >= w.ma52) {
+          alignWeeks++;
+        } else {
+          break;
+        }
+      }
+
+      const lastBar = weeklyCandles[weeklyCandles.length - 1] || {};
+      const prevBar = weeklyCandles[weeklyCandles.length - 2] || lastBar;
+      const basicPrice = toNum(basic?.closePrice);
+      const lastCloseNum = Number.isFinite(basicPrice) && basicPrice > 0 ? Math.round(basicPrice) : (lastBar.close || 0);
+      let chgPct = toNum(basic?.fluctuationsRatio);
+      if (Number.isFinite(chgPct)) {
+        const dirCode = String(basic?.compareToPreviousPrice?.code || "");
+        if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
+        if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+      } else if (prevBar.close > 0 && lastCloseNum > 0) {
+        chgPct = Number((((lastCloseNum / prevBar.close) - 1) * 100).toFixed(2));
+      } else {
+        chgPct = 0;
+      }
+
+      const tail52 = highs.slice(-52);
+      const high52 = tail52.length ? Math.max(...tail52) : lastCloseNum;
+      const dist52wHighPct = high52 > 0 ? Number((((lastCloseNum / high52) - 1) * 100).toFixed(1)) : 0;
+      const stopNum = lastBar.trailingStop || (isUs ? Number((lastCloseNum * 0.92).toFixed(2)) : Math.round(lastCloseNum * 0.92));
+
+      const fmtPx = (v) => isUs
+        ? ("$" + Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+        : (Math.round(Number(v || 0)).toLocaleString("ko-KR") + "원");
+
+      // Parse Naver integration (marketCap, PER, PBR, consensus target)
+      let marketCapStr = "—";
+      let perStr = "";
+      let pbrStr = "";
+      let consensusData = null;
+      if (integ) {
+        const infos = Array.isArray(integ.totalInfos) ? integ.totalInfos : [];
+        const findInfo = (code) => {
+          const hit = infos.find(x => x.code === code);
+          return hit ? String(hit.value || "").trim() : "";
+        };
+        marketCapStr = findInfo("marketValue") || "—";
+        perStr = findInfo("per") || "";
+        pbrStr = findInfo("pbr") || "";
+        const cons = integ.consensusInfo || {};
+        const tp = toNum(cons.priceTargetMean);
+        if (Number.isFinite(tp) && tp > 0) {
+          const upside = lastCloseNum > 0 ? (((tp / lastCloseNum) - 1) * 100) : 0;
+          consensusData = {
+            targetPrice: fmtPx(tp),
+            upsideText: `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%`,
+            upsidePct: Number(upside.toFixed(1)),
+            ratingText: cons.recommMean ? `투자의견 ${cons.recommMean}` : "컨센서스",
+            fwdPer: perStr || "—",
+            pbr: pbrStr || "—",
+            analystCount: cons.analystCount || "",
+          };
+        }
+      }
+
+      // Parse Naver quarterly finance (earningsDetail)
+      let earningsDetail = null;
+      if (finQ && finQ.financeInfo) {
+        const trList = finQ.financeInfo.trTitleList || [];
+        const rowList = finQ.financeInfo.rowList || [];
+        const revRow = rowList.find(r => String(r.title || "").includes("매출액") || String(r.title || "").includes("영업수익"));
+        const opRow = rowList.find(r => String(r.title || "").includes("영업이익"));
+        const hist12 = [];
+        for (const col of trList) {
+          const key = col.key;
+          if (!key) continue;
+          const m = String(col.title || key).match(/(\d{4})[./-](\d{2})/);
+          if (!m) continue;
+          const yr = m[1], mo = m[2];
+          const timeStr = `${yr}-${mo}-28`;
+          const revV = toNum(revRow?.columns?.[key]?.value);
+          const opV = toNum(opRow?.columns?.[key]?.value);
+          if (!Number.isFinite(revV) && !Number.isFinite(opV)) continue;
+          hist12.push({
+            time: timeStr,
+            label: `${yr}.${mo}`,
+            rev: Number.isFinite(revV) ? Math.round(revV) : 0,
+            op: Number.isFinite(opV) ? Math.round(opV) : 0,
+            isEstimate: Boolean(col.isConsensus === "Y"),
+          });
+        }
+        if (hist12.length) {
+          const actuals = hist12.filter(x => !x.isEstimate);
+          const latest = actuals[actuals.length - 1] || hist12[hist12.length - 1];
+          const yoyBase = actuals.length >= 5 ? actuals[actuals.length - 5] : null;
+          const revYoY = (yoyBase && yoyBase.rev > 0) ? (((latest.rev / yoyBase.rev) - 1) * 100) : null;
+          const opYoY = (yoyBase && yoyBase.op > 0) ? (((latest.op / yoyBase.op) - 1) * 100) : null;
+          earningsDetail = {
+            periodLabel: latest.label,
+            consolidation: "연결",
+            revValue: fmtEok(latest.rev),
+            revYoY: revYoY != null ? `${revYoY >= 0 ? "+" : ""}${revYoY.toFixed(1)}%` : "—",
+            revPositive: revYoY == null ? true : revYoY >= 0,
+            opValue: fmtEok(latest.op),
+            opYoY: opYoY != null ? `${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : (latest.op >= 0 ? "흑자" : "적자"),
+            opPositive: opYoY != null ? opYoY >= 0 : latest.op >= 0,
+            opYoYText: opYoY != null ? `영익 ${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : `영익 ${fmtEok(latest.op)}`,
+            history12Q: actuals.slice(-12),
+            future4Q: hist12.filter(x => x.isEstimate).slice(0, 4),
+          };
+        }
+      }
+
+      // Parse Naver 60D investor trend (investorDetail)
+      let investorDetail = null;
+      if (Array.isArray(trend) && trend.length >= 2) {
+        const revTrend = trend.slice(0, 60).reverse();
+        let cumF = 0, cumI = 0;
+        const series60D = [];
+        const dailyF = [], dailyI = [];
+        for (const row of revTrend) {
+          const rawDt = String(row.bizdate || "").replace(/[^0-9]/g, "");
+          if (rawDt.length !== 8) continue;
+          const dt = `${rawDt.slice(0, 4)}-${rawDt.slice(4, 6)}-${rawDt.slice(6, 8)}`;
+          const px = toNum(row.closePrice) || lastCloseNum || 0;
+          const fSh = toNum(row.foreignerPureBuyQuant) || 0;
+          const iSh = toNum(row.organPureBuyQuant) || 0;
+          const fEok = (fSh * px) / 1e8;
+          const iEok = (iSh * px) / 1e8;
+          cumF += fEok;
+          cumI += iEok;
+          dailyF.push(fEok);
+          dailyI.push(iEok);
+          series60D.push({
+            time: dt,
+            foreignCum: Number(cumF.toFixed(1)),
+            instCum: Number(cumI.toFixed(1)),
+            close: Math.round(px),
+          });
+        }
+        const sumTail = (arr, n) => arr.slice(-n).reduce((a, b) => a + b, 0);
+        const streakOf = (arr) => {
+          if (!arr.length) return { pos: true, txt: "보합" };
+          const lastPos = arr[arr.length - 1] >= 0;
+          let cnt = 0;
+          for (let k = arr.length - 1; k >= 0; k--) {
+            if ((arr[k] >= 0) === lastPos) cnt++;
+            else break;
+          }
+          return { pos: lastPos, txt: `${cnt}일 연속 ${lastPos ? "순매수" : "순매도"}` };
+        };
+        const fmtNet = (v) => `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}억`;
+        const f5 = sumTail(dailyF, 5), f20 = sumTail(dailyF, 20), f60 = sumTail(dailyF, 60);
+        const i5 = sumTail(dailyI, 5), i20 = sumTail(dailyI, 20), i60 = sumTail(dailyI, 60);
+        const stF = streakOf(dailyF), stI = streakOf(dailyI);
+        const bothBuy = f20 > 0 && i20 > 0;
+        const summaryBadge = bothBuy
+          ? `외인·기관 20일 동반 순매수 (${fmtNet(f20 + i20)})`
+          : (f20 > 0 ? `외국인 20일 순매수 ${fmtNet(f20)}` : (i20 > 0 ? `기관 20일 순매수 ${fmtNet(i20)}` : `20일 수급 관망 (외 ${fmtNet(f20)} · 기 ${fmtNet(i20)})`));
+        investorDetail = {
+          summaryBadge,
+          actors: [
+            { name: "외국인", streakText: stF.txt, streakPositive: stF.pos, net5d: fmtNet(f5), net20d: fmtNet(f20), net60d: fmtNet(f60) },
+            { name: "기관 합계", streakText: stI.txt, streakPositive: stI.pos, net5d: fmtNet(i5), net20d: fmtNet(i20), net60d: fmtNet(i60) },
+          ],
+          series60D,
+        };
+      }
+
+      const stockName = String(basic?.stockName || yRes.metaName || tk).trim();
+      const exch = isUs ? "US" : (String(basic?.stockExchangeType?.name || rawMkt).toUpperCase().includes("KOSDAQ") ? "KOSDAQ" : "KOSPI");
+      const alignedLabel = alignWeeks > 0 ? `주봉 정배열 ${alignWeeks}주` : "비정배열 · 실시간 조회";
+
+      const stockObj = {
+        id: (isUs ? "US-SEARCH-" : "KR-SEARCH-") + tk,
+        country: isUs ? "US" : "KR",
+        currency: isUs ? "USD" : "KRW",
+        stage: "search",
+        name: stockName,
+        ticker: tk,
+        exchange: exch,
+        price: lastCloseNum,
+        lastClose: fmtPx(lastCloseNum),
+        priceText: fmtPx(lastCloseNum),
+        changePct,
+        changeText: `${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%`,
+        priceStandard: isUs ? "Yahoo 실시간 주봉" : "KRX · 네이버 실시간 조회",
+        priceDate: lastBar.time || new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10),
+        industry: isUs ? "US Listed" : `${exch} 상장사`,
+        subIndustry: alignedLabel,
+        rightBadge: alignWeeks > 0 ? `정배열 ${alignWeeks}주` : "전체검색",
+        rightBadgeType: alignWeeks > 0 ? "BUY" : "WATCH",
+        alignWeeks,
+        prepWeeks: 0,
+        score: alignWeeks > 0 ? "추세 양호" : "일반 조회",
+        statusLabel: alignedLabel,
+        sectorRank: `${exch} 전종목 검색`,
+        marketCap: marketCapStr,
+        mcapText: marketCapStr,
+        dist52wHighPct,
+        trailingStopPrice: fmtPx(stopNum),
+        buyBand: {
+          tier1: fmtPx(lastCloseNum),
+          tier2: fmtPx(lastBar.ma4 || lastCloseNum),
+        },
+        weeklyCandles: weeklyCandles.slice(-115),
+        earningsDetail,
+        consensusData,
+        investorDetail,
+        supplyLine: investorDetail ? investorDetail.summaryBadge : "",
+        aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${fmtPx(stopNum)}입니다.`,
+      };
+
+      return new Response(JSON.stringify({ ok: true, stock: stockObj }), {
+        status: 200,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=180" },
+      });
+    }
+
     if (env && env.ASSETS) {
       const assetResp = await env.ASSETS.fetch(request);
       if (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes(".")) {
