@@ -3785,7 +3785,8 @@
       const fut4 = (state.showFuture4QE && ed.future4Q) ? ed.future4Q : [];
       const combined = hist12.concat(fut4);
       if (!combined.length) {
-        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">분기 상세 실적 데이터를 집계 중입니다.</div>';
+        if (hoverEl) hoverEl.innerHTML = '';
+        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">분기 상세 실적 데이터를 불러오는 중이거나 미제공 종목입니다.</div>';
         return;
       }
 
@@ -4024,7 +4025,8 @@
       chartEl.innerHTML = '';
       const series = idet.series60D || [];
       if (!series.length || !window.LightweightCharts) {
-        chartEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">외인·기관 60일 수급 추이를 집계 중입니다.</div>';
+        if (legendEl) legendEl.innerHTML = '';
+        chartEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">외인·기관 60일 수급 추이를 불러오는 중이거나 미제공 종목입니다.</div>';
         return;
       }
 
