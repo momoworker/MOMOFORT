@@ -979,16 +979,16 @@
     <div id="view-credit" class="hidden space-y-3">
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div>
-          <h2 class="text-base font-bold text-white">신용잔고</h2>
-          <p class="text-xs text-gray-400">빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: 금융투자협회 FreeSIS)</p>
+          <h2 id="credit-view-title" class="text-base font-bold text-white">신용잔고</h2>
+          <p id="credit-view-subtitle" class="text-xs text-gray-400">빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: 금융투자협회 FreeSIS)</p>
         </div>
 
         <div id="credit-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
 
-        <!-- 신용잔고 추이 시각화 (전체·코스피·코스닥 라인 + 일별 증감 바) -->
+        <!-- 신용잔고 추이 시각화 -->
         <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-bold text-white">신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)</div>
+            <div id="credit-chart-title" class="text-xs font-bold text-white">신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)</div>
             <div id="credit-gauge-pill" class="text-[11px] font-mono text-gray-400">전고점(38.6조) 대비 위험도</div>
           </div>
           <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden">
@@ -1003,11 +1003,11 @@
           <table class="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr class="border-b border-gray-800 text-gray-400">
-                <th class="py-2 pr-3">일자</th>
-                <th class="py-2 pr-3">전체</th>
-                <th class="py-2 pr-3">코스피</th>
-                <th class="py-2 pr-3">코스닥</th>
-                <th class="py-2">증감</th>
+                <th id="credit-th-date" class="py-2 pr-3">일자</th>
+                <th id="credit-th-total" class="py-2 pr-3">전체</th>
+                <th id="credit-th-sub1" class="py-2 pr-3">코스피</th>
+                <th id="credit-th-sub2" class="py-2 pr-3">코스닥</th>
+                <th id="credit-th-diff" class="py-2">증감</th>
               </tr>
             </thead>
             <tbody id="credit-table-body" class="divide-y divide-gray-800/70"></tbody>
@@ -1237,7 +1237,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-base font-bold text-white">산업 강도판</h2>
+              <h2 id="ind-view-title" class="text-base font-bold text-white">산업 강도판</h2>
               <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
             </div>
             <p class="text-xs text-gray-400 mt-0.5">강도는 0~100점의 상대 순위입니다. 실제 수익률 및 강도 변화폭과 함께 읽으세요.</p>
@@ -2062,10 +2062,12 @@
     let KR_STAGE_COUNTS_CACHE = null;
     let KR_PARTICIPATION_CACHE = null;
     let KR_INDUSTRY_CACHE = null;
+    let KR_CREDIT_CACHE = null;
     let US_STOCKS_CACHE = null;
     let US_STAGE_COUNTS_CACHE = null;
     let US_PARTICIPATION_CACHE = null;
     let US_INDUSTRY_CACHE = null;
+    let US_CREDIT_CACHE = null;
     let US_DATA_LOADED = false;
 
     function formatStockPrice(val, stock) {
@@ -2083,6 +2085,7 @@
         KR_STAGE_COUNTS_CACHE = Object.assign({}, STAGE_COUNTS);
         KR_PARTICIPATION_CACHE = PARTICIPATION;
         KR_INDUSTRY_CACHE = INDUSTRY_BOARD;
+        KR_CREDIT_CACHE = CREDIT_DATA;
       }
       state.marketCountry = target;
       state.detailOpen = false;
@@ -2106,6 +2109,10 @@
         STAGE_COUNTS = KR_STAGE_COUNTS_CACHE || {};
         PARTICIPATION = KR_PARTICIPATION_CACHE || PARTICIPATION;
         INDUSTRY_BOARD = KR_INDUSTRY_CACHE || INDUSTRY_BOARD;
+        CREDIT_DATA = KR_CREDIT_CACHE || CREDIT_DATA;
+        indUiState.market = 'ALL';
+        indUiState.selectedGroup = null;
+        indUiState.selectedSub = null;
         renderAll();
         return;
       }
@@ -2121,6 +2128,7 @@
             US_STAGE_COUNTS_CACHE = j.STAGE_COUNTS || {};
             US_PARTICIPATION_CACHE = j.PARTICIPATION || null;
             US_INDUSTRY_CACHE = j.INDUSTRY_BOARD || null;
+            US_CREDIT_CACHE = j.CREDIT_DATA || null;
             US_DATA_LOADED = true;
           } else {
             US_STOCKS_CACHE = [];
@@ -2136,7 +2144,11 @@
       STAGE_COUNTS = US_STAGE_COUNTS_CACHE || {};
       if (US_PARTICIPATION_CACHE) PARTICIPATION = US_PARTICIPATION_CACHE;
       if (US_INDUSTRY_CACHE) INDUSTRY_BOARD = US_INDUSTRY_CACHE;
-      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
+      CREDIT_DATA = US_CREDIT_CACHE || { market: 'US', unit: 'B', rows: [] };
+      indUiState.market = 'ALL';
+      indUiState.selectedGroup = null;
+      indUiState.selectedSub = null;
+      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'credit', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
         state.activeTab = 'onset';
       }
       renderAll();
@@ -4076,14 +4088,64 @@
     }
 
     function renderCreditTab() {
+      const isUs = state.marketCountry === 'US';
       const c = CREDIT_DATA || {};
-      const kpis = [
+
+      const tEl = document.getElementById('credit-view-title');
+      const sEl = document.getElementById('credit-view-subtitle');
+      const ctEl = document.getElementById('credit-chart-title');
+      const thDate = document.getElementById('credit-th-date');
+      const thTot = document.getElementById('credit-th-total');
+      const thSub1 = document.getElementById('credit-th-sub1');
+      const thSub2 = document.getElementById('credit-th-sub2');
+      const thDiff = document.getElementById('credit-th-diff');
+
+      if (isUs) {
+        if (tEl) tEl.textContent = '🇺🇸 미국 신용잔고 (FINRA Margin Debt)';
+        if (sEl) sEl.textContent = '미국 브로커 마진 계좌 대출 잔고 — 늘면 위험선호, 급감하면 디레버리징 압력 (출처: FINRA Margin Statistics · 월간)';
+        if (ctEl) ctEl.textContent = '미국 마진 부채 & 고객 예탁금 추이 ($B · 월간 증감)';
+        if (thDate) thDate.textContent = '기준월';
+        if (thTot) thTot.textContent = '마진 부채(Debit)';
+        if (thSub1) thSub1.textContent = '현금계좌 예탁금';
+        if (thSub2) thSub2.textContent = '신용계좌 예탁금';
+        if (thDiff) thDiff.textContent = '월간 증감';
+      } else {
+        if (tEl) tEl.textContent = '신용잔고';
+        if (sEl) sEl.textContent = '빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: 금융투자협회 FreeSIS)';
+        if (ctEl) ctEl.textContent = '신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)';
+        if (thDate) thDate.textContent = '일자';
+        if (thTot) thTot.textContent = '전체';
+        if (thSub1) thSub1.textContent = '코스피';
+        if (thSub2) thSub2.textContent = '코스닥';
+        if (thDiff) thDiff.textContent = '증감';
+      }
+
+      if (isUs && (!Array.isArray(c.rows) || !c.rows.length)) {
+        document.getElementById('credit-kpi-grid').innerHTML = `
+          <div class="col-span-full p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-300">
+            🇺🇸 미국 FINRA 신용잔고(Margin Debt) 데이터를 준비 중입니다. GitHub Actions에서 <strong>US Daily Data Update</strong> 워크플로우를 한 번 실행하시면 최신 월간 FINRA 마진 부채 데이터가 자동으로 반영됩니다.
+          </div>`;
+        document.getElementById('credit-table-body').innerHTML = '';
+        const gPill = document.getElementById('credit-gauge-pill');
+        if (gPill) gPill.textContent = 'FINRA 데이터 대기 중';
+        if (window._creditChartInst) { try { window._creditChartInst.destroy(); } catch (e) {} }
+        return;
+      }
+
+      const kpis = isUs ? [
+        { label: `${c.date || ''} 마진 부채`, val: c.totalTrillion || '—' },
+        { label: '1개월 전 대비', val: c.chg1w || '—' },
+        { label: '3개월 전 대비', val: c.chg1m || '—' },
+        { label: '1년 전 대비', val: c.chg1y || '—' },
+        { label: '전고점 대비', val: c.chgPeak || '—' },
+        { label: `전고점 (${c.peakDate || ''})`, val: c.peakInfo || '—' }
+      ] : [
         { label: `${c.date || '2026-11-13'} 잔고`, val: c.totalTrillion || '26.0 조원' },
         { label: '1주 전 대비', val: c.chg1w || '-8.4%' },
         { label: '1개월 전 대비', val: c.chg1m || '-19.4%' },
         { label: '1년 전 대비', val: c.chg1y || '+0.5%' },
         { label: '전고점 대비', val: c.chgPeak || '-32.7%' },
-        { label: '전고점 (2026-06-24)', val: c.peakInfo || '38.6 조원' }
+        { label: `전고점 (${c.peakDate || '2026-06-24'})`, val: c.peakInfo || '38.6 조원' }
       ];
       document.getElementById('credit-kpi-grid').innerHTML = kpis.map(k => `
         <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
@@ -4092,38 +4154,45 @@
         </div>
       `).join('');
 
-      document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => `
-        <tr>
-          <td class="py-2 pr-3 text-gray-300">${r.date}</td>
-          <td class="py-2 pr-3 text-white font-bold">${r.total}</td>
-          <td class="py-2 pr-3 text-blue-300">${r.kospi}</td>
-          <td class="py-2 pr-3 text-emerald-300">${r.kosdaq}</td>
-          <td class="py-2 text-rose-400">${r.diff}</td>
-        </tr>
-      `).join('');
-    
-      // 신용잔고 전고점 대비 게이지 + 추이 복합 차트 렌더링
-      const parseTr = (s) => parseFloat(String(s || '0').replace(/[^0-9.\-]/g, '')) || 0;
-      const curTot = parseTr(c.totalTrillion);
-      const peakTot = Math.max(38.6, parseTr(c.peakInfo) || 38.6);
+      document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
+        const isNeg = String(r.diff || '').trim().startsWith('-');
+        const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
+        return `
+          <tr>
+            <td class="py-2 pr-3 text-gray-300">${r.date}</td>
+            <td class="py-2 pr-3 text-white font-bold">${r.total}</td>
+            <td class="py-2 pr-3 text-blue-300">${r.kospi}</td>
+            <td class="py-2 pr-3 text-emerald-300">${r.kosdaq}</td>
+            <td class="py-2 ${diffCls}">${r.diff}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const parseNum = (s) => parseFloat(String(s || '0').replace(/[^0-9.\-]/g, '')) || 0;
+      const curTot = (typeof c.curVal === 'number' && c.curVal > 0) ? c.curVal : parseNum(c.totalTrillion);
+      const peakTot = isUs
+        ? Math.max(curTot || 1, (typeof c.peakVal === 'number' && c.peakVal > 0) ? c.peakVal : parseNum(c.peakInfo))
+        : Math.max(38.6, parseNum(c.peakInfo) || 38.6);
       const ratioPct = Math.max(5, Math.min(100, Math.round((curTot / peakTot) * 100)));
       const pBar = document.getElementById('credit-peak-bar');
       const gPill = document.getElementById('credit-gauge-pill');
       if (pBar) pBar.style.width = ratioPct + '%';
       if (gPill) {
         const zone = ratioPct >= 85 ? '🔴 과열 경계' : (ratioPct >= 70 ? '🟡 중립~주의' : '🟢 레버리지 안정');
-        gPill.textContent = `전고점(${peakTot.toFixed(1)}조) 대비 ${ratioPct}% · ${zone}`;
+        gPill.textContent = isUs
+          ? `전고점($${peakTot.toLocaleString('en-US', { maximumFractionDigits: 1 })}B) 대비 ${ratioPct}% · ${zone}`
+          : `전고점(${peakTot.toFixed(1)}조) 대비 ${ratioPct}% · ${zone}`;
       }
 
       const ctx = document.getElementById('creditTrendChart');
       if (ctx && window.Chart && Array.isArray(c.rows) && c.rows.length >= 2) {
         if (window._creditChartInst) { try { window._creditChartInst.destroy(); } catch (e) {} }
         const rev = c.rows.slice().reverse();
-        const labels = rev.map(r => String(r.date || '').slice(5));
-        const totals = rev.map(r => parseTr(r.total));
-        const kospis = rev.map(r => parseTr(r.kospi));
-        const kosdaqs = rev.map(r => parseTr(r.kosdaq));
-        const diffs = rev.map(r => parseTr(r.diff));
+        const labels = rev.map(r => isUs ? String(r.date || '') : String(r.date || '').slice(5));
+        const totals = rev.map(r => (typeof r.totalNum === 'number') ? r.totalNum : parseNum(r.total));
+        const sub1s = rev.map(r => (typeof r.cashNum === 'number') ? r.cashNum : parseNum(r.kospi));
+        const sub2s = rev.map(r => (typeof r.marginFreeNum === 'number') ? r.marginFreeNum : parseNum(r.kosdaq));
+        const diffs = rev.map(r => (typeof r.diffNum === 'number') ? r.diffNum : parseNum(r.diff));
         const isDay = state.themeMode === 'day';
         const txtCol = isDay ? '#475569' : '#94a3b8';
         const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(51,65,85,0.45)';
@@ -4134,7 +4203,7 @@
             datasets: [
               {
                 type: 'line',
-                label: '전체 잔고(조)',
+                label: isUs ? '마진 부채($B)' : '전체 잔고(조)',
                 data: totals,
                 borderColor: '#f59e0b',
                 backgroundColor: 'rgba(245,158,11,0.10)',
@@ -4145,8 +4214,8 @@
               },
               {
                 type: 'line',
-                label: '코스피(조)',
-                data: kospis,
+                label: isUs ? '현금계좌 예탁금($B)' : '코스피(조)',
+                data: sub1s,
                 borderColor: '#3b82f6',
                 borderWidth: 1.8,
                 pointRadius: 2,
@@ -4155,8 +4224,8 @@
               },
               {
                 type: 'line',
-                label: '코스닥(조)',
-                data: kosdaqs,
+                label: isUs ? '신용계좌 예탁금($B)' : '코스닥(조)',
+                data: sub2s,
                 borderColor: '#10b981',
                 borderWidth: 1.8,
                 pointRadius: 2,
@@ -4165,7 +4234,7 @@
               },
               {
                 type: 'bar',
-                label: '일별 증감(조)',
+                label: isUs ? '월간 증감($B)' : '일별 증감(조)',
                 data: diffs,
                 backgroundColor: diffs.map(v => v >= 0 ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)'),
                 borderRadius: 3,
@@ -4184,175 +4253,18 @@
               x: { ticks: { color: txtCol, font: { size: 10 } }, grid: { display: false } },
               y: {
                 position: 'left',
-                ticks: { color: txtCol, callback: v => v + '조' },
+                ticks: { color: txtCol, font: { size: 10 }, callback: v => isUs ? ('$' + v + 'B') : (v + '조') },
                 grid: { color: gridCol }
               },
               y1: {
                 position: 'right',
-                ticks: { color: txtCol, callback: v => (v >= 0 ? '+' : '') + v + '조' },
+                ticks: { color: txtCol, font: { size: 10 }, callback: v => isUs ? ((v >= 0 ? '+' : '') + '$' + v + 'B') : ((v >= 0 ? '+' : '') + v + '조') },
                 grid: { drawOnChartArea: false }
               }
             }
           }
         });
       }
-    }
-
-    function getFgBadgeStyle(score) {
-      if (score <= 24) return { label: '극단적 공포 (Extreme Fear)', textCol: 'text-blue-400', bgCol: 'bg-gray-800 text-gray-300 border-blue-500/40', barCol: 'bg-blue-500' };
-      if (score <= 44) return { label: '공포 (Fear)', textCol: 'text-cyan-300', bgCol: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', barCol: 'bg-cyan-400' };
-      if (score <= 55) return { label: '중립 (Neutral)', textCol: 'text-gray-200', bgCol: 'bg-gray-800 text-gray-200 border-gray-700', barCol: 'bg-gray-300' };
-      if (score <= 75) return { label: '탐욕 (Greed)', textCol: 'text-amber-300', bgCol: 'bg-amber-500/20 text-amber-300 border-amber-500/40', barCol: 'bg-amber-400' };
-      return { label: '극단적 탐욕 (Extreme Greed)', textCol: 'text-rose-400', bgCol: 'bg-gray-800 text-gray-300 border-rose-500/40', barCol: 'bg-rose-500' };
-    }
-
-    function buildFgMarketCardHtml(m) {
-      const st = getFgBadgeStyle(m.score);
-      const diffPrev = (m.score - (m.prevClose || m.score)).toFixed(1);
-      const diffSign = diffPrev > 0 ? `+${diffPrev}` : diffPrev;
-
-      const histPills = [
-        { lbl: '전일 종가', val: m.prevClose },
-        { lbl: '1주일 전', val: m.week1Ago },
-        { lbl: '1개월 전', val: m.month1Ago },
-        { lbl: '1년 전', val: m.year1Ago }
-      ].map(h => {
-        const hst = getFgBadgeStyle(h.val);
-        return `
-          <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-center font-mono">
-            <div class="text-[12px] text-gray-400">${h.lbl}</div>
-            <div class="text-sm font-bold ${hst.textCol} mt-0.5">${h.val}</div>
-            <div class="text-[12px] text-gray-500">${hst.label.split(' ')[0]}</div>
-          </div>
-        `;
-      }).join('');
-
-      const indsHtml = (m.indicators || []).map(ind => {
-        const ist = getFgBadgeStyle(ind.score);
-        return `
-          <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800/90 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-gray-200">${ind.name}</span>
-              <div class="flex items-center gap-1.5 font-mono shrink-0">
-                <span class="px-1.5 py-0.5 rounded text-[12px] border ${ist.bgCol}">${ind.status}</span>
-                <strong class="text-sm ${ist.textCol}">${ind.score}</strong>
-              </div>
-            </div>
-            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
-              <div class="h-full ${ist.barCol} rounded-full" style="width:${ind.score}%"></div>
-            </div>
-            <p class="text-[13px] text-gray-400 leading-relaxed">${ind.desc}</p>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="flex items-start justify-between gap-2 pb-3 border-b border-gray-800">
-          <div>
-            <h3 class="text-base font-bold text-white">${m.marketTitle}</h3>
-            <p class="text-xs text-gray-400 mt-0.5">${m.subTitle}</p>
-          </div>
-          <div class="text-right font-mono">
-            <div class="text-3xl font-extrabold ${st.textCol}">${m.score} <span class="text-xs font-normal text-gray-400">(${diffSign}pt)</span></div>
-            <span class="inline-block mt-1 px-2.5 py-0.5 rounded text-xs font-bold border ${st.bgCol}">${m.status || st.label}</span>
-          </div>
-        </div>
-
-        <!-- 0~100 5단계 컬러 스펙트럼 게이지 바 & 현재 포인터 -->
-        <div class="space-y-1.5 pt-1">
-          <div class="flex justify-between text-[12px] font-mono text-gray-400">
-            <span class="text-blue-400">0 극단적공포</span>
-            <span class="text-cyan-300">25 공포</span>
-            <span class="text-gray-300">50 중립</span>
-            <span class="text-amber-300">75 탐욕</span>
-            <span class="text-rose-400">100 극단적탐욕</span>
-          </div>
-          <div class="relative w-full h-3.5 rounded-full overflow-hidden flex border border-gray-700" style="background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 28%, #9ca3af 50%, #f59e0b 74%, #ef4444 100%);">
-            <div class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#fff]" style="left: calc(${m.score}% - 2px);"></div>
-          </div>
-          <p class="text-xs text-gray-300 leading-relaxed pt-1">${m.summary}</p>
-        </div>
-
-        <!-- 시점별 비교 (전일 · 1주전 · 1개월전 · 1년전) -->
-        <div class="grid grid-cols-4 gap-2">
-          ${histPills}
-        </div>
-
-        <!-- 7대 구성 지표 리스트 -->
-        <div class="space-y-2 pt-1">
-          <div class="text-xs font-bold text-gray-300 font-mono">7대 구성 지표 세부 점수 (0=극단적 공포 · 100=극단적 탐욕)</div>
-          ${indsHtml}
-        </div>
-      `;
-    }
-
-    function renderFearGreedTab() {
-      const fg = FEAR_GREED_DATA;
-      if (!fg) return;
-
-      const dualBadge = document.getElementById('badge-fg-dual');
-      if (dualBadge && fg.KR && fg.US) {
-        dualBadge.textContent = `韓${Math.round(fg.KR.score)}·美${Math.round(fg.US.score)}`;
-      }
-      const upBadge = document.getElementById('fg-updated-badge');
-      if (upBadge) upBadge.textContent = `기준 ${fg.updatedAt || DATA_META.priceDate}`;
-      const insBanner = document.getElementById('fg-insight-banner');
-      if (insBanner) insBanner.textContent = fg.insightBanner || '';
-
-      const krEl = document.getElementById('fg-kr-card');
-      const usEl = document.getElementById('fg-us-card');
-      if (krEl && fg.KR) krEl.innerHTML = buildFgMarketCardHtml(fg.KR);
-      if (usEl && fg.US) usEl.innerHTML = buildFgMarketCardHtml(fg.US);
-
-      const chartEl = document.getElementById('tv-fg-history-chart');
-      const series = fg.historySeries || [];
-      if (!chartEl || !window.LightweightCharts || !series.length) return;
-
-      chartEl.innerHTML = '';
-      const _fgDay = state.themeMode === 'day';
-      tvFgChart = LightweightCharts.createChart(chartEl, {
-        autoSize: true,
-        layout: { background: { type: 'solid', color: _fgDay ? '#ffffff' : '#0d1117' }, textColor: _fgDay ? '#334155' : '#9ca3af', fontFamily: "'JetBrains Mono', sans-serif" },
-        grid: { vertLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: _fgDay ? '#f1f5f9' : '#1f2937' } },
-        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', scaleMargins: { top: 0.08, bottom: 0.08 } },
-        timeScale: { borderColor: _fgDay ? '#e2e8f0' : '#374151', rightOffset: 2 }
-      });
-
-      const krLine = tvFgChart.addLineSeries({ color: '#3b82f6', lineWidth: 2.2, title: '🇰🇷 한국 공탐' });
-      const usLine = tvFgChart.addLineSeries({ color: '#f59e0b', lineWidth: 2.2, title: '🇺🇸 미국 공탐' });
-
-      krLine.createPriceLine({ price: 75, color: '#ef4444', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, title: '극단적 탐욕 75' });
-      krLine.createPriceLine({ price: 50, color: '#6b7280', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, title: '중립 50' });
-      krLine.createPriceLine({ price: 25, color: '#06b6d4', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, title: '극단적 공포 25' });
-
-      const normSeries = series
-        .map(d => ({
-          time: d.time,
-          krScore: Number(d.krScore !== undefined ? d.krScore : d.kr),
-          usScore: Number(d.usScore !== undefined ? d.usScore : d.us)
-        }))
-        .filter(d => d.time && Number.isFinite(d.krScore) && Number.isFinite(d.usScore));
-
-      krLine.setData(normSeries.map(d => ({ time: d.time, value: d.krScore })));
-      usLine.setData(normSeries.map(d => ({ time: d.time, value: d.usScore })));
-
-      const byTime = {};
-      normSeries.forEach(d => { byTime[d.time] = d; });
-      const hoverEl = document.getElementById('fg-chart-hover');
-      const lastPt = normSeries[normSeries.length - 1];
-      if (hoverEl && lastPt) {
-        hoverEl.innerHTML = `${lastPt.time} · 🇰🇷 <strong class="text-blue-400">${lastPt.krScore.toFixed(1)}</strong> vs 🇺🇸 <strong class="text-amber-400">${lastPt.usScore.toFixed(1)}</strong> (괴리 ${(lastPt.krScore - lastPt.usScore).toFixed(1)}pt)`;
-      }
-
-      tvFgChart.subscribeCrosshairMove(param => {
-        if (!hoverEl) return;
-        const pt = (param && param.time && byTime[param.time]) ? byTime[param.time] : lastPt;
-        if (!pt) return;
-        hoverEl.innerHTML = `${pt.time} · 🇰🇷 <strong class="text-blue-400">${pt.krScore.toFixed(1)}</strong> vs 🇺🇸 <strong class="text-amber-400">${pt.usScore.toFixed(1)}</strong> (괴리 ${(pt.krScore - pt.usScore).toFixed(1)}pt)`;
-      });
-
-      tvFgChart.timeScale().fitContent();
     }
 
     function renderThermometerTab() {
@@ -4578,15 +4490,36 @@
       subSortDir: -1
     };
 
-    function setIndMarket(mkt) {
-      indUiState.market = mkt;
-      ['ALL', 'KOSPI', 'KOSDAQ'].forEach(k => {
-        const b = document.getElementById('btn-ind-mkt-' + k);
-        if (b) b.className = (k === mkt)
+    function mapIndMarketKey(slot) {
+      if (state.marketCountry === 'US') {
+        if (slot === 'KOSPI') return 'SP500';
+        if (slot === 'KOSDAQ') return 'NDX100';
+      }
+      return slot;
+    }
+
+    function setIndMarket(slot) {
+      indUiState.market = mapIndMarketKey(slot);
+      syncIndMarketButtons();
+      renderIndustryTab();
+    }
+
+    function syncIndMarketButtons() {
+      const isUs = state.marketCountry === 'US';
+      const labels = isUs
+        ? { ALL: '미국 전체', KOSPI: 'S&P 500', KOSDAQ: '나스닥 100' }
+        : { ALL: '한국 전체', KOSPI: '코스피', KOSDAQ: '코스닥' };
+      ['ALL', 'KOSPI', 'KOSDAQ'].forEach(slot => {
+        const b = document.getElementById('btn-ind-mkt-' + slot);
+        if (!b) return;
+        b.textContent = labels[slot];
+        const actualKey = mapIndMarketKey(slot);
+        b.className = (actualKey === indUiState.market)
           ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
           : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
       });
-      renderIndustryTab();
+      const titleEl = document.getElementById('ind-view-title');
+      if (titleEl) titleEl.textContent = isUs ? '🇺🇸 미국 산업 강도판 (GICS 11대 섹터)' : '산업 강도판';
     }
 
     function setIndPeriod(per) {
@@ -4725,7 +4658,7 @@
       const onlyTodayH = Boolean(document.getElementById('ind-member-today-high')?.checked);
 
       let rows = members.slice();
-      if (indUiState.market !== 'ALL') rows = rows.filter(x => x.m === indUiState.market);
+      if (indUiState.market !== 'ALL') rows = rows.filter(x => x.m === indUiState.market || (Array.isArray(x.tags) && x.tags.includes(indUiState.market)));
       if (indUiState.selectedSub) rows = rows.filter(x => x.s === indUiState.selectedSub);
       else if (indUiState.selectedGroup) rows = rows.filter(x => x.g === indUiState.selectedGroup);
       if (onlyTodayH) rows = rows.filter(x => x.th === 1);
@@ -4757,7 +4690,7 @@
               <span class="text-gray-500 font-mono text-[11px] ml-1">${escapeHtml(r.t)} · ${escapeHtml(r.m)}</span>
             </td>
             <td class="py-2 px-2 font-sans text-gray-400">${escapeHtml(r.s)}</td>
-            <td class="py-2 px-2 text-right text-white font-semibold">${Number(r.c).toLocaleString()}원</td>
+            <td class="py-2 px-2 text-right text-white font-semibold">${state.marketCountry === 'US' ? ('$' + Number(r.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(r.c).toLocaleString('ko-KR') + '원')}</td>
             <td class="py-2 px-2 text-right font-bold ${rCol}">${rTxt}</td>
             <td class="py-2 px-2 text-right ${r.h5 > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.h5}회${r.th ? ' 🔥' : ''}</td>
             <td class="py-2 px-2 text-right font-sans"><span class="text-blue-400 hover:underline">차트 ↗</span></td>
@@ -4767,6 +4700,7 @@
     }
 
     function renderIndustryTab() {
+      syncIndMarketButtons();
       const { groups, date, totalScanned } = getActiveIndBoardData();
       const perKo = { '5d': '5거래일', '20d': '20거래일', '60d': '60거래일', '200d': '200거래일' }[indUiState.period] || '20거래일';
       const metaEl = document.getElementById('ind-board-meta');
@@ -6595,7 +6529,7 @@
       }
 
       const isUsMode = state.marketCountry === 'US';
-      const KR_ONLY_TABS = ['scorecard', 'oscillator', 'credit', 'export'];
+      const KR_ONLY_TABS = ['scorecard', 'oscillator', 'export'];
       const t1Tabs = ['scorecard', 'oscillator', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);

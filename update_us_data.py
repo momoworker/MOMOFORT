@@ -42,6 +42,21 @@ GICS_KO_MAP = {
     "Real Estate": "금융·지주",
 }
 
+GICS_SECTOR_KO = {
+    "Information Technology": "정보기술",
+    "Communication Services": "커뮤니케이션",
+    "Industrials": "산업재",
+    "Health Care": "헬스케어",
+    "Consumer Discretionary": "임의소비재",
+    "Consumer Staples": "필수소비재",
+    "Financials": "금융",
+    "Energy": "에너지",
+    "Materials": "소재",
+    "Utilities": "유틸리티",
+    "Real Estate": "부동산",
+}
+
+
 FALLBACK_US_UNIVERSE = [
     ("NVDA", "NVIDIA", "Information Technology"), ("AAPL", "Apple", "Information Technology"),
     ("MSFT", "Microsoft", "Information Technology"), ("AMZN", "Amazon", "Consumer Discretionary"),
@@ -72,22 +87,25 @@ FALLBACK_US_UNIVERSE = [
 
 
 def fetch_us_universe() -> list:
-    """Wikipedia S&P 500 + Nasdaq 100 구성 종목과 GICS 섹터를 자동 수집합니다."""
+    """Wikipedia S&P 500 + Nasdaq 100 구성 종목과 GICS 섹터·세부 업종·지수 태그를 자동 수집합니다."""
     by_tk = {}
-    for wiki_url in (
-        "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
-        "https://en.wikipedia.org/wiki/Nasdaq-100",
-    ):
+    sources = (
+        ("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "SP500"),
+        ("https://en.wikipedia.org/wiki/Nasdaq-100", "NDX100"),
+    )
+    for wiki_url, idx_tag in sources:
         try:
             req = urllib.request.Request(wiki_url, headers={"User-Agent": HEADERS["User-Agent"]})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 html = resp.read().decode("utf-8", errors="ignore")
             tables = pd.read_html(html)
+            matched = 0
             for tbl in tables:
                 cols = [str(c).strip() for c in tbl.columns]
                 sym_col = next((c for c in cols if c in ("Symbol", "Ticker")), None)
                 name_col = next((c for c in cols if c in ("Security", "Company")), None)
-                sec_col = next((c for c in cols if "Sector" in c or "ICB" in c or "Industry" in c), None)
+                sec_col = next((c for c in cols if "GICS Sector" in c or "Sector" in c or "ICB Industry" in c), None)
+                sub_col = next((c for c in cols if "Sub-Industry" in c or "Subsector" in c or "ICB Subsector" in c), None)
                 if not sym_col or not name_col:
                     continue
                 for _, row in tbl.iterrows():
@@ -95,21 +113,168 @@ def fetch_us_universe() -> list:
                     if not re.match(r"^[A-Z]{1,5}(-[A-Z])?$", tk):
                         continue
                     nm = str(row[name_col]).strip()
-                    sec_en = str(row[sec_col]).strip() if sec_col else "Information Technology"
+                    sec_en = str(row[sec_col]).strip() if sec_col and pd.notna(row[sec_col]) else "Information Technology"
+                    sub_en = str(row[sub_col]).strip() if sub_col and pd.notna(row[sub_col]) else sec_en
+                    if sec_en.lower() in ("nan", "none", ""):
+                        sec_en = "Information Technology"
+                    if sub_en.lower() in ("nan", "none", ""):
+                        sub_en = sec_en
                     if tk not in by_tk:
-                        by_tk[tk] = {"ticker": tk, "name": nm, "sectorEn": sec_en}
-                if len(by_tk) >= 100:
+                        by_tk[tk] = {
+                            "ticker": tk,
+                            "name": nm,
+                            "sectorEn": sec_en,
+                            "subIndustry": sub_en,
+                            "indices": [idx_tag],
+                        }
+                    else:
+                        if idx_tag not in by_tk[tk]["indices"]:
+                            by_tk[tk]["indices"].append(idx_tag)
+                        if by_tk[tk]["subIndustry"] == by_tk[tk]["sectorEn"] and sub_en != sec_en:
+                            by_tk[tk]["subIndustry"] = sub_en
+                    matched += 1
+                if matched >= 80:
                     break
         except Exception as e:
             print(f"[US Universe Warn] {wiki_url}: {e}")
 
     for tk, nm, sec_en in FALLBACK_US_UNIVERSE:
         if tk not in by_tk:
-            by_tk[tk] = {"ticker": tk, "name": nm, "sectorEn": sec_en}
+            by_tk[tk] = {
+                "ticker": tk,
+                "name": nm,
+                "sectorEn": sec_en,
+                "subIndustry": sec_en,
+                "indices": ["SP500"],
+            }
 
     out = list(by_tk.values())
     print(f"[US Step 1] 미국 유니버스 {len(out)}종목 확보 완료")
     return out
+
+
+def fetch_us_finra_margin_debt() -> dict:
+    """FINRA 공식 월간 Margin Statistics(미국 신용잔고)를 수집합니다."""
+    FINRA_URL = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
+    # 검증된 FINRA 공식 데이터 백업 (네트워크 일시 장애 시 폴백용 · 단위: $ millions)
+    FALLBACK_ROWS = [
+        ("2026-10", 1448360.0, 210290.0, 212890.0),
+        ("2026-09", 1480054.0, 215328.0, 218581.0),
+        ("2026-08", 1453832.0, 207641.0, 217499.0),
+        ("2026-07", 1417225.0, 205132.0, 217305.0),
+        ("2026-06", 1502072.0, 217441.0, 223412.0),
+        ("2026-05", 1415557.0, 206600.0, 217256.0),
+        ("2026-04", 1304281.0, 217836.0, 215445.0),
+        ("2026-03", 1220922.0, 221860.0, 205600.0),
+        ("2026-02", 1253192.0, 205060.0, 200047.0),
+        ("2026-01", 1279042.0, 203700.0, 196911.0),
+        ("2025-12", 1225597.0, 211720.0, 199762.0),
+        ("2025-11", 1214321.0, 202131.0, 194418.0),
+        ("2025-10", 1183654.0, 197923.0, 195376.0),
+    ]
+
+    def _parse_month(raw: str):
+        s = str(raw or "").strip()
+        if re.match(r"^\d{4}-\d{2}$", s):
+            return s
+        for fmt in ("%b-%y", "%b-%Y", "%B-%y", "%B %Y", "%b %Y"):
+            try:
+                return datetime.strptime(s, fmt).strftime("%Y-%m")
+            except Exception:
+                pass
+        return None
+
+    def _to_num(v):
+        try:
+            s = re.sub(r"[^0-9.\-]", "", str(v or ""))
+            return float(s) if s else None
+        except Exception:
+            return None
+
+    parsed = []
+    try:
+        req = urllib.request.Request(FINRA_URL, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "text/html,*/*"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        tables = pd.read_html(html)
+        for tbl in tables:
+            if tbl.shape[1] < 4 or tbl.shape[0] < 6:
+                continue
+            for _, row in tbl.iterrows():
+                ym = _parse_month(row.iloc[0])
+                debit = _to_num(row.iloc[1])
+                cash_fc = _to_num(row.iloc[2])
+                marg_fc = _to_num(row.iloc[3])
+                if ym and debit and debit > 100000:
+                    parsed.append((ym, debit, cash_fc or 0.0, marg_fc or 0.0))
+            if len(parsed) >= 12:
+                break
+        if parsed:
+            print(f"[US FINRA] 공식 Margin Statistics {len(parsed)}개월 수집 완료 (최신 {parsed[0][0]})")
+    except Exception as e:
+        print(f"[US FINRA Warn] 라이브 수집 실패, 공식 백업 사용: {e}")
+
+    if len(parsed) < 6:
+        parsed = FALLBACK_ROWS[:]
+
+    dedup = {}
+    for ym, d, c_fc, m_fc in parsed:
+        if ym not in dedup:
+            dedup[ym] = (ym, d, c_fc, m_fc)
+    ordered = sorted(dedup.values(), key=lambda x: x[0], reverse=True)
+
+    recent = ordered[:24]
+    cur_ym, cur_d_m, _, _ = recent[0]
+    cur_b = cur_d_m / 1000.0
+
+    peak_row = max(ordered[:120], key=lambda x: x[1])
+    peak_ym, peak_d_m = peak_row[0], peak_row[1]
+    peak_b = peak_d_m / 1000.0
+
+    def _pct_vs(idx):
+        if idx < len(recent) and recent[idx][1] > 0:
+            v = (cur_d_m / recent[idx][1] - 1.0) * 100.0
+            return f"{v:+.1f}%"
+        return "—"
+
+    chg_peak = (cur_d_m / peak_d_m - 1.0) * 100.0 if peak_d_m > 0 else 0.0
+
+    rows_out = []
+    for i, (ym, d_m, c_m, m_m) in enumerate(recent[:18]):
+        d_b = round(d_m / 1000.0, 1)
+        c_b = round(c_m / 1000.0, 1)
+        m_b = round(m_m / 1000.0, 1)
+        if i + 1 < len(recent):
+            diff_b = round((d_m - recent[i + 1][1]) / 1000.0, 1)
+        else:
+            diff_b = 0.0
+        rows_out.append({
+            "date": ym,
+            "total": f"${d_b:,.1f}B",
+            "kospi": f"${c_b:,.1f}B",
+            "kosdaq": f"${m_b:,.1f}B",
+            "diff": f"{'+' if diff_b >= 0 else '-'}${abs(diff_b):,.1f}B",
+            "totalNum": d_b,
+            "cashNum": c_b,
+            "marginFreeNum": m_b,
+            "diffNum": diff_b,
+        })
+
+    return {
+        "market": "US",
+        "unit": "B",
+        "date": cur_ym,
+        "totalTrillion": f"${cur_b:,.1f}B",
+        "curVal": round(cur_b, 1),
+        "chg1w": _pct_vs(1),
+        "chg1m": _pct_vs(3),
+        "chg1y": _pct_vs(12),
+        "chgPeak": f"{chg_peak:+.1f}%",
+        "peakDate": peak_ym,
+        "peakInfo": f"${peak_b:,.1f}B",
+        "peakVal": round(peak_b, 1),
+        "rows": rows_out,
+    }
 
 
 def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
@@ -253,6 +418,8 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         "ticker": item["ticker"],
         "name": item["name"],
         "sectorEn": item["sectorEn"],
+        "subIndustry": item.get("subIndustry") or item["sectorEn"],
+        "indices": item.get("indices") or ["SP500"],
         "sectorKo": GICS_KO_MAP.get(item["sectorEn"], "기타 업종"),
         "rs_raw": rs_raw,
         "last_c": round(last_c, 2),
@@ -615,76 +782,136 @@ def main():
         "breadthSeries": [],
     }
 
-    # 미국 11대 GICS 섹터 강도판 (INDUSTRY_BOARD 호환 포맷)
-    sec_groups = {}
-    for r in results:
-        sec_nm = r.get("sectorEn") or "Other"
-        sec_groups.setdefault(sec_nm, []).append(r)
+    # [v59] 미국 공식 신용잔고 (FINRA Margin Debt) 수집
+    us_credit_data = fetch_us_finra_margin_debt()
 
-    def _build_us_board_period(ret_key, prev_key):
-        raw_g = []
-        for s_nm, arr in sec_groups.items():
-            avg_r = float(np.mean([x.get(ret_key, 0.0) for x in arr]))
-            avg_p = float(np.mean([x.get(prev_key, 0.0) for x in arr]))
-            raw_g.append((s_nm, avg_r, avg_p, arr))
-        raw_g.sort(key=lambda x: x[1])
-        n_g = max(1, len(raw_g) - 1)
-        prev_sorted = sorted([x[2] for x in raw_g])
-        groups_out, subs_out = [], []
-        for idx_g, (s_nm, avg_r, avg_p, arr) in enumerate(raw_g):
-            sc = round((idx_g / n_g) * 90 + 5, 1)
-            p_idx = int(np.searchsorted(prev_sorted, avg_p))
-            p_sc = round((p_idx / n_g) * 90 + 5, 1)
-            chg_sc = round(sc - p_sc, 1)
-            ko_nm = f"{GICS_KO_MAP.get(s_nm, s_nm)} ({s_nm})"
-            g_obj = {
-                "name": ko_nm,
-                "score": sc,
-                "change": chg_sc,
-                "ret": round(avg_r, 1),
-                "count": len(arr),
-                "trail": [max(1, round(p_sc, 1)), sc],
-            }
-            groups_out.append(g_obj)
-            subs_out.append({
-                "name": s_nm,
-                "group": ko_nm,
-                "score": sc,
-                "change": chg_sc,
-                "ret": round(avg_r, 1),
-                "count": len(arr),
-                "alignedPct": round(sum(1 for x in arr if x.get("cur_aligned")) / max(1, len(arr)) * 100.0, 1),
-            })
-        groups_out.sort(key=lambda x: x["score"], reverse=True)
-        subs_out.sort(key=lambda x: x["score"], reverse=True)
-        return {"groups": groups_out, "subs": subs_out}
+    # [v59] 미국 11대 GICS 섹터 & 세부 업종 강도판 (index.html INDUSTRY_BOARD 정확 호환 스키마)
+    def _gics_group_label(sec_en: str) -> str:
+        ko = GICS_SECTOR_KO.get(sec_en)
+        return f"{ko} ({sec_en})" if ko else sec_en
+
+    def _build_us_market_board(subset: list) -> dict:
+        per_specs = [
+            ("5d", "ret1w", "ret4w"),
+            ("20d", "ret4w", "ret12w"),
+            ("60d", "ret12w", "ret40w"),
+            ("200d", "ret40w", "ret12w"),
+        ]
+        groups_by_per = {}
+        subs_by_per = {}
+
+        sec_groups = {}
+        sub_groups = {}
+        for r in subset:
+            s_en = r.get("sectorEn") or "Information Technology"
+            g_lbl = _gics_group_label(s_en)
+            sub_nm = r.get("subIndustry") or s_en
+            sec_groups.setdefault(g_lbl, []).append(r)
+            sub_groups.setdefault((sub_nm, g_lbl), []).append(r)
+
+        for per_key, ret_key, prev_key in per_specs:
+            raw_g = []
+            for g_lbl, arr in sec_groups.items():
+                if not arr:
+                    continue
+                avg_r = float(np.mean([x.get(ret_key, 0.0) for x in arr]))
+                avg_p = float(np.mean([x.get(prev_key, 0.0) for x in arr]))
+                raw_g.append((g_lbl, avg_r, avg_p, arr))
+            raw_g.sort(key=lambda x: x[1])
+            n_g = max(1, len(raw_g) - 1)
+            prev_sorted = sorted([x[2] for x in raw_g])
+
+            g_list = []
+            for idx_g, (g_lbl, avg_r, avg_p, arr) in enumerate(raw_g):
+                sc = round((idx_g / n_g) * 90.0 + 5.0, 1) if len(raw_g) > 1 else 50.0
+                p_idx = int(np.searchsorted(prev_sorted, avg_p))
+                p_sc = round((min(p_idx, n_g) / n_g) * 90.0 + 5.0, 1) if len(raw_g) > 1 else 50.0
+                delta = round(sc - p_sc, 1)
+                up_cnt_g = sum(1 for x in arr if x.get(ret_key, 0.0) > 0)
+                hi_cnt_g = sum(1 for x in arr if x.get("near_high52"))
+                mid1 = round(p_sc + (sc - p_sc) * 0.35, 1)
+                mid2 = round(p_sc + (sc - p_sc) * 0.70, 1)
+                g_list.append({
+                    "name": g_lbl,
+                    "score": sc,
+                    "prevScore": p_sc,
+                    "delta": delta,
+                    "ret": round(avg_r, 1),
+                    "total": len(arr),
+                    "valid": len(arr),
+                    "up": up_cnt_g,
+                    "high5d": hi_cnt_g,
+                    "spark": [p_sc, mid1, mid2, sc],
+                })
+            g_list.sort(key=lambda x: x["score"], reverse=True)
+            groups_by_per[per_key] = g_list
+
+            raw_s = []
+            for (sub_nm, g_lbl), arr in sub_groups.items():
+                if len(arr) < 2:
+                    continue
+                avg_r = float(np.mean([x.get(ret_key, 0.0) for x in arr]))
+                avg_p = float(np.mean([x.get(prev_key, 0.0) for x in arr]))
+                raw_s.append((sub_nm, g_lbl, avg_r, avg_p, arr))
+            raw_s.sort(key=lambda x: x[2])
+            n_s = max(1, len(raw_s) - 1)
+            prev_s_sorted = sorted([x[3] for x in raw_s])
+
+            s_list = []
+            for idx_s, (sub_nm, g_lbl, avg_r, avg_p, arr) in enumerate(raw_s):
+                sc = round((idx_s / n_s) * 90.0 + 5.0, 1) if len(raw_s) > 1 else 50.0
+                p_idx = int(np.searchsorted(prev_s_sorted, avg_p))
+                p_sc = round((min(p_idx, n_s) / n_s) * 90.0 + 5.0, 1) if len(raw_s) > 1 else 50.0
+                delta = round(sc - p_sc, 1)
+                up_cnt_s = sum(1 for x in arr if x.get(ret_key, 0.0) > 0)
+                hi_cnt_s = sum(1 for x in arr if x.get("near_high52"))
+                s_list.append({
+                    "name": sub_nm,
+                    "group": g_lbl,
+                    "score": sc,
+                    "delta": delta,
+                    "ret": round(avg_r, 1),
+                    "total": len(arr),
+                    "valid": len(arr),
+                    "up": up_cnt_s,
+                    "high5d": hi_cnt_s,
+                })
+            s_list.sort(key=lambda x: x["score"], reverse=True)
+            subs_by_per[per_key] = s_list
+
+        return {"groups": groups_by_per, "subs": subs_by_per}
+
+    sp500_res = [r for r in results if "SP500" in (r.get("indices") or ["SP500"])]
+    ndx100_res = [r for r in results if "NDX100" in (r.get("indices") or [])]
 
     us_members = []
-    for r in sorted(results, key=lambda x: x.get("ret4w", 0), reverse=True)[:150]:
+    for r in sorted(results, key=lambda x: x.get("ret4w", 0), reverse=True)[:550]:
+        tags = r.get("indices") or ["SP500"]
+        primary_m = "NDX100" if ("NDX100" in tags and "SP500" not in tags) else "SP500"
+        near_hi = bool(r.get("near_high52"))
         us_members.append({
             "t": r["ticker"],
             "n": r["name"],
-            "m": "US",
-            "g": f"{GICS_KO_MAP.get(r['sectorEn'], r['sectorEn'])} ({r['sectorEn']})",
-            "s": r["sectorEn"],
+            "m": primary_m,
+            "tags": tags,
+            "g": _gics_group_label(r.get("sectorEn") or "Information Technology"),
+            "s": r.get("subIndustry") or r.get("sectorEn") or "Information Technology",
             "c": r["last_c"],
             "r5": r["ret1w"],
             "r20": r["ret4w"],
             "r60": r["ret12w"],
             "r200": r["ret40w"],
-            "hi": bool(r.get("near_high52")),
+            "h5": 1 if near_hi else 0,
+            "th": 1 if near_hi else 0,
         })
 
     us_industry_board = {
         "date": latest_date,
         "totalScanned": len(results),
         "markets": {
-            "ALL": {
-                "5d": _build_us_board_period("ret1w", "ret4w"),
-                "20d": _build_us_board_period("ret4w", "ret12w"),
-                "60d": _build_us_board_period("ret12w", "ret40w"),
-                "200d": _build_us_board_period("ret40w", "ret12w"),
-            }
+            "ALL": _build_us_market_board(results),
+            "SP500": _build_us_market_board(sp500_res or results),
+            "NDX100": _build_us_market_board(ndx100_res or results),
         },
         "members": us_members,
     }
@@ -698,6 +925,7 @@ def main():
             "thermometerScore": round(min(99, max(10, ma20_r * 0.7 + al_r * 1.2)), 1),
         },
         "STAGE_COUNTS": stage_counts,
+        "CREDIT_DATA": us_credit_data,
         "PARTICIPATION": us_participation,
         "INDUSTRY_BOARD": us_industry_board,
         "STOCKS_DATA": stocks_out,
