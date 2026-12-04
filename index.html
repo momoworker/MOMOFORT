@@ -1461,172 +1461,205 @@
     </div>
 
     <div id="view-rules" class="hidden space-y-4">
+      <!-- =================================================================== -->
+      <!-- 🇰🇷 한국판: MOMOFORT 오리지널 매수·매도 플레이북 (추세 진입 + Selling Out 매도 규율) -->
+      <!-- =================================================================== -->
       <div id="rules-content-kr" class="space-y-4">
-      <!-- 12점 만점 스코어카드 & 150개 세부섹터·RS·영업이익 결합 B/W 등급 산출 기준표 -->
-      <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
-          <div>
-            <span class="px-2 py-0.5 rounded text-[13px] font-mono font-bold bg-blue-600 text-white mr-2">CORE ENGINE v6</span>
-            <h2 class="inline text-base sm:text-lg font-bold text-white">150개 세부 섹터 · 시장 상대강도(RS) · 분기 영업이익 결합 12점 가중치 & B/W 등급 기준표</h2>
-          </div>
-          <span class="text-xs font-mono text-gray-400">코스피·코스닥 시총 1,500억+ 전 종목 자동 스캔 적용</span>
-        </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <!-- 좌측: 8개 항목 12점 만점 세부 배점표 -->
-          <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-2">
-            <div class="font-bold text-blue-300 text-sm mb-1">1. 초입(Onset) 12점 만점 세부 가중치 (8개 항목)</div>
-            <table class="w-full text-left font-mono text-[13px]">
-              <thead>
-                <tr class="border-b border-gray-800 text-gray-400">
-                  <th class="py-1">평가 항목</th>
-                  <th class="py-1">배점</th>
-                  <th class="py-1">세부 정량 기준</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-800/60 text-gray-300">
-                <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&gt;13&gt;26&gt;52주선 정배열 0~6주(3.0점), 7~8주(1.5점)</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">② 준비기간 충분</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">정배열 직전 비정배열 에너지 응축 기간 ≥ 15주 (3.0점)</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">③ 주도 섹터·RS</td><td class="py-1.5 text-blue-400 font-bold">2.0점</td><td class="py-1.5">150개 세부섹터 순위 #1~#38(2.0점) · #39~#60 또는 개별 RS≥85(1.0점)</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">④ 변동성 수축(VCP)</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">최근 5주 평균 고저 변동폭 ≤ 직전 15주 평균 × 1.05배</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">⑤ 거래대금 회복</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">5일 평균 거래대금 ≥ 20일 평균 × 1.02배 (최소 12억 이상)</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">⑥ 과열 아님</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">주봉 13주선 이격도 +22% 이내 &amp; 일봉 RSI(14) &lt; 75</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">⑦ 거래대금 가점</td><td class="py-1.5 text-emerald-400 font-bold">+0.5점</td><td class="py-1.5">최근 5일 일평균 거래대금 ≥ 50억 원 (기관·외인 유동성)</td></tr>
-                <tr><td class="py-1.5 font-semibold text-white">⑧ 시가총액 가점</td><td class="py-1.5 text-emerald-400 font-bold">+0.5점</td><td class="py-1.5">시가총액 ≥ 2,000억 원 (중대형 우량주 신뢰도 가점)</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- 우측: 150개 섹터 RS 산출식 & 분기 영업이익 결합 B/W 등급 판정 룰 -->
-          <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-3">
+        <!-- 1. 핵심 철학: 두 엔진의 역할 분리 -->
+        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-3.5 text-xs text-gray-300">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
             <div>
-              <div class="font-bold text-emerald-300 text-sm mb-1">2. 150개 세부 섹터 순위(#) &amp; 개별 상대강도(RS) 산출식</div>
-              <ul class="space-y-1 text-gray-300 text-[13px] leading-relaxed">
-                <li>• <strong class="text-white">세부 섹터 강도(#1~#155)</strong> = 네이버 세세분류 업종(79개)+테마(75개) 기준 20일 수익률(40%) + 60일 중기수익률(30%) + 섹터 내 주봉 정배열 비율(30%) 합산 서열화</li>
-                <li>• <strong class="text-white">개별종목 시장 RS(1~99)</strong> = 3개월 수익률(40%) + 6개월(20%) + 9개월(20%) + 12개월(20%) 가중합산 후 전 종목 백분위 산출</li>
-              </ul>
+              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT PLAYBOOK</span>
+              <h2 class="inline text-base sm:text-lg font-bold text-white">매수·매도 원칙 — 추세 진입과 펀더멘털 매도 규율</h2>
             </div>
+            <span class="text-xs font-mono text-gray-400">KRX · US 듀얼 마켓 공통 철학</span>
+          </div>
 
-            <div class="pt-2 border-t border-gray-800">
-              <div class="font-bold text-amber-300 text-sm mb-1">3. 분기 영업이익(OP) 결합 등급 B(Buy) vs W(Watch) 판정 기준</div>
-              <ul class="space-y-1 text-gray-300 text-[13px] leading-relaxed">
-                <li>• <strong class="text-blue-400">등급 B (매수 검토)</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 정배열 <strong class="text-white">0~6주 이내</strong>이면서 아래 리스크에 해당하지 않는 종목</li>
-                <li>• <strong class="text-amber-400">등급 W (관찰 강등 4대 조건)</strong>: 총점이 8~9점이어도 다음 중 하나에 해당하면 <strong class="text-amber-300">W 등급</strong>으로 분류:
-                  <div class="pl-3 mt-1 text-gray-400 font-mono space-y-0.5">
-                    <div>① 소형주(시총 1,200억 미만) + 분기 영업이익 적자(적자축소·적자지속) (예: 아이크래프트 9점→W)</div>
-                    <div>② 단기 준비기간(15~19주) + 당일/주간 급락 변동성(-8% 이하) (예: 코세스 8점→W)</div>
-                    <div>③ 정배열 7~8주 차로 초입 후반부에 진입한 종목 (예: 타이거일렉·뉴파워프라즈마→W)</div>
-                    <div>④ 총점 6.0 ~ 7.5점 구간 종목 (예: 티이엠씨 7점, HMM 6점→W)</div>
-                  </div>
-                </li>
-              </ul>
+          <p class="text-gray-300 leading-relaxed">
+            MOMOFORT는 <strong class="text-white">가격 추세(스크리너)</strong>로 좋은 진입 구간을 찾되, <strong class="text-white">보유와 매도</strong>는 가격 등락의 심리가 아니라 기업의 실적 근거와 대안 비교로 결정하는 하이브리드 원칙을 따릅니다.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+              <div class="font-bold text-blue-400 text-sm">① 주봉 스크리너 = 후보 발굴 &amp; 리스크 경보(Trigger)</div>
+              <p class="text-gray-400 leading-relaxed">
+                주봉 정배열 초입과 상대강도(RS)로 시장 자금이 유입되는 후보를 좁힙니다. 주봉 ATR 방어선이나 정배열 이탈은 <strong class="text-gray-200">"무조건 반사 매도"</strong>가 아니라 <strong class="text-gray-200">"투자 근거가 깨졌는지 즉시 재점검하는 경보"</strong>로 사용합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+              <div class="font-bold text-emerald-400 text-sm">② 최종 매도 판단 = 근거 · 대안 · 기회비용 규율</div>
+              <p class="text-gray-400 leading-relaxed">
+                하워드 막스(Howard Marks)의 <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> 원칙에 따라, 단순히 주가가 올라서(이익 확정 욕구) 혹은 떨어져서(손실 공포) 팔지 않고 4가지 체크리스트를 통과할 때만 매도합니다.
+              </p>
             </div>
           </div>
         </div>
-      </div>
-      <!-- 1. MY INVESTMENT PLAYBOOK (trading-rules.html 원문 그대로 재현) -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs text-gray-300">
-        <div class="border-b border-gray-800 pb-3">
-          <span class="text-[13px] font-mono text-blue-400">MY INVESTMENT PLAYBOOK · 2026.10.25</span>
-          <h2 class="text-lg font-bold text-white mt-0.5">많이 읽고, 비교하고. 내 판단을 남기기.</h2>
-          <p class="text-gray-400 mt-0.5">나의 매수·매도 규칙과 사이클 관찰 노트. 결과를 알기 전, 왜 그렇게 생각했는지 기록합니다.</p>
+
+        <!-- 2. 매도 전 4문항 체크리스트 (Selling Out 규율) -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3.5 text-xs text-gray-300">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">매도 전 4문항 체크리스트 (Sell Discipline)</h3>
+            <span class="text-[11px] font-mono text-amber-400">매도 버튼 누르기 전 필수 점검</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-rose-500/30 space-y-1">
+              <div class="font-bold text-rose-400">01 · 심리 배제 — 가격 때문에 파는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                "수익을 지키고 싶다(상승)"거나 "더 떨어질까 무섭다(하락)"는 감정, 혹은 단기 조정을 피하려는 마켓 타이밍 목적의 매도는 원칙적으로 금지합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-amber-500/30 space-y-1">
+              <div class="font-bold text-amber-300">02 · 투자 근거(Thesis) — 본질이 깨졌는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                매수 당시 기대했던 매출·영업이익·마진·현금흐름(CFO)이나 산업 경쟁력이 실제로 훼손됐을 때 비로소 비중 축소 또는 전량 매도를 결정합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-blue-500/30 space-y-1">
+              <div class="font-bold text-blue-400">03 · 상대 선택 &amp; 기회비용 — 매도 후 어디로 가는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                매도는 단독 결정이 아닙니다. 세금·거래비용과 불확실성을 감안하고도 <strong class="text-gray-200">더 높은 위험대비 기대수익을 주는 대안</strong>이 있는지, 현금 보유가 정말 유리한지 비교합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-emerald-500/30 space-y-1">
+              <div class="font-bold text-emerald-400">04 · 비중 쏠림 &amp; 계좌 구분 — 코어인가 스윙인가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                <strong class="text-gray-200">코어 장기 보유주</strong>는 비중이 과도하게 커졌을 때만 리스크 관리 차원에서 일부 조절하고, <strong class="text-gray-200">단기 스윙 포지션</strong>은 사전 설정한 주봉 ATR 방어선 이탈 시 기계적으로 손절합니다.
+              </p>
+            </div>
+          </div>
         </div>
 
-        <!-- 중심 원칙: 상승 사이클 3등분 -->
-        <div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5">
-          <div class="font-bold text-white text-sm">이번에 세운 중심 원칙: 상승 사이클을 초반 · 중반 · 후반으로 본다</div>
+        <!-- 3. 매수(진입) 기준: 사이클 위치 + 4대 관찰 축 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs text-gray-300">
+          <div class="border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">매수 판단 프레임 — 사이클 위치와 4대 관찰 축</h3>
+            <p class="text-gray-400 mt-0.5">구간 길이와 고점은 미리 알 수 없지만, 현재 상승의 초·중·후반 어디쯤인지 가늠해 후반부 추격 매수를 피합니다.</p>
+          </div>
+
           <div class="grid grid-cols-3 gap-2 text-center font-mono">
-            <div class="p-2.5 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 font-bold">초반 (첫 1/3)</div>
-            <div class="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">중반 (다음 1/3)</div>
-            <div class="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">후반 (마지막 1/3)</div>
-          </div>
-          <p class="text-gray-400">남은 상승 구간이 약 1/3(후반)이라고 판단하면 신규 진입을 피한다는 개인 원칙. 구간 길이와 정점은 사전에 확정할 수 없습니다.</p>
-        </div>
-
-        <!-- READ > COMPARE > REVIEW -->
-        <div class="space-y-2">
-          <div class="font-bold text-white text-sm">READ &gt; COMPARE &gt; REVIEW: 300개를 보는 것보다, 비교가 쌓이는 것</div>
-          <p class="text-gray-400">같은 기업의 지난 분기 판단과 실제 결과를 이어 보고, 성장·이익의 질·현금·재무 위험을 같은 기준으로 비교하는 습관이 핵심입니다. 실행 규칙은 투자 근거의 변화 &gt; 대안 비교 &gt; 교체의 대가까지 남깁니다.</p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-mono text-blue-400 font-bold">01 폭넓게 읽기</div>
-              <div class="text-gray-300 mt-1">분기보고서·IR / 같은 기간과 회계 범위</div>
+            <div class="p-2.5 rounded-lg bg-blue-500/15 border border-blue-500/30">
+              <div class="text-blue-300 font-bold">초반 (첫 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">초입 돌파 · 적극 검토</div>
             </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-mono text-emerald-400 font-bold">02 변화가 있는 후보 좁히기</div>
-              <div class="text-gray-300 mt-1">가격·물량·마진·재고·CFO / 일회성 구분</div>
+            <div class="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
+              <div class="text-emerald-300 font-bold">중반 (다음 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">실적 확인 · 눌림목 대응</div>
             </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-mono text-amber-400 font-bold">03 보유 기업과 비교·복기</div>
-              <div class="text-gray-300 mt-1">반대 증거 / 현금 · 쏠림 / 비용과 미확인</div>
+            <div class="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30">
+              <div class="text-rose-300 font-bold">후반 (마지막 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">신규 진입 자제 · 보유 관리</div>
             </div>
           </div>
-        </div>
 
-        <!-- FOUR DIFFERENT OBSERVATIONS -->
-        <div class="space-y-2">
-          <div class="font-bold text-white text-sm">FOUR DIFFERENT OBSERVATIONS: 같은 사이클, 네 가지 관찰</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">01 · 기간 — 얼마나 지났나</div>
-              <div class="text-gray-400 mt-0.5">상승 시작의 정의, 과거 상승 기간, 표본과 이번 사이클의 차이.</div>
+              <div class="font-bold text-white">01 · 기간</div>
+              <div class="text-gray-400 mt-1">바닥 응축 기간과 정배열 경과 주수, 과거 사이클 대비 위치</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">02 · 실적 — 사업은 어디에 있나</div>
-              <div class="text-gray-400 mt-0.5">가격·출하·재고·가동률·마진·CFO의 방향과 공급 증설.</div>
+              <div class="font-bold text-white">02 · 실적</div>
+              <div class="text-gray-400 mt-1">매출·영업이익·마진·현금흐름(CFO) 방향과 일회성 여부</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">03 · 차트 — 주가는 무엇을 반영하나</div>
-              <div class="text-gray-400 mt-0.5">기준 저점 이후 추세, 고점·저점, 거래량, 호재·악재 반응.</div>
+              <div class="font-bold text-white">03 · 차트·수급</div>
+              <div class="text-gray-400 mt-1">주봉 정배열, 거래대금 회복, 악재·호재에 대한 가격 반응</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">04 · 주변 분위기 — 누가 얼마나 이야기하나</div>
-              <div class="text-gray-400 mt-0.5">관찰한 날짜와 채널, 반복 언급, 낙관·비관의 구체적 표현.</div>
+              <div class="font-bold text-white">04 · 시장 심리</div>
+              <div class="text-gray-400 mt-1">공포·탐욕 지수, 신용잔고, 시장 참여도(20일선·신고가)</div>
             </div>
           </div>
         </div>
 
-        <!-- 스크리너 5단계 주봉 오리지널 판정 구조 -->
-        <div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-          <div class="font-bold text-white text-sm">스크리너 주봉(4·13·26·52주선) 5단계 오리지널 분류 체계</div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            <div><strong class="text-blue-400">초입 (등급 B / W, 12점 만점):</strong> 준비기간 ≥15주(3점) + 정배열 ≤6주(3점) + 변동성수축(1점) + 거래대금회복(1점) + 주도섹터상위(2점) + 과열아님(1점) + 거래대금/시총 보너스(1점)</div>
-            <div><strong class="text-emerald-400">진행 (확산) &amp; 장기:</strong> 정배열 10~25주 이상 확산 유지 및 신고가/고점 부근 순항 종목</div>
-            <div><strong class="text-amber-400">경계:</strong> 정배열 진행 중 고점 대비 -20% 내외 조정으로 추세 건강도 점검 구간</div>
-            <div><strong class="text-rose-400">이탈 (EXIT 5대 사유):</strong> 정배열 경성붕괴 · MDD ≥25% · 4-26DC+코로보레이션 · 거래대금DC · 신고가 18주+ 미경신</div>
+        <!-- 4. MOMOFORT 정량 스크리너 12점 기준표 & B/W 등급 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
+            <span class="text-xs font-mono text-gray-400">시총 1,500억+ KRX 전 종목 자동 산출</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-2">
+              <div class="font-bold text-blue-300 text-sm">초입(Onset) 12점 만점 정량 가중치</div>
+              <table class="w-full text-left font-mono text-[12px]">
+                <thead>
+                  <tr class="border-b border-gray-800 text-gray-400">
+                    <th class="py-1">항목</th>
+                    <th class="py-1">배점</th>
+                    <th class="py-1">기준</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60 text-gray-300">
+                  <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&ge;13&ge;26&ge;52주선 정배열 0~6주(3점) · 7~8주(1.5점)</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">② 바닥 응축</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">정배열 직전 비정배열 준비기간 &ge; 15~20주</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">③ 주도 섹터·RS</td><td class="py-1.5 text-blue-400 font-bold">2.0점</td><td class="py-1.5">상위 주도 섹터 또는 개별 상대강도(RS) 백분위 상위</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">④ 변동성 수축</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">최근 5~12주 가격 변동폭 수축(VCP) 확인</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑤ 거래대금 회복</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">단기 평균 거래대금이 중기 평균 대비 유의미하게 회복</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑥ 과열 방지</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">13주선 이격도 과열 구간 제외 · 단기 과매수 필터</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑦ 유동성·시총</td><td class="py-1.5 text-emerald-400 font-bold">+1.0점</td><td class="py-1.5">일평균 거래대금 50억+ (+0.5) · 시총 2,000억+ (+0.5)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-3 text-gray-300 leading-relaxed">
+              <div>
+                <div class="font-bold text-emerald-300 text-sm mb-1">등급 B (매수 검토) vs 등급 W (관찰)</div>
+                <ul class="space-y-1 text-[13px]">
+                  <li>• <strong class="text-blue-400">등급 B</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 정배열 <strong class="text-white">0~6주 이내</strong>이면서 실적·변동성 결격 사유가 없는 종목</li>
+                  <li>• <strong class="text-amber-400">등급 W</strong>: 소형 적자주, 단기 급락(-8% 이하), 초입 후반(7~8주), 또는 6.0~7.5점 구간은 관찰 등급으로 분리</li>
+                </ul>
+              </div>
+              <div class="pt-2 border-t border-gray-800">
+                <div class="font-bold text-amber-300 text-sm mb-1">주봉 추세 5단계 상태 구분</div>
+                <ul class="space-y-1 text-[13px]">
+                  <li>• <strong class="text-blue-400">초입</strong>: 정배열 0~6주 진입 구간 (신규 검토)</li>
+                  <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
+                  <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 고점 대비 -20% 내외 조정 (근거 재점검)</li>
+                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · ATR 방어선 하회 (경보 발동)</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    
-      </div>
+
+      <!-- =================================================================== -->
+      <!-- 🇺🇸 미국판: MOMOFORT US Investment Playbook (Aligned with Selling Out) -->
+      <!-- =================================================================== -->
       <div id="rules-content-us" class="hidden space-y-4">
-        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base sm:text-lg font-bold text-white">US Market Buy &amp; Sell Playbook (S&amp;P 500 · Nasdaq 100)</h2>
-            <span class="px-2.5 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-mono font-bold">Weekly Trend · 12-Pt Model</span>
+        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT US PLAYBOOK</span>
+              <h2 class="inline text-base sm:text-lg font-bold text-white">Buy &amp; Sell Discipline (S&amp;P 500 · Nasdaq 100)</h2>
+            </div>
+            <span class="text-xs font-mono text-gray-400">Weekly Trend Discovery + Fundamental Sell Rules</span>
           </div>
-          <p class="text-xs text-gray-400 leading-relaxed">
-            MOMOFORT US screens ~500 S&amp;P 500 and Nasdaq 100 leaders using weekly 4·13·26·52-week full moving-average alignment, base maturity, relative strength (RS), and ATR risk control.
+
+          <p class="text-xs text-gray-300 leading-relaxed">
+            MOMOFORT US pairs a <strong class="text-white">weekly moving-average screener</strong> (to spot early institutional leadership) with a <strong class="text-white">fundamental sell discipline</strong> inspired by Howard Marks&rsquo; <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> &mdash; ensuring exits are driven by business outlook and opportunity cost rather than short-term price emotion.
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-              <div class="font-bold text-emerald-400">1. Onset Buy Criteria (Grade B / 12-Point Score)</div>
-              <ul class="space-y-1 text-gray-300 leading-relaxed list-disc pl-4">
-                <li><strong>Full Weekly Alignment</strong>: MA4 &ge; MA13 &ge; MA26 &ge; MA52 with 0–6 weeks since onset and rising/flat MA52 slope.</li>
-                <li><strong>Base Preparation &amp; VCP</strong>: At least 18–20 weeks of base building from the 52-week low with 12-week volatility contraction.</li>
-                <li><strong>Volume &amp; Anti-Overheat</strong>: 4-week average turnover recovering above 26-week median; Close &le; MA13 &times; 1.35 and &le; MA26 &times; 1.60.</li>
-                <li><strong>Buy Band Execution</strong>: Scale in via Tier 1 (Breakout near close) and Tier 2 (Pullback to 4-week MA); avoid chasing when extended.</li>
+              <div class="font-bold text-blue-400">1. Entry Criteria &mdash; Early Leadership (12-Point Model)</div>
+              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Weekly Alignment</strong>: MA4 &ge; MA13 &ge; MA26 &ge; MA52 within 0&ndash;6 weeks of onset and rising/flat MA52 slope.</li>
+                <li><strong>Base Maturity &amp; VCP</strong>: At least 18&ndash;20 weeks of base building with 12-week volatility contraction and volume recovery.</li>
+                <li><strong>Anti-Overheat &amp; Cycle Position</strong>: Avoid late-cycle chasing (Close &le; MA13 &times; 1.35); scale via Buy Band Tier 1 / Tier 2.</li>
+                <li><strong>Fundamentals Check</strong>: Verify quarterly revenue, operating income, margins, and Wall St consensus before committing capital.</li>
               </ul>
             </div>
 
             <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-              <div class="font-bold text-rose-400">2. Risk Control, Trailing Stop &amp; Exit Rules</div>
-              <ul class="space-y-1 text-gray-300 leading-relaxed list-disc pl-4">
-                <li><strong>Position Sizing</strong>: Cap single-trade risk at <strong>1%–2%</strong> of total portfolio equity based on entry-to-stop distance.</li>
-                <li><strong>Weekly ATR Trailing Stop</strong>: Automatically tracks 6-week closing high minus 2.2 &times; ATR(14) in USD ($).</li>
-                <li><strong>Profit Taking (R-Multiple)</strong>: Trim partial size at <strong>1:2 R/R (TP1)</strong> and let core shares ride toward <strong>1:3 R/R (TP2)</strong> while above MA13.</li>
-                <li><strong>Warning &amp; Exit</strong>: Flagged as <em>Warning</em> on &ge;20% drawdown from onset peak; moved to <em>Exit</em> when weekly alignment breaks.</li>
+              <div class="font-bold text-emerald-400">2. Sell Discipline &mdash; 4-Question Checklist (Selling Out)</div>
+              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Not Price Alone</strong>: Never sell merely because a stock is up (fear of losing gains) or down (panic), nor try to time temporary dips.</li>
+                <li><strong>Thesis Integrity</strong>: Reduce or exit when the core business thesis (growth, margins, cash flow, moat) genuinely deteriorates.</li>
+                <li><strong>Relative Selection &amp; Opportunity Cost</strong>: Ask where proceeds will go &mdash; switch only into a clearly superior risk-adjusted alternative, net of taxes and friction.</li>
+                <li><strong>Risk Alerts vs. Core Sizing</strong>: Treat Weekly ATR Stop (2.2&times;ATR) &amp; alignment breaks as <em>mandatory review triggers</em> (strict stop for tactical swings; thesis &amp; concentration review for core compounders).</li>
               </ul>
             </div>
           </div>
@@ -1634,19 +1667,19 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono pt-1">
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
               <div class="text-gray-400">Onset Window</div>
-              <div class="text-white font-bold mt-0.5">0–6 Weeks</div>
+              <div class="text-white font-bold mt-0.5">0&ndash;6 Weeks</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
               <div class="text-gray-400">Min Base Prep</div>
-              <div class="text-white font-bold mt-0.5">18–20+ Weeks</div>
+              <div class="text-white font-bold mt-0.5">18&ndash;20+ Weeks</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Risk Per Trade</div>
-              <div class="text-blue-400 font-bold mt-0.5">1% – 2% Max</div>
+              <div class="text-gray-400">Swing Risk Cap</div>
+              <div class="text-blue-400 font-bold mt-0.5">1% &ndash; 2% / Trade</div>
             </div>
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Target R/R</div>
-              <div class="text-red-400 font-bold mt-0.5">1:2 / 1:3+</div>
+              <div class="text-gray-400">Exit Principle</div>
+              <div class="text-emerald-400 font-bold mt-0.5">Thesis &amp; Relative Value</div>
             </div>
           </div>
         </div>
