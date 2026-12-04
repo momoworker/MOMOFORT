@@ -71,7 +71,8 @@ export default {
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
         });
       }
-      const suffixes = mkt.includes("KOSDAQ") ? [".KQ", ".KS"] : [".KS", ".KQ"];
+      const isUsMkt = mkt === "US" || /^[A-Z]{1,5}(-[A-Z])?$/.test(tk);
+      const suffixes = isUsMkt ? [""] : (mkt.includes("KOSDAQ") ? [".KQ", ".KS"] : [".KS", ".KQ"]);
       for (const sfx of suffixes) {
         try {
           const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + sfx)}?range=1y&interval=1d`;
@@ -95,7 +96,8 @@ export default {
             const h = (q.high && q.high[i] != null) ? q.high[i] : Math.max(o, c);
             const l = (q.low && q.low[i] != null) ? q.low[i] : Math.min(o, c);
             const v = (q.volume && q.volume[i] != null) ? q.volume[i] : 0;
-            byDate.set(tStr, { time: tStr, open: Math.round(o), high: Math.round(h), low: Math.round(l), close: Math.round(c), volume: Math.round(v) });
+            const rnd = (val) => isUsMkt ? Number(val.toFixed(2)) : Math.round(val);
+            byDate.set(tStr, { time: tStr, open: rnd(o), high: rnd(h), low: rnd(l), close: rnd(c), volume: Math.round(v) });
           }
           const candles = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
           if (candles.length >= 5) {

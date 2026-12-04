@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+MOMOFORT 미국 주도주 탐색기 — S&P 500 + Nasdaq 100 주봉 정배열 스크리너 (v56)
+- Yahoo Finance v8 Chart API 기반 16-Thread 병렬 수집 (무료 · 해외 IP 차단 없음)
+- Starfolio 공식 주봉 4·13·26·52주 정배열 + 준비기간 20주+ + 과열 필터 + VCP + RS 백분위 + ATR 방어선
+- 결과물: us_data.json (한국장 data.json과 완전 분리)
+"""
+
+import json
+import math
+import os
+import re
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pandas as pd
+
+KST = timezone(timedelta(hours=9))
+NOW_KST = datetime.now(KST)
+TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Accept": "application/json,text/html,*/*",
+}
+
+GICS_KO_MAP = {
+    "Information Technology": "반도체·IT장비",
+    "Communication Services": "소프트웨어·AI",
+    "Industrials": "전력·기계·방산",
+    "Health Care": "바이오·헬스케어",
+    "Consumer Discretionary": "화장품·소비재",
+    "Consumer Staples": "화장품·소비재",
+    "Financials": "금융·지주",
+    "Energy": "2차전지·화학·소재",
+    "Materials": "2차전지·화학·소재",
+    "Utilities": "건설·인프라",
+    "Real Estate": "금융·지주",
+}
+
+FALLBACK_US_UNIVERSE = [
+    ("NVDA", "NVIDIA", "Information Technology"), ("AAPL", "Apple", "Information Technology"),
+    ("MSFT", "Microsoft", "Information Technology"), ("AMZN", "Amazon", "Consumer Discretionary"),
+    ("GOOGL", "Alphabet", "Communication Services"), ("META", "Meta Platforms", "Communication Services"),
+    ("AVGO", "Broadcom", "Information Technology"), ("TSLA", "Tesla", "Consumer Discretionary"),
+    ("LLY", "Eli Lilly", "Health Care"), ("WMT", "Walmart", "Consumer Staples"),
+    ("JPM", "JPMorgan Chase", "Financials"), ("V", "Visa", "Financials"),
+    ("MA", "Mastercard", "Financials"), ("ORCL", "Oracle", "Information Technology"),
+    ("COST", "Costco", "Consumer Staples"), ("NFLX", "Netflix", "Communication Services"),
+    ("AMD", "AMD", "Information Technology"), ("MU", "Micron Technology", "Information Technology"),
+    ("PLTR", "Palantir", "Information Technology"), ("CRWD", "CrowdStrike", "Information Technology"),
+    ("PANW", "Palo Alto Networks", "Information Technology"), ("GEV", "GE Vernova", "Industrials"),
+    ("CEG", "Constellation Energy", "Utilities"), ("VST", "Vistra", "Utilities"),
+    ("ANET", "Arista Networks", "Information Technology"), ("KLAC", "KLA Corp", "Information Technology"),
+    ("LRCX", "Lam Research", "Information Technology"), ("AMAT", "Applied Materials", "Information Technology"),
+    ("ASML", "ASML Holding", "Information Technology"), ("TSM", "TSMC ADR", "Information Technology"),
+    ("APP", "AppLovin", "Information Technology"), ("NET", "Cloudflare", "Information Technology"),
+    ("DDOG", "Datadog", "Information Technology"), ("SNOW", "Snowflake", "Information Technology"),
+    ("AXON", "Axon Enterprise", "Industrials"), ("RKLB", "Rocket Lab", "Industrials"),
+    ("HWM", "Howmet Aerospace", "Industrials"), ("PWR", "Quanta Services", "Industrials"),
+    ("ETN", "Eaton Corp", "Industrials"), ("URI", "United Rentals", "Industrials"),
+    ("ISRG", "Intuitive Surgical", "Health Care"), ("BSX", "Boston Scientific", "Health Care"),
+    ("VRTX", "Vertex Pharmaceuticals", "Health Care"), ("SPOT", "Spotify", "Communication Services"),
+    ("UBER", "Uber Technologies", "Industrials"), ("DASH", "DoorDash", "Consumer Discretionary"),
+    ("COIN", "Coinbase", "Financials"), ("HOOD", "Robinhood", "Financials"),
+    ("GS", "Goldman Sachs", "Financials"), ("MS", "Morgan Stanley", "Financials"),
+]
+
+
+def fetch_us_universe() -> list:
+    """Wikipedia S&P 500 + Nasdaq 100 구성 종목과 GICS 섹터를 자동 수집합니다."""
+    by_tk = {}
+    for wiki_url in (
+        "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
+        "https://en.wikipedia.org/wiki/Nasdaq-100",
+    ):
+        try:
+            req = urllib.request.Request(wiki_url, headers={"User-Agent": HEADERS["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+            tables = pd.read_html(html)
+            for tbl in tables:
+                cols = [str(c).strip() for c in tbl.columns]
+                sym_col = next((c for c in cols if c in ("Symbol", "Ticker")), None)
+                name_col = next((c for c in cols if c in ("Security", "Company")), None)
+                sec_col = next((c for c in cols if "Sector" in c or "ICB" in c or "Industry" in c), None)
+                if not sym_col or not name_col:
+                    continue
+                for _, row in tbl.iterrows():
+                    tk = str(row[sym_col]).strip().upper().replace(".", "-")
+                    if not re.match(r"^[A-Z]{1,5}(-[A-Z])?$", tk):
+                        continue
+                    nm = str(row[name_col]).strip()
+                    sec_en = str(row[sec_col]).strip() if sec_col else "Information Technology"
+                    if tk not in by_tk:
+                        by_tk[tk] = {"ticker": tk, "name": nm, "sectorEn": sec_en}
+                if len(by_tk) >= 100:
+                    break
+        except Exception as e:
+            print(f"[US Universe Warn] {wiki_url}: {e}")
+
+    for tk, nm, sec_en in FALLBACK_US_UNIVERSE:
+        if tk not in by_tk:
+            by_tk[tk] = {"ticker": tk, "name": nm, "sectorEn": sec_en}
+
+    out = list(by_tk.values())
+    print(f"[US Step 1] 미국 유니버스 {len(out)}종목 확보 완료")
+    return out
+
+
+def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
+    """Yahoo Finance v8 API에서 최근 3년 주봉 OHLCV를 조회합니다."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=3y&interval=1wk"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        res = ((j.get("chart") or {}).get("result") or [None])[0]
+        if not res:
+            return pd.DataFrame()
+        ts = res.get("timestamp") or []
+        q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+        rows = []
+        for i, t in enumerate(ts):
+            c = (q.get("close") or [None] * len(ts))[i]
+            if c is None or not math.isfinite(c) or c <= 0:
+                continue
+            o = (q.get("open") or [c] * len(ts))[i]
+            h = (q.get("high") or [c] * len(ts))[i]
+            l = (q.get("low") or [c] * len(ts))[i]
+            v = (q.get("volume") or [0] * len(ts))[i]
+            o = c if (o is None or not math.isfinite(o)) else o
+            h = max(o, c) if (h is None or not math.isfinite(h)) else h
+            l = min(o, c) if (l is None or not math.isfinite(l)) else l
+            v = 0 if (v is None or not math.isfinite(v)) else v
+            dt_s = datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d")
+            rows.append((dt_s, float(o), float(h), float(l), float(c), float(v)))
+        if not rows:
+            return pd.DataFrame()
+        df = pd.DataFrame(rows, columns=["date", "Open", "High", "Low", "Close", "Volume"])
+        df = df.drop_duplicates("date", keep="last").sort_values("date").reset_index(drop=True)
+        return df
+    except Exception:
+        return pd.DataFrame()
+
+
+def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
+    """주봉 4·13·26·52주 정배열 + 준비기간 + 과열 + VCP + ATR 방어선을 판정합니다."""
+    if df.empty or len(df) < 60:
+        return {}
+    c = df["Close"].astype(float)
+    h = df["High"].astype(float)
+    l = df["Low"].astype(float)
+    o = df["Open"].astype(float)
+    v = df["Volume"].astype(float)
+
+    m4 = c.rolling(4).mean()
+    m13 = c.rolling(13).mean()
+    m26 = c.rolling(26).mean()
+    m52 = c.rolling(52).mean()
+
+    prev_c = c.shift(1).fillna(c)
+    tr = pd.concat([(h - l), (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
+    atr14 = tr.rolling(14, min_periods=5).mean().bfill()
+    tstop = (c.rolling(6, min_periods=1).max() - atr14 * 2.2).clip(lower=0.01)
+
+    aligned = (m4 >= m13) & (m13 >= m26) & (m26 >= m52)
+    cur_aligned = bool(aligned.iloc[-1])
+
+    # 정배열 연속 주차
+    align_w = 0
+    if cur_aligned:
+        for flag in reversed(aligned.tolist()):
+            if flag:
+                align_w += 1
+            else:
+                break
+        align_w = max(0, align_w - 1)  # 0주부터 시작 (Starfolio 기준)
+
+    # 최근 52주 저점 → 돌파 시점 준비기간(주)
+    onset_idx = max(0, len(df) - 1 - align_w)
+    win_start = max(0, onset_idx - 52)
+    low_slice = l.iloc[win_start:onset_idx + 1]
+    low_pos = int(low_slice.values.argmin()) + win_start if len(low_slice) else win_start
+    prep_w = max(0, onset_idx - low_pos)
+
+    last_c = float(c.iloc[-1])
+    prev_w_c = float(c.iloc[-2]) if len(c) >= 2 else last_c
+    chg_pct = round((last_c / prev_w_c - 1.0) * 100.0, 2) if prev_w_c > 0 else 0.0
+
+    # 52주 고점 대비 이격 & MDD
+    high52 = float(h.tail(52).max())
+    dist_52w = round((last_c / high52 - 1.0) * 100.0, 1) if high52 > 0 else 0.0
+    mdd_since_onset = 0.0
+    if cur_aligned and onset_idx < len(df):
+        pk_since = float(h.iloc[onset_idx:].max())
+        mdd_since_onset = round((1.0 - last_c / pk_since) * 100.0, 1) if pk_since > 0 else 0.0
+
+    # 과열·거래대금·VCP·MA52 기울기·돌파봉 종가강도
+    not_overheated = (last_c <= float(m13.iloc[-1]) * 1.35) and (last_c <= float(m26.iloc[-1]) * 1.60)
+    turn = c * v
+    turn_ma4 = float(turn.tail(4).mean())
+    turn_med26 = float(turn.tail(26).median())
+    vol_recovered = (turn_med26 > 0) and (turn_ma4 >= turn_med26 * 1.15)
+    cv12 = float(c.tail(12).std() / max(1e-6, c.tail(12).mean()))
+    cv26 = float(c.tail(26).std() / max(1e-6, c.tail(26).mean()))
+    cv_contracted = cv12 <= cv26 * 0.85
+    ma52_now = float(m52.iloc[-1])
+    ma52_4w = float(m52.iloc[-5]) if len(m52) >= 5 else ma52_now
+    ma52_rising = ma52_now >= ma52_4w * 0.99
+    bar_rng = max(1e-6, float(h.iloc[-1] - l.iloc[-1]))
+    close_strength = float((c.iloc[-1] - l.iloc[-1]) / bar_rng)
+
+    # RS 원점수 (3M 40% + 6M 30% + 12M 30%)
+    r3 = (last_c / float(c.iloc[-13]) - 1.0) if len(c) >= 13 else 0.0
+    r6 = (last_c / float(c.iloc[-26]) - 1.0) if len(c) >= 26 else r3
+    r12 = (last_c / float(c.iloc[-52]) - 1.0) if len(c) >= 52 else r6
+    rs_raw = r3 * 0.4 + r6 * 0.3 + r12 * 0.3
+
+    # 단계 판정
+    stage = None
+    if cur_aligned:
+        if align_w <= 6 and prep_w >= 18 and not_overheated and ma52_rising:
+            stage = "onset"
+        elif mdd_since_onset >= 20.0:
+            stage = "warning"
+        elif align_w > 52:
+            stage = "longterm"
+        else:
+            stage = "progress"
+    else:
+        # 직전 4주 내에 정배열이었다가 이탈한 종목
+        if aligned.iloc[-5:-1].any():
+            stage = "exit"
+
+    if not stage:
+        return {"valid": True, "ticker": item["ticker"], "rs_raw": rs_raw, "stage": None}
+
+    # 주봉 캔들 105개 생성
+    tail_df = df.tail(105).copy()
+    tail_idx = tail_df.index.tolist()
+    candles = []
+    for idx_i in tail_idx:
+        rec = {
+            "time": str(df.loc[idx_i, "date"]),
+            "open": round(float(o.loc[idx_i]), 2),
+            "high": round(float(h.loc[idx_i]), 2),
+            "low": round(float(l.loc[idx_i]), 2),
+            "close": round(float(c.loc[idx_i]), 2),
+            "volume": int(round(float(v.loc[idx_i]))),
+            "m4": round(float(m4.loc[idx_i]), 2) if pd.notna(m4.loc[idx_i]) else None,
+            "m13": round(float(m13.loc[idx_i]), 2) if pd.notna(m13.loc[idx_i]) else None,
+            "m26": round(float(m26.loc[idx_i]), 2) if pd.notna(m26.loc[idx_i]) else None,
+            "m52": round(float(m52.loc[idx_i]), 2) if pd.notna(m52.loc[idx_i]) else None,
+            "tstop": round(float(tstop.loc[idx_i]), 2) if pd.notna(tstop.loc[idx_i]) else None,
+        }
+        if cur_aligned and idx_i == onset_idx:
+            rec["marker"] = "ONSET"
+        candles.append(rec)
+
+    stop_p = round(float(tstop.iloc[-1]), 2)
+    stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
+
+    return {
+        "valid": True,
+        "ticker": item["ticker"],
+        "name": item["name"],
+        "sectorEn": item["sectorEn"],
+        "sectorKo": GICS_KO_MAP.get(item["sectorEn"], "기타 업종"),
+        "stage": stage,
+        "rs_raw": rs_raw,
+        "last_c": round(last_c, 2),
+        "chg_pct": chg_pct,
+        "align_w": align_w,
+        "prep_w": prep_w,
+        "dist_52w": dist_52w,
+        "mdd_since_onset": mdd_since_onset,
+        "not_overheated": not_overheated,
+        "vol_recovered": vol_recovered,
+        "cv_contracted": cv_contracted,
+        "ma52_rising": ma52_rising,
+        "close_strength": close_strength,
+        "stop_p": stop_p,
+        "stop_pct": stop_pct,
+        "priceDate": str(df["date"].iloc[-1]),
+        "candles": candles,
+    }
+
+
+def main():
+    t0 = time.time()
+    universe = fetch_us_universe()
+    results = []
+
+    def _worker(item):
+        df = fetch_us_weekly_ohlcv(item["ticker"])
+        if df.empty:
+            return None
+        return evaluate_us_weekly_df(item, df)
+
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        futs = [ex.submit(_worker, it) for it in universe]
+        for fut in as_completed(futs):
+            try:
+                r = fut.result()
+                if r and r.get("valid"):
+                    results.append(r)
+            except Exception:
+                pass
+
+    # 전 종목 백분위 RS 계산
+    rs_vals = sorted([r["rs_raw"] for r in results if r.get("rs_raw") is not None])
+    n_rs = max(1, len(rs_vals) - 1)
+    rs_map = {}
+    for r in results:
+        idx = int(np.searchsorted(rs_vals, r["rs_raw"]))
+        rs_map[r["ticker"]] = int(max(1, min(99, round((idx / n_rs) * 98 + 1))))
+
+    latest_date = max([r["priceDate"] for r in results if r.get("priceDate")], default=TODAY_STR)
+
+    def _to_card(r):
+        tk = r["ticker"]
+        rs_v = rs_map.get(tk, 50)
+        s1 = 3.0 if 0 <= r["align_w"] <= 6 else (1.8 if r["align_w"] <= 10 else 1.0)
+        s2 = 3.0 if r["prep_w"] >= 25 else (2.5 if r["prep_w"] >= 20 else 1.5)
+        s3 = 2.0 if rs_v >= 75 else (1.5 if rs_v >= 55 else 1.0)
+        s4 = 1.0 if r["cv_contracted"] else 0.0
+        s5 = 1.0 if r["vol_recovered"] else 0.0
+        s6 = 1.0 if r["not_overheated"] else 0.0
+        s7 = 1.0 if (r["close_strength"] >= 0.45 and r["ma52_rising"]) else 0.3
+        sc12 = round(min(12.0, s1 + s2 + s3 + s4 + s5 + s6 + s7), 1)
+        grade = "B" if (r["stage"] == "onset" and sc12 >= 9.0) else ("확산" if r["stage"] == "progress" else "W")
+        sign = "▲" if r["chg_pct"] > 0 else ("▼" if r["chg_pct"] < 0 else "")
+        near_52w = r["dist_52w"] >= -6.0
+        return {
+            "id": f"US-{tk}",
+            "country": "US",
+            "currency": "USD",
+            "stage": r["stage"],
+            "name": r["name"],
+            "ticker": tk,
+            "exchange": "US",
+            "price": r["last_c"],
+            "priceText": f"${r['last_c']:,.2f}",
+            "lastClose": f"${r['last_c']:,.2f}",
+            "changePct": r["chg_pct"],
+            "changeText": f"{sign}{abs(r['chg_pct']):.1f}%",
+            "priceStandard": "US 정규장 종가",
+            "priceDate": r["priceDate"],
+            "industry": r["sectorKo"],
+            "subIndustry": f"{r['sectorEn']} · US",
+            "rightBadge": grade,
+            "rightBadgeType": "BUY" if grade == "B" else "WATCH",
+            "alignWeeks": int(r["align_w"]),
+            "prepWeeks": int(r["prep_w"]),
+            "score": f"{sc12:.1f}/12",
+            "statusLabel": "52주 신고가 근접" if near_52w else f"고점 {r['dist_52w']:.0f}%",
+            "sectorRank": r["sectorEn"],
+            "marketCap": "US 대형주",
+            "mcapText": "US 대형주",
+            "onsetDate": r["priceDate"],
+            "opBadge": f"RS {rs_v}",
+            "opPositive": True,
+            "opmBadge": "",
+            "tags": [r["sectorKo"]],
+            "verdict": f"US 주봉 정배열 {r['align_w']}주 · 준비 {r['prep_w']}주 · RS {rs_v} · 방어선 ${r['stop_p']:,.2f}",
+            "earningsTitle": f"미국장 주봉 추세 · {r['sectorEn']}",
+            "earningsSummary": f"현재가 ${r['last_c']:,.2f} · 52주고점 대비 {r['dist_52w']:.1f}%",
+            "oscCurrent": "",
+            "oscStatus": "중립 상태",
+            "supplyLine": f"52주 고점 대비 {r['dist_52w']:.1f}%",
+            "trailingStopPrice": f"${r['stop_p']:,.2f}",
+            "trailingStopBadge": f"🛡️ 주봉 ATR방어선 ${r['stop_p']:,.2f} ({r['stop_pct']:+.1f}%)",
+            "rsPercentile": rs_v,
+            "fullAligned52": True,
+            "dist52wHighPct": r["dist_52w"],
+            "breakoutImminent": near_52w,
+            "weeklyCandles": r["candles"],
+            "dailyOsc": [],
+            "aiBriefing": {
+                "catalyst": f"{r['sectorEn']} 섹터 주봉 정배열 {r['align_w']}주차 (" + ("신고가 근접" if near_52w else f"고점 {r['dist_52w']:.1f}%") + ")",
+                "earnings": f"상대강도 RS {rs_v} · 준비기간 {r['prep_w']}주 · {'거래대금 회복' if r['vol_recovered'] else '추세 진행 중'}",
+                "risk": f"주봉 ATR 방어선 ${r['stop_p']:,.2f} ({r['stop_pct']:+.1f}%) 이탈 시 리스크 관리 필요",
+                "updatedAt": r["priceDate"],
+            },
+        }
+
+    buckets = {"onset": [], "progress": [], "warning": [], "longterm": [], "exit": []}
+    for r in results:
+        st = r.get("stage")
+        if st in buckets:
+            buckets[st].append(_to_card(r))
+
+    for k in buckets:
+        buckets[k].sort(key=lambda x: (float(str(x["score"]).split("/")[0]), x["rsPercentile"]), reverse=True)
+
+    stage_counts = {k: len(buckets[k]) for k in buckets}
+    stocks_out = (
+        buckets["onset"][:25]
+        + buckets["progress"][:25]
+        + buckets["warning"][:15]
+        + buckets["longterm"][:15]
+        + buckets["exit"][:30]
+    )
+
+    payload = {
+        "DATA_META": {
+            "market": "US",
+            "priceDate": latest_date,
+            "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+            "totalScanned": len(results),
+        },
+        "STAGE_COUNTS": stage_counts,
+        "STOCKS_DATA": stocks_out,
+    }
+
+    with open("us_data.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+
+    mb = os.path.getsize("us_data.json") / (1024 * 1024)
+    print(f"[US 완료] {len(results)}종목 스캔 | 단계별: {stage_counts} | us_data.json: {mb:.2f} MiB ({time.time() - t0:.1f}초)")
+
+
+if __name__ == "__main__":
+    main()

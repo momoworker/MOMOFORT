@@ -274,6 +274,10 @@
             <span class="w-7 h-7 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm">M</span>
             <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight group-hover:opacity-85 transition">MOMOFORT <span class="font-medium text-gray-400 text-xs sm:text-sm">주도주 탐색기</span></h1>
           </button>
+          <div class="inline-flex items-center rounded-full bg-[#161b22] border border-gray-800 p-0.5 text-[11px] font-bold">
+            <button id="btn-mkt-kr" type="button" onclick="switchMarketCountry('KR')" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white transition">🇰🇷 한국</button>
+            <button id="btn-mkt-us" type="button" onclick="switchMarketCountry('US')" class="px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition">🇺🇸 미국</button>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 text-[12px]">
@@ -1995,6 +1999,88 @@
       return false;
     }
 
+
+    // =========================================================================
+    // [v56] 🇰🇷 한국 / 🇺🇸 미국 (S&P 500 · 나스닥 100) 마켓 전환 엔진
+    // =========================================================================
+    let KR_STOCKS_CACHE = null;
+    let KR_STAGE_COUNTS_CACHE = null;
+    let US_STOCKS_CACHE = null;
+    let US_STAGE_COUNTS_CACHE = null;
+    let US_DATA_LOADED = false;
+
+    function formatStockPrice(val, stock) {
+      const n = Number(val) || 0;
+      if (stock && (stock.country === 'US' || stock.currency === 'USD')) {
+        return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      return Math.round(n).toLocaleString('ko-KR') + '원';
+    }
+
+    async function switchMarketCountry(country) {
+      const target = (country === 'US') ? 'US' : 'KR';
+      if (!KR_STOCKS_CACHE) {
+        KR_STOCKS_CACHE = STOCKS_DATA;
+        KR_STAGE_COUNTS_CACHE = Object.assign({}, STAGE_COUNTS);
+      }
+      state.marketCountry = target;
+      state.detailOpen = false;
+      state.sectorFilter = 'ALL';
+      state.strategyPreset = 'ALL';
+      state.listPageSize = 30;
+
+      const btnKr = document.getElementById('btn-mkt-kr');
+      const btnUs = document.getElementById('btn-mkt-us');
+      if (btnKr && btnUs) {
+        btnKr.className = target === 'KR'
+          ? 'px-2.5 py-0.5 rounded-full bg-blue-600 text-white transition'
+          : 'px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition';
+        btnUs.className = target === 'US'
+          ? 'px-2.5 py-0.5 rounded-full bg-blue-600 text-white transition'
+          : 'px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition';
+      }
+
+      if (target === 'KR') {
+        STOCKS_DATA = KR_STOCKS_CACHE || [];
+        STAGE_COUNTS = KR_STAGE_COUNTS_CACHE || {};
+        renderAll();
+        return;
+      }
+
+      if (!US_DATA_LOADED) {
+        const box = document.getElementById('stock-cards-container');
+        if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-gray-400">🇺🇸 미국 S&amp;P 500 · 나스닥 100 주도주 데이터를 불러오는 중...</div>';
+        try {
+          const resp = await fetch('us_data.json?v=' + Date.now(), { cache: 'no-store' });
+          if (resp.ok) {
+            const j = await resp.json();
+            US_STOCKS_CACHE = Array.isArray(j.STOCKS_DATA) ? j.STOCKS_DATA : [];
+            US_STAGE_COUNTS_CACHE = j.STAGE_COUNTS || {};
+            US_DATA_LOADED = true;
+          } else {
+            US_STOCKS_CACHE = [];
+            US_STAGE_COUNTS_CACHE = { onset: 0, progress: 0, warning: 0, longterm: 0, exit: 0 };
+          }
+        } catch (e) {
+          US_STOCKS_CACHE = [];
+          US_STAGE_COUNTS_CACHE = { onset: 0, progress: 0, warning: 0, longterm: 0, exit: 0 };
+        }
+      }
+
+      STOCKS_DATA = US_STOCKS_CACHE || [];
+      STAGE_COUNTS = US_STAGE_COUNTS_CACHE || {};
+      if (!['onset', 'progress', 'warning', 'longterm', 'exit'].includes(state.activeTab)) {
+        state.activeTab = 'onset';
+      }
+      renderAll();
+      if (!STOCKS_DATA.length) {
+        const box = document.getElementById('stock-cards-container');
+        if (box) {
+          box.innerHTML = '<div class="p-8 rounded-xl bg-[#161b22] border border-gray-800 text-center space-y-2"><div class="text-sm font-bold text-white">🇺🇸 미국장 데이터 준비 중</div><p class="text-xs text-gray-400">GitHub Actions에서 <strong>US Daily Data Update</strong> 워크플로우를 한 번 실행하시면 S&amp;P 500 · 나스닥 100 주도주가 자동으로 채워집니다.</p></div>';
+        }
+      }
+    }
+
     function resetToKoreaMain() {
       state.detailOpen = false;
       state.activeTab = 'onset';
@@ -2695,9 +2781,9 @@
               return `<div class="buy-band-box mt-2 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
                   <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
-                  <strong class="text-white">${bp.bandLow.toLocaleString()} ~ ${bp.bandHigh.toLocaleString()}원</strong>
-                  <span class="text-gray-400">1차 ${bp.entry1.toLocaleString()}원 · 2차눌림 ${bp.entry2.toLocaleString()}원</span>
-                  <span class="text-blue-400">손절 ${bp.stopP.toLocaleString()}원 (-${bp.stopPct.toFixed(1)}%)</span>
+                  <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
+                  <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
+                  <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
                 </div>
                 <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${bp.statusCls}">${bp.statusBadge}</span>
               </div>`;
