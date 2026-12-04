@@ -1359,7 +1359,7 @@
       <div id="panel-my-portfolio" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
+            <h2 id="portfolio-panel-title" class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
             <p class="text-xs text-gray-400 mt-0.5">보유 종목은 현재 브라우저 및 개인 드라이브에 안전하게 저장됩니다.</p>
           </div>
           <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
@@ -1370,9 +1370,9 @@
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
           <input id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-avg-input" type="number" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-avg-input" type="number" step="any" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="hold-qty-input" type="number" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-stop-input" type="number" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-stop-input" type="number" step="any" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-semibold">보유 추가</button>
         </form>
 
@@ -1461,6 +1461,7 @@
     </div>
 
     <div id="view-rules" class="hidden space-y-4">
+      <div id="rules-content-kr" class="space-y-4">
       <!-- 12점 만점 스코어카드 & 150개 세부섹터·RS·영업이익 결합 B/W 등급 산출 기준표 -->
       <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
@@ -1593,6 +1594,60 @@
             <div><strong class="text-emerald-400">진행 (확산) &amp; 장기:</strong> 정배열 10~25주 이상 확산 유지 및 신고가/고점 부근 순항 종목</div>
             <div><strong class="text-amber-400">경계:</strong> 정배열 진행 중 고점 대비 -20% 내외 조정으로 추세 건강도 점검 구간</div>
             <div><strong class="text-rose-400">이탈 (EXIT 5대 사유):</strong> 정배열 경성붕괴 · MDD ≥25% · 4-26DC+코로보레이션 · 거래대금DC · 신고가 18주+ 미경신</div>
+          </div>
+        </div>
+      </div>
+    
+      </div>
+      <div id="rules-content-us" class="hidden space-y-4">
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-white">US Market Buy &amp; Sell Playbook (S&amp;P 500 · Nasdaq 100)</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-mono font-bold">Weekly Trend · 12-Pt Model</span>
+          </div>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            MOMOFORT US screens ~500 S&amp;P 500 and Nasdaq 100 leaders using weekly 4·13·26·52-week full moving-average alignment, base maturity, relative strength (RS), and ATR risk control.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
+              <div class="font-bold text-emerald-400">1. Onset Buy Criteria (Grade B / 12-Point Score)</div>
+              <ul class="space-y-1 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Full Weekly Alignment</strong>: MA4 &ge; MA13 &ge; MA26 &ge; MA52 with 0–6 weeks since onset and rising/flat MA52 slope.</li>
+                <li><strong>Base Preparation &amp; VCP</strong>: At least 18–20 weeks of base building from the 52-week low with 12-week volatility contraction.</li>
+                <li><strong>Volume &amp; Anti-Overheat</strong>: 4-week average turnover recovering above 26-week median; Close &le; MA13 &times; 1.35 and &le; MA26 &times; 1.60.</li>
+                <li><strong>Buy Band Execution</strong>: Scale in via Tier 1 (Breakout near close) and Tier 2 (Pullback to 4-week MA); avoid chasing when extended.</li>
+              </ul>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
+              <div class="font-bold text-rose-400">2. Risk Control, Trailing Stop &amp; Exit Rules</div>
+              <ul class="space-y-1 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Position Sizing</strong>: Cap single-trade risk at <strong>1%–2%</strong> of total portfolio equity based on entry-to-stop distance.</li>
+                <li><strong>Weekly ATR Trailing Stop</strong>: Automatically tracks 6-week closing high minus 2.2 &times; ATR(14) in USD ($).</li>
+                <li><strong>Profit Taking (R-Multiple)</strong>: Trim partial size at <strong>1:2 R/R (TP1)</strong> and let core shares ride toward <strong>1:3 R/R (TP2)</strong> while above MA13.</li>
+                <li><strong>Warning &amp; Exit</strong>: Flagged as <em>Warning</em> on &ge;20% drawdown from onset peak; moved to <em>Exit</em> when weekly alignment breaks.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono pt-1">
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Onset Window</div>
+              <div class="text-white font-bold mt-0.5">0–6 Weeks</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Min Base Prep</div>
+              <div class="text-white font-bold mt-0.5">18–20+ Weeks</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Risk Per Trade</div>
+              <div class="text-blue-400 font-bold mt-0.5">1% – 2% Max</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Target R/R</div>
+              <div class="text-red-400 font-bold mt-0.5">1:2 / 1:3+</div>
+            </div>
           </div>
         </div>
       </div>
@@ -5536,11 +5591,13 @@
       const stop = Number(document.getElementById('hold-stop-input').value || 0);
       if (!raw || avg <= 0 || qty <= 0) return;
 
-      const matched = STOCKS_DATA.find(s => s.ticker === raw || s.name.toLowerCase() === raw.toLowerCase());
-      const ticker = matched ? matched.ticker : raw;
-      const name = matched ? matched.name : raw;
+      const curMkt = state.marketCountry === 'US' ? 'US' : 'KR';
+      const cleanRaw = curMkt === 'US' ? raw.toUpperCase() : raw;
+      const matched = STOCKS_DATA.find(s => s.ticker.toUpperCase() === cleanRaw.toUpperCase() || s.name.toLowerCase() === raw.toLowerCase());
+      const ticker = matched ? matched.ticker : cleanRaw;
+      const name = matched ? matched.name : cleanRaw;
       if (!state.myHoldings) state.myHoldings = [];
-      state.myHoldings.unshift({ id: Date.now(), ticker, name, avgPrice: avg, qty, stopPrice: stop });
+      state.myHoldings.unshift({ id: Date.now(), market: curMkt, ticker, name, avgPrice: avg, qty, stopPrice: stop });
       document.getElementById('hold-ticker-input').value = '';
       document.getElementById('hold-avg-input').value = '';
       document.getElementById('hold-qty-input').value = '';
@@ -5616,13 +5673,35 @@
     }
 
     function renderJournalTab() {
-      // 1) 보유 종목 감시판 렌더링 (로컬 보유 + GitHub my_portfolio.json 병합)
+      // 1) 보유 종목 감시판 렌더링 (🇰🇷 한국 / 🇺🇸 미국 마켓별 분리 + 원화/달러 자동 표기)
+      const isUsHold = state.marketCountry === 'US';
+      const inferHoldingMkt = (h) => h && h.market ? h.market : (/^[A-Za-z]/.test(String((h && h.ticker) || '')) ? 'US' : 'KR');
+      const fmtCurMoney = (val, signed = false) => {
+        const n = Number(val) || 0;
+        const pfx = signed ? (n >= 0 ? '+' : '-') : (n < 0 ? '-' : '');
+        const absN = Math.abs(n);
+        if (isUsHold) {
+          return `${pfx}$${absN.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+        return `${pfx}${Math.round(absN).toLocaleString('ko-KR')}원`;
+      };
+      const pfTitle = document.getElementById('portfolio-panel-title');
+      if (pfTitle) pfTitle.textContent = isUsHold ? '🇺🇸 US Portfolio Watch (ATR Stop · 1:2 Target)' : '내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)';
+      const hTkIn = document.getElementById('hold-ticker-input');
+      if (hTkIn) hTkIn.placeholder = isUsHold ? 'Ticker (e.g. NVDA, V, AAPL)' : '종목명 또는 6자리코드';
+      const hAvgIn = document.getElementById('hold-avg-input');
+      if (hAvgIn) hAvgIn.placeholder = isUsHold ? 'Avg Price ($)' : '매수 평단가(원)';
+      const hStopIn = document.getElementById('hold-stop-input');
+      if (hStopIn) hStopIn.placeholder = isUsHold ? 'Stop Loss ($, auto ATR if blank)' : '손절가(비우면 ATR자동)';
+
       const holdBox = document.getElementById('my-holdings-list');
       if (holdBox) {
-        const merged = [...(state.myHoldings || [])];
-        (MY_PORTFOLIO_STATUS || []).forEach(gh => {
-          if (!merged.some(x => x.ticker === gh.ticker)) merged.push(gh);
-        });
+        const merged = (state.myHoldings || []).filter(h => inferHoldingMkt(h) === (isUsHold ? 'US' : 'KR'));
+        if (!isUsHold) {
+          (MY_PORTFOLIO_STATUS || []).forEach(gh => {
+            if (!merged.some(x => x.ticker === gh.ticker)) merged.push(gh);
+          });
+        }
         const riskBox = document.getElementById('my-portfolio-risk-summary');
         if (riskBox) {
           populateHoldingStockDatalist();
@@ -5651,15 +5730,15 @@
             riskBox.innerHTML = `
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가금액</div>
-                <div class="text-sm font-bold text-white mt-0.5">${Math.round(totVal).toLocaleString()}원</div>
+                <div class="text-sm font-bold text-white mt-0.5">${fmtCurMoney(totVal)}</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가손익</div>
-                <div class="text-sm font-bold ${totPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${totPnl >= 0 ? '+' : ''}${Math.round(totPnl).toLocaleString()}원 (${totPnlPct >= 0 ? '+' : ''}${totPnlPct.toFixed(1)}%)</div>
+                <div class="text-sm font-bold ${totPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${fmtCurMoney(totPnl, true)} (${totPnlPct >= 0 ? '+' : ''}${totPnlPct.toFixed(1)}%)</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">전종목 손절 시 총 위험액</div>
-                <div class="text-sm font-bold text-blue-400 mt-0.5">-${Math.round(totStopRisk).toLocaleString()}원 (-${riskPct.toFixed(1)}%)</div>
+                <div class="text-sm font-bold text-blue-400 mt-0.5">-${fmtCurMoney(totStopRisk)} (-${riskPct.toFixed(1)}%)</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">최대 업종 집중도</div>
@@ -5700,12 +5779,12 @@
                     ${alertBadge}
                     ${linkPill}
                   </div>
-                  <div class="text-gray-400">평단 ${Number(h.avgPrice).toLocaleString()}원 · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${Number(stopP).toLocaleString()}원</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${Number(tp1).toLocaleString()}원</div>
+                  <div class="text-gray-400">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
                 </div>
                 <div class="flex items-center gap-3">
                   <div class="text-right">
-                    <div class="text-sm font-bold text-white">${Number(curP).toLocaleString()}원</div>
-                    <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${pnlAmt >= 0 ? '+' : ''}${pnlAmt.toLocaleString()}원)</div>
+                    <div class="text-sm font-bold text-white">${fmtCurMoney(curP)}</div>
+                    <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${fmtCurMoney(pnlAmt, true)})</div>
                   </div>
                   ${h.id ? `<button type="button" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-0.5 rounded text-gray-500 hover:text-red-400 hover:bg-red-500/10">삭제</button>` : ''}
                 </div>
@@ -6558,6 +6637,10 @@
       if (pPort) pPort.classList.toggle('hidden', state.activeTab !== 'portfolio');
       if (pJour) pJour.classList.toggle('hidden', state.activeTab !== 'journal');
       document.getElementById('view-rules').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'rules');
+      const _rKr = document.getElementById('rules-content-kr');
+      const _rUs = document.getElementById('rules-content-us');
+      if (_rKr) _rKr.classList.toggle('hidden', isUsMode);
+      if (_rUs) _rUs.classList.toggle('hidden', !isUsMode);
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
       document.getElementById('view-research').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'research');
