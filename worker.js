@@ -10,7 +10,7 @@ const SEC_HEADERS = {
 const CORS_HEADERS = {
   ...SEC_HEADERS,
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -778,6 +778,148 @@ export default {
         });
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: String(err), items: [] }), {
+          status: 500,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
+    }
+
+
+    // [v69] 공개 한줄 방명록 · 종목 의견 (/api/guestbook, Cloudflare KV 바인딩: GUESTBOOK_KV)
+    if (url.pathname === "/api/guestbook") {
+      const kv = env && env.GUESTBOOK_KV;
+      const GB_KEY = "momofort_guestbook_v1";
+      const sha256Hex = async (txt) => {
+        if (!txt) return "";
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("momo_gb_" + String(txt)));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      };
+
+      if (!kv) {
+        return new Response(JSON.stringify({
+          ok: true,
+          kvBound: false,
+          posts: [],
+          message: "Cloudflare Workers에 GUESTBOOK_KV 네임스페이스를 연결하면 모든 방문자가 실시간으로 방명록을 공유합니다.",
+        }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
+
+      try {
+        if (request.method === "GET") {
+          const raw = await kv.get(GB_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          const safeList = (Array.isArray(list) ? list : []).slice(0, 100).map(p => ({
+            id: p.id,
+            nickname: p.nickname,
+            tag: p.tag || "자유",
+            content: p.content,
+            createdAt: p.createdAt,
+            hasPw: Boolean(p.pwHash),
+          }));
+          return new Response(JSON.stringify({ ok: true, kvBound: true, posts: safeList }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          if (body && body.hp) {
+            return new Response(JSON.stringify({ ok: false, error: "Invalid request" }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const ip = request.headers.get("CF-Connecting-IP") || "anon";
+          const rlKey = `rl:${ip}`;
+          const recent = await kv.get(rlKey);
+          if (recent) {
+            return new Response(JSON.stringify({ ok: false, error: "도배 방지를 위해 20초 뒤에 다시 작성해 주세요." }), {
+              status: 429,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const nickname = String(body.nickname || "익명").trim().slice(0, 20) || "익명";
+          const allowedTags = ["자유", "종목의견", "질문", "피드백"];
+          const tag = allowedTags.includes(String(body.tag || "")) ? String(body.tag) : "자유";
+          const content = String(body.content || "").trim().slice(0, 500);
+          const password = String(body.password || "").trim().slice(0, 20);
+          if (content.length < 2) {
+            return new Response(JSON.stringify({ ok: false, error: "내용을 2자 이상 입력해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const pwHash = password ? await sha256Hex(password) : "";
+          const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
+          const newPost = {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            nickname,
+            tag,
+            content,
+            createdAt: nowKst,
+            pwHash,
+          };
+          const raw = await kv.get(GB_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          const nextList = [newPost, ...(Array.isArray(list) ? list : [])].slice(0, 150);
+          await kv.put(GB_KEY, JSON.stringify(nextList));
+          await kv.put(rlKey, "1", { expirationTtl: 20 });
+          return new Response(JSON.stringify({
+            ok: true,
+            kvBound: true,
+            post: { id: newPost.id, nickname: newPost.nickname, tag: newPost.tag, content: newPost.content, createdAt: newPost.createdAt, hasPw: Boolean(pwHash) },
+          }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+
+        if (request.method === "DELETE") {
+          const body = await request.json().catch(() => ({}));
+          const targetId = String(body.id || "").trim();
+          const inputSecret = String(body.password || body.adminPin || "").trim();
+          if (!targetId || !inputSecret) {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호 또는 관리자 PIN을 입력해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const raw = await kv.get(GB_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          const idx = (Array.isArray(list) ? list : []).findIndex(p => p.id === targetId);
+          if (idx < 0) {
+            return new Response(JSON.stringify({ ok: false, error: "이미 삭제된 글입니다." }), {
+              status: 404,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const isAdmin = Boolean(env.ADMIN_PIN && inputSecret === String(env.ADMIN_PIN).trim());
+          const inputHash = await sha256Hex(inputSecret);
+          const isOwner = Boolean(list[idx].pwHash && list[idx].pwHash === inputHash);
+          if (!isAdmin && !isOwner) {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호가 일치하지 않습니다." }), {
+              status: 403,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          list.splice(idx, 1);
+          await kv.put(GB_KEY, JSON.stringify(list));
+          return new Response(JSON.stringify({ ok: true, deleted: targetId }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+
+        return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+          status: 405,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
           status: 500,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
         });
