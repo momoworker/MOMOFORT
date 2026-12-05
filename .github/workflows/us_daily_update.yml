@@ -26,6 +26,8 @@ jobs:
           pip install --quiet pandas numpy lxml html5lib yfinance
 
       - name: Run US Screener (S&P 500 + Nasdaq 100)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python update_us_data.py
 
