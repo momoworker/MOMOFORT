@@ -3531,7 +3531,13 @@ def rank_and_prune_onset_elite20(active_stocks: list) -> list:
        최상위 정예 20종목(MAX_ONSET_ELITE)만 'onset(초입)'에 유지합니다.
     """
     onsets = [s for s in active_stocks if s.get("stage") == "onset"]
-    others = [s for s in active_stocks if s.get("stage") != "onset"]
+    raw_others = [s for s in active_stocks if s.get("stage") != "onset"]
+    others = []
+    for s in raw_others:
+        mcap_eok = parse_mcap_eok_text(s.get("marketCap") or s.get("mcapText") or "")
+        if mcap_eok > 0 and mcap_eok < MIN_MCAP_EOK:
+            continue
+        others.append(s)
 
     qualified = []
     for s in onsets:
@@ -3559,7 +3565,7 @@ def rank_and_prune_onset_elite20(active_stocks: list) -> list:
 
     qualified.sort(key=lambda x: x[0], reverse=True)
     elite_onsets = [x[1] for x in qualified[:MAX_ONSET_ELITE]]
-    print(f"[정예 20종목 압축 완료] 기존 초입 {len(onsets)}종목 -> 시총 {MIN_MCAP_EOK:,}억+ & 상위 {len(elite_onsets)}종목 압축")
+    print(f"[전 단계 시총 {MIN_MCAP_EOK:,}억+ 및 정예 20종목 압축 완료] 초입 {len(onsets)}->{len(elite_onsets)}종목, 기타단계 {len(raw_others)}->{len(others)}종목")
     return elite_onsets + others
 
 
