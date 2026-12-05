@@ -34,7 +34,7 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
-MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "1500"))
+MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
 MAX_WORKERS = int(os.environ.get("SCREENER_WORKERS", "24"))
@@ -715,7 +715,7 @@ def score_starfolio_12pt(
     - 변동성 수축(VCP): 1.0 / 거래대금 회복: 1.0 / 과열 아님: 1.0 / 필터 보너스(시총·유동성): 최대 +1.0
     - 등급 B: 정통 초입(0~6주) + 준비 통과(≥20주) + 과열 아님 + MA52 하락가속 아님
     """
-    s1 = 3.0 if 0 <= align_w <= 6 else (1.8 if align_w <= 10 else 1.0)
+    s1 = 3.0 if 1 <= align_w <= 6 else (1.8 if align_w <= 10 else 1.0)
     s2 = 3.0 if prep_w >= 25 else (2.5 if prep_w >= 20 else (1.5 if prep_w >= 15 else 0.5))
     s3 = 2.0 if rs_score >= 75 else (1.5 if rs_score >= 55 else 1.0)
     s4 = 1.0 if cv_contracted else 0.0
@@ -729,7 +729,7 @@ def score_starfolio_12pt(
     if not ma52_rising:
         pro_adj -= 0.7
     total = round(max(1.0, min(12.0, s1 + s2 + s3 + s4 + s5 + s6 + bonus + pro_adj)), 1)
-    is_orthodox_b = (0 <= align_w <= 6) and (prep_w >= 20) and not_overheated and ma52_rising
+    is_orthodox_b = (1 <= align_w <= 6) and (prep_w >= 20) and not_overheated and ma52_rising
     grade = "B" if is_orthodox_b else "W"
     return total, grade
 
@@ -1288,7 +1288,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     is_new_onset = (
         is_aligned
         and is_liquid
-        and (0 <= align_w <= 6)
+        and (1 <= align_w <= 6)
         and (prep_w >= 20)
         and not_overheated
         and ma52_rising

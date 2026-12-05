@@ -570,6 +570,12 @@
             <button type="button" data-preset="SUPPLY" onclick="setStrategyPreset('SUPPLY')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">기관 매집</button>
             <button type="button" data-preset="EARNINGS" onclick="setStrategyPreset('EARNINGS')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">실적 고성장</button>
             <button id="btn-breakout-imminent" type="button" onclick="toggleBreakoutImminentFilter()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition" title="52주 신고가 근접(또는 돌파 3주 이내) + 수급 유입 종목">돌파 임박</button>
+            <span class="mx-1 h-4 w-px bg-gray-800 hidden sm:inline-block" aria-hidden="true"></span>
+            <div class="inline-flex items-center rounded-md bg-[#0d1117] border border-gray-800 p-0.5 text-[11px] font-semibold" title="목록 정렬 기준">
+              <button type="button" id="btn-sort-SCORE" onclick="setListSortMode('SCORE')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition">점수순</button>
+              <button type="button" id="btn-sort-RS" onclick="setListSortMode('RS')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">RS순</button>
+              <button type="button" id="btn-sort-TIMING" onclick="setListSortMode('TIMING')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">타이밍순</button>
+            </div>
           </div>
         </div>
         <div id="sector-heatmap-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
@@ -1749,7 +1755,7 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
             <h3 class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
-            <span class="text-xs font-mono text-gray-400">시총 1,500억+ KRX 전 종목 자동 산출</span>
+            <span class="text-xs font-mono text-gray-400">시총 2,000억+ KRX 전 종목 자동 산출</span>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1764,7 +1770,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-800/60 text-gray-300">
-                  <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&ge;13&ge;26&ge;52주선 정배열 0~6주(3점) · 7~8주(1.5점)</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&ge;13&ge;26&ge;52주선 완전정배열 1~6주 확정(3점) · 7~8주(1.5점)</td></tr>
                   <tr><td class="py-1.5 font-semibold text-white">② 바닥 응축</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">정배열 직전 비정배열 준비기간 &ge; 15~20주</td></tr>
                   <tr><td class="py-1.5 font-semibold text-white">③ 주도 섹터·RS</td><td class="py-1.5 text-blue-400 font-bold">2.0점</td><td class="py-1.5">상위 주도 섹터 또는 개별 상대강도(RS) 백분위 상위</td></tr>
                   <tr><td class="py-1.5 font-semibold text-white">④ 변동성 수축</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">최근 5~12주 가격 변동폭 수축(VCP) 확인</td></tr>
@@ -1779,14 +1785,14 @@
               <div>
                 <div class="font-bold text-emerald-300 text-sm mb-1">등급 B (매수 검토) vs 등급 W (관찰)</div>
                 <ul class="space-y-1 text-[13px]">
-                  <li>• <strong class="text-blue-400">등급 B</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 정배열 <strong class="text-white">0~6주 이내</strong>이면서 실적·변동성 결격 사유가 없는 종목</li>
+                  <li>• <strong class="text-blue-400">등급 B</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 완전정배열 <strong class="text-white">1~6주 확정</strong>이면서 실적·변동성 결격 사유가 없는 종목</li>
                   <li>• <strong class="text-amber-400">등급 W</strong>: 소형 적자주, 단기 급락(-8% 이하), 초입 후반(7~8주), 또는 6.0~7.5점 구간은 관찰 등급으로 분리</li>
                 </ul>
               </div>
               <div class="pt-2 border-t border-gray-800">
                 <div class="font-bold text-amber-300 text-sm mb-1">주봉 추세 5단계 상태 구분</div>
                 <ul class="space-y-1 text-[13px]">
-                  <li>• <strong class="text-blue-400">초입</strong>: 정배열 0~6주 진입 구간 (신규 검토)</li>
+                  <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 1~6주 확정 진입 구간 (신규 검토)</li>
                   <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
                   <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 고점 대비 -20% 내외 조정 (근거 재점검)</li>
                   <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · ATR 방어선 하회 (경보 발동)</li>
@@ -3002,7 +3008,14 @@
       });
 
       if (st === 'onset' || st === 'progress' || st === 'longterm') {
-        list.sort((a, b) => computeTopPickPriority(b) - computeTopPickPriority(a));
+        const sm = state.listSortMode || 'SCORE';
+        if (sm === 'RS') {
+          list.sort((a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || (computeStableScore(b) - computeStableScore(a)));
+        } else if (sm === 'TIMING') {
+          list.sort((a, b) => computeTopPickPriority(b) - computeTopPickPriority(a));
+        } else {
+          list.sort((a, b) => computeStableScore(b) - computeStableScore(a));
+        }
       }
       const _fsc = document.getElementById('filtered-stock-count'); if (_fsc) _fsc.textContent = list.length;
       const container = document.getElementById('stock-cards-container');
@@ -7310,6 +7323,30 @@
       };
     }
 
+    function computeStableScore(stock) {
+      if (!stock) return -999;
+      let total27 = Number(stock.totalScore27 || stock.score27 || 0);
+      if (!total27) {
+        const techM = String(stock.score || '').match(/([0-9.]+)/);
+        const tech12 = techM ? parseFloat(techM[1]) : 8.0;
+        const sup15 = Number(stock.supplyScore15 || stock.supplyScore || 0);
+        total27 = tech12 + sup15;
+      }
+      const rsVal = Number(stock.rsPercentile || 50);
+      return total27 * 2.0 + rsVal * 0.3;
+    }
+
+    function setListSortMode(mode) {
+      state.listSortMode = mode;
+      ['SCORE', 'RS', 'TIMING'].forEach(k => {
+        const b = document.getElementById('btn-sort-' + k);
+        if (b) b.className = (k === mode)
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white transition'
+          : 'px-2 py-0.5 rounded text-gray-400 hover:text-white transition';
+      });
+      renderScreenerList();
+    }
+
     function computeTopPickPriority(stock) {
       if (!stock) return -999;
       let total27 = Number(stock.totalScore27 || stock.score27 || 0);
@@ -7761,12 +7798,19 @@
         btn.classList.toggle('hidden', isUsMode && KR_ONLY_PRESETS.includes(pKey));
       });
 
+      const STAGE_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
       HUB_SUB_TABS.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
         el.className = state.activeTab === t
-          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
-          : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-0.5 bg-blue-600/15 text-blue-400 border border-blue-500/40'
+          : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-0.5 text-gray-400 hover:text-gray-200 border border-transparent';
+        if (STAGE_LABELS[t]) {
+          const cnt = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[t] != null)
+            ? STAGE_COUNTS[t]
+            : (STOCKS_DATA || []).filter(s => s.stage === t).length;
+          el.innerHTML = `${STAGE_LABELS[t]}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
+        }
       });
 
       const isScreenerStage = ['onset', 'progress', 'warning', 'longterm', 'exit'].includes(state.activeTab);
