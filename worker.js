@@ -787,7 +787,7 @@ export default {
     if (env && env.ASSETS) {
       const assetResp = await env.ASSETS.fetch(request);
       const finalResp = (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes("."))
-        ? await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request))
+        ? await env.ASSETS.fetch(new Request(new URL("/", url.origin), request))
         : assetResp;
       const hdrs = new Headers(finalResp.headers);
       Object.entries(SEC_HEADERS).forEach(([k, v]) => { if (!hdrs.has(k)) hdrs.set(k, v); });
