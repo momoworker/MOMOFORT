@@ -1599,15 +1599,15 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
     fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
     txt = ""
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=18) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
             if txt and "," in txt:
                 break
         except Exception:
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(0.8)
     if not txt:
         # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
         y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
@@ -1720,7 +1720,7 @@ def update_macro_indicators(payload: dict):
         return
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
-    with ThreadPoolExecutor(max_workers=4) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
+    with ThreadPoolExecutor(max_workers=6) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
         fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         for fut in as_completed(fred_futs):
@@ -3624,9 +3624,9 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             list(ex_ab.map(_auto_brief, targets))
         return
 
-    print(f"[AI Briefing] 초입 {len(onsets)} + 진행 {len(progresses)} = 총 {len(targets)}종목 Gemini 심층 브리핑 시작...")
-    ai_done, fb_done = 0, 0
-    for st in targets:
+    print(f"[AI Briefing] 초입 {len(onsets)} + 진행 {len(progresses)} = 총 {len(targets)}종목 Gemini 심층 브리핑 4-Thread 병렬 시작...")
+
+    def _run_one_ai(st):
         prev_ai = st.get("aiBriefing")
         cur_close_sig = f"{st.get('lastClose', '')}|{st.get('changeText', '')}"
         if (
@@ -3636,7 +3636,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             and prev_ai.get("strategy")
             and len(str(prev_ai.get("catalyst", ""))) >= 60
         ):
-            continue
+            return "cached"
 
         tk = str(st.get("ticker", "")).zfill(6)
         headlines = fetch_naver_news_headlines(tk, limit=7)
@@ -3672,12 +3672,11 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}
         }).encode("utf-8")
 
-        success = False
-        for model_name in models:
+        for model_name in models[:2]:
             api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
             try:
                 req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=20) as resp:
+                with urllib.request.urlopen(req, timeout=12) as resp:
                     res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
                 txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
                 txt = re.sub(r"^```json\s*|\s*```$", "", txt)
@@ -3690,17 +3689,18 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
                     "refClose": cur_close_sig,
                     "updatedAt": TODAY_STR
                 }
-                ai_done += 1
-                success = True
-                time.sleep(1.2)
-                break
+                time.sleep(0.35)
+                return "ai"
             except Exception as e:
                 print(f"[AI Briefing Warn - {st.get('name')} / {model_name}]", e)
-                time.sleep(1.0)
-        if not success:
-            st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
-            fb_done += 1
+                time.sleep(0.4)
+        st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
+        return "fb"
 
+    with ThreadPoolExecutor(max_workers=4) as ex_ai:
+        res_flags = list(ex_ai.map(_run_one_ai, targets))
+    ai_done = sum(1 for x in res_flags if x in ("ai", "cached"))
+    fb_done = sum(1 for x in res_flags if x == "fb")
     print(f"[AI Briefing 완료] Gemini 심층 브리핑 {ai_done}종목 + 자동요약 폴백 {fb_done}종목 완료")
 
 
