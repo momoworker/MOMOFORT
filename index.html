@@ -2934,11 +2934,11 @@
       });
 
       const candleSeries = tvNwChart.addCandlestickSeries({
-        upColor: '#22c55e',
-        downColor: '#ef4444',
+        upColor: '#ef4444',
+        downColor: '#3b82f6',
         borderVisible: false,
-        wickUpColor: '#22c55e',
-        wickDownColor: '#ef4444'
+        wickUpColor: '#ef4444',
+        wickDownColor: '#3b82f6'
       });
       const ma4S = tvNwChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
       const ma13S = tvNwChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
@@ -4463,7 +4463,7 @@
     function formatWeeklyLegendHtml(c, prevC) {
       if (!c) return '';
       const isUp = c.close >= c.open;
-      const col = isUp ? 'text-emerald-400' : 'text-rose-400';
+      const col = isUp ? 'text-red-400' : 'text-blue-400';
       const isUs = state.marketCountry === 'US';
       const fmt = n => (n !== null && n !== undefined)
         ? (isUs ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(Number(n)).toLocaleString('ko-KR'))
@@ -4564,11 +4564,11 @@
       });
 
       tvWeeklyCandleSeries = tvWeeklyChart.addCandlestickSeries({
-        upColor: '#22c55e',
-        downColor: '#ef4444',
+        upColor: '#ef4444',
+        downColor: '#3b82f6',
         borderVisible: false,
-        wickUpColor: '#22c55e',
-        wickDownColor: '#ef4444',
+        wickUpColor: '#ef4444',
+        wickDownColor: '#3b82f6',
         priceFormat: krwPriceFormat
       });
 
@@ -4650,7 +4650,7 @@
         volSeries.setData(candles.map(c => ({
           time: c.time,
           value: c.volume || 100000,
-          color: c.close >= c.open ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'
+          color: c.close >= c.open ? 'rgba(239, 68, 68, 0.35)' : 'rgba(59, 130, 246, 0.35)'
         })));
         ma4Series.setData(candles.filter(c => (c.ma4 ?? c.m4) !== null).map(c => ({ time: c.time, value: (c.ma4 ?? c.m4) })));
         ma13Series.setData(candles.filter(c => (c.ma13 ?? c.m13) !== null).map(c => ({ time: c.time, value: (c.ma13 ?? c.m13) })));
