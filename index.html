@@ -799,7 +799,7 @@
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
         <!-- Top Controls & MA Legend Row -->
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-3 font-medium">
+          <div id="chart-legend-weekly" class="flex flex-wrap items-center gap-3 font-medium">
             <span class="text-white font-bold flex items-center gap-1.5">
               <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-600 text-[12px] font-extrabold text-white">TV</span>
               주봉 캔들차트 (최근 2.3년 · 120주)
@@ -812,10 +812,21 @@
             <span class="flex items-center gap-1 text-emerald-400 font-bold">↑ 돌파(Onset)</span>
             <span class="flex items-center gap-1 text-rose-400 font-bold">↓ EXIT(이탈)</span>
           </div>
+          <div id="chart-legend-daily" class="hidden flex flex-wrap items-center gap-3 font-medium">
+            <span class="text-white font-bold flex items-center gap-1.5">
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-emerald-600 text-[12px] font-extrabold text-white">일</span>
+              일봉 캔들차트 (최근 1년)
+            </span>
+            <span class="flex items-center gap-1 text-amber-400"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span> 5일선</span>
+            <span class="flex items-center gap-1 text-red-400"><span class="w-3 h-0.5 bg-red-400 inline-block"></span> 20일선</span>
+            <span class="flex items-center gap-1 text-blue-400"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> 60일선</span>
+            <span class="flex items-center gap-1 text-purple-400"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span> 120일선</span>
+            <a id="link-daily-npay" href="https://stock.naver.com/" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-sans ml-1">Npay 증권 ↗</a>
+          </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <!-- 기간 선택 버튼 (기본: 1.8년 전체) -->
-            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
+            <!-- 기간 선택 버튼 (주봉 전용) -->
+            <div id="chart-weekly-range-wrap" class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
               <button id="btn-wrange-all" type="button" onclick="setWeeklyRange('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">전체(2.3년)</button>
               <button id="btn-wrange-1y" type="button" onclick="setWeeklyRange('1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
               <button id="btn-wrange-6m" type="button" onclick="setWeeklyRange('6M')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">6개월</button>
@@ -3722,21 +3733,16 @@
     async function renderNativeDailyChart(stock, container) {
       if (!container || !stock) return;
       const isDay = state.themeMode === 'day';
+      const npayLink = document.getElementById('link-daily-npay');
+      if (npayLink) {
+        const isUs = Boolean(stock.country === 'US' || stock.currency === 'USD');
+        npayLink.classList.toggle('hidden', isUs);
+        if (!isUs && stock.ticker) {
+          npayLink.href = `https://stock.naver.com/domestic/stock/${encodeURIComponent(stock.ticker)}/total`;
+        }
+      }
       container.innerHTML = `<div class="w-full h-full flex flex-col">
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-mono border-b ${isDay ? 'border-gray-200 bg-gray-50 text-gray-600' : 'border-gray-800 bg-[#0d1117] text-gray-400'}">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <strong class="${isDay ? 'text-gray-900' : 'text-white'} font-sans">${escapeHtml(stock.name)} (${escapeHtml(stock.ticker)}) 일봉</strong>
-            <span class="text-amber-400">― 5일</span>
-            <span class="text-red-400">― 20일</span>
-            <span class="text-blue-400">― 60일</span>
-            <span class="text-purple-400">― 120일</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <a href="https://stock.naver.com/domestic/stock/${encodeURIComponent(stock.ticker)}/total" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-sans">Npay 증권 ↗</a>
-            <a href="https://kr.tradingview.com/chart/?symbol=KRX%3A${encodeURIComponent(stock.ticker)}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-sans">TradingView 새창 ↗</a>
-          </div>
-        </div>
-        <div id="native-daily-chart-canvas" class="flex-1 w-full min-h-[340px] flex items-center justify-center text-xs text-gray-400">일봉 데이터 불러오는 중...</div>
+        <div id="native-daily-chart-canvas" class="flex-1 w-full h-full flex items-center justify-center text-xs text-gray-400">일봉 데이터 불러오는 중...</div>
       </div>`;
 
       const host = (window.location && window.location.hostname) || '';
@@ -3782,7 +3788,12 @@
       const bgCol = isDay ? '#ffffff' : '#0d1117';
       const txtCol = isDay ? '#475569' : '#9ca3af';
       const gridCol = isDay ? '#f1f5f9' : '#1f2937';
+      void canvas.offsetWidth;
+      const dW = canvas.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
+      const dH = canvas.clientHeight || 420;
       tvDailyChart = LightweightCharts.createChart(canvas, {
+        width: dW,
+        height: dH,
         autoSize: true,
         localization: {
           priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
@@ -3837,6 +3848,8 @@
       addMa(60, '#3b82f6');
       addMa(120, '#a855f7');
       tvDailyChart.timeScale().fitContent();
+      const _dInst = tvDailyChart;
+      syncChartAfterLayout(() => (tvDailyChart === _dInst ? _dInst : null), canvas, ch => ch.timeScale().fitContent());
     }
 
     function toggleTvWidgetMode() {
@@ -3845,11 +3858,20 @@
       const customBox = document.getElementById('tv-weekly-chart');
       const overlayBar = document.getElementById('tv-custom-overlay-bar');
       const widgetBox = document.getElementById('tv-advanced-widget-box');
+      const legWeekly = document.getElementById('chart-legend-weekly');
+      const legDaily = document.getElementById('chart-legend-daily');
+      const rangeWrap = document.getElementById('chart-weekly-range-wrap');
+      const volLbl = document.getElementById('det-volume-label');
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
       if (!stock) return;
 
+      if (legWeekly) legWeekly.classList.toggle('hidden', state.tvWidgetMode);
+      if (legDaily) legDaily.classList.toggle('hidden', !state.tvWidgetMode);
+      if (rangeWrap) rangeWrap.classList.toggle('hidden', state.tvWidgetMode);
+      if (volLbl) volLbl.classList.toggle('hidden', state.tvWidgetMode);
+
       if (state.tvWidgetMode) {
-        btn.textContent = '📊 주봉 정배열·ATR 차트로 돌아가기';
+        btn.textContent = '📊 주봉(4·13·26·52주선) 전환';
         btn.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-400 text-[13px] font-bold transition';
         customBox.classList.add('hidden');
         overlayBar.classList.add('hidden');
@@ -4056,10 +4078,30 @@
       }
     }
 
+    function syncChartAfterLayout(getChart, el, onFit) {
+      if (!el) return;
+      const run = () => {
+        const ch = typeof getChart === 'function' ? getChart() : getChart;
+        if (!ch || !el.isConnected) return;
+        const w = el.clientWidth;
+        const h = el.clientHeight;
+        if (w > 0 && h > 0) {
+          try {
+            ch.resize(w, h, true);
+            if (typeof onFit === 'function') onFit(ch);
+          } catch (e) {}
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(run));
+      setTimeout(run, 120);
+      setTimeout(run, 320);
+    }
+
     function renderEarnings12QChart(stock) {
       const container = document.getElementById('tv-earnings-12q-chart');
       const hoverEl = document.getElementById('det-12q-hover-legend');
       if (!container || !window.LightweightCharts) return;
+      if (tvEarnings12QChart) { try { tvEarnings12QChart.remove(); } catch (e) {} tvEarnings12QChart = null; }
       container.innerHTML = '';
 
       const ed = stock.earningsDetail || {};
@@ -4079,7 +4121,12 @@
       };
 
       const e12Day = state.themeMode === 'day';
+      void container.offsetWidth;
+      const e12W = container.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 48));
+      const e12H = container.clientHeight || 235;
       tvEarnings12QChart = LightweightCharts.createChart(container, {
+        width: e12W,
+        height: e12H,
         autoSize: true,
         layout: {
           background: { type: 'solid', color: e12Day ? '#ffffff' : '#0d1117' },
@@ -4183,6 +4230,8 @@
       });
 
       tvEarnings12QChart.timeScale().fitContent();
+      const _e12Inst = tvEarnings12QChart;
+      syncChartAfterLayout(() => (tvEarnings12QChart === _e12Inst ? _e12Inst : null), container, ch => ch.timeScale().fitContent());
     }
 
     function renderConsensusPane(stock) {
@@ -4310,6 +4359,7 @@
         `;
       }).join('');
 
+      if (tvSupply60DChart) { try { tvSupply60DChart.remove(); } catch (e) {} tvSupply60DChart = null; }
       chartEl.innerHTML = '';
       const series = idet.series60D || [];
       if (!series.length || !window.LightweightCharts) {
@@ -4319,7 +4369,12 @@
       }
 
       const _supDay = state.themeMode === 'day';
+      void chartEl.offsetWidth;
+      const _supW = chartEl.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 48));
+      const _supH = chartEl.clientHeight || 225;
       tvSupply60DChart = LightweightCharts.createChart(chartEl, {
+        width: _supW,
+        height: _supH,
         autoSize: true,
         layout: {
           background: { type: 'solid', color: _supDay ? '#ffffff' : '#0d1117' },
@@ -4384,6 +4439,8 @@
       });
 
       tvSupply60DChart.timeScale().fitContent();
+      const _supInst = tvSupply60DChart;
+      syncChartAfterLayout(() => (tvSupply60DChart === _supInst ? _supInst : null), chartEl, ch => ch.timeScale().fitContent());
     }
 
     function formatTurnoverAmt(closePx, volume, isUs) {
@@ -4442,20 +4499,46 @@
 
       if (state.tvWidgetMode) {
         state.tvWidgetMode = false;
-        toggleTvWidgetMode();
+        const btn = document.getElementById('btn-tv-widget-mode');
+        const customBox = document.getElementById('tv-weekly-chart');
+        const overlayBar = document.getElementById('tv-custom-overlay-bar');
+        const widgetBox = document.getElementById('tv-advanced-widget-box');
+        const legWeekly = document.getElementById('chart-legend-weekly');
+        const legDaily = document.getElementById('chart-legend-daily');
+        const rangeWrap = document.getElementById('chart-weekly-range-wrap');
+        const volLbl = document.getElementById('det-volume-label');
+        if (btn) {
+          btn.textContent = '📈 일봉(5·20·60·120일선) 전환';
+          btn.className = 'px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[13px] font-semibold text-blue-300 transition';
+        }
+        if (widgetBox) { widgetBox.classList.add('hidden'); widgetBox.innerHTML = ''; }
+        if (customBox) customBox.classList.remove('hidden');
+        if (overlayBar) overlayBar.classList.remove('hidden');
+        if (legWeekly) legWeekly.classList.remove('hidden');
+        if (legDaily) legDaily.classList.add('hidden');
+        if (rangeWrap) rangeWrap.classList.remove('hidden');
+        if (volLbl) volLbl.classList.remove('hidden');
+        if (tvDailyChart) { try { tvDailyChart.remove(); } catch (e) {} tvDailyChart = null; }
       }
 
       const weeklyEl = document.getElementById('tv-weekly-chart');
       const oscEl = document.getElementById('tv-osc-chart');
       if (!weeklyEl || !oscEl || !window.LightweightCharts) return;
 
+      if (tvWeeklyChart) { try { tvWeeklyChart.remove(); } catch (e) {} tvWeeklyChart = null; }
+      if (tvOscChart) { try { tvOscChart.remove(); } catch (e) {} tvOscChart = null; }
       weeklyEl.innerHTML = '';
       oscEl.innerHTML = '';
 
       // 1. 주봉 캔들차트 (최근 96주 ≈ 1.85년 · 양봉 초록 #22c55e, 음봉 빨강 #ef4444 + 4/13/26/52주 이평선 + 거래량)
       const krwPriceFormat = { type: 'price', precision: 0, minMove: 1 };
       const wkIsDay = state.themeMode === 'day';
+      void weeklyEl.offsetWidth;
+      const wkW = weeklyEl.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
+      const wkH = weeklyEl.clientHeight || 420;
       tvWeeklyChart = LightweightCharts.createChart(weeklyEl, {
+        width: wkW,
+        height: wkH,
         autoSize: true,
         localization: {
           priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
@@ -4589,11 +4672,18 @@
         });
 
         setWeeklyRange(state.weeklyRange || 'ALL');
+        const _wkInst = tvWeeklyChart;
+        syncChartAfterLayout(() => (tvWeeklyChart === _wkInst ? _wkInst : null), weeklyEl, () => setWeeklyRange(state.weeklyRange || 'ALL'));
       }
 
       // 2. 최근 420거래일(약 1.7년) 주가 일봉(좌축) + 외국인·기관 수급 오실레이터(우축) 이중 축 차트
       const oscIsDay = state.themeMode === 'day';
+      void oscEl.offsetWidth;
+      const oscW = oscEl.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
+      const oscH = oscEl.clientHeight || 280;
       tvOscChart = LightweightCharts.createChart(oscEl, {
+        width: oscW,
+        height: oscH,
         autoSize: true,
         layout: {
           background: { type: 'solid', color: oscIsDay ? '#ffffff' : '#0d1117' },
@@ -4699,6 +4789,8 @@
         });
 
         setOscRange(state.oscRange || 'ALL');
+        const _oscInst = tvOscChart;
+        syncChartAfterLayout(() => (tvOscChart === _oscInst ? _oscInst : null), oscEl, () => setOscRange(state.oscRange || 'ALL'));
       }
     }
 
