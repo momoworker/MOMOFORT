@@ -138,14 +138,21 @@ def fetch_us_universe() -> list:
         except Exception as e:
             print(f"[US Universe Warn] {wiki_url}: {e}")
 
+    NDX_KNOWN = {
+        "NVDA","AAPL","MSFT","AMZN","GOOGL","GOOG","META","AVGO","TSLA","COST","NFLX","AMD","MU",
+        "PLTR","CRWD","PANW","CEG","KLAC","LRCX","AMAT","ASML","APP","DDOG","AXON","ISRG","INTU",
+        "QCOM","TXN","AMGN","BKNG","ADBE","CSCO","PEP","LIN","GILD","VRTX","REGN","MELI","SNPS",
+        "CDNS","MRVL","FTNT","ZS","TEAM","ADSK","MNST","ORLY","CTAS","PAYX","FAST","PCAR","ODFL"
+    }
     for tk, nm, sec_en in FALLBACK_US_UNIVERSE:
         if tk not in by_tk:
+            tags = ["SP500", "NDX100"] if tk in NDX_KNOWN else ["SP500"]
             by_tk[tk] = {
                 "ticker": tk,
                 "name": nm,
                 "sectorEn": sec_en,
                 "subIndustry": sec_en,
-                "indices": ["SP500"],
+                "indices": tags,
             }
 
     out = list(by_tk.values())
@@ -477,10 +484,10 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
             "low": round(float(l.loc[idx_i]), 2),
             "close": round(float(c.loc[idx_i]), 2),
             "volume": int(round(float(v.loc[idx_i]))),
-            "m4": round(float(m4.loc[idx_i]), 2) if pd.notna(m4.loc[idx_i]) else None,
-            "m13": round(float(m13.loc[idx_i]), 2) if pd.notna(m13.loc[idx_i]) else None,
-            "m26": round(float(m26.loc[idx_i]), 2) if pd.notna(m26.loc[idx_i]) else None,
-            "m52": round(float(m52.loc[idx_i]), 2) if pd.notna(m52.loc[idx_i]) else None,
+            "ma4": round(float(m4.loc[idx_i]), 2) if pd.notna(m4.loc[idx_i]) else None,
+            "ma13": round(float(m13.loc[idx_i]), 2) if pd.notna(m13.loc[idx_i]) else None,
+            "ma26": round(float(m26.loc[idx_i]), 2) if pd.notna(m26.loc[idx_i]) else None,
+            "ma52": round(float(m52.loc[idx_i]), 2) if pd.notna(m52.loc[idx_i]) else None,
             "tstop": round(float(tstop.loc[idx_i]), 2) if pd.notna(tstop.loc[idx_i]) else None,
         }
         if cur_aligned and idx_i == onset_idx:
@@ -553,7 +560,7 @@ def enrich_us_fundamentals_card(card: dict):
             upside = round((float(tp_mean) / cur_p - 1.0) * 100.0, 1)
             # 다음 실적 발표 예정일 추출 (yfinance calendar)
         try:
-            cal = tkr.calendar
+            cal = t.calendar
             ed_val = None
             if isinstance(cal, dict):
                 ed_raw = cal.get("Earnings Date")
@@ -647,6 +654,109 @@ def enrich_us_fundamentals_card(card: dict):
                     }
     except Exception:
         pass
+
+
+
+def generate_us_gemini_deep_briefings(stocks_out: list):
+    """
+    [v66] 미국 초입 상위 15종목 + 진행 상위 5종목 대상 무료 Gemini 한국어 심층 브리핑 (4파트)
+    - 기존 us_data.json에 오늘자 동일 종가 캐시가 있으면 재호출 생략
+    - API 키 미설정/실패 시 실적·컨센서스·ATR 기반 상세 4항목 한국어 요약 폴백
+    """
+    prev_cache = {}
+    if os.path.exists("us_data.json"):
+        try:
+            with open("us_data.json", "r", encoding="utf-8") as f:
+                old_j = json.load(f)
+            for s in old_j.get("STOCKS_DATA", []):
+                if s.get("ticker") and isinstance(s.get("aiBriefing"), dict):
+                    prev_cache[s["ticker"]] = s["aiBriefing"]
+        except Exception:
+            pass
+
+    onsets = [s for s in stocks_out if s.get("stage") == "onset"][:15]
+    progs = [s for s in stocks_out if s.get("stage") == "progress"][:5]
+    targets = onsets + progs
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+
+    def _rule_fb(s: dict) -> dict:
+        cd = s.get("consensusData") or {}
+        ed = s.get("earningsDetail") or {}
+        tp_s = f" 월가 목표가는 {cd.get('targetPrice')}({cd.get('upsideText','')}) 수준입니다." if cd.get("targetPrice") else ""
+        return {
+            "catalyst": f"{s.get('industry','US 주도 섹터')} 내 주봉 정배열 {s.get('alignWeeks',1)}주차 추세로 RS {s.get('rsPercentile','—')} 상위권 모멘텀을 기록 중입니다.",
+            "earnings": f"최근 분기({ed.get('periodLabel','—')}) 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영업이익 {ed.get('opValue','—')}({ed.get('opYoY','—')})입니다.{tp_s}",
+            "risk": f"주봉 ATR 방어선 {s.get('trailingStopPrice','—')} 이탈 또는 다음 실적 발표({s.get('nextEarningsDate','예정')}) 가이던스 둔화 시 리스크 점검이 필요합니다.",
+            "strategy": "4주선 부근 눌림목 분할 접근이 유리하며, 보유 중에는 실적 추이와 S&P 500 대비 상대강도(RS) 유지 여부를 점검하세요.",
+            "refClose": f"{s.get('lastClose','')}|{s.get('changeText','')}",
+            "updatedAt": f"{TODAY_STR} (자동요약)",
+        }
+
+    if not api_key:
+        for s in targets:
+            s["aiBriefing"] = _rule_fb(s)
+        print(f"[US AI] GEMINI_API_KEY 미설정 -> {len(targets)}종목 한국어 자동요약 적용")
+        return
+
+    print(f"[US AI] 미국 초입 {len(onsets)} + 진행 {len(progs)} = 총 {len(targets)}종목 한국어 심층 브리핑 생성 중...")
+    ai_ok, fb_ok = 0, 0
+    for s in targets:
+        tk = s.get("ticker", "")
+        cur_sig = f"{s.get('lastClose','')}|{s.get('changeText','')}"
+        old_b = prev_cache.get(tk)
+        if old_b and old_b.get("updatedAt") == TODAY_STR and old_b.get("refClose") == cur_sig and old_b.get("strategy"):
+            s["aiBriefing"] = old_b
+            ai_ok += 1
+            continue
+
+        ed = s.get("earningsDetail") or {}
+        cd = s.get("consensusData") or {}
+        prompt = (
+            f"너는 미국 주식(S&P 500·나스닥 100)을 분석하는 실전 애널리스트야. 아래 데이터를 바탕으로 "
+            f"'{s.get('name')}({tk})'의 한국어 심층 종목 브리핑을 JSON으로만 작성해줘.\n"
+            f"- 섹터/추세: {s.get('industry')} | 단계 {s.get('stage')} | 주봉 정배열 {s.get('alignWeeks',0)}주 | 준비기간 {s.get('prepWeeks',0)}주 | RS {s.get('rsPercentile','—')} | 52주 고점대비 {s.get('dist52wHighPct','—')}%\n"
+            f"- 가격/방어선: 현재가 {s.get('lastClose')}({s.get('changeText')}) | 주봉 ATR 방어선 {s.get('trailingStopPrice','—')}\n"
+            f"- 실적/월가컨센서스: 최근분기({ed.get('periodLabel','—')}) 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({ed.get('opYoY','—')}) | 목표가 {cd.get('targetPrice','없음')}({cd.get('upsideText','')}, PER {cd.get('fwdPer','—')})\n"
+            f"- 다음 실적 발표일: {s.get('nextEarningsDate','미정')}\n\n"
+            f"규칙: 주어진 데이터와 알려진 기업 본업에 근거해 각 항목 2~3문장(한국어 100~180자)으로 명확히 작성하고, 반드시 아래 4개 키의 순수 JSON만 출력:\n"
+            f'{{"catalyst":"핵심 사업 경쟁력과 최근 주가 모멘텀(2~3문장)","earnings":"실적 추세·마진·월가 목표주가 밸류 평가(2~3문장)","risk":"밸류 부담·이격 과열·실적 이벤트·방어선 이탈 등 핵심 리스크(2~3문장)","strategy":"눌림목 분할 접근 관점과 보유 중 추적할 핵심 지표(2문장)"}}'
+        )
+        body = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}
+        }).encode("utf-8")
+
+        done = False
+        for m_name in models:
+            try:
+                api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={api_key}"
+                req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    rj = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                txt = rj["candidates"][0]["content"]["parts"][0]["text"].strip()
+                txt = re.sub(r"^```json\s*|\s*```$", "", txt)
+                parsed = json.loads(txt)
+                s["aiBriefing"] = {
+                    "catalyst": str(parsed.get("catalyst", "")).strip()[:320],
+                    "earnings": str(parsed.get("earnings", "")).strip()[:320],
+                    "risk": str(parsed.get("risk", "")).strip()[:320],
+                    "strategy": str(parsed.get("strategy", "")).strip()[:320],
+                    "refClose": cur_sig,
+                    "updatedAt": TODAY_STR,
+                }
+                ai_ok += 1
+                done = True
+                time.sleep(1.1)
+                break
+            except Exception as e:
+                print(f"[US AI Warn - {tk}/{m_name}] {e}")
+                time.sleep(0.8)
+        if not done:
+            s["aiBriefing"] = _rule_fb(s)
+            fb_ok += 1
+
+    print(f"[US AI 완료] Gemini {ai_ok}종목 + 자동요약 {fb_ok}종목 완료")
 
 
 def main():
@@ -770,6 +880,7 @@ def main():
     print(f"[US Step 2] 선별 {len(active_us)}종목 분기 실적·컨센서스 10-Thread 병렬 수집 중...")
     with ThreadPoolExecutor(max_workers=10) as ex_f:
         list(ex_f.map(enrich_us_fundamentals_card, active_us))
+    generate_us_gemini_deep_briefings(stocks_out)
 
     # [v60] 미국 시장 참여도·신고가 (PARTICIPATION: S&P500 vs NDX100 비교 + 100주 실측 breadthSeries)
     n_tot = max(1, len(results))

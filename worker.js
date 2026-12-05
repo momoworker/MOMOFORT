@@ -1,7 +1,14 @@
 // MOMOFORT Cloudflare Worker — 행망 우회 구글 드라이브 동기화 프록시 (/api/sync) + 정적 자산 서빙
 const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec";
 
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+};
 const CORS_HEADERS = {
+  ...SEC_HEADERS,
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
@@ -498,7 +505,7 @@ export default {
               const isEst = col.isCons || key.endsWith("E");
               qMap.set(timeStr, {
                 time: timeStr,
-                label: `${yr}.${mo}`,
+                q: `${yr}.${mo}`, label: `${yr}.${mo}`,
                 rev: Number.isFinite(revV) ? Math.round(revV) : 0,
                 op: Number.isFinite(opV) ? Math.round(opV) : 0,
                 isEstimate: isEst,
@@ -707,15 +714,25 @@ export default {
 
         const fetchOneEtf = async (item) => {
           try {
-            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.sym)}?range=1y&interval=1wk`;
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.sym)}?range=1y&interval=1d`;
             const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) return null;
             const j = await r.json();
             const res = j?.chart?.result?.[0];
+            const ts = Array.isArray(res?.timestamp) ? res.timestamp : [];
             const q = res?.indicators?.quote?.[0] || {};
-            const rawC = Array.isArray(q.close) ? q.close.filter(v => v != null && Number.isFinite(v) && v > 0) : [];
-            const rawH = Array.isArray(q.high) ? q.high.filter(v => v != null && Number.isFinite(v) && v > 0) : rawC;
-            if (rawC.length < 5) return null;
+            const byDt = new Map();
+            for (let i = 0; i < ts.length; i++) {
+              const cv = q.close?.[i];
+              if (cv == null || !Number.isFinite(cv) || cv <= 0 || !Number.isFinite(ts[i])) continue;
+              const dt = new Date((ts[i] + 9 * 3600) * 1000).toISOString().slice(0, 10);
+              const hv = (q.high?.[i] != null && Number.isFinite(q.high[i])) ? q.high[i] : cv;
+              byDt.set(dt, { c: cv, h: hv });
+            }
+            const bars = Array.from(byDt.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
+            if (bars.length < 10) return null;
+            const rawC = bars.map(b => b.c);
+            const rawH = bars.map(b => b.h);
             const last = rawC[rawC.length - 1];
             const pct = (ago) => {
               const idx = rawC.length - 1 - ago;
@@ -723,10 +740,11 @@ export default {
               return Number((((last / rawC[idx]) - 1) * 100).toFixed(1));
             };
             const avgTail = (w) => rawC.length >= w ? rawC.slice(-w).reduce((a, b) => a + b, 0) / w : null;
-            const m4 = avgTail(4), m13 = avgTail(13), m26 = avgTail(26);
+            const ma20 = avgTail(20), ma60 = avgTail(60), ma120 = avgTail(120);
+            const r1w = pct(5), r1m = pct(21), r3m = pct(63), r6m = pct(126);
             let trend = "WEAK";
-            if (m4 && m13 && m26 && m4 >= m13 && m13 >= m26 && last >= m4 * 0.98) trend = "ALIGNED";
-            else if (m4 && last >= m4) trend = "UP";
+            if (ma20 && ma60 && ma120 && ma20 >= ma60 && ma60 >= ma120 && last >= ma20 * 0.98) trend = "ALIGNED";
+            else if (ma20 && last >= ma20 && (r1m === null || r1m > 0)) trend = "UP";
             const hi52 = rawH.length ? Math.max(...rawH) : last;
             const dist52w = hi52 > 0 ? Number((((last / hi52) - 1) * 100).toFixed(1)) : 0;
             return {
@@ -735,10 +753,10 @@ export default {
               cat: item.cat,
               m: mkt === "US" ? "US" : "KOSPI",
               c: mkt === "US" ? Number(last.toFixed(2)) : Math.round(last),
-              r1w: pct(1),
-              r1m: pct(4),
-              r3m: pct(12),
-              r6m: pct(26),
+              r1w,
+              r1m,
+              r3m,
+              r6m,
               dist52w,
               trend,
             };
@@ -768,10 +786,12 @@ export default {
 
     if (env && env.ASSETS) {
       const assetResp = await env.ASSETS.fetch(request);
-      if (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes(".")) {
-        return env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
-      }
-      return assetResp;
+      const finalResp = (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes("."))
+        ? await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request))
+        : assetResp;
+      const hdrs = new Headers(finalResp.headers);
+      Object.entries(SEC_HEADERS).forEach(([k, v]) => { if (!hdrs.has(k)) hdrs.set(k, v); });
+      return new Response(finalResp.body, { status: finalResp.status, statusText: finalResp.statusText, headers: hdrs });
     }
     return new Response("Not Found", { status: 404 });
   },

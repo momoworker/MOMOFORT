@@ -169,8 +169,15 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
         krx_recent = fetch_yahoo_krx_regular_ohlcv(tk, market=market)
         if krx_recent:
             for dt_str, vals in krx_recent.items():
+                y_vol = vals.get("Volume", 0) or 0
+                y_cls = float(vals.get("Close", 0) or 0)
+                if y_vol <= 0 or y_cls <= 0:
+                    continue
                 dt_obj = pd.to_datetime(dt_str)
                 if dt_obj in df.index:
+                    nav_cls = float(df.loc[dt_obj, "Close"] or 0)
+                    if nav_cls > 0 and abs(y_cls / nav_cls - 1.0) > 0.03:
+                        continue
                     for col in ["Open", "High", "Low", "Close", "Volume"]:
                         df.loc[dt_obj, col] = vals[col]
                 else:
@@ -1592,15 +1599,15 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
     fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
     txt = ""
-    for attempt in range(1):
+    for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=9) as resp:
+            with urllib.request.urlopen(req, timeout=18) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
             if txt and "," in txt:
                 break
         except Exception:
-            time.sleep(1.5)
+            time.sleep(1.5 * (attempt + 1))
     if not txt:
         # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
         y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
@@ -1713,9 +1720,9 @@ def update_macro_indicators(payload: dict):
         return
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        fred_futs = {ex.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
-        yahoo_futs = {ex.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
+    with ThreadPoolExecutor(max_workers=4) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
+        fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
+        yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         for fut in as_completed(fred_futs):
             mid = fred_futs[fut]
             try:
@@ -1743,6 +1750,7 @@ def update_macro_indicators(payload: dict):
         spread_cache["macro-sp-30y2y"] = (s30 - s2).dropna()
 
     updated = 0
+    failed_macro_names = []
     by_id = {}
     for item in macro_list:
         mid = item.get("id")
@@ -1757,6 +1765,11 @@ def update_macro_indicators(payload: dict):
             _, unit, pfx = YAHOO_MACRO_MAP[mid]
             apply_weekly_series_to_macro_item(item, yahoo_cache[mid], chg_unit=unit, prefix=pfx, is_rate_pct=False)
             updated += 1
+        else:
+            failed_macro_names.append(str(item.get("name") or mid))
+    payload.setdefault("MACRO_META", {})["failedNames"] = failed_macro_names
+    if failed_macro_names:
+        print(f"[Macro Warn] 미갱신 {len(failed_macro_names)}건: {', '.join(failed_macro_names)}")
 
     # 4대 매크로 레짐 시그널 자동 재판정
     if updated > 0:
@@ -3567,60 +3580,96 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
 
 
 def build_rule_based_3line_briefing(st: dict, headlines: list) -> dict:
-    """API 키 미설정/호출 실패 시에도 최근 뉴스·공시·실적·수급 데이터로 깔끔한 3줄 요약을 자동 생성합니다."""
-    cat_t = st.get("catalystTitle") or (headlines[0] if headlines else f"{st.get('industry','주도업종')} 주봉 정배열 {st.get('alignWeeks',1)}주차 추세 진입")
-    earn_t = f"{st.get('opBadge','실적 양호')} ({st.get('opmBadge','')}) · {st.get('supplyLine','수급 점검 중')}".replace(" ()", "")
+    """Gemini API 키 미설정/호출 실패 시에도 최근 뉴스·공시·실적·수급 데이터로 상세 4항목 요약을 자동 생성합니다."""
+    cat_t = st.get("catalystTitle") or (
+        f"{headlines[0]} (외 뉴스 {len(headlines)-1}건)" if len(headlines) > 1
+        else (headlines[0] if headlines else f"{st.get('industry','주도업종')} 주봉 정배열 {st.get('alignWeeks',1)}주차 추세 진입")
+    )
+    cons = st.get("consensusData") or {}
+    tp_txt = f" · 증권사 목표가 {cons.get('targetPrice')}({cons.get('upsideText','')})" if cons.get("targetPrice") else ""
+    earn_t = f"{st.get('opBadge','실적 양호')} ({st.get('opmBadge','')}) · {st.get('supplyLine','수급 점검 중')}{tp_txt}".replace(" ()", "")
     cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
     stp_p = parse_int_digits(st.get("trailingStopPrice"))
     gap_pct = round((cur_p - stp_p) / cur_p * 100.0, 1) if (cur_p > 0 and stp_p > 0) else 10.0
-    risk_t = f"ATR 방어선 {st.get('trailingStopPrice','—')} (손절폭 -{gap_pct:.1f}%) 이탈 시 비중 축소 필요"
+    risk_t = f"주봉 ATR 방어선 {st.get('trailingStopPrice','—')} (현재가 대비 -{gap_pct:.1f}%) 이탈 또는 실적 근거 훼손 시 비중 축소 점검이 필요합니다."
+    strat_t = f"정배열 {st.get('alignWeeks',1)}주차·RS {st.get('rsPercentile','—')} 구간으로, 4주선 부근 눌림목 분할 접근 후 다음 분기 실적과 외인·기관 수급 지속 여부를 확인하세요."
     return {
-        "catalyst": str(cat_t)[:90],
-        "earnings": str(earn_t)[:90],
-        "risk": str(risk_t)[:90],
+        "catalyst": str(cat_t)[:280],
+        "earnings": str(earn_t)[:280],
+        "risk": str(risk_t)[:280],
+        "strategy": str(strat_t)[:280],
         "updatedAt": f"{TODAY_STR} (자동요약)"
     }
 
 
 def generate_free_gemini_3line_briefings(active_stocks: list):
     """
-    [v29] 무료 Gemini API 멀티모델 폴백(gemini-2.5-flash -> gemini-2.0-flash -> gemini-2.5-flash-lite)
-    + API 미설정/실패 시에도 뉴스·공시·수급 기반 3줄 요약 자동 채움
+    [v64] 심층 AI 종목 브리핑 (초입 상위 20종목 + 진행 상위 10종목 = 최대 30종목)
+    - 업종·RS·정배열·ATR·실적·목표주가·수급·공시·최근 뉴스 7건을 모두 투입해
+      항목당 2~3문장(120~200자)의 실전 애널리스트 수준 4파트 브리핑 생성
     """
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     onsets = [s for s in active_stocks if s.get("stage") == "onset"][:MAX_ONSET_ELITE]
+    progresses = [s for s in active_stocks if s.get("stage") == "progress"][:10]
+    targets = onsets + progresses
     models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
 
     if not api_key:
-        print("[AI Briefing] GEMINI_API_KEY 미설정 -> 10-Thread 병렬 자동 3줄 요약 생성 중...")
+        print(f"[AI Briefing] GEMINI_API_KEY 미설정 -> {len(targets)}종목 10-Thread 병렬 자동 요약 생성 중...")
         def _auto_brief(st):
             tk = str(st.get("ticker", "")).zfill(6)
-            headlines = fetch_naver_news_headlines(tk, limit=3)
+            headlines = fetch_naver_news_headlines(tk, limit=5)
             st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
         with ThreadPoolExecutor(max_workers=10) as ex_ab:
-            list(ex_ab.map(_auto_brief, onsets))
+            list(ex_ab.map(_auto_brief, targets))
         return
 
-    print(f"[AI Briefing] 정예 초입 {len(onsets)}종목 대상 무료 Gemini 3줄 브리핑 시작...")
+    print(f"[AI Briefing] 초입 {len(onsets)} + 진행 {len(progresses)} = 총 {len(targets)}종목 Gemini 심층 브리핑 시작...")
     ai_done, fb_done = 0, 0
-    for st in onsets:
+    for st in targets:
         prev_ai = st.get("aiBriefing")
-        if isinstance(prev_ai, dict) and prev_ai.get("updatedAt") == TODAY_STR and prev_ai.get("catalyst"):
+        cur_close_sig = f"{st.get('lastClose', '')}|{st.get('changeText', '')}"
+        if (
+            isinstance(prev_ai, dict)
+            and prev_ai.get("updatedAt") == TODAY_STR
+            and prev_ai.get("refClose") == cur_close_sig
+            and prev_ai.get("strategy")
+            and len(str(prev_ai.get("catalyst", ""))) >= 60
+        ):
             continue
 
         tk = str(st.get("ticker", "")).zfill(6)
-        headlines = fetch_naver_news_headlines(tk, limit=5)
+        headlines = fetch_naver_news_headlines(tk, limit=7)
+        ed = st.get("earningsDetail") or {}
+        cd = st.get("consensusData") or {}
+        idet = st.get("investorDetail") or {}
+        actors_txt = ", ".join(
+            f"{a.get('name')}({a.get('streakText')}, 5일 {a.get('net5d')}, 20일 {a.get('net20d')})"
+            for a in (idet.get("actors") or [])[:3]
+        )
+        disc_txt = "; ".join(
+            f"[{a.get('type','POS')}] {a.get('title','')}"
+            for a in (st.get("disclosureAlerts") or [])[:3]
+        )
+
         prompt = (
-            f"한국 주식 '{st.get('name')}({tk})'의 실전 투자자용 초간단 3줄 브리핑을 JSON으로만 작성해줘.\n"
-            f"- 업종: {st.get('industry')}, 시총: {st.get('marketCap')}, 현재가: {st.get('lastClose')}({st.get('changeText')})\n"
-            f"- 실적: {st.get('opBadge')} {st.get('opmBadge','')}, 수급: {st.get('supplyLine','')}, 공시촉매: {st.get('catalystTitle','')}\n"
-            f"- 최근 뉴스 제목: {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n"
-            f"반드시 아래 JSON 키 3개만 각 1문장(45자 이내, 한국어)으로 출력:\n"
-            f'{{"catalyst":"상승 재료·모멘텀 1문장","earnings":"실적·수급 핵심 1문장","risk":"주의할 리스크 1문장"}}'
+            f"너는 한국 주식 시장을 분석하는 실전 기관 애널리스트야. 아래 정량 데이터와 최신 뉴스를 바탕으로 "
+            f"'{st.get('name')}({tk})'에 대한 실전 투자자용 심층 브리핑을 JSON으로만 작성해줘.\n"
+            f"- 단계/추세: {st.get('stage')} | 주봉 정배열 {st.get('alignWeeks',0)}주 | 준비기간 {st.get('prepWeeks',0)}주 | RS {st.get('rsPercentile','—')} | 52주 고점대비 {st.get('dist52wHighPct','—')}%\n"
+            f"- 업종/시총/가격: {st.get('industry')}({st.get('sectorRank','')}) | 시총 {st.get('marketCap')} | 현재가 {st.get('lastClose')}({st.get('changeText')}) | 주봉 ATR 방어선 {st.get('trailingStopPrice','—')}\n"
+            f"- 실적/컨센서스: 최근분기({ed.get('periodLabel','')}) 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({st.get('opBadge','')}, {st.get('opmBadge','')}) | 목표가 {cd.get('targetPrice','없음')}({cd.get('upsideText','')}, PER {cd.get('fwdPer','—')})\n"
+            f"- 수급 현황: {st.get('supplyLine','')} | {actors_txt or '세부 수급 집계 중'}\n"
+            f"- 주요 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
+            f"- 최근 뉴스 제목(최신순): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
+            f"작성 규칙:\n"
+            f"1) 주어진 데이터와 뉴스에 근거한 구체적 수치·사실만 사용하고, 없는 사실은 지어내지 말 것.\n"
+            f"2) 각 항목은 2~3문장(한국어 110~190자 분량)으로 충실하고 명확하게 서술할 것.\n"
+            f"3) 반드시 아래 4개 키의 순수 JSON 객체만 출력할 것:\n"
+            f'{{"catalyst":"상승 재료와 업종·뉴스 모멘텀(왜 지금 자금이 붙는지 2~3문장)","earnings":"실적·마진·목표주가 밸류와 외인·기관 수급 해석(2~3문장)","risk":"이격 과열·실적 둔화·공시·방어선 이탈 등 반대 시나리오와 핵심 리스크(2~3문장)","strategy":"눌림목·분할 진입 관점과 향후 보유 중 반드시 추적할 핵심 체크포인트(2문장)"}}'
         )
         body = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
+            "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}
         }).encode("utf-8")
 
         success = False
@@ -3628,20 +3677,22 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
             try:
                 req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=20) as resp:
                     res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
                 txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
                 txt = re.sub(r"^```json\s*|\s*```$", "", txt)
                 parsed = json.loads(txt)
                 st["aiBriefing"] = {
-                    "catalyst": str(parsed.get("catalyst", ""))[:90],
-                    "earnings": str(parsed.get("earnings", ""))[:90],
-                    "risk": str(parsed.get("risk", ""))[:90],
+                    "catalyst": str(parsed.get("catalyst", "")).strip()[:320],
+                    "earnings": str(parsed.get("earnings", "")).strip()[:320],
+                    "risk": str(parsed.get("risk", "")).strip()[:320],
+                    "strategy": str(parsed.get("strategy", "")).strip()[:320],
+                    "refClose": cur_close_sig,
                     "updatedAt": TODAY_STR
                 }
                 ai_done += 1
                 success = True
-                time.sleep(1.5)
+                time.sleep(1.2)
                 break
             except Exception as e:
                 print(f"[AI Briefing Warn - {st.get('name')} / {model_name}]", e)
@@ -3650,8 +3701,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
             fb_done += 1
 
-    print(f"[AI Briefing 완료] Gemini AI {ai_done}종목 + 자동요약 폴백 {fb_done}종목 완료")
-
+    print(f"[AI Briefing 완료] Gemini 심층 브리핑 {ai_done}종목 + 자동요약 폴백 {fb_done}종목 완료")
 
 
 def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
@@ -3719,8 +3769,9 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         "krxStatus": krx_st_label,
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
         "creditDate": cd_dt,
-        "creditStatus": "정상(T+1)" if cd_dt >= (NOW_KST - timedelta(days=5)).strftime("%Y-%m-%d") else "지연",
+        "creditStatus": "정상(T+1)" if cd_dt >= (NOW_KST - timedelta(days=3)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else "지연"),
         "macroStatus": mac_st,
+        "macroFailedNames": payload.get("MACRO_META", {}).get("failedNames", []),
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
     }
 
