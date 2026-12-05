@@ -28,7 +28,7 @@ jobs:
       - name: Run KRX Turbo Parallel Screener & Private Telegram Report
         env:
           FORCE_FULL_SCREEN: '0'
-          MIN_MCAP_EOK: '1500'
+          MIN_MCAP_EOK: '2000'
           MAX_ONSET_ELITE: '20'
           SCREENER_WORKERS: '24'
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
