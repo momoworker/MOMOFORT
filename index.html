@@ -3802,7 +3802,7 @@
       });
       volSeries.setData(candles.map(c => ({
         time: c.time,
-        value: c.volume,
+        value: Math.round((Number(c.close) || 0) * (Number(c.volume) || 0) / 1e8),
         color: c.close >= c.open ? 'rgba(239,68,68,0.28)' : 'rgba(59,130,246,0.28)'
       })));
 
@@ -3956,7 +3956,10 @@
       renderFundamentalSubTabs(stock);
       hydrateStockDetailIfMissing(stock);
 
-      document.getElementById('det-volume-label').textContent = `거래량 ${stock.volumeText || '—'}`;
+      const _wcLast = (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length) ? stock.weeklyCandles[stock.weeklyCandles.length - 1] : null;
+      const _isUsVol = Boolean(stock.country === 'US' || stock.currency === 'USD');
+      const _turnTop = _wcLast ? formatTurnoverAmt(_wcLast.close, _wcLast.volume, _isUsVol) : (stock.volumeText || '—');
+      document.getElementById('det-volume-label').textContent = `주간 거래대금 ${_turnTop}`;
       document.getElementById('det-verdict-line').textContent = stock.verdict;
 
       document.getElementById('det-osc-cur').textContent = `${stock.oscCurrent || '+0.010%'} 현재`;
@@ -4370,19 +4373,39 @@
       tvSupply60DChart.timeScale().fitContent();
     }
 
+    function formatTurnoverAmt(closePx, volume, isUs) {
+      const px = Number(closePx) || 0;
+      const vol = Number(volume) || 0;
+      const amt = px * vol;
+      if (!Number.isFinite(amt) || amt <= 0) return '—';
+      if (isUs) {
+        const m = amt / 1e6;
+        if (m >= 1000) return `$${(m / 1000).toFixed(2)}B`;
+        if (m >= 10) return `$${Math.round(m).toLocaleString('en-US')}M`;
+        return `$${m.toFixed(1)}M`;
+      }
+      const eok = amt / 1e8;
+      if (eok >= 10000) return `${(eok / 10000).toFixed(2)}조`;
+      if (eok >= 10) return `${Math.round(eok).toLocaleString('ko-KR')}억`;
+      return `${eok.toFixed(1)}억`;
+    }
+
     function formatWeeklyLegendHtml(c, prevC) {
       if (!c) return '';
       const isUp = c.close >= c.open;
       const col = isUp ? 'text-emerald-400' : 'text-rose-400';
-      const fmt = n => (n !== null && n !== undefined) ? Math.round(Number(n)).toLocaleString('ko-KR') : '—';
+      const isUs = state.marketCountry === 'US';
+      const fmt = n => (n !== null && n !== undefined)
+        ? (isUs ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(Number(n)).toLocaleString('ko-KR'))
+        : '—';
       let chgHtml = '';
       if (prevC && prevC.close > 0) {
         const pct = ((c.close - prevC.close) / prevC.close) * 100;
         const pCol = pct > 0 ? 'text-red-400' : (pct < 0 ? 'text-blue-400' : 'text-gray-400');
         const sign = pct > 0 ? '+' : '';
-        chgHtml = `<span>등락 <strong class="${pCol}">${sign}${pct.toFixed(2)}%</strong></span>`;
+        chgHtml = `<span>주간등락 <strong class="${pCol}">${sign}${pct.toFixed(2)}%</strong></span>`;
       }
-      const volMan = c.volume ? (c.volume >= 10000 ? `${Math.round(c.volume / 10000).toLocaleString('ko-KR')}만` : `${c.volume.toLocaleString('ko-KR')}`) : '—';
+      const turnTxt = formatTurnoverAmt(c.close, c.volume, isUs);
       return `
         <span class="text-gray-300 font-bold">${c.time}</span>
         <span>시 <strong class="${col}">${fmt(c.open)}</strong></span>
@@ -4390,7 +4413,7 @@
         <span>저 <strong class="${col}">${fmt(c.low)}</strong></span>
         <span>종 <strong class="${col}">${fmt(c.close)}</strong></span>
         ${chgHtml}
-        <span class="text-gray-300">거래량 <strong>${volMan}</strong></span>
+        <span class="text-gray-300">거래대금 <strong>${turnTxt}</strong></span>
         <span class="text-yellow-400">4주 ${fmt((c.ma4 ?? c.m4))}</span>
         <span class="text-orange-400">13주 ${fmt((c.ma13 ?? c.m13))}</span>
         <span class="text-blue-400">26주 ${fmt((c.ma26 ?? c.m26))}</span>
