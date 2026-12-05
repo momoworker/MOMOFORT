@@ -698,7 +698,7 @@
                     <div class="absolute bottom-7 left-14 z-20 pointer-events-none select-none px-1.5 py-0.5 rounded bg-[#0d1117]/90 border border-gray-700 text-[11px] font-extrabold text-white tracking-tighter shadow">
                       TV
                     </div>
-                    <div id="tv-earnings-12q-chart" class="w-full h-full"></div>
+                    <div id="tv-earnings-12q-chart" class="w-full h-full" style="width:100%;height:235px;min-height:235px;transform:translateZ(0);"></div>
                   </div>
                 </div>
               </div>
@@ -720,7 +720,7 @@
                     <div id="det-supply-60d-legend" class="font-mono text-gray-300"></div>
                   </div>
                   <div class="relative w-full h-[225px] bg-[#0d1117] rounded-xl border border-gray-800/90 overflow-hidden">
-                    <div id="tv-supply-60d-chart" class="w-full h-full"></div>
+                    <div id="tv-supply-60d-chart" class="w-full h-full" style="width:100%;height:225px;min-height:225px;transform:translateZ(0);"></div>
                   </div>
                 </div>
               </div>
@@ -863,7 +863,7 @@
           </a>
 
           <!-- Custom Weekly Screener Candlestick Canvas (4/13/26/52W MA + ATR Stop) -->
-          <div id="tv-weekly-chart" class="w-full h-full"></div>
+          <div id="tv-weekly-chart" class="w-full h-full" style="width:100%;height:420px;min-height:420px;transform:translateZ(0);"></div>
           <!-- Official TradingView Advanced Widget Container (Toggled on demand) -->
           <div id="tv-advanced-widget-box" class="hidden w-full h-full"></div>
         </div>
@@ -911,7 +911,7 @@
             <span class="font-extrabold text-blue-400">TV</span>
             <span>TradingView Lightweight Charts™</span>
           </a>
-          <div id="tv-osc-chart" class="w-full h-full"></div>
+          <div id="tv-osc-chart" class="w-full h-full" style="width:100%;height:280px;min-height:280px;transform:translateZ(0);"></div>
         </div>
       </div>
 
@@ -4099,11 +4099,7 @@
       const caretEl = document.getElementById('det-earnings-caret');
       if (earnBoxEl) earnBoxEl.classList.remove('hidden');
       if (caretEl) caretEl.textContent = '▴';
-      const _detailMountId = ++window._detailMountSeq || (window._detailMountSeq = 1);
-      requestAnimationFrame(() => {
-        if (window._detailMountSeq !== _detailMountId || !state.detailOpen) return;
-        renderFundamentalSubTabs(stock);
-      });
+      renderFundamentalSubTabs(stock);
       hydrateStockDetailIfMissing(stock);
 
       const _wcLast = (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length) ? stock.weeklyCandles[stock.weeklyCandles.length - 1] : null;
@@ -4119,10 +4115,8 @@
       const bmBtn = document.getElementById('btn-det-bookmark');
       bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '☆ 관심등록';
 
-      requestAnimationFrame(() => {
-        if (window._detailMountSeq !== _detailMountId || !state.detailOpen) return;
-        renderTradingViewCharts(stock);
-      });
+      renderTradingViewCharts(stock);
+      scheduleDetailCanvasWatchdog(stock);
       syncLiveNaverOhlcvForStock(stock);
     }
 
@@ -4222,6 +4216,46 @@
       requestAnimationFrame(() => run(true));
       setTimeout(() => run(true), 80);
       setTimeout(() => run(true), 250);
+    }
+
+    let _detailWatchdogTimers = [];
+    function scheduleDetailCanvasWatchdog(stock) {
+      _detailWatchdogTimers.forEach(t => clearTimeout(t));
+      _detailWatchdogTimers = [];
+      const checkAndHeal = () => {
+        if (!state.detailOpen || state.selectedStockId !== stock.id) return;
+        if (!window.LightweightCharts) return;
+        const eEl = document.getElementById('tv-earnings-12q-chart');
+        if (eEl && (state.fndSubTab || 'earnings') === 'earnings') {
+          const ePane = document.getElementById('fnd-pane-earnings');
+          const eBox = document.getElementById('det-earnings-box');
+          const visible = ePane && !ePane.classList.contains('hidden') && eBox && !eBox.classList.contains('hidden');
+          const hasData = Boolean(stock.earningsDetail && stock.earningsDetail.history12Q && stock.earningsDetail.history12Q.length);
+          const cv = eEl.querySelector('canvas');
+          if (visible && hasData && (!cv || cv.width === 0 || cv.height === 0 || eEl.clientWidth === 0)) {
+            renderEarnings12QChart(stock);
+          } else if (visible && tvEarnings12QChart && eEl.clientWidth > 0) {
+            try {
+              tvEarnings12QChart.resize(Math.floor(eEl.clientWidth), Math.floor(eEl.clientHeight || 235), true);
+              tvEarnings12QChart.timeScale().fitContent();
+            } catch (e) {}
+          }
+        }
+        const wEl = document.getElementById('tv-weekly-chart');
+        if (wEl && !state.tvWidgetMode) {
+          const hasCandles = Boolean(stock.weeklyCandles && stock.weeklyCandles.length);
+          const cv = wEl.querySelector('canvas');
+          if (hasCandles && (!cv || cv.width === 0 || cv.height === 0 || wEl.clientWidth === 0)) {
+            renderTradingViewCharts(stock);
+          } else if (tvWeeklyChart && wEl.clientWidth > 0) {
+            try {
+              tvWeeklyChart.resize(Math.floor(wEl.clientWidth), Math.floor(wEl.clientHeight || 420), true);
+              setWeeklyRange(state.weeklyRange || 'ALL');
+            } catch (e) {}
+          }
+        }
+      };
+      [60, 220, 550].forEach(ms => _detailWatchdogTimers.push(setTimeout(checkAndHeal, ms)));
     }
 
     function renderEarnings12QChart(stock) {
@@ -8401,7 +8435,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v68.9</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
