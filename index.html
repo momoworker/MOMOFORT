@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://s3.tradingview.com/tv.js"></script>
   <style>
@@ -3819,7 +3819,7 @@
       tvDailyChart = LightweightCharts.createChart(canvas, {
         width: dW,
         height: dH,
-        autoSize: true,
+        autoSize: false,
         localization: {
           priceFormatter: p => isUsD ? Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(p).toLocaleString('ko-KR')
         },
@@ -4099,7 +4099,11 @@
       const caretEl = document.getElementById('det-earnings-caret');
       if (earnBoxEl) earnBoxEl.classList.remove('hidden');
       if (caretEl) caretEl.textContent = '▴';
-      renderFundamentalSubTabs(stock);
+      const _detailMountId = ++window._detailMountSeq || (window._detailMountSeq = 1);
+      requestAnimationFrame(() => {
+        if (window._detailMountSeq !== _detailMountId || !state.detailOpen) return;
+        renderFundamentalSubTabs(stock);
+      });
       hydrateStockDetailIfMissing(stock);
 
       const _wcLast = (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length) ? stock.weeklyCandles[stock.weeklyCandles.length - 1] : null;
@@ -4115,7 +4119,10 @@
       const bmBtn = document.getElementById('btn-det-bookmark');
       bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '☆ 관심등록';
 
-      renderTradingViewCharts(stock);
+      requestAnimationFrame(() => {
+        if (window._detailMountSeq !== _detailMountId || !state.detailOpen) return;
+        renderTradingViewCharts(stock);
+      });
       syncLiveNaverOhlcvForStock(stock);
     }
 
@@ -4189,23 +4196,32 @@
       }
     }
 
+    const _chartResizeObservers = new WeakMap();
     function syncChartAfterLayout(getChart, el, onFit) {
       if (!el) return;
-      const run = () => {
+      const prevRo = _chartResizeObservers.get(el);
+      if (prevRo) { try { prevRo.disconnect(); } catch (e) {} }
+      const run = (refit) => {
         const ch = typeof getChart === 'function' ? getChart() : getChart;
         if (!ch || !el.isConnected) return;
-        const w = el.clientWidth;
-        const h = el.clientHeight;
+        const rect = el.getBoundingClientRect();
+        const w = Math.floor(rect.width || el.clientWidth || 0);
+        const h = Math.floor(rect.height || el.clientHeight || 0);
         if (w > 0 && h > 0) {
           try {
             ch.resize(w, h, true);
-            if (typeof onFit === 'function') onFit(ch);
+            if (refit && typeof onFit === 'function') onFit(ch);
           } catch (e) {}
         }
       };
-      requestAnimationFrame(() => requestAnimationFrame(run));
-      setTimeout(run, 120);
-      setTimeout(run, 320);
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => run(false));
+        ro.observe(el);
+        _chartResizeObservers.set(el, ro);
+      }
+      requestAnimationFrame(() => run(true));
+      setTimeout(() => run(true), 80);
+      setTimeout(() => run(true), 250);
     }
 
     function renderEarnings12QChart(stock) {
@@ -4238,7 +4254,7 @@
       tvEarnings12QChart = LightweightCharts.createChart(container, {
         width: e12W,
         height: e12H,
-        autoSize: true,
+        autoSize: false,
         layout: {
           background: { type: 'solid', color: e12Day ? '#ffffff' : '#0d1117' },
           textColor: e12Day ? '#475569' : '#9ca3af',
@@ -4486,7 +4502,7 @@
       tvSupply60DChart = LightweightCharts.createChart(chartEl, {
         width: _supW,
         height: _supH,
-        autoSize: true,
+        autoSize: false,
         layout: {
           background: { type: 'solid', color: _supDay ? '#ffffff' : '#0d1117' },
           textColor: _supDay ? '#334155' : '#9ca3af',
@@ -4650,7 +4666,7 @@
       tvWeeklyChart = LightweightCharts.createChart(weeklyEl, {
         width: wkW,
         height: wkH,
-        autoSize: true,
+        autoSize: false,
         localization: {
           priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
         },
@@ -4795,7 +4811,7 @@
       tvOscChart = LightweightCharts.createChart(oscEl, {
         width: oscW,
         height: oscH,
-        autoSize: true,
+        autoSize: false,
         layout: {
           background: { type: 'solid', color: oscIsDay ? '#ffffff' : '#0d1117' },
           textColor: oscIsDay ? '#475569' : '#9ca3af',
