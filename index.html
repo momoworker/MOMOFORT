@@ -814,25 +814,25 @@
           </div>
           <div id="chart-legend-daily" class="hidden flex flex-wrap items-center gap-3 font-medium">
             <span class="text-white font-bold flex items-center gap-1.5">
-              <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-emerald-600 text-[12px] font-extrabold text-white">일</span>
-              일봉 캔들차트 (최근 1년)
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-600 text-[12px] font-extrabold text-white">TV</span>
+              일봉 캔들차트 (최근 1년 · 일봉)
             </span>
-            <span class="flex items-center gap-1 text-amber-400"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span> 5일선</span>
-            <span class="flex items-center gap-1 text-red-400"><span class="w-3 h-0.5 bg-red-400 inline-block"></span> 20일선</span>
+            <span class="flex items-center gap-1 text-yellow-400"><span class="w-3 h-0.5 bg-yellow-400 inline-block"></span> 5일선</span>
+            <span class="flex items-center gap-1 text-orange-400"><span class="w-3 h-0.5 bg-orange-400 inline-block"></span> 20일선</span>
             <span class="flex items-center gap-1 text-blue-400"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> 60일선</span>
             <span class="flex items-center gap-1 text-purple-400"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span> 120일선</span>
-            <a id="link-daily-npay" href="https://stock.naver.com/" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-sans ml-1">Npay 증권 ↗</a>
+            <a id="link-daily-npay" href="https://stock.naver.com/" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-sans">Npay 증권 ↗</a>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <!-- 기간 선택 버튼 (주봉 전용) -->
+            <!-- 기간 선택 버튼 (주봉/일봉 공용) -->
             <div id="chart-weekly-range-wrap" class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
-              <button id="btn-wrange-all" type="button" onclick="setWeeklyRange('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">전체(2.3년)</button>
+              <button id="btn-wrange-all" type="button" onclick="setWeeklyRange('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">전체</button>
               <button id="btn-wrange-1y" type="button" onclick="setWeeklyRange('1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
               <button id="btn-wrange-6m" type="button" onclick="setWeeklyRange('6M')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">6개월</button>
             </div>
             <button id="btn-tv-widget-mode" type="button" onclick="toggleTvWidgetMode()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[13px] font-semibold text-blue-300 transition">
-              📈 일봉(5·20·60·120일선) 전환
+              📈 일봉 전환
             </button>
             <a id="link-tv-external" href="https://kr.tradingview.com/chart/?symbol=KRX:251970" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[13px] text-gray-300 transition">
               트레이딩뷰 ↗
@@ -3670,13 +3670,16 @@
           ? 'pointer-events-auto px-2.5 py-1 rounded bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold shadow'
           : 'pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow';
       }
+      const scaleMode = state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal;
       if (tvWeeklyChart && window.LightweightCharts) {
-        tvWeeklyChart.priceScale('right').applyOptions({
-          mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
-        });
+        tvWeeklyChart.priceScale('right').applyOptions({ mode: scaleMode });
+      }
+      if (tvDailyChart && window.LightweightCharts) {
+        tvDailyChart.priceScale('right').applyOptions({ mode: scaleMode });
       }
     }
 
+    let lastDailyCandles = [];
     function setWeeklyRange(mode) {
       state.weeklyRange = mode;
       ['all', '1y', '6m'].forEach(k => {
@@ -3687,6 +3690,19 @@
           ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold'
           : 'px-2 py-0.5 rounded text-gray-400 hover:text-white';
       });
+      if (state.tvWidgetMode && tvDailyChart && lastDailyCandles.length) {
+        if (mode === 'ALL') {
+          tvDailyChart.timeScale().fitContent();
+        } else {
+          const daysBack = mode === '1Y' ? 250 : 125;
+          const startIdx = Math.max(0, lastDailyCandles.length - daysBack);
+          tvDailyChart.timeScale().setVisibleRange({
+            from: lastDailyCandles[startIdx].time,
+            to: lastDailyCandles[lastDailyCandles.length - 1].time
+          });
+        }
+        return;
+      }
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
       if (!stock || !tvWeeklyChart) return;
       const candles = stock.weeklyCandles || [];
@@ -3785,9 +3801,14 @@
 
       canvas.innerHTML = '';
       if (tvDailyChart) { try { tvDailyChart.remove(); } catch (e) {} tvDailyChart = null; }
+      lastDailyCandles = candles;
+      const isUsD = Boolean(stock.country === 'US' || stock.currency === 'USD');
       const bgCol = isDay ? '#ffffff' : '#0d1117';
       const txtCol = isDay ? '#475569' : '#9ca3af';
       const gridCol = isDay ? '#f1f5f9' : '#1f2937';
+      const dPriceFmt = isUsD
+        ? { type: 'price', precision: 2, minMove: 0.01 }
+        : { type: 'price', precision: 0, minMove: 1 };
       void canvas.offsetWidth;
       const dW = canvas.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
       const dH = canvas.clientHeight || 420;
@@ -3796,7 +3817,7 @@
         height: dH,
         autoSize: true,
         localization: {
-          priceFormatter: p => Math.round(p).toLocaleString('ko-KR')
+          priceFormatter: p => isUsD ? Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(p).toLocaleString('ko-KR')
         },
         layout: {
           background: { type: 'solid', color: bgCol },
@@ -3808,48 +3829,118 @@
           horzLines: { color: gridCol }
         },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: isDay ? '#cbd5e1' : '#374151' },
-        timeScale: { borderColor: isDay ? '#cbd5e1' : '#374151', timeVisible: false }
+        rightPriceScale: {
+          borderColor: isDay ? '#cbd5e1' : '#374151',
+          scaleMargins: { top: 0.08, bottom: 0.22 },
+          mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
+        },
+        timeScale: {
+          borderColor: isDay ? '#cbd5e1' : '#374151',
+          rightOffset: 3,
+          barSpacing: 6,
+          minBarSpacing: 2,
+          timeVisible: false
+        }
       });
 
       const cs = tvDailyChart.addCandlestickSeries({
-        upColor: '#ef4444', downColor: '#3b82f6',
-        borderUpColor: '#ef4444', borderDownColor: '#3b82f6',
-        wickUpColor: '#ef4444', wickDownColor: '#3b82f6'
+        upColor: '#ef4444',
+        downColor: '#3b82f6',
+        borderVisible: false,
+        wickUpColor: '#ef4444',
+        wickDownColor: '#3b82f6',
+        priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
 
       const volSeries = tvDailyChart.addHistogramSeries({
         priceFormat: { type: 'volume' },
         priceScaleId: '',
-        scaleMargins: { top: 0.82, bottom: 0 }
+        lastValueVisible: false,
+        priceLineVisible: false
+      });
+      tvDailyChart.priceScale('').applyOptions({
+        scaleMargins: { top: 0.80, bottom: 0 }
       });
       volSeries.setData(candles.map(c => ({
         time: c.time,
-        value: Math.round((Number(c.close) || 0) * (Number(c.volume) || 0) / 1e8),
-        color: c.close >= c.open ? 'rgba(239,68,68,0.28)' : 'rgba(59,130,246,0.28)'
+        value: Math.round((Number(c.close) || 0) * (Number(c.volume) || 0) / (isUsD ? 1e6 : 1e8)),
+        color: c.close >= c.open ? 'rgba(239, 68, 68, 0.35)' : 'rgba(59, 130, 246, 0.35)'
       })));
 
-      const addMa = (period, color) => {
+      const maMaps = { 5: {}, 20: {}, 60: {}, 120: {} };
+      const addMa = (period, color, lw) => {
         const pts = [];
         for (let i = 0; i < candles.length; i++) {
           if (i + 1 < period) continue;
           let sum = 0;
           for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
-          pts.push({ time: candles[i].time, value: Math.round(sum / period) });
+          const val = isUsD ? Number((sum / period).toFixed(2)) : Math.round(sum / period);
+          pts.push({ time: candles[i].time, value: val });
+          maMaps[period][candles[i].time] = val;
         }
         if (pts.length) {
-          const ls = tvDailyChart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+          const ls = tvDailyChart.addLineSeries({ color, lineWidth: lw || 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: dPriceFmt });
           ls.setData(pts);
         }
       };
-      addMa(5, '#f59e0b');
-      addMa(20, '#ef4444');
-      addMa(60, '#3b82f6');
-      addMa(120, '#a855f7');
-      tvDailyChart.timeScale().fitContent();
+      addMa(5, '#facc15', 1.5);
+      addMa(20, '#fb923c', 1.5);
+      addMa(60, '#3b82f6', 1.5);
+      addMa(120, '#a855f7', 1.8);
+
+      const dByTime = {};
+      const dPrevByTime = {};
+      candles.forEach((c, idx) => {
+        dByTime[c.time] = c;
+        if (idx > 0) dPrevByTime[c.time] = candles[idx - 1];
+      });
+      const fmtDailyLegend = (c, prevC) => {
+        if (!c) return '';
+        const isUp = c.close >= c.open;
+        const col = isUp ? 'text-red-400' : 'text-blue-400';
+        const fmt = n => (n !== null && n !== undefined)
+          ? (isUsD ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(Number(n)).toLocaleString('ko-KR'))
+          : '—';
+        let chgHtml = '';
+        if (prevC && prevC.close > 0) {
+          const pct = ((c.close - prevC.close) / prevC.close) * 100;
+          const pCol = pct > 0 ? 'text-red-400' : (pct < 0 ? 'text-blue-400' : 'text-gray-400');
+          chgHtml = `<span>일간등락 <strong class="${pCol}">${pct > 0 ? '+' : ''}${pct.toFixed(2)}%</strong></span>`;
+        }
+        const turnTxt = formatTurnoverAmt(c.close, c.volume, isUsD);
+        return `
+          <span class="text-gray-300 font-bold">${c.time}</span>
+          <span>시 <strong class="${col}">${fmt(c.open)}</strong></span>
+          <span>고 <strong class="${col}">${fmt(c.high)}</strong></span>
+          <span>저 <strong class="${col}">${fmt(c.low)}</strong></span>
+          <span>종 <strong class="${col}">${fmt(c.close)}</strong></span>
+          ${chgHtml}
+          <span class="text-gray-300">거래대금 <strong>${turnTxt}</strong></span>
+          <span class="text-yellow-400">5일 ${fmt(maMaps[5][c.time])}</span>
+          <span class="text-orange-400">20일 ${fmt(maMaps[20][c.time])}</span>
+          <span class="text-blue-400">60일 ${fmt(maMaps[60][c.time])}</span>
+          <span class="text-purple-400">120일 ${fmt(maMaps[120][c.time])}</span>
+        `;
+      };
+      const legendEl = document.getElementById('tv-crosshair-legend');
+      const lastC = candles[candles.length - 1];
+      const prevLastC = candles.length > 1 ? candles[candles.length - 2] : null;
+      if (legendEl && lastC) legendEl.innerHTML = fmtDailyLegend(lastC, prevLastC);
+      const volLblEl = document.getElementById('det-volume-label');
+      if (volLblEl && lastC) volLblEl.textContent = `일간 거래대금 ${formatTurnoverAmt(lastC.close, lastC.volume, isUsD)}`;
+
+      tvDailyChart.subscribeCrosshairMove(param => {
+        if (!legendEl || !state.tvWidgetMode) return;
+        const t = param && param.time;
+        const c = (t && dByTime[t]) ? dByTime[t] : lastC;
+        const p = (t && dPrevByTime[t]) ? dPrevByTime[t] : prevLastC;
+        legendEl.innerHTML = fmtDailyLegend(c, p);
+      });
+
+      setWeeklyRange(state.weeklyRange || 'ALL');
       const _dInst = tvDailyChart;
-      syncChartAfterLayout(() => (tvDailyChart === _dInst ? _dInst : null), canvas, ch => ch.timeScale().fitContent());
+      syncChartAfterLayout(() => (tvDailyChart === _dInst ? _dInst : null), canvas, () => setWeeklyRange(state.weeklyRange || 'ALL'));
     }
 
     function toggleTvWidgetMode() {
@@ -3867,23 +3958,24 @@
 
       if (legWeekly) legWeekly.classList.toggle('hidden', state.tvWidgetMode);
       if (legDaily) legDaily.classList.toggle('hidden', !state.tvWidgetMode);
-      if (rangeWrap) rangeWrap.classList.toggle('hidden', state.tvWidgetMode);
-      if (volLbl) volLbl.classList.toggle('hidden', state.tvWidgetMode);
 
       if (state.tvWidgetMode) {
-        btn.textContent = '📊 주봉(4·13·26·52주선) 전환';
+        btn.textContent = '📊 주봉 전환';
         btn.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-400 text-[13px] font-bold transition';
         customBox.classList.add('hidden');
-        overlayBar.classList.add('hidden');
         widgetBox.classList.remove('hidden');
+        if (overlayBar) overlayBar.classList.remove('hidden');
         renderNativeDailyChart(stock, widgetBox);
       } else {
-        btn.textContent = '📈 일봉(5·20·60·120일선) 전환';
+        btn.textContent = '📈 일봉 전환';
         btn.className = 'px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[13px] font-semibold text-blue-300 transition';
         widgetBox.classList.add('hidden');
         widgetBox.innerHTML = '';
         customBox.classList.remove('hidden');
-        overlayBar.classList.remove('hidden');
+        if (overlayBar) overlayBar.classList.remove('hidden');
+        const _wcLast = (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length) ? stock.weeklyCandles[stock.weeklyCandles.length - 1] : null;
+        const _isUsVol = Boolean(stock.country === 'US' || stock.currency === 'USD');
+        if (volLbl && _wcLast) volLbl.textContent = `주간 거래대금 ${formatTurnoverAmt(_wcLast.close, _wcLast.volume, _isUsVol)}`;
         renderTradingViewCharts(stock);
       }
     }
@@ -3946,7 +4038,7 @@
         opPositive: !!stock.opPositive,
         history12Q: []
       };
-      const opHeadlineCol = ed.opPositive ? 'text-emerald-400' : 'text-rose-400';
+      const opHeadlineCol = ed.opPositive ? 'text-red-400' : 'text-blue-400';
       document.getElementById('det-earnings-bar-title').innerHTML = `
         <span class="text-white">실적</span>
         <span class="text-amber-400">${ed.periodLabel || '2026 3Q'}</span>
@@ -3954,8 +4046,8 @@
         <span class="${opHeadlineCol}">${ed.opYoYText || stock.opBadge || ''}</span>
         <span class="px-2 py-0.5 rounded-md bg-gray-800/90 border border-gray-700 text-gray-300 text-xs font-medium ml-1">${ed.consolidation || '연결'}</span>
       `;
-      const revYoyCol = ed.revPositive ? 'text-emerald-400' : 'text-rose-400';
-      const opYoyCol = ed.opPositive ? 'text-emerald-400' : 'text-rose-400';
+      const revYoyCol = ed.revPositive ? 'text-red-400' : 'text-blue-400';
+      const opYoyCol = ed.opPositive ? 'text-red-400' : 'text-blue-400';
       const tbodyEl = document.getElementById('det-earnings-tbody');
       if (tbodyEl) {
         tbodyEl.innerHTML = `
@@ -4248,7 +4340,7 @@
       const curP = parsePriceNum(stock.lastClose || stock.price) || ((stock.weeklyCandles && stock.weeklyCandles.length) ? stock.weeklyCandles[stock.weeklyCandles.length - 1].close : 0);
       const tpNum = cd.targetPriceNum || parsePriceNum(cd.targetPrice) || 0;
       const barPct = (tpNum > 0 && curP > 0) ? Math.min(100, Math.max(10, Math.round((curP / tpNum) * 100))) : 0;
-      const upCol = (cd.upsidePct || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      const upCol = (cd.upsidePct || 0) >= 0 ? 'text-red-400' : 'text-blue-400';
 
       box.innerHTML = `
         <!-- 증권사 목표주가 괴리율 & 투자의견 요약 -->
@@ -4508,7 +4600,7 @@
         const rangeWrap = document.getElementById('chart-weekly-range-wrap');
         const volLbl = document.getElementById('det-volume-label');
         if (btn) {
-          btn.textContent = '📈 일봉(5·20·60·120일선) 전환';
+          btn.textContent = '📈 일봉 전환';
           btn.className = 'px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[13px] font-semibold text-blue-300 transition';
         }
         if (widgetBox) { widgetBox.classList.add('hidden'); widgetBox.innerHTML = ''; }
@@ -5539,7 +5631,7 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-white">① 당일 등락 종목 비율 (매수 확산도)</span>
-            <span class="text-xs font-mono ${upR >= downR ? 'text-emerald-400' : 'text-rose-400'} font-bold">순등락 ${p.netBreadth ?? -56.5}%p</span>
+            <span class="text-xs font-mono ${upR >= downR ? 'text-red-400' : 'text-blue-400'} font-bold">순등락 ${p.netBreadth ?? -56.5}%p</span>
           </div>
           <div class="flex items-center justify-between text-xs font-mono">
             <span class="text-rose-400 font-bold">▲ 상승 ${upR}% (${upCnt}개)</span>
@@ -5585,18 +5677,18 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-white">③ 52주 신고가 vs 신저가 (돌파 탄력도)</span>
-            <span class="text-xs font-mono ${netHL >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">순신고가 ${netHL >= 0 ? '+' : ''}${netHL}%p</span>
+            <span class="text-xs font-mono ${netHL >= 0 ? 'text-red-400' : 'text-blue-400'} font-bold">순신고가 ${netHL >= 0 ? '+' : ''}${netHL}%p</span>
           </div>
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-emerald-400 font-bold">🚀 52주 신고가권 ${nhR}%</span>
-            <span class="text-slate-400 font-bold">💧 52주 신저가권 ${nlR}%</span>
+            <span class="text-red-400 font-bold">🚀 52주 신고가권 ${nhR}%</span>
+            <span class="text-blue-400 font-bold">💧 52주 신저가권 ${nlR}%</span>
           </div>
           <div class="w-full h-3 rounded-full bg-gray-800 overflow-hidden flex">
-            <div class="h-full bg-emerald-500" style="width:${nhShare}%"></div>
-            <div class="h-full bg-slate-600" style="width:${100 - nhShare}%"></div>
+            <div class="h-full bg-rose-500" style="width:${nhShare}%"></div>
+            <div class="h-full bg-blue-500" style="width:${100 - nhShare}%"></div>
           </div>
           <p class="text-[13px] text-gray-400 leading-relaxed">
-            신고가 비율이 신저가보다 높으면(<strong class="text-emerald-300">순신고가 +</strong>) 돌파 매매가 잘 먹히는 강세장이며, 음수(<strong class="text-rose-300">순신고가 -</strong>)면 가짜 돌파(속임수)를 조심해야 합니다.
+            신고가 비율이 신저가보다 높으면(<strong class="text-red-400">순신고가 +</strong>) 돌파 매매가 잘 먹히는 강세장이며, 음수(<strong class="text-blue-400">순신고가 -</strong>)면 가짜 돌파(속임수)를 조심해야 합니다.
           </p>
         </div>
       `;
