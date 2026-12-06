@@ -836,7 +836,7 @@ export default {
           const ip = request.headers.get("CF-Connecting-IP") || "anon";
           const rlKey = `rl:${ip}`;
           const recent = await kv.get(rlKey);
-          if (recent) {
+          if (recent && (Date.now() - Number(recent)) < 20000) {
             return new Response(JSON.stringify({ ok: false, error: "도배 방지를 위해 20초 뒤에 다시 작성해 주세요." }), {
               status: 429,
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
@@ -867,7 +867,7 @@ export default {
           const list = raw ? JSON.parse(raw) : [];
           const nextList = [newPost, ...(Array.isArray(list) ? list : [])].slice(0, 150);
           await kv.put(GB_KEY, JSON.stringify(nextList));
-          await kv.put(rlKey, "1", { expirationTtl: 20 });
+          await kv.put(rlKey, String(Date.now()), { expirationTtl: 60 });
           return new Response(JSON.stringify({
             ok: true,
             kvBound: true,
