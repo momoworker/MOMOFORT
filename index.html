@@ -823,6 +823,9 @@
                 <button id="btn-wrange-1y" type="button" onclick="setWeeklyRange('1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
                 <button id="btn-wrange-6m" type="button" onclick="setWeeklyRange('6M')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">6개월</button>
               </div>
+              <button id="btn-tv-log" type="button" onclick="toggleTvLogScale()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 transition shrink-0">
+                로그 OFF
+              </button>
             </div>
             <div class="flex items-center gap-1.5">
               <a id="link-daily-npay" href="https://stock.naver.com/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[12px] text-emerald-300 transition shrink-0">
@@ -855,27 +858,19 @@
           </div>
         </div>
 
-        <!-- Chart Canvas Wrapper with Top-Left '로그' Toggle + Real-Time Crosshair OHLC/MA Legend + Bottom-Left TradingView Badge -->
+        <!-- 실시간 시·고·저·종가·거래대금·이평선 수치 바 (차트 바깥 상단에 배치 — 캔들 가림 0%) -->
+        <div id="tv-custom-overlay-bar" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/90">
+          <div id="tv-crosshair-legend" class="text-[12px] font-mono text-gray-300 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 leading-snug">
+            <span>마우스를 차트에 올리면 시·고·저·종가 및 이평선 수치가 표시됩니다</span>
+          </div>
+        </div>
+
+        <!-- Chart Canvas Wrapper (내부 플로팅 오버레이 제거 — 캔들·거래대금 100% 노출) -->
         <div class="relative w-full h-[420px] bg-[#0d1117] rounded-lg border border-gray-800 overflow-hidden">
-          <div id="tv-custom-overlay-bar" class="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
-            <button id="btn-tv-log" type="button" onclick="toggleTvLogScale()" class="pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow transition">
-              로그 OFF
-            </button>
-            <div id="tv-crosshair-legend" class="px-2.5 py-1 rounded bg-[#161b22]/85 border border-gray-800/90 text-[13px] font-mono text-gray-300 flex flex-wrap items-center gap-2">
-              <span>마우스를 차트에 올리면 주봉 시·고·저·종가 및 4·13·26·52주 이평선 수치가 표시됩니다</span>
-            </div>
-          </div>
-
           <!-- 캔들 영역과 하단 거래대금 영역 시각적 구분선 (HTS 스타일) -->
-          <div class="pointer-events-none absolute left-0 right-14 z-10 border-t border-dashed border-gray-500/35 flex items-start" style="bottom: 21%;">
-            <span class="px-1.5 py-0.5 text-[10px] font-mono text-gray-500 bg-transparent select-none">거래대금</span>
+          <div class="pointer-events-none absolute left-0 right-14 z-10 border-t border-dashed border-gray-500/40 flex items-start" style="bottom: 21%;">
+            <span class="px-1.5 py-0.5 text-[10px] font-mono text-gray-500 select-none">거래대금</span>
           </div>
-
-          <!-- TradingView Bottom-Left Attribution Badge -->
-          <a href="https://kr.tradingview.com/" target="_blank" rel="noopener noreferrer" class="absolute bottom-8 left-2.5 z-20 px-2 py-0.5 rounded bg-[#161b22]/85 hover:bg-[#161b22] border border-gray-800 text-[12px] font-mono text-gray-400 hover:text-white flex items-center gap-1 shadow">
-            <span class="font-extrabold text-blue-400">TV</span>
-            <span>TradingView Lightweight Charts™</span>
-          </a>
 
           <!-- Custom Weekly Screener Candlestick Canvas (4/13/26/52W MA + ATR Stop) -->
           <div id="tv-weekly-chart" class="w-full h-full" style="width:100%;height:420px;min-height:420px;transform:translateZ(0);"></div>
@@ -3823,8 +3818,8 @@
       if (btn) {
         btn.textContent = state.tvLogScale ? '✓ 로그 ON' : '로그 OFF';
         btn.className = state.tvLogScale
-          ? 'is-log-on pointer-events-auto px-2.5 py-1 rounded bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold shadow transition'
-          : 'pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow transition';
+          ? 'is-log-on px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold transition shrink-0'
+          : 'px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 transition shrink-0';
       }
       const scaleMode = state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal;
       if (tvWeeklyChart && window.LightweightCharts) {
@@ -3987,7 +3982,7 @@
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: {
           borderColor: isDay ? '#cbd5e1' : '#374151',
-          scaleMargins: { top: 0.12, bottom: 0.28 },
+          scaleMargins: { top: 0.06, bottom: 0.26 },
           mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
         },
         timeScale: {
@@ -4021,7 +4016,7 @@
       volSeries.setData(candles.map(c => ({
         time: c.time,
         value: Math.round((Number(c.close) || 0) * (Number(c.volume) || 0) / (isUsD ? 1e6 : 1e8)),
-        color: c.close >= c.open ? 'rgba(239, 68, 68, 0.35)' : 'rgba(59, 130, 246, 0.35)'
+        color: c.close >= c.open ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.55)'
       })));
 
       const maMaps = { 5: {}, 20: {}, 60: {}, 120: {} };
@@ -4866,7 +4861,7 @@
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: {
           borderColor: '#374151',
-          scaleMargins: { top: 0.12, bottom: 0.28 },
+          scaleMargins: { top: 0.06, bottom: 0.26 },
           mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
         },
         timeScale: {
@@ -4964,7 +4959,7 @@
         volSeries.setData(candles.map(c => ({
           time: c.time,
           value: c.volume || 100000,
-          color: c.close >= c.open ? 'rgba(239, 68, 68, 0.35)' : 'rgba(59, 130, 246, 0.35)'
+          color: c.close >= c.open ? 'rgba(239, 68, 68, 0.55)' : 'rgba(59, 130, 246, 0.55)'
         })));
         ma4Series.setData(candles.filter(c => (c.ma4 ?? c.m4) !== null).map(c => ({ time: c.time, value: (c.ma4 ?? c.m4) })));
         ma13Series.setData(candles.filter(c => (c.ma13 ?? c.m13) !== null).map(c => ({ time: c.time, value: (c.ma13 ?? c.m13) })));
@@ -8740,7 +8735,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.6</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.7</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
