@@ -431,8 +431,9 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
-              <button type="button" id="btn-nw-mode-live" onclick="setNightWatchChartMode('LIVE_TV')" class="px-2.5 py-0.5 rounded bg-emerald-600 text-white font-bold">🟢 실시간 TV 스트리밍 차트</button>
-              <button type="button" id="btn-nw-mode-hist" onclick="setNightWatchChartMode('HIST_MA')" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white">📊 1년 주봉·이평선 추이</button>
+              <button type="button" id="btn-nw-mode-daily" onclick="setNightWatchChartMode('DAILY_KR')" class="px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold">📈 일봉 (5·20·60·120일선)</button>
+              <button type="button" id="btn-nw-mode-hist" onclick="setNightWatchChartMode('HIST_MA')" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white">📊 주봉</button>
+              <button type="button" id="btn-nw-mode-live" onclick="setNightWatchChartMode('LIVE_TV')" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white">TV실시간</button>
             </div>
             <div id="nw-hist-range-btns" class="hidden inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono">
               <button type="button" onclick="setNightWatchRange('ALL')" id="btn-nw-all" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1년</button>
@@ -2653,27 +2654,34 @@
     }
 
     function setNightWatchChartMode(mode) {
-      state.nwChartMode = mode;
+      state.nwChartMode = mode || 'DAILY_KR';
+      const bDaily = document.getElementById('btn-nw-mode-daily');
       const bLive = document.getElementById('btn-nw-mode-live');
       const bHist = document.getElementById('btn-nw-mode-hist');
       const rBtns = document.getElementById('nw-hist-range-btns');
       const liveBox = document.getElementById('nw-live-tv-widget-container');
       const histBox = document.getElementById('nw-hist-chart-wrapper');
-      if (bLive) {
-        bLive.className = mode === 'LIVE_TV'
-          ? 'px-2.5 py-0.5 rounded bg-emerald-600 text-white font-bold'
-          : 'px-2.5 py-0.5 rounded text-gray-400 hover:text-white';
-      }
-      if (bHist) {
-        bHist.className = mode === 'HIST_MA'
+      if (bDaily) {
+        bDaily.className = state.nwChartMode === 'DAILY_KR'
           ? 'px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold'
           : 'px-2.5 py-0.5 rounded text-gray-400 hover:text-white';
       }
-      if (rBtns) rBtns.classList.toggle('hidden', mode !== 'HIST_MA');
-      if (liveBox) liveBox.classList.toggle('hidden', mode !== 'LIVE_TV');
-      if (histBox) histBox.classList.toggle('hidden', mode !== 'HIST_MA');
+      if (bHist) {
+        bHist.className = state.nwChartMode === 'HIST_MA'
+          ? 'px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold'
+          : 'px-2.5 py-0.5 rounded text-gray-400 hover:text-white';
+      }
+      if (bLive) {
+        bLive.className = state.nwChartMode === 'LIVE_TV'
+          ? 'px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold'
+          : 'px-2.5 py-0.5 rounded text-gray-400 hover:text-white';
+      }
+      const isNative = state.nwChartMode === 'DAILY_KR' || state.nwChartMode === 'HIST_MA';
+      if (rBtns) rBtns.classList.toggle('hidden', !isNative);
+      if (liveBox) liveBox.classList.toggle('hidden', isNative);
+      if (histBox) histBox.classList.toggle('hidden', !isNative);
 
-      if (mode === 'LIVE_TV') {
+      if (state.nwChartMode === 'LIVE_TV') {
         renderNightWatchLiveTvWidget();
       } else {
         renderNightWatchChartCanvas();
@@ -2701,8 +2709,16 @@
         new window.TradingView.widget({
           autosize: true,
           symbol: tvSym,
-          interval: '15',
+          interval: 'D',
           timezone: 'Asia/Seoul',
+          overrides: {
+            'mainSeriesProperties.candleStyle.upColor': '#ef4444',
+            'mainSeriesProperties.candleStyle.downColor': '#3b82f6',
+            'mainSeriesProperties.candleStyle.borderUpColor': '#ef4444',
+            'mainSeriesProperties.candleStyle.borderDownColor': '#3b82f6',
+            'mainSeriesProperties.candleStyle.wickUpColor': '#ef4444',
+            'mainSeriesProperties.candleStyle.wickDownColor': '#3b82f6'
+          },
           theme: state.themeMode === 'day' ? 'light' : 'dark',
           style: '1',
           locale: 'kr',
@@ -2915,8 +2931,10 @@
       drawer.classList.remove('hidden');
       renderNightWatchStrip();
       renderNightWatchChartCanvas();
-      // 코스피200은 TradingView가 KRX 임베드를 차단하므로 자체 1년 주봉·이평선 차트를 기본으로 엽니다
-      const defaultMode = (itemId === 'kospi200_spot') ? 'HIST_MA' : (state.nwChartMode || 'LIVE_TV');
+      // 한국장 스타일 1년 일봉 캔들차트(양봉 빨강·음봉 파랑 + 5·20·60·120일선)를 기본으로 엽니다
+      const defaultMode = (state.nwChartMode === 'HIST_MA' || state.nwChartMode === 'LIVE_TV')
+        ? ((itemId === 'kospi200_spot' && state.nwChartMode === 'LIVE_TV') ? 'DAILY_KR' : state.nwChartMode)
+        : 'DAILY_KR';
       setNightWatchChartMode(defaultMode);
     }
 
@@ -2938,15 +2956,18 @@
       });
       if (!tvNwChart || !NIGHT_WATCH_DATA) return;
       const item = NIGHT_WATCH_DATA.items.find(x => x.id === state.activeNwId) || NIGHT_WATCH_DATA.items[0];
-      if (!item || !item.series.length) return;
+      if (!item) return;
+      const isDailyNw = (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR';
+      const activeSer = isDailyNw ? (window._nwDailyCache && window._nwDailyCache[item.symbol] || item.dailySeries || []) : (item.series || []);
+      if (!activeSer.length) return;
       if (mode === 'ALL') {
         tvNwChart.timeScale().fitContent();
       } else {
-        const wBack = mode === '6M' ? 26 : 13;
-        const stIdx = Math.max(0, item.series.length - wBack);
+        const barsBack = isDailyNw ? (mode === '6M' ? 125 : 63) : (mode === '6M' ? 26 : 13);
+        const stIdx = Math.max(0, activeSer.length - barsBack);
         tvNwChart.timeScale().setVisibleRange({
-          from: item.series[stIdx].time,
-          to: item.series[item.series.length - 1].time
+          from: activeSer[stIdx].time,
+          to: activeSer[activeSer.length - 1].time
         });
       }
     }
@@ -2970,11 +2991,46 @@
       const chartEl = document.getElementById('tv-nightwatch-chart');
       const legendEl = document.getElementById('nw-crosshair-legend');
       if (!chartEl) return;
+
+      const isDailyNw = (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR';
+      window._nwDailyCache = window._nwDailyCache || {};
+      if (isDailyNw && !(window._nwDailyCache[item.symbol] && window._nwDailyCache[item.symbol].length)) {
+        if (tvNwChart) { try { tvNwChart.remove(); } catch (e) {} tvNwChart = null; }
+        chartEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">한국식 1년 일봉 데이터를 불러오는 중...</div>';
+        if (legendEl) legendEl.innerHTML = '';
+        const reqId = item.id;
+        const symQ = encodeURIComponent(item.symbol || 'EWY');
+        fetch(getCommunityApiBase(`/api/nw-daily?sym=${symQ}`), { cache: 'default' })
+          .then(r => r.json())
+          .then(j => {
+            if (j && j.ok && Array.isArray(j.series) && j.series.length) {
+              window._nwDailyCache[item.symbol] = j.series;
+            } else {
+              window._nwDailyCache[item.symbol] = [];
+            }
+            if (state.activeNwId === reqId && (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR') {
+              renderNightWatchChartCanvas();
+            }
+          })
+          .catch(() => {
+            if (state.activeNwId === reqId) {
+              setNightWatchChartMode('HIST_MA');
+            }
+          });
+        return;
+      }
+
+      if (tvNwChart) { try { tvNwChart.remove(); } catch (e) {} tvNwChart = null; }
       chartEl.innerHTML = '';
 
       const nwIsDay = state.themeMode === 'day';
+      void chartEl.offsetWidth;
+      const nwW = chartEl.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
+      const nwH = chartEl.clientHeight || 280;
       tvNwChart = LightweightCharts.createChart(chartEl, {
-        autoSize: true,
+        width: nwW,
+        height: nwH,
+        autoSize: false,
         layout: {
           background: { type: 'solid', color: nwIsDay ? '#ffffff' : '#0d1117' },
           textColor: nwIsDay ? '#475569' : '#9ca3af',
@@ -2982,8 +3038,9 @@
           fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
         },
         grid: { vertLines: { color: nwIsDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: nwIsDay ? '#f1f5f9' : '#1f2937' } },
-        rightPriceScale: { borderColor: '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
-        timeScale: { borderColor: '#374151', rightOffset: 2 }
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: nwIsDay ? '#cbd5e1' : '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
+        timeScale: { borderColor: nwIsDay ? '#cbd5e1' : '#374151', rightOffset: 3 }
       });
 
       const candleSeries = tvNwChart.addCandlestickSeries({
@@ -2993,32 +3050,66 @@
         wickUpColor: '#ef4444',
         wickDownColor: '#3b82f6'
       });
-      const ma4S = tvNwChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
-      const ma13S = tvNwChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
-      const ma26S = tvNwChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
 
-      const series = item.series || [];
+      const series = isDailyNw
+        ? ((window._nwDailyCache[item.symbol] && window._nwDailyCache[item.symbol].length) ? window._nwDailyCache[item.symbol] : (item.series || []))
+        : (item.series || []);
       const byTime = {};
-      series.forEach(s => { byTime[s.time] = s; });
+      const prevByTime = {};
+      series.forEach((s, idx) => {
+        byTime[s.time] = s;
+        if (idx > 0) prevByTime[s.time] = series[idx - 1];
+      });
 
       candleSeries.setData(series.map(s => ({ time: s.time, open: s.open, high: s.high, low: s.low, close: s.close })));
-      ma4S.setData(series.map(s => ({ time: s.time, value: s.ma4 })));
-      ma13S.setData(series.map(s => ({ time: s.time, value: s.ma13 })));
-      ma26S.setData(series.map(s => ({ time: s.time, value: s.ma26 })));
+      if (isDailyNw && series.length && series[series.length - 1].ma5 !== undefined) {
+        const ma5S = tvNwChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma20S = tvNwChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma60S = tvNwChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma120S = tvNwChart.addLineSeries({ color: '#a855f7', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false });
+        ma5S.setData(series.filter(s => s.ma5 != null).map(s => ({ time: s.time, value: s.ma5 })));
+        ma20S.setData(series.filter(s => s.ma20 != null).map(s => ({ time: s.time, value: s.ma20 })));
+        ma60S.setData(series.filter(s => s.ma60 != null).map(s => ({ time: s.time, value: s.ma60 })));
+        ma120S.setData(series.filter(s => s.ma120 != null).map(s => ({ time: s.time, value: s.ma120 })));
+      } else {
+        const ma4S = tvNwChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma13S = tvNwChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma26S = tvNwChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        ma4S.setData(series.filter(s => s.ma4 != null).map(s => ({ time: s.time, value: s.ma4 })));
+        ma13S.setData(series.filter(s => s.ma13 != null).map(s => ({ time: s.time, value: s.ma13 })));
+        ma26S.setData(series.filter(s => s.ma26 != null).map(s => ({ time: s.time, value: s.ma26 })));
+      }
 
-      const fmtNwLegend = d => {
+      const fmtNwLegend = (d, prev) => {
         if (!d) return '';
-        return `${d.time} · 종가 <strong class="text-white">${Number(d.close).toLocaleString()}</strong> · 4주 <span class="text-yellow-400">${Number(d.ma4).toLocaleString()}</span> · 13주 <span class="text-orange-400">${Number(d.ma13).toLocaleString()}</span> · 26주 <span class="text-blue-400">${Number(d.ma26).toLocaleString()}</span>`;
+        const up = d.close >= d.open;
+        const cCls = up ? 'text-red-400' : 'text-blue-400';
+        let pctHtml = '';
+        if (prev && prev.close > 0) {
+          const pct = ((d.close - prev.close) / prev.close) * 100;
+          const pCls = pct > 0 ? 'text-red-400' : (pct < 0 ? 'text-blue-400' : 'text-gray-400');
+          pctHtml = ` <span class="${pCls}">(${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)</span>`;
+        }
+        if (isDailyNw && d.ma5 !== undefined) {
+          const f = v => v != null ? Number(v).toLocaleString() : '—';
+          return `${d.time} · 종가 <strong class="${cCls}">${Number(d.close).toLocaleString()}</strong>${pctHtml} · 5일 <span class="text-yellow-400">${f(d.ma5)}</span> · 20일 <span class="text-orange-400">${f(d.ma20)}</span> · 60일 <span class="text-blue-400">${f(d.ma60)}</span> · 120일 <span class="text-purple-400">${f(d.ma120)}</span>`;
+        }
+        return `${d.time} · 종가 <strong class="${cCls}">${Number(d.close).toLocaleString()}</strong>${pctHtml} · 4주 <span class="text-yellow-400">${Number(d.ma4).toLocaleString()}</span> · 13주 <span class="text-orange-400">${Number(d.ma13).toLocaleString()}</span> · 26주 <span class="text-blue-400">${Number(d.ma26).toLocaleString()}</span>`;
       };
-      if (legendEl && series.length) legendEl.innerHTML = fmtNwLegend(series[series.length - 1]);
+      const lastBar = series[series.length - 1];
+      const prevBar = series.length > 1 ? series[series.length - 2] : null;
+      if (legendEl && lastBar) legendEl.innerHTML = fmtNwLegend(lastBar, prevBar);
 
       tvNwChart.subscribeCrosshairMove(param => {
         if (!legendEl || !series.length) return;
-        const d = (param && param.time && byTime[param.time]) ? byTime[param.time] : series[series.length - 1];
-        legendEl.innerHTML = fmtNwLegend(d);
+        const d = (param && param.time && byTime[param.time]) ? byTime[param.time] : lastBar;
+        const p = (param && param.time && prevByTime[param.time]) ? prevByTime[param.time] : prevBar;
+        legendEl.innerHTML = fmtNwLegend(d, p);
       });
 
       setNightWatchRange(state.nwRange || 'ALL');
+      const _nwInst = tvNwChart;
+      syncChartAfterLayout(() => (tvNwChart === _nwInst ? _nwInst : null), chartEl, () => setNightWatchRange(state.nwRange || 'ALL'));
     }
 
     function renderScreenerList() {
@@ -8637,7 +8728,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.4</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.5</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">

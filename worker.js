@@ -785,6 +785,71 @@ export default {
     }
 
 
+
+    // [v69.5] 라이브 전광판 한국식 1년 일봉 캔들 API (/api/nw-daily?sym=EWY|^KS200|^SOX|QQQ|KRW=X|CL=F)
+    if (url.pathname === "/api/nw-daily") {
+      try {
+        const rawSym = String(url.searchParams.get("sym") || "").trim();
+        const allowedSyms = new Set(["EWY", "^KS200", "^SOX", "QQQ", "KRW=X", "CL=F", "^GSPC", "^IXIC", "SOXX", "DX-Y.NYB"]);
+        const sym = allowedSyms.has(rawSym) ? rawSym : "EWY";
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1y`;
+        const resp = await fetch(yUrl, {
+          headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" }
+        });
+        if (!resp.ok) {
+          return new Response(JSON.stringify({ ok: false, error: `Yahoo HTTP ${resp.status}`, series: [] }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+          });
+        }
+        const j = await resp.json();
+        const r0 = ((j.chart || {}).result || [null])[0];
+        const ts = (r0 && r0.timestamp) || [];
+        const q0 = (((r0 && r0.indicators) || {}).quote || [{}])[0] || {};
+        const byDate = new Map();
+        for (let i = 0; i < ts.length; i++) {
+          const c = (q0.close || [])[i];
+          if (c == null || !isFinite(c) || c <= 0) continue;
+          const o = (q0.open || [])[i];
+          const h = (q0.high || [])[i];
+          const l = (q0.low || [])[i];
+          const dt = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+          const ov = (o != null && isFinite(o) && o > 0) ? Number(o) : Number(c);
+          const hv = (h != null && isFinite(h) && h > 0) ? Number(h) : Math.max(ov, Number(c));
+          const lv = (l != null && isFinite(l) && l > 0) ? Number(l) : Math.min(ov, Number(c));
+          byDate.set(dt, {
+            time: dt,
+            open: Number(ov.toFixed(2)),
+            high: Number(hv.toFixed(2)),
+            low: Number(lv.toFixed(2)),
+            close: Number(Number(c).toFixed(2))
+          });
+        }
+        const bars = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+        const closes = [];
+        const avg = (arr, n) => arr.length >= n ? Number((arr.slice(-n).reduce((s, x) => s + x, 0) / n).toFixed(2)) : null;
+        const series = bars.map(b => {
+          closes.push(b.close);
+          return {
+            ...b,
+            ma5: avg(closes, 5),
+            ma20: avg(closes, 20),
+            ma60: avg(closes, 60),
+            ma120: avg(closes, 120)
+          };
+        });
+        return new Response(JSON.stringify({ ok: series.length > 0, sym, series }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": series.length ? "public, max-age=300" : "no-store" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err), series: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     // [v69] 공개 한줄 방명록 · 종목 의견 (/api/guestbook, Cloudflare KV 바인딩: GUESTBOOK_KV)
     if (url.pathname === "/api/guestbook") {
       const kv = env && env.GUESTBOOK_KV;
