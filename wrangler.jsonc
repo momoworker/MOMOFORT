@@ -5,5 +5,11 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "GUESTBOOK_KV",
+      "id": "177c1425430945d39f28b755ab292743"
+    }
+  ]
 }
