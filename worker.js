@@ -709,7 +709,7 @@ export default {
           { t: "102970", n: "KODEX 증권",               cat: "SECTOR", sym: "102970.KS" },
           { t: "305080", n: "TIGER 미국채10년선물",     cat: "ASSET",  sym: "305080.KS" },
           { t: "132030", n: "KODEX 골드선물(H)",        cat: "ASSET",  sym: "132030.KS" },
-          { t: "360750", n: "TIGER 미국S&P500",         cat: "ASSET",  sym: "360750.KS" },
+          { t: "360750", n: "TIGER 미국S&P500",         cat: "INDEX",  sym: "360750.KS" },
         ];
 
         const fetchOneEtf = async (item) => {

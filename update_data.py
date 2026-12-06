@@ -1599,15 +1599,15 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
     fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
     txt = ""
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=18) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
             if txt and "," in txt:
                 break
         except Exception:
-            time.sleep(0.8)
+            time.sleep(1.2 * (attempt + 1))
     if not txt:
         # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
         y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
@@ -1646,11 +1646,15 @@ def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
         rows = {}
         for i, ts in enumerate(ts_list):
             if i < len(closes) and closes[i] is not None and closes[i] > 0:
-                dt = pd.to_datetime(datetime.fromtimestamp(ts, KST).strftime("%Y-%m-%d"))
+                dt = pd.to_datetime(datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d"))
                 rows[dt] = float(closes[i])
         if not rows:
             return pd.Series(dtype=float)
-        return pd.Series(rows).sort_index().resample("W-FRI").last().dropna()
+        ser = pd.Series(rows).sort_index().resample("W-FRI").last().dropna()
+        # 미래 금요일 라벨(예: 토요일 KST 변환으로 다음 주 금요일 생성) 방지
+        today_ts = pd.to_datetime(TODAY_STR)
+        ser = ser[ser.index <= today_ts]
+        return ser
     except Exception:
         return pd.Series(dtype=float)
 
@@ -1720,7 +1724,7 @@ def update_macro_indicators(payload: dict):
         return
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
-    with ThreadPoolExecutor(max_workers=6) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
+    with ThreadPoolExecutor(max_workers=4) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
         fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         for fut in as_completed(fred_futs):
@@ -1786,6 +1790,7 @@ def update_macro_indicators(payload: dict):
             "refDate": TODAY_STR,
             "genTime": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
             "status": f"자동 갱신 ({updated}/24 정상)",
+            "failedNames": failed_macro_names,
             "signals": [
                 {"category": "물가", "title": sig_infl[0], "desc": sig_infl[1]},
                 {"category": "할인율", "title": f"10년 실질금리 ({dfii_chg})", "desc": "실질금리 급등 시 성장주 밸류에이션 부담, 안정 시 주도주 유리"},

@@ -315,6 +315,10 @@ def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
             return pd.DataFrame()
         df = pd.DataFrame(rows, columns=["date", "Open", "High", "Low", "Close", "Volume"])
         df = df.drop_duplicates("date", keep="last").sort_values("date").reset_index(drop=True)
+        # Yahoo 1wk 응답에서 같은 주(ISO week)에 2개 바가 중복 내려오는 현상(등락률 0.0% 원인) 제거
+        _iso = pd.to_datetime(df["date"]).dt.isocalendar()
+        df["_iso_wk"] = _iso["year"].astype(str) + "-" + _iso["week"].astype(str).str.zfill(2)
+        df = df.drop_duplicates("_iso_wk", keep="last").drop(columns=["_iso_wk"]).reset_index(drop=True)
         return df
     except Exception:
         return pd.DataFrame()
