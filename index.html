@@ -261,6 +261,12 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
+    html.day-mode #btn-tv-log.is-log-on {
+      background-color: #2563eb !important;
+      border-color: #1d4ed8 !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -852,12 +858,17 @@
         <!-- Chart Canvas Wrapper with Top-Left '로그' Toggle + Real-Time Crosshair OHLC/MA Legend + Bottom-Left TradingView Badge -->
         <div class="relative w-full h-[420px] bg-[#0d1117] rounded-lg border border-gray-800 overflow-hidden">
           <div id="tv-custom-overlay-bar" class="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
-            <button id="btn-tv-log" type="button" onclick="toggleTvLogScale()" class="pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow">
-              로그
+            <button id="btn-tv-log" type="button" onclick="toggleTvLogScale()" class="pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow transition">
+              로그 OFF
             </button>
             <div id="tv-crosshair-legend" class="px-2.5 py-1 rounded bg-[#161b22]/85 border border-gray-800/90 text-[13px] font-mono text-gray-300 flex flex-wrap items-center gap-2">
               <span>마우스를 차트에 올리면 주봉 시·고·저·종가 및 4·13·26·52주 이평선 수치가 표시됩니다</span>
             </div>
+          </div>
+
+          <!-- 캔들 영역과 하단 거래대금 영역 시각적 구분선 (HTS 스타일) -->
+          <div class="pointer-events-none absolute left-0 right-14 z-10 border-t border-dashed border-gray-500/35 flex items-start" style="bottom: 21%;">
+            <span class="px-1.5 py-0.5 text-[10px] font-mono text-gray-500 bg-transparent select-none">거래대금</span>
           </div>
 
           <!-- TradingView Bottom-Left Attribution Badge -->
@@ -3810,9 +3821,10 @@
       state.tvLogScale = !state.tvLogScale;
       const btn = document.getElementById('btn-tv-log');
       if (btn) {
+        btn.textContent = state.tvLogScale ? '✓ 로그 ON' : '로그 OFF';
         btn.className = state.tvLogScale
-          ? 'pointer-events-auto px-2.5 py-1 rounded bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold shadow'
-          : 'pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow';
+          ? 'is-log-on pointer-events-auto px-2.5 py-1 rounded bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold shadow transition'
+          : 'pointer-events-auto px-2.5 py-1 rounded bg-[#161b22]/90 hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 shadow transition';
       }
       const scaleMode = state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal;
       if (tvWeeklyChart && window.LightweightCharts) {
@@ -3975,7 +3987,7 @@
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: {
           borderColor: isDay ? '#cbd5e1' : '#374151',
-          scaleMargins: { top: 0.08, bottom: 0.22 },
+          scaleMargins: { top: 0.12, bottom: 0.28 },
           mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
         },
         timeScale: {
@@ -4004,7 +4016,7 @@
         priceLineVisible: false
       });
       tvDailyChart.priceScale('').applyOptions({
-        scaleMargins: { top: 0.80, bottom: 0 }
+        scaleMargins: { top: 0.82, bottom: 0 }
       });
       volSeries.setData(candles.map(c => ({
         time: c.time,
@@ -4854,7 +4866,7 @@
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: {
           borderColor: '#374151',
-          scaleMargins: { top: 0.08, bottom: 0.22 },
+          scaleMargins: { top: 0.12, bottom: 0.28 },
           mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
         },
         timeScale: {
@@ -4881,7 +4893,7 @@
         priceLineVisible: false
       });
       tvWeeklyChart.priceScale('').applyOptions({
-        scaleMargins: { top: 0.80, bottom: 0 }
+        scaleMargins: { top: 0.82, bottom: 0 }
       });
 
       const ma4Series = tvWeeklyChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
@@ -8728,7 +8740,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.5</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.6</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
