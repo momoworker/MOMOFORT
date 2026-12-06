@@ -807,15 +807,14 @@
 
       <!-- TradingView Weekly Candlestick Chart Card (96주 · 약 1.85년) -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
-        <!-- Top Controls Row (Fixed position — never shifts when toggling Weekly/Daily) -->
+        <!-- Top Controls Row (Fixed position — never shifts when toggling Daily/Weekly) -->
         <div class="space-y-1.5 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-blue-600 text-[11px] font-extrabold text-white shrink-0">TV</span>
-              <!-- 고정 위치 주봉 / 일봉 세그먼트 토글 -->
+              <!-- 고정 위치 일봉 / 주봉 세그먼트 토글 -->
               <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-700 text-[13px] font-semibold shrink-0">
-                <button id="btn-tf-weekly" type="button" onclick="setChartTimeframeMode(false)" class="px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold transition">주봉</button>
                 <button id="btn-tf-daily" type="button" onclick="setChartTimeframeMode(true)" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white transition">일봉</button>
+                <button id="btn-tf-weekly" type="button" onclick="setChartTimeframeMode(false)" class="px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold transition">주봉</button>
               </div>
               <!-- 기간 선택 버튼 (주봉/일봉 공용 · 고정 위치) -->
               <div id="chart-weekly-range-wrap" class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono shrink-0">
@@ -834,12 +833,11 @@
               <a id="link-tv-external" href="https://kr.tradingview.com/chart/?symbol=KRX:251970" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[12px] text-gray-300 transition shrink-0">
                 트레이딩뷰 ↗
               </a>
-              <span id="det-volume-label" class="text-[12px] font-mono text-gray-400 ml-0.5 whitespace-nowrap">거래대금 —</span>
             </div>
           </div>
 
-          <!-- Row 2: Fixed single-line height (h-6) MA Legend Row (0px height jump) -->
-          <div class="h-6 flex items-center overflow-x-auto whitespace-nowrap no-scrollbar">
+          <!-- Row 2: Fixed single-line height (h-6) MA Legend + 거래대금 (0px height jump) -->
+          <div class="h-6 flex items-center gap-3 overflow-x-auto whitespace-nowrap no-scrollbar">
             <div id="chart-legend-weekly" class="flex items-center gap-3 font-medium">
               <span class="flex items-center gap-1 text-yellow-400"><span class="w-3 h-0.5 bg-yellow-400 inline-block"></span> 4주선</span>
               <span class="flex items-center gap-1 text-orange-400"><span class="w-3 h-0.5 bg-orange-400 inline-block"></span> 13주선</span>
@@ -855,6 +853,8 @@
               <span class="flex items-center gap-1 text-blue-400"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> 60일선</span>
               <span class="flex items-center gap-1 text-purple-400"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span> 120일선</span>
             </div>
+            <span class="text-gray-700">|</span>
+            <span id="det-volume-label" class="px-2 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-[12px] font-mono font-bold text-gray-200 whitespace-nowrap">거래대금 —</span>
           </div>
         </div>
 
@@ -4067,7 +4067,6 @@
           <span>저 <strong class="${col}">${fmt(c.low)}</strong></span>
           <span>종 <strong class="${col}">${fmt(c.close)}</strong></span>
           ${chgHtml}
-          <span class="text-gray-300">거래대금 <strong>${turnTxt}</strong></span>
           <span class="text-yellow-400">5일 ${fmt(maMaps[5][c.time])}</span>
           <span class="text-orange-400">20일 ${fmt(maMaps[20][c.time])}</span>
           <span class="text-blue-400">60일 ${fmt(maMaps[60][c.time])}</span>
@@ -4087,6 +4086,7 @@
         const c = (t && dByTime[t]) ? dByTime[t] : lastC;
         const p = (t && dPrevByTime[t]) ? dPrevByTime[t] : prevLastC;
         legendEl.innerHTML = fmtDailyLegend(c, p);
+        if (volLblEl && c) volLblEl.textContent = `일간 거래대금 ${formatTurnoverAmt(c.close, c.volume, isUsD)}`;
       });
 
       setWeeklyRange(state.weeklyRange || 'ALL');
@@ -4792,7 +4792,6 @@
         <span>저 <strong class="${col}">${fmt(c.low)}</strong></span>
         <span>종 <strong class="${col}">${fmt(c.close)}</strong></span>
         ${chgHtml}
-        <span class="text-gray-300">거래대금 <strong>${turnTxt}</strong></span>
         <span class="text-yellow-400">4주 ${fmt((c.ma4 ?? c.m4))}</span>
         <span class="text-orange-400">13주 ${fmt((c.ma13 ?? c.m13))}</span>
         <span class="text-blue-400">26주 ${fmt((c.ma26 ?? c.m26))}</span>
@@ -8735,7 +8734,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.7</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.8</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
