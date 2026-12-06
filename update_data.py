@@ -3462,6 +3462,25 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             print("[보안 포트폴리오 JSON 파싱 경고]", e)
             return []
     if not holdings:
+        # [v70] GitHub Secret(MY_PORTFOLIO_JSON) 미설정 시 구글 드라이브 동기화 보유 종목을 비공개로 자동 로드
+        gd_pin = os.environ.get("GDRIVE_SYNC_PIN", "").strip()
+        gd_url = (
+            os.environ.get("GDRIVE_SYNC_URL", "").strip()
+            or "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec"
+        )
+        if gd_pin and gd_url:
+            try:
+                req_url = f"{gd_url}?pin={urllib.parse.quote(gd_pin)}"
+                req = urllib.request.Request(req_url, headers={"User-Agent": HEADERS["User-Agent"]})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    gd_j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                gd_list = (gd_j.get("data") or gd_j).get("myHoldings") if isinstance(gd_j, dict) else []
+                if isinstance(gd_list, list):
+                    holdings = [x for x in gd_list if str(x.get("market", "KR")).upper() != "US"]
+                    print(f"[보안 포트폴리오] 구글 드라이브 보유 감시 {len(holdings)}종목 자동 로드 완료")
+            except Exception as e:
+                print("[보안 포트폴리오 드라이브 로드 경고]", e)
+    if not holdings:
         return []
 
     by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
@@ -3497,6 +3516,12 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         elif cur_p >= tp1:
             alert = "🎯 1차 익절(1:2) 도달"
 
+        st_stage = (st.get("stage") if st else "") or ""
+        st_risk = (st.get("riskDisclosureBadge") if st else "") or ""
+        if st_stage == "exit" and alert == "정상 보유":
+            alert = "⚠️ 추세 이탈(EXIT)"
+        elif st_risk and alert == "정상 보유":
+            alert = f"⚠️ 주의공시({st_risk})"
         results.append({
             "ticker": tk,
             "name": name,
@@ -3507,6 +3532,8 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "tp1Price": int(tp1),
             "pnlPct": pnl_pct,
             "stopGapPct": stop_gap,
+            "stage": st_stage,
+            "riskDisclosure": st_risk,
             "alert": alert
         })
 
@@ -4278,6 +4305,7 @@ def main():
         f.write(serialized)
 
     send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets, my_pf_status)
+    send_telegram_buy_sell_calls(active_stocks, TODAY_STR, my_pf_status)
     save_full_krx_search_index()
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, TODAY_STR, my_pf_status)
 
@@ -4352,6 +4380,132 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
     except Exception as e:
         print("[Telegram Warn]", e)
 
+
+
+def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None):
+    """
+    [v70] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송
+    - SELL 콜: 보유 감시 종목 중 ATR 손절선 이탈 / 방어선 4% 이내 근접 / 1차 익절(1:2) 도달 / 이탈(EXIT) / 주의공시 발생 시 종목별 발송
+    - BUY 콜: 초입(2,000억+ · 완전정배열) 중 주의공시 없음 · 점수>=10.5 · RS>=85 · 손절폭<=13% · 4주선 이격(-3%~+6.5%) · 수급 양호 종목 최대 3건 개별 발송
+    """
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return
+
+    def _post_tg(text_msg: str):
+        try:
+            api_url = f"https://api.telegram.org/bot{token}/sendMessage"
+            body = json.dumps({
+                "chat_id": chat_id,
+                "text": text_msg,
+                "disable_web_page_preview": True
+            }).encode("utf-8")
+            req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status == 200
+        except Exception as e:
+            print("[Telegram Call Warn]", e)
+            return False
+
+    # 1) 보유 종목 SELL / 방어선 점검 콜
+    sell_sent = 0
+    for p in (my_pf_status or []):
+        al = str(p.get("alert") or "")
+        if al == "정상 보유" or not al:
+            continue
+        tk = str(p.get("ticker", "")).zfill(6)
+        cur_p = int(p.get("currentPrice") or 0)
+        avg_p = int(p.get("avgPrice") or 0)
+        stop_p = int(p.get("stopPrice") or 0)
+        tp1_p = int(p.get("tp1Price") or 0)
+        pnl = float(p.get("pnlPct") or 0.0)
+        gap = float(p.get("stopGapPct") or 0.0)
+
+        if "손절선 이탈" in al:
+            header = f"🔴 [SELL 콜 · 방어선 이탈] {p['name']}({tk})"
+            action = "주봉 ATR 방어선을 하향 이탈했습니다. 매도 전 4문 체크(근거 훼손·비중) 후 손절/축소 대응하세요."
+        elif "1차 익절" in al:
+            header = f"🎯 [익절 점검 · 1:2 목표 도달] {p['name']}({tk})"
+            action = f"1차 익절 목표가({tp1_p:,}원)에 도달했습니다. 분할 익절 또는 ATR 트레일링 상향을 검토하세요."
+        else:
+            header = f"⚠️ [SELL 점검 · {al}] {p['name']}({tk})"
+            action = "방어선 근접 또는 추세·공시 변화가 감지됐습니다. 보유 근거 유지 여부를 점검하세요."
+
+        msg = "\n".join([
+            header,
+            f"• 기준일: {price_date}",
+            f"• 현재가: {cur_p:,}원 (평단 {avg_p:,}원 · 수익률 {pnl:+.1f}%)",
+            f"• 주봉 ATR 방어선: {stop_p:,}원 (방어선 대비 {gap:+.1f}%)",
+            f"• 대응: {action}",
+            f"🔗 차트 점검: https://momofort.com/{tk}"
+        ])
+        if _post_tg(msg):
+            sell_sent += 1
+            time.sleep(0.35)
+
+    # 2) 초입 주도주 자동 BUY 콜 (엄격 필터 통과 최상위 최대 3종목)
+    held_tks = {str(p.get("ticker", "")).zfill(6) for p in (my_pf_status or [])}
+    buy_candidates = []
+    for s in stocks:
+        if s.get("stage") != "onset":
+            continue
+        tk = str(s.get("ticker", "")).zfill(6)
+        if tk in held_tks:
+            continue
+        if s.get("riskDisclosureBadge"):
+            continue
+        sc_m = re.search(r"([0-9.]+)", str(s.get("score") or "0"))
+        sc_val = float(sc_m.group(1)) if sc_m else 0.0
+        rs_val = float(s.get("rsPercentile") or 0)
+        if sc_val < 10.5 or rs_val < 85:
+            continue
+
+        cur_p = parse_int_digits(s.get("lastClose") or s.get("price"))
+        stop_p = parse_int_digits(s.get("trailingStopPrice"))
+        if cur_p <= 0 or stop_p <= 0 or stop_p >= cur_p:
+            continue
+        stop_pct = (cur_p - stop_p) / cur_p * 100.0
+        if stop_pct > 13.0:
+            continue
+
+        wc = s.get("weeklyCandles") or []
+        ma4 = float((wc[-1].get("ma4") or wc[-1].get("m4") or cur_p)) if wc else float(cur_p)
+        ma4_gap = ((cur_p / ma4) - 1.0) * 100.0 if ma4 > 0 else 0.0
+        if ma4_gap < -3.0 or ma4_gap > 6.5:
+            continue
+
+        osc_pos = not str(s.get("oscCurrent") or "").strip().startswith("-")
+        sup_txt = str(s.get("supplyLine") or "")
+        sup_good = osc_pos or ("순매수" in sup_txt) or ("동반유입" in sup_txt)
+        if not sup_good:
+            continue
+
+        rank_v = sc_val * 6.0 + rs_val * 0.5 + (8.0 if ("동반" in sup_txt) else 0.0) + (5.0 if s.get("catalystBadge") else 0.0) - stop_pct * 0.6
+        buy_candidates.append((rank_v, s, cur_p, stop_p, stop_pct, ma4, ma4_gap, sc_val, rs_val))
+
+    buy_candidates.sort(key=lambda x: x[0], reverse=True)
+    buy_sent = 0
+    for _, s, cur_p, stop_p, stop_pct, ma4, ma4_gap, sc_val, rs_val in buy_candidates[:3]:
+        tk = str(s.get("ticker", "")).zfill(6)
+        band_low = round_krx_tick(max(stop_p * 1.015, min(cur_p * 0.985, ma4)))
+        band_high = round_krx_tick(max(band_low * 1.025, cur_p * 1.025))
+        tp1 = round_krx_tick(cur_p + max(1, cur_p - stop_p) * 2)
+        tp1_pct = (tp1 / cur_p - 1.0) * 100.0 if cur_p > 0 else 0.0
+        cat_line = f"\n• 호재 공시: {s.get('catalystBadge')}" if s.get("catalystBadge") else ""
+        msg = "\n".join([
+            f"🟢 [BUY 콜 · 초입 조건부합] {s.get('name')}({tk})",
+            f"• 현재가: {cur_p:,}원 ({s.get('changeText','')}) · 정배열 {s.get('alignWeeks',1)}주차",
+            f"• 스펙: 점수 {sc_val:.1f}/12 · RS {int(rs_val)} · {s.get('opBadge','실적 양호')} · {s.get('supplyLine','수급 양호')}",
+            f"• 적정 매수 밴드: {band_low:,}원 ~ {band_high:,}원 (4주선 이격 {ma4_gap:+.1f}%)",
+            f"• 주봉 ATR 방어선: {stop_p:,}원 (-{stop_pct:.1f}%) · 1차 목표(1:2): {tp1:,}원 (+{tp1_pct:.1f}%)" + cat_line,
+            f"🔗 차트 바로가기: https://momofort.com/{tk}"
+        ])
+        if _post_tg(msg):
+            buy_sent += 1
+            time.sleep(0.35)
+
+    print(f"[Telegram 자동 콜 완료] BUY 콜 {buy_sent}건 / SELL·점검 콜 {sell_sent}건 발송")
 
 
 def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dict, price_date: str, my_pf_status: list = None):
