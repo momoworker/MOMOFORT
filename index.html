@@ -6657,19 +6657,21 @@
               ${descHtml}
               ${noticeHtml}
 
-              <!-- 범례 및 기간 선택 바 -->
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px]">
-                <div class="flex flex-wrap items-center gap-2.5 font-mono">
-                  <span class="flex items-center gap-1 text-gray-200"><span class="w-2.5 h-0.5 bg-gray-200 inline-block"></span> 주봉</span>
-                  <span class="flex items-center gap-1 text-yellow-400"><span class="w-2.5 h-0.5 bg-yellow-400 inline-block"></span> MA4</span>
-                  <span class="flex items-center gap-1 text-orange-400"><span class="w-2.5 h-0.5 bg-orange-400 inline-block"></span> MA13</span>
-                  <span class="flex items-center gap-1 text-blue-400"><span class="w-2.5 h-0.5 bg-blue-400 inline-block"></span> MA26</span>
-                  <span class="flex items-center gap-1 text-purple-400"><span class="w-2.5 h-0.5 bg-purple-400 inline-block"></span> MA52</span>
-                  <span id="macro-hover-${m._cardId}" class="text-gray-400 ml-1"></span>
+              <!-- 범례 및 기간 선택 바 (고정 위치 — 마우스 오버 시 버튼·차트 흔들림 0px) -->
+              <div class="space-y-1 pt-1 text-[13px]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 font-mono whitespace-nowrap">
+                    <span class="flex items-center gap-1 text-gray-200"><span class="w-2.5 h-0.5 bg-gray-200 inline-block"></span> 주봉</span>
+                    <span class="flex items-center gap-1 text-yellow-400"><span class="w-2.5 h-0.5 bg-yellow-400 inline-block"></span> MA4</span>
+                    <span class="flex items-center gap-1 text-orange-400"><span class="w-2.5 h-0.5 bg-orange-400 inline-block"></span> MA13</span>
+                    <span class="flex items-center gap-1 text-blue-400"><span class="w-2.5 h-0.5 bg-blue-400 inline-block"></span> MA26</span>
+                    <span class="flex items-center gap-1 text-purple-400"><span class="w-2.5 h-0.5 bg-purple-400 inline-block"></span> MA52</span>
+                  </div>
+                  <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono shrink-0">
+                    ${tfButtons}
+                  </div>
                 </div>
-                <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono">
-                  ${tfButtons}
-                </div>
+                <div id="macro-hover-${m._cardId}" class="h-5 leading-5 truncate font-mono text-[12px] text-gray-400"></div>
               </div>
 
               <!-- 주봉 + 4/13/26/52주 이동평균 캔버스 -->
@@ -8635,7 +8637,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.2</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v69.4</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
