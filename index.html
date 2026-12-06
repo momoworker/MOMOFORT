@@ -886,42 +886,38 @@
       </div>
 
       <!-- Bottom Section: 외국인·기관 수급 오실레이터 (420거래일 · 약 1.7년 이중축 파동 비교) -->
-      <div id="det-kr-osc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
-              <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-rose-600 text-[12px] font-extrabold text-white">TV</span>
-              외국인·기관 수급 오실레이터 (최근 1.7년 · 420거래일)
-            </h3>
-            <p class="text-xs text-gray-400">주가 일봉(왼쪽 축)과 외국인·기관 수급 강도 파동(오른쪽 축)을 1.7년 장기 시계열로 비교</p>
+      <div id="det-kr-osc-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden">
+        <button type="button" onclick="toggleOscCard()" class="w-full px-3.5 sm:px-4 py-3 hover:bg-[#1c232d] flex flex-wrap items-center justify-between gap-2 text-left transition">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold text-white">외국인·기관 수급 오실레이터</h3>
+            <span class="text-xs text-gray-400 font-normal">보조 참고 · 1.7년</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[13px] font-mono mr-1">
-              <button id="btn-orange-all" type="button" onclick="setOscRange('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1.7년(전체)</button>
-              <button id="btn-orange-1y" type="button" onclick="setOscRange('1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
-              <button id="btn-orange-77d" type="button" onclick="setOscRange('77D')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">77거래일</button>
+            <span id="det-osc-cur" class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">+0.014% 현재</span>
+            <span id="det-osc-status" class="px-2 py-0.5 rounded bg-[#0d1117] text-gray-200 border border-gray-800">중립 상태</span>
+            <span id="det-osc-pct" class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">53% 77일 위치</span>
+            <span id="det-osc-caret" class="ml-1 text-gray-400 font-sans font-semibold">펼치기 ▾</span>
+          </div>
+        </button>
+
+        <div id="det-kr-osc-body" class="hidden px-3 sm:px-4 pb-4 pt-2.5 border-t border-gray-800/80 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-[12px] font-mono">
+                <button id="btn-orange-all" type="button" onclick="setOscRange('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1.7년(전체)</button>
+                <button id="btn-orange-1y" type="button" onclick="setOscRange('1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
+                <button id="btn-orange-77d" type="button" onclick="setOscRange('77D')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">77거래일</button>
+              </div>
+              <span class="flex items-center gap-1 text-gray-300"><span class="w-3 h-0.5 bg-gray-300 inline-block"></span> 주가 일봉</span>
+              <span class="flex items-center gap-1 text-rose-400"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 수급 오실레이터</span>
+              <span class="flex items-center gap-1 text-gray-500"><span class="w-3 h-0.5 border-b border-dashed border-gray-500 inline-block"></span> 0% 기준선</span>
             </div>
-            <span id="det-osc-cur" class="px-2.5 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">+0.014% 현재</span>
-            <span id="det-osc-status" class="px-2.5 py-1 rounded bg-[#0d1117] text-gray-200 border border-gray-800">중립 상태</span>
-            <span id="det-osc-pct" class="px-2.5 py-1 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">53% 77일 위치</span>
+            <div id="tv-osc-crosshair-legend" class="font-mono text-[12px] text-gray-400"></div>
           </div>
-        </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-4">
-            <span class="flex items-center gap-1 text-gray-300"><span class="w-3 h-0.5 bg-gray-300 inline-block"></span> 주가 일봉 (좌축 · 원)</span>
-            <span class="flex items-center gap-1 text-rose-400"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 수급 오실레이터 파동 (우축 · %)</span>
-            <span class="flex items-center gap-1 text-gray-500"><span class="w-3 h-0.5 border-b border-dashed border-gray-500 inline-block"></span> 0.000% 기준선</span>
+          <div class="relative w-full h-[280px] bg-[#0d1117] rounded-lg border border-gray-800 overflow-hidden">
+            <div id="tv-osc-chart" class="w-full h-full" style="width:100%;height:280px;min-height:280px;transform:translateZ(0);"></div>
           </div>
-          <div id="tv-osc-crosshair-legend" class="font-mono text-[13px] text-gray-400"></div>
-        </div>
-
-        <div class="relative w-full h-[280px] bg-[#0d1117] rounded-lg border border-gray-800 overflow-hidden">
-          <a href="https://kr.tradingview.com/" target="_blank" rel="noopener noreferrer" class="absolute bottom-8 left-2.5 z-20 px-2 py-0.5 rounded bg-[#161b22]/85 hover:bg-[#161b22] border border-gray-800 text-[12px] font-mono text-gray-400 hover:text-white flex items-center gap-1 shadow">
-            <span class="font-extrabold text-blue-400">TV</span>
-            <span>TradingView Lightweight Charts™</span>
-          </a>
-          <div id="tv-osc-chart" class="w-full h-full" style="width:100%;height:280px;min-height:280px;transform:translateZ(0);"></div>
         </div>
       </div>
 
@@ -3786,6 +3782,26 @@
       renderAll();
     }
 
+    function toggleOscCard() {
+      const body = document.getElementById('det-kr-osc-body');
+      const caret = document.getElementById('det-osc-caret');
+      if (!body) return;
+      const willOpen = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !willOpen);
+      if (caret) caret.textContent = willOpen ? '접기 ▴' : '펼치기 ▾';
+      if (willOpen) {
+        const oscEl = document.getElementById('tv-osc-chart');
+        requestAnimationFrame(() => {
+          if (tvOscChart && oscEl && oscEl.clientWidth > 0) {
+            try {
+              tvOscChart.resize(Math.floor(oscEl.clientWidth), Math.floor(oscEl.clientHeight || 280), true);
+              setOscRange(state.oscRange || 'ALL');
+            } catch (e) {}
+          }
+        });
+      }
+    }
+
     function toggleDetailDropdown(which) {
       const el = document.getElementById(which === 'score' ? 'det-score-box' : 'det-earnings-box');
       if (!el) return;
@@ -4259,6 +4275,10 @@
       document.getElementById('det-osc-cur').textContent = `${stock.oscCurrent || '+0.010%'} 현재`;
       document.getElementById('det-osc-status').textContent = stock.oscStatus || '중립 상태';
       document.getElementById('det-osc-pct').textContent = `${stock.oscPercentile || 50}% 77일 위치`;
+      const oscBodyEl = document.getElementById('det-kr-osc-body');
+      const oscCaretEl = document.getElementById('det-osc-caret');
+      if (oscBodyEl) oscBodyEl.classList.add('hidden');
+      if (oscCaretEl) oscCaretEl.textContent = '펼치기 ▾';
 
       const bmBtn = document.getElementById('btn-det-bookmark');
       bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '☆ 관심등록';
@@ -8763,7 +8783,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.3</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">MOMOFORT · 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.4</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
