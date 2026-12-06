@@ -15,7 +15,7 @@ const CORS_HEADERS = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/sync") {
@@ -991,7 +991,145 @@ export default {
       }
     }
 
+
+    // [v70.1] 관리자 PIN 전용 방문자 IP·지역·경로 로그 조회 (/api/visits)
+    if (url.pathname === "/api/visits") {
+      const kv = env && env.GUESTBOOK_KV;
+      const VISIT_KEY = "momofort_visits_v1";
+      const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
+      const myIp = request.headers.get("CF-Connecting-IP") || "-";
+      const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+      if (request.method === "GET") {
+        const loginHtml = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MOMOFORT 방문자 로그</title>
+        <style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
+        .card{width:100%;max-width:360px;background:#161b22;border:1px solid #30363d;border-radius:14px;padding:24px;box-sizing:border-box}
+        h1{margin:0 0 8px;font-size:18px}p{margin:0 0 16px;font-size:12px;color:#8b949e}
+        input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#fff;font-size:14px;margin-bottom:10px}
+        button{width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+        .ip{margin-top:12px;font-size:11px;color:#8b949e;text-align:center;font-family:monospace}</style></head>
+        <body><form class="card" method="POST" action="/api/visits">
+          <h1>🔒 관리자 방문자 로그</h1>
+          <p>Cloudflare Settings에 등록한 ADMIN_PIN을 입력하세요.</p>
+          <input type="password" name="pin" placeholder="ADMIN_PIN" required autofocus />
+          <button type="submit">로그 조회</button>
+          <div class="ip">현재 내 IP: ${esc(myIp)}</div>
+        </form></body></html>`;
+        return new Response(loginHtml, {
+          status: 200,
+          headers: { ...SEC_HEADERS, "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+
+      if (request.method === "POST") {
+        let pin = "";
+        let action = "";
+        const ct = request.headers.get("Content-Type") || "";
+        if (ct.includes("application/json")) {
+          const b = await request.json().catch(() => ({}));
+          pin = String(b.pin || "").trim();
+          action = String(b.action || "").trim();
+        } else {
+          const fd = await request.formData().catch(() => null);
+          pin = fd ? String(fd.get("pin") || "").trim() : "";
+          action = fd ? String(fd.get("action") || "").trim() : "";
+        }
+        if (!adminPin || pin !== adminPin) {
+          return new Response("<!DOCTYPE html><html lang='ko'><meta charset='UTF-8'><body style='background:#0d1117;color:#f87171;font-family:sans-serif;padding:40px;text-align:center'><h2>❌ ADMIN_PIN이 일치하지 않거나 미설정 상태입니다.</h2><a href='/api/visits' style='color:#60a5fa'>다시 입력</a></body></html>", {
+            status: 401,
+            headers: { ...SEC_HEADERS, "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" }
+          });
+        }
+        if (kv && action === "clear") {
+          await kv.put(VISIT_KEY, "[]");
+        }
+        const raw = kv ? await kv.get(VISIT_KEY) : "[]";
+        const list = raw ? JSON.parse(raw) : [];
+        const rows = Array.isArray(list) ? list : [];
+        const uniqIps = new Set(rows.map(r => r.ip)).size;
+        const humanCnt = rows.filter(r => !r.isBot).length;
+        const botCnt = rows.length - humanCnt;
+        const extCnt = rows.filter(r => !r.isBot && r.ip !== myIp).length;
+
+        const trs = rows.map(r => {
+          const isMe = r.ip === myIp;
+          const badge = r.isBot
+            ? "<span style='color:#9ca3af'>🤖 봇</span>"
+            : (isMe ? "<span style='color:#60a5fa;font-weight:700'>🙋 나</span>" : "<span style='color:#34d399;font-weight:700'>👤 외부</span>");
+          return `<tr style="border-bottom:1px solid #21262d">
+            <td style="padding:8px 10px;white-space:nowrap;font-family:monospace;color:#8b949e">${esc(r.time)}</td>
+            <td style="padding:8px 10px;white-space:nowrap">${badge}</td>
+            <td style="padding:8px 10px;font-family:monospace;color:#e6edf3">${esc(r.ip)}</td>
+            <td style="padding:8px 10px;white-space:nowrap">${esc(r.loc)}</td>
+            <td style="padding:8px 10px;font-family:monospace;color:#93c5fd">${esc(r.path)}</td>
+            <td style="padding:8px 10px;white-space:nowrap;color:#9ca3af">${esc(r.device)}</td>
+          </tr>`;
+        }).join("") || "<tr><td colspan='6' style='padding:24px;text-align:center;color:#8b949e'>아직 기록된 방문이 없습니다.</td></tr>";
+
+        const tableHtml = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MOMOFORT 방문자 로그</title>
+        <style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:16px}
+        .wrap{max-width:980px;margin:0 auto}.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+        .pills{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;font-family:monospace}.pill{background:#161b22;border:1px solid #30363d;padding:5px 10px;border-radius:8px}
+        .box{background:#161b22;border:1px solid #30363d;border-radius:12px;overflow-x:auto}
+        table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;padding:10px;background:#0d1117;color:#8b949e;border-bottom:1px solid #30363d;white-space:nowrap}
+        button{padding:6px 12px;border-radius:8px;border:1px solid #30363d;background:#21262d;color:#e6edf3;font-size:12px;cursor:pointer}</style></head>
+        <body><div class="wrap">
+          <div class="top">
+            <h1 style="margin:0;font-size:18px">📡 MOMOFORT 최근 방문자 로그 (최대 100건)</h1>
+            <div style="display:flex;gap:8px">
+              <form method="POST" action="/api/visits" style="margin:0"><input type="hidden" name="pin" value="${esc(pin)}"><button type="submit">↻ 새로고침</button></form>
+              <form method="POST" action="/api/visits" style="margin:0" onsubmit="return confirm('방문 로그를 모두 비울까요?')"><input type="hidden" name="pin" value="${esc(pin)}"><input type="hidden" name="action" value="clear"><button type="submit" style="color:#f87171">초기화</button></form>
+              <a href="/" style="padding:6px 12px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#93c5fd;font-size:12px;text-decoration:none">홈으로</a>
+            </div>
+          </div>
+          <div class="pills" style="margin-bottom:14px">
+            <div class="pill">내 IP: <strong style="color:#60a5fa">${esc(myIp)}</strong></div>
+            <div class="pill">고유 IP: <strong>${uniqIps}개</strong></div>
+            <div class="pill">외부 사람: <strong style="color:#34d399">${extCnt}건</strong></div>
+            <div class="pill">전체 사람: <strong>${humanCnt}건</strong></div>
+            <div class="pill">봇: <strong style="color:#9ca3af">${botCnt}건</strong></div>
+          </div>
+          <div class="box"><table><thead><tr><th>시각 (KST)</th><th>구분</th><th>IP 주소</th><th>지역 (국가·도시)</th><th>방문 경로</th><th>기기</th></tr></thead><tbody>${trs}</tbody></table></div>
+        </div></body></html>`;
+        return new Response(tableHtml, {
+          status: 200,
+          headers: { ...SEC_HEADERS, "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+      return new Response("Method Not Allowed", { status: 405 });
+    }
+
     if (env && env.ASSETS) {
+      // [v70.1] 페이지 접속 비동기 방문자 로그 (정적 파일/API 제외, 동일 IP·경로 3분 중복 제외)
+      if (request.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.includes(".")) {
+        const ip = request.headers.get("CF-Connecting-IP") || "-";
+        const ua = request.headers.get("User-Agent") || "";
+        const cf = request.cf || {};
+        const loc = [cf.country || "", cf.city || ""].filter(Boolean).join(" · ") || "-";
+        const isBot = /bot|crawl|spider|slurp|headless|curl|python|wget|preview|lighthouse|uptime|monitor/i.test(ua);
+        const device = /iPhone/i.test(ua) ? "iPhone"
+          : (/iPad/i.test(ua) ? "iPad"
+          : (/Android/i.test(ua) ? "Android"
+          : (/Macintosh|Mac OS/i.test(ua) ? "Mac"
+          : (/Windows/i.test(ua) ? "Windows" : (isBot ? "Bot" : "Other")))));
+        const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " ");
+        console.log(`[VISIT] ${nowKst} | ${ip} | ${loc} | ${url.pathname} | ${device}`);
+        if (env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
+          ctx.waitUntil((async () => {
+            try {
+              const VISIT_KEY = "momofort_visits_v1";
+              const raw = await env.GUESTBOOK_KV.get(VISIT_KEY);
+              const list = raw ? JSON.parse(raw) : [];
+              const arr = Array.isArray(list) ? list : [];
+              const nowMs = Date.now();
+              const recentSame = arr.find(x => x.ip === ip && x.path === url.pathname && (nowMs - (x.ts || 0)) < 180000);
+              if (recentSame) return;
+              const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot }, ...arr].slice(0, 100);
+              await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
+            } catch (e) {}
+          })());
+        }
+      }
       const assetResp = await env.ASSETS.fetch(request);
       const finalResp = (assetResp.status === 404 && request.method === "GET" && !url.pathname.includes("."))
         ? await env.ASSETS.fetch(new Request(new URL("/", url.origin), request))
