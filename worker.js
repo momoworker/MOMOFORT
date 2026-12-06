@@ -1100,8 +1100,15 @@ export default {
     }
 
     if (env && env.ASSETS) {
-      // [v70.1] 페이지 접속 비동기 방문자 로그 (정적 파일/API 제외, 동일 IP·경로 3분 중복 제외)
-      if (request.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.includes(".")) {
+      // [v70.2] 유효 SPA 경로 화이트리스트 — /lander/... 등 해외 스캐너 봇 경로는 즉시 404 반환 및 방문 로그 제외
+      const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "");
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "research"]);
+      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^\d{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
+      if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
+        return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
+      }
+      // [v70.1] 페이지 접속 비동기 방문자 로그 (유효 SPA 경로만 기록, 동일 IP·경로 3분 중복 제외)
+      if (request.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.includes(".") && isValidSpaRoute) {
         const ip = request.headers.get("CF-Connecting-IP") || "-";
         const ua = request.headers.get("User-Agent") || "";
         const cf = request.cf || {};
