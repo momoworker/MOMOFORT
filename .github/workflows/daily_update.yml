@@ -30,13 +30,14 @@ jobs:
           FORCE_FULL_SCREEN: '0'
           MIN_MCAP_EOK: '2000'
           MAX_ONSET_ELITE: '20'
-          SCREENER_WORKERS: '24'
+          SCREENER_WORKERS: '40'
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MY_PORTFOLIO_JSON: ${{ secrets.MY_PORTFOLIO_JSON }}
           KOFIA_API_KEY: ${{ secrets.KOFIA_API_KEY }}
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           GDRIVE_SYNC_PIN: ${{ secrets.GDRIVE_SYNC_PIN }}
           GDRIVE_SYNC_URL: ${{ secrets.GDRIVE_SYNC_URL }}
         run: python update_data.py
