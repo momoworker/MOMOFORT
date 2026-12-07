@@ -1602,7 +1602,7 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=18) as resp:
+            with urllib.request.urlopen(req, timeout=25) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore")
             if txt and "," in txt:
                 break
@@ -1724,7 +1724,7 @@ def update_macro_indicators(payload: dict):
         return
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
-    with ThreadPoolExecutor(max_workers=4) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
+    with ThreadPoolExecutor(max_workers=2) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
         fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         for fut in as_completed(fred_futs):
@@ -3807,7 +3807,7 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         "krxStatus": krx_st_label,
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
         "creditDate": cd_dt,
-        "creditStatus": "정상(T+1)" if cd_dt >= (NOW_KST - timedelta(days=3)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else "지연"),
+        "creditStatus": "정상(T+2)" if cd_dt >= (NOW_KST - timedelta(days=5)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=8)).strftime("%Y-%m-%d") else "지연"),
         "macroStatus": mac_st,
         "macroFailedNames": payload.get("MACRO_META", {}).get("failedNames", []),
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
