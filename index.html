@@ -3762,9 +3762,13 @@
       const tk = String(ticker || '').trim();
       const nm = String(name || tk).trim();
       let st = STOCKS_DATA.find(s => s.ticker === tk || s.name === nm);
-      if (st) {
+      if (st && st.stage !== 'holding') {
         state.tvWidgetMode = false;
         openStockDetailView(st.id);
+        return;
+      }
+      if (/^\d{6}$/.test(tk) && typeof selectGlobalSearchItem === 'function') {
+        selectGlobalSearchItem(tk, nm, 'KOSPI');
         return;
       }
       // 스크리너 외 종목/ETF(예: 122630, 0080Y0 등)도 즉시 상세 뷰 + TradingView 실시간 차트로 연계
@@ -7178,7 +7182,92 @@
       e.target.value = '';
     }
 
-    function addHoldingItem(e) {
+    window._liveQuotesMap = window._liveQuotesMap || {};
+    let _holdingMetaSyncInFlight = false;
+    const _holdingResolvedAttempted = new Set();
+
+    async function resolveKrStockQuery(queryStr) {
+      const q = String(queryStr || '').trim();
+      if (!q) return null;
+      const ql = q.toLowerCase();
+      const inStocks = (STOCKS_DATA || []).find(s => s.ticker.toUpperCase() === q.toUpperCase() || s.name.toLowerCase() === ql);
+      if (inStocks) return { ticker: inStocks.ticker, name: inStocks.name };
+      if (typeof KRX_ALL_INDEX !== 'undefined' && Array.isArray(KRX_ALL_INDEX)) {
+        const inIdx = KRX_ALL_INDEX.find(x => x.t === q || String(x.n || '').toLowerCase() === ql);
+        if (inIdx) return { ticker: inIdx.t, name: inIdx.n };
+      }
+      try {
+        const resp = await fetch(`/api/krx-search?q=${encodeURIComponent(q)}`);
+        if (resp.ok) {
+          const j = await resp.json();
+          const items = Array.isArray(j.items) ? j.items : [];
+          const exact = items.find(x => x.t === q || String(x.n || '').toLowerCase() === ql) || items[0];
+          if (exact && exact.t) return { ticker: exact.t, name: exact.n || q };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function syncHoldingsLiveMetadata() {
+      if (_holdingMetaSyncInFlight || state.marketCountry === 'US') return;
+      const list = (state.myHoldings || []).filter(h => !h.market || h.market === 'KR');
+      if (!list.length) return;
+      _holdingMetaSyncInFlight = true;
+      let changedState = false;
+      let fetchedQuote = false;
+      try {
+        // 1) 종목명만 저장된 기존 보유 종목(예: ticker="유수홀딩스") 자동 6자리 코드 복구
+        for (const h of list) {
+          const tk = String(h.ticker || '').trim();
+          if (!/^\d{6}$/.test(tk)) {
+            const key = (h.name || tk).toLowerCase();
+            if (!_holdingResolvedAttempted.has(key)) {
+              _holdingResolvedAttempted.add(key);
+              const res = await resolveKrStockQuery(h.name || tk);
+              if (res && /^\d{6}$/.test(res.ticker)) {
+                h.ticker = res.ticker;
+                h.name = res.name || h.name;
+                changedState = true;
+              }
+            }
+          }
+        }
+        if (changedState) saveLocalState();
+
+        // 2) STOCKS_DATA에 없거나 아직 시세가 없는 보유 종목 즉시 /api/quotes 조회 (장마감 후에도 최신 종가 반영)
+        const needQuotes = [];
+        for (const h of list) {
+          const tk = String(h.ticker || '').trim();
+          if (!/^\d{6}$/.test(tk)) continue;
+          const st = (STOCKS_DATA || []).find(s => s.ticker === tk && s.stage !== 'holding');
+          if (!window._liveQuotesMap[tk] && (!st || isKrxRegularSessionNow())) {
+            needQuotes.push(tk);
+          }
+        }
+        if (needQuotes.length) {
+          const uniq = Array.from(new Set(needQuotes)).slice(0, 30);
+          const resp = await fetch(`${getLiveQuotesApiBase()}?tickers=${encodeURIComponent(uniq.join(','))}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const data = await resp.json();
+            const quotes = (data && data.quotes) || {};
+            Object.entries(quotes).forEach(([k, q]) => {
+              if (q && q.price) {
+                window._liveQuotesMap[String(k).padStart(6, '0')] = q;
+                fetchedQuote = true;
+              }
+            });
+          }
+        }
+      } catch (e) {
+      } finally {
+        _holdingMetaSyncInFlight = false;
+      }
+      if ((changedState || fetchedQuote) && (state.activeTab === 'portfolio' || state.activeTab === 'journal')) {
+        renderJournalTab();
+      }
+    }
+
+    async function addHoldingItem(e) {
       e.preventDefault();
       const raw = document.getElementById('hold-ticker-input').value.trim();
       const avg = Number(document.getElementById('hold-avg-input').value || 0);
@@ -7188,7 +7277,10 @@
 
       const curMkt = state.marketCountry === 'US' ? 'US' : 'KR';
       const cleanRaw = curMkt === 'US' ? raw.toUpperCase() : raw;
-      const matched = STOCKS_DATA.find(s => s.ticker.toUpperCase() === cleanRaw.toUpperCase() || s.name.toLowerCase() === raw.toLowerCase());
+      let matched = STOCKS_DATA.find(s => s.ticker.toUpperCase() === cleanRaw.toUpperCase() || s.name.toLowerCase() === raw.toLowerCase());
+      if (!matched && curMkt === 'KR') {
+        matched = await resolveKrStockQuery(raw);
+      }
       const ticker = matched ? matched.ticker : cleanRaw;
       const name = matched ? matched.name : cleanRaw;
       if (!state.myHoldings) state.myHoldings = [];
@@ -7199,6 +7291,7 @@
       document.getElementById('hold-stop-input').value = '';
       saveLocalState();
       renderJournalTab();
+      if (curMkt === 'KR') syncHoldingsLiveMetadata();
     }
 
     let _editingHoldingId = null;
@@ -7337,9 +7430,12 @@
           } else {
             let totVal = 0, totCost = 0, totStopRisk = 0;
             const secVal = {};
+            if (!isUsHold) syncHoldingsLiveMetadata();
             merged.forEach(h => {
-              const st = STOCKS_DATA.find(s => s.ticker === h.ticker || s.name === h.name);
-              const curP = h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice);
+              const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
+              const tk6 = /^\d{6}$/.test(String(h.ticker || '')) ? String(h.ticker) : '';
+              const liveQ = (!isUsHold && tk6 && window._liveQuotesMap) ? window._liveQuotesMap[tk6] : null;
+              const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
               const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(h.avgPrice * 0.92));
               const q = Number(h.qty || 1);
               const val = curP * q;
@@ -7378,8 +7474,14 @@
           holdBox.innerHTML = '<div class="text-xs text-gray-500 text-center py-4">등록된 보유 종목이 없습니다. 위 입력창에 보유 종목을 추가해 보세요.</div>';
         } else {
           holdBox.innerHTML = merged.map(h => {
-            const st = STOCKS_DATA.find(s => s.ticker === h.ticker || s.name === h.name);
-            const curP = h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice);
+            const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
+            const tk6 = /^\d{6}$/.test(String(h.ticker || '')) ? String(h.ticker) : '';
+            const liveQ = (!isUsHold && tk6 && window._liveQuotesMap) ? window._liveQuotesMap[tk6] : null;
+            const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
+            const dayChg = (liveQ && liveQ.changePct != null) ? Number(liveQ.changePct) : (st && st.changePct != null ? Number(st.changePct) : null);
+            const dayChgPill = (dayChg != null && Number.isFinite(dayChg))
+              ? `<span class="ml-1.5 text-[11px] font-mono font-bold ${dayChg > 0 ? 'text-red-400' : (dayChg < 0 ? 'text-blue-400' : 'text-gray-400')}">${dayChg > 0 ? '▲' : (dayChg < 0 ? '▼' : '')}${Math.abs(dayChg).toFixed(1)}%</span>`
+              : '';
             const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(h.avgPrice * 0.92));
             const pnlPct = h.avgPrice > 0 ? ((curP / h.avgPrice) - 1) * 100 : 0;
             const pnlAmt = Math.round((curP - h.avgPrice) * (h.qty || 1));
@@ -7396,7 +7498,9 @@
             const stageLabelMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
             const linkPill = st
               ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 text-[10px] font-sans font-semibold">${stageLabelMap[st.stage] || '상세'} · 차트/수급 →</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans font-semibold">TV 차트·정보 →</span>`;
+              : (tk6
+                ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 text-[10px] font-sans font-semibold">상세 · 차트/수급 →</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans font-semibold">TV 차트·정보 →</span>`);
             const isEditing = !!(h.id && _editingHoldingId === h.id);
             return `
               <div class="rounded-xl bg-[#0d1117] border ${isEditing ? 'border-blue-500/70' : 'border-gray-800 hover:border-blue-500/70'} transition overflow-hidden">
@@ -7412,7 +7516,7 @@
                   </div>
                   <div class="flex items-center gap-3">
                     <div class="text-right">
-                      <div class="text-sm font-bold text-white">${fmtCurMoney(curP)}</div>
+                      <div class="text-sm font-bold text-white flex items-center justify-end">${fmtCurMoney(curP)}${dayChgPill}</div>
                       <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${fmtCurMoney(pnlAmt, true)})</div>
                     </div>
                     ${h.id ? `
@@ -8867,7 +8971,7 @@
         if (s.stage === 'onset' && s.ticker) tkSet.add(String(s.ticker).padStart(6, '0'));
       });
       (state.myHoldings || []).forEach(h => {
-        if (h.ticker) tkSet.add(String(h.ticker).padStart(6, '0'));
+        if (h.ticker && /^\d{6}$/.test(String(h.ticker).trim())) tkSet.add(String(h.ticker).trim());
       });
       const tickers = Array.from(tkSet).slice(0, 30);
       if (!tickers.length) return;
@@ -8880,6 +8984,13 @@
         const data = await resp.json();
         const quotes = (data && data.quotes) || {};
         let updatedAny = false;
+        window._liveQuotesMap = window._liveQuotesMap || {};
+        Object.entries(quotes).forEach(([k, q]) => {
+          if (q && q.price) {
+            window._liveQuotesMap[String(k).padStart(6, '0')] = q;
+            updatedAny = true;
+          }
+        });
 
         (STOCKS_DATA || []).forEach(s => {
           const tk = String(s.ticker || '').padStart(6, '0');
@@ -9107,7 +9218,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.17</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.18</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
