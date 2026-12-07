@@ -744,7 +744,7 @@
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
                 <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white">📦 이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
-                <!-- [v71.2] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
+                <!-- [v71.3] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
                 <div id="det-peer-compare-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <h3 class="text-xs sm:text-sm font-bold text-white">🏢 동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
@@ -756,7 +756,7 @@
 
               <!-- [서브탭 3] 연기금 · 사모펀드 · 투신 연속 순매수 및 외국인 지분율 추이 -->
               <div id="fnd-pane-supply" class="hidden space-y-3.5">
-                <div id="det-supply-actors-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+                <div id="det-supply-actors-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
                 <div class="space-y-1.5">
                   <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
@@ -5041,9 +5041,9 @@
         const vCol20 = String(ac.net20d).startsWith('+') ? 'text-red-400' : 'text-blue-400';
         return `
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-sm font-bold text-white">${ac.name}</span>
-              <span class="px-2 py-0.5 rounded border text-xs font-mono font-bold ${badgeCls}">${ac.streakText}</span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold text-white whitespace-nowrap truncate">${ac.name}</span>
+              <span class="px-2 py-0.5 rounded border text-xs font-mono font-bold whitespace-nowrap shrink-0 ${badgeCls}">${ac.streakText}</span>
             </div>
             <div class="text-xs text-gray-400 font-mono">${ac.role}</div>
             <div class="pt-1.5 border-t border-gray-800/80 flex items-center justify-between text-xs font-mono">
@@ -5893,7 +5893,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v71.2] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v71.3] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
