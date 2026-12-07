@@ -744,6 +744,14 @@
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
                 <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white">📦 이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
+                <!-- [v71.2] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
+                <div id="det-peer-compare-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs sm:text-sm font-bold text-white">🏢 동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
+                    <span class="text-[11px] text-gray-400">종목 클릭 시 상세 화면 바로 이동</span>
+                  </div>
+                  <div id="det-peer-compare-table" class="overflow-x-auto text-xs"></div>
+                </div>
               </div>
 
               <!-- [서브탭 3] 연기금 · 사모펀드 · 투신 연속 순매수 및 외국인 지분율 추이 -->
@@ -1264,8 +1272,6 @@
     <!-- 5-B. FEAR & GREED INDEX TAB (공포·탐욕 지수: 🇰🇷 국내장 & 🇺🇸 미국장 동시 비교) -->
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
-      <!-- [v71.0] 시장 신호등 — 분배일(Distribution Day) & FTD 자동 판정 -->
-      <section id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3"></section>
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
@@ -1461,17 +1467,6 @@
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
     <div id="view-industry" class="hidden space-y-4">
-      <!-- [v71.0] 업종·주도주 트리맵 (시각적 마켓보드) -->
-      <section class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm sm:text-base font-bold text-white">🗺️ 업종 강도 트리맵 (한눈에 보는 자금 흐름)</h3>
-            <p class="text-xs text-gray-400">타일을 클릭하면 해당 업종 상세 종목으로 바로 이동합니다. (빨강=강세 · 파랑=약세 · 크기=업종 종목 수)</p>
-          </div>
-          <span id="ind-treemap-meta" class="text-[11px] font-mono text-gray-400"></span>
-        </div>
-        <div id="ind-treemap-grid" class="flex flex-wrap gap-1.5"></div>
-      </section>
       <!-- 상단 헤더 & 시장/기간 필터 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4187,6 +4182,7 @@
         priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      applyHoldingPriceLines(cs, stock);
 
       const volSeries = tvDailyChart.addHistogramSeries({
         priceFormat: { type: 'volume' },
@@ -4330,6 +4326,53 @@
       }
     }
 
+    function applyHoldingPriceLines(candleSeries, stock) {
+      if (!candleSeries || !stock || typeof candleSeries.createPriceLine !== 'function') return;
+      const tk = String(stock.ticker || '').trim();
+      const nm = String(stock.name || '').trim();
+      const h = (state.myHoldings || []).find(x => (x.ticker && String(x.ticker).trim() === tk) || (x.name && String(x.name).trim() === nm));
+      if (!h || !(Number(h.avgPrice) > 0)) return;
+      const isUs = stock.country === 'US' || h.market === 'US';
+      const fmtP = (v) => isUs ? `$${Number(v).toFixed(2)}` : `${Math.round(Number(v)).toLocaleString('ko-KR')}`;
+      const avgP = Number(h.avgPrice);
+      const stopP = (Number(h.stopPrice) > 0)
+        ? Number(h.stopPrice)
+        : (parsePriceNum(stock.trailingStopPrice) || (isUs ? Number((avgP * 0.92).toFixed(2)) : Math.round(avgP * 0.92)));
+      const riskUnit = Math.max(isUs ? 0.01 : 1, avgP - stopP);
+      const tp1 = isUs ? Number((avgP + riskUnit * 2).toFixed(2)) : Math.round(avgP + riskUnit * 2);
+      const ls = window.LightweightCharts && window.LightweightCharts.LineStyle;
+      try {
+        candleSeries.createPriceLine({
+          price: avgP,
+          color: '#10b981',
+          lineWidth: 2,
+          lineStyle: ls ? ls.Dashed : 2,
+          axisLabelVisible: true,
+          title: `평단 ${fmtP(avgP)}`
+        });
+        if (stopP > 0) {
+          candleSeries.createPriceLine({
+            price: stopP,
+            color: '#3b82f6',
+            lineWidth: 2,
+            lineStyle: ls ? ls.Dashed : 2,
+            axisLabelVisible: true,
+            title: `방어선 ${fmtP(stopP)}`
+          });
+        }
+        if (tp1 > avgP) {
+          candleSeries.createPriceLine({
+            price: tp1,
+            color: '#ef4444',
+            lineWidth: 1,
+            lineStyle: ls ? ls.Dotted : 1,
+            axisLabelVisible: true,
+            title: `1차익절 ${fmtP(tp1)}`
+          });
+        }
+      } catch (e) {}
+    }
+
     window._reverseEtfCache = window._reverseEtfCache || {};
     async function loadReverseEtfsForStock(stock) {
       const card = document.getElementById('det-reverse-etf-card');
@@ -4375,6 +4418,82 @@
         renderList(etfs);
       } catch (e) {
         box.innerHTML = '<div class="col-span-full text-xs text-gray-500 py-1">ETF 역검색 정보를 불러오지 못했습니다.</div>';
+      }
+    }
+
+    window._peerCompareCache = window._peerCompareCache || {};
+    async function loadPeerCompareForStock(stock) {
+      const card = document.getElementById('det-peer-compare-card');
+      const box = document.getElementById('det-peer-compare-table');
+      if (!card || !box) return;
+      const tk = String((stock && stock.ticker) || '').trim();
+      if (!stock || stock.country === 'US' || !/^\d{6}$/.test(tk)) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const stageKo = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
+      const renderTable = (peers) => {
+        if (!peers || !peers.length) {
+          box.innerHTML = '<div class="text-xs text-gray-500 py-1">동종 업계 비교 데이터가 없습니다.</div>';
+          return;
+        }
+        box.innerHTML = `
+          <table class="w-full text-xs font-mono">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400 text-[11px] font-sans">
+                <th class="py-1.5 text-left font-medium">종목명</th>
+                <th class="py-1.5 text-right font-medium">현재가 (등락)</th>
+                <th class="py-1.5 text-right font-medium">시가총액</th>
+                <th class="py-1.5 text-right font-medium">PER</th>
+                <th class="py-1.5 text-right font-medium">PBR</th>
+                <th class="py-1.5 text-right font-medium">추세 · RS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800/60">
+              ${peers.map(p => {
+                const isSelf = p.code === tk;
+                const localSt = (STOCKS_DATA || []).find(s => s.ticker === p.code && s.stage !== 'holding');
+                const rsTxt = (localSt && localSt.rsPercentile) ? `RS ${localSt.rsPercentile}` : '';
+                const stgTxt = (localSt && stageKo[localSt.stage]) ? stageKo[localSt.stage] : '';
+                const trendBadge = stgTxt
+                  ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-sans font-bold ${localSt.stage === 'onset' ? 'bg-red-500/15 text-red-300' : (localSt.stage === 'progress' ? 'bg-blue-500/15 text-blue-300' : 'bg-gray-800 text-gray-400')}">${stgTxt}${rsTxt ? ' · ' + rsTxt : ''}</span>`
+                  : '<span class="text-gray-500">—</span>';
+                const cCls = p.changePct > 0 ? 'text-red-400' : (p.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
+                const sgn = p.changePct > 0 ? '▲' : (p.changePct < 0 ? '▼' : '');
+                const safeNm = escapeHtml(p.name).replace(/'/g, '');
+                return `
+                  <tr onclick="selectGlobalSearchItem('${escapeHtml(p.code)}', '${safeNm}', 'KOSPI')" class="cursor-pointer transition ${isSelf ? 'bg-blue-500/10' : 'hover:bg-[#0d1117]'}">
+                    <td class="py-2 pr-2 font-sans whitespace-nowrap">
+                      <strong class="${isSelf ? 'text-blue-300' : 'text-white'}">${escapeHtml(p.name)}</strong>
+                      ${isSelf ? '<span class="ml-1 text-[10px] text-blue-400 font-bold">(현재)</span>' : ''}
+                    </td>
+                    <td class="py-2 px-1 text-right whitespace-nowrap">
+                      <span class="text-white font-semibold">${p.price ? p.price.toLocaleString('ko-KR') + '원' : '—'}</span>
+                      <span class="ml-1 text-[11px] font-bold ${cCls}">${sgn}${Math.abs(p.changePct).toFixed(1)}%</span>
+                    </td>
+                    <td class="py-2 px-1 text-right text-gray-300 whitespace-nowrap">${escapeHtml(p.marketCap)}</td>
+                    <td class="py-2 px-1 text-right text-gray-200 whitespace-nowrap">${escapeHtml(p.per)}</td>
+                    <td class="py-2 px-1 text-right text-gray-300 whitespace-nowrap">${escapeHtml(p.pbr)}</td>
+                    <td class="py-2 pl-1 text-right whitespace-nowrap">${trendBadge}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      };
+      if (window._peerCompareCache[tk]) {
+        renderTable(window._peerCompareCache[tk]);
+        return;
+      }
+      box.innerHTML = '<div class="text-xs text-gray-400 py-1">동종 업계 비교 조회 중...</div>';
+      try {
+        const res = await fetch(getCommunityApiBase(`/api/peers?ticker=${encodeURIComponent(tk)}`));
+        const j = await res.json();
+        const peers = (j && j.ok && Array.isArray(j.peers)) ? j.peers : [];
+        window._peerCompareCache[tk] = peers;
+        renderTable(peers);
+      } catch (e) {
+        box.innerHTML = '<div class="text-xs text-gray-500 py-1">동종 업계 비교 정보를 불러오지 못했습니다.</div>';
       }
     }
 
@@ -4569,6 +4688,7 @@
       } else if (sub === 'consensus') {
         renderConsensusPane(stock);
       loadReverseEtfsForStock(stock);
+      loadPeerCompareForStock(stock);
       } else if (sub === 'supply') {
         renderSupplyPane(stock);
       }
@@ -5173,6 +5293,7 @@
       const legendEl = document.getElementById('tv-crosshair-legend');
       if (candles.length > 0) {
         tvWeeklyCandleSeries.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      applyHoldingPriceLines(tvWeeklyCandleSeries, stock);
         // 주봉 정배열 돌파('돌파') 및 이탈('이탈') 화살표 마커 표시
         const markers = [];
         candles.forEach(c => {
@@ -5772,7 +5893,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v71.0] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v71.2] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
@@ -6021,7 +6142,6 @@
     }
 
     function renderFearGreedTab() {
-      renderMarketSignalLight();
       const fg = FEAR_GREED_DATA;
       if (!fg) return;
 
@@ -6591,34 +6711,6 @@
       if (slEl) slEl.textContent = `🔥 힘이 강해진 산업 · ${perKo} 비교`;
       if (wlEl) wlEl.textContent = `❄️ 힘이 약해진 산업 · ${perKo} 비교`;
 
-      const tmGrid = document.getElementById('ind-treemap-grid');
-      const tmMeta = document.getElementById('ind-treemap-meta');
-      if (tmMeta) tmMeta.textContent = `${perKo} 기준 · 상위 ${Math.min(18, groups.length)}개 업종`;
-      if (tmGrid) {
-        const tmItems = groups.slice().sort((a, b) => (b.count || 1) - (a.count || 1)).slice(0, 18);
-        const maxCnt = Math.max(1, ...tmItems.map(x => Number(x.count || 1)));
-        tmGrid.innerHTML = tmItems.map(d => {
-          const dl = Number(d.delta || 0);
-          const cnt = Number(d.count || 1);
-          const ratio = cnt / maxCnt;
-          const basis = ratio >= 0.65 ? 'calc(25% - 6px)' : (ratio >= 0.35 ? 'calc(16.66% - 6px)' : 'calc(12.5% - 6px)');
-          const bg = dl >= 8 ? 'bg-red-600/80 border-red-400/60 text-white'
-            : (dl >= 3 ? 'bg-red-500/45 border-red-500/50 text-red-100'
-            : (dl > 0 ? 'bg-red-500/20 border-red-500/35 text-red-200'
-            : (dl <= -8 ? 'bg-blue-600/80 border-blue-400/60 text-white'
-            : (dl <= -3 ? 'bg-blue-500/45 border-blue-500/50 text-blue-100'
-            : 'bg-blue-500/20 border-blue-500/35 text-blue-200'))));
-          const safeNm = String(d.name || '').replace(/'/g, '');
-          return `
-            <button type="button" onclick="selectIndGroup('${safeNm}')" style="flex: 1 1 ${basis}; min-width: 112px;" class="p-2.5 rounded-lg border text-left transition hover:brightness-110 ${bg}">
-              <div class="text-xs font-bold truncate">${escapeHtml(d.name)}</div>
-              <div class="flex items-baseline justify-between gap-1 mt-1 font-mono">
-                <span class="text-sm font-extrabold">${dl >= 0 ? '+' : ''}${dl.toFixed(1)}</span>
-                <span class="text-[10px] opacity-80">${cnt}종목</span>
-              </div>
-            </button>`;
-        }).join('');
-      }
       const byDeltaDesc = groups.slice().sort((a, b) => b.delta - a.delta);
       const topStrong = byDeltaDesc.filter(x => x.delta > 0).slice(0, 3);
       const topWeak = byDeltaDesc.slice().reverse().filter(x => x.delta < 0).slice(0, 3);

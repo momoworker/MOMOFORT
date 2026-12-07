@@ -708,6 +708,72 @@ export default {
     }
 
 
+    // [v71.2] 동종 업계(Peer) 밸류에이션·대장주 비교 API (/api/peers?ticker=005930)
+    if (url.pathname === "/api/peers") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const tk = String(url.searchParams.get("ticker") || "").trim().replace(/[^0-9]/g, "").padStart(6, "0");
+      if (!/^\d{6}$/.test(tk)) {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", peers: [] }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const naverHdrs = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://m.stock.naver.com/"
+      };
+      try {
+        const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
+          headers: naverHdrs,
+          cf: { cacheTtl: 3600, cacheEverything: true }
+        });
+        if (!r.ok) {
+          return new Response(JSON.stringify({ ok: false, error: `HTTP ${r.status}`, peers: [] }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+          });
+        }
+        const j = await r.json();
+        const rawPeers = Array.isArray(j?.industryCompareInfo) ? j.industryCompareInfo : [];
+        const toNum = (v) => Number(String(v ?? "").replace(/[^0-9.\-]/g, ""));
+        const cleanVal = (v) => {
+          const s = String(v ?? "").trim();
+          return (!s || s === "N/A" || s === "-" || s === "null" || s === "undefined") ? "—" : s;
+        };
+        const peers = rawPeers.slice(0, 6).map(p => {
+          const code = String(p.itemCode || p.reutersCode || "").replace(/[^0-9]/g, "").padStart(6, "0");
+          const name = String(p.stockName || p.itemName || "").trim();
+          const price = toNum(p.closePrice);
+          let chgPct = toNum(p.fluctuationsRatio);
+          const dir = String((p.compareToPreviousPrice && p.compareToPreviousPrice.code) || "");
+          if ((dir === "4" || dir === "5") && chgPct > 0) chgPct = -chgPct;
+          if ((dir === "1" || dir === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+          return {
+            code,
+            name,
+            price: isFinite(price) && price > 0 ? Math.round(price) : 0,
+            changePct: isFinite(chgPct) ? Number(chgPct.toFixed(2)) : 0,
+            marketCap: cleanVal(p.marketValue || p.marketCap),
+            per: cleanVal(p.per),
+            pbr: cleanVal(p.pbr),
+            roe: cleanVal(p.roe)
+          };
+        }).filter(x => x.name && /^\d{6}$/.test(x.code));
+        return new Response(JSON.stringify({ ok: true, ticker: tk, count: peers.length, peers }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=3600" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err), peers: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     // [v71.0] 개별 종목 -> 편입 ETF 역검색 API (/api/etf-reverse?ticker=005930)
     if (url.pathname === "/api/etf-reverse") {
       if (request.method === "OPTIONS") {
