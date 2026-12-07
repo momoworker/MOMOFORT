@@ -1755,16 +1755,61 @@ _FRED_STATE = {"fails": 0, "tripped": False}
 
 
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
-    """미국 연준 FRED 공개 CSV(API 키 불필요) → 주봉.
-    [v70.23] 타임아웃 8초·최대 2회 + 연속 3회 타임아웃 시 서킷브레이커 발동(즉시 NY Fed/Yahoo 폴백으로 전환, 12분 지연 원천 차단)."""
+    """미국 연준 FRED 공식 JSON API(1순위, FRED_API_KEY) + 공개 CSV(2순위) → 주봉.
+    [v70.24] 공식 api.stlouisfed.org JSON API 최우선 사용 + 8초 타임아웃·서킷브레이커 유지."""
     start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
+    api_key = os.environ.get("FRED_API_KEY", "").strip()
+    last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
+
+    # 1순위: 공식 FRED JSON API (api.stlouisfed.org)
+    if api_key and not _FRED_STATE["tripped"]:
+        api_url = (
+            f"https://api.stlouisfed.org/fred/series/observations"
+            f"?series_id={urllib.parse.quote(series_id)}&api_key={urllib.parse.quote(api_key)}"
+            f"&file_type=json&observation_start={start_str}"
+        )
+        api_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"}
+        for attempt in range(2):
+            try:
+                if _HTTP_POOL is not None:
+                    r = _HTTP_POOL.get(api_url, headers=api_headers, timeout=8)
+                    status = r.status_code
+                    j = r.json() if status == 200 else {}
+                else:
+                    req = urllib.request.Request(api_url, headers=api_headers)
+                    with urllib.request.urlopen(req, timeout=8) as resp:
+                        status = getattr(resp, "status", 200)
+                        j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if status == 200 and isinstance(j, dict) and j.get("observations"):
+                    vals = {}
+                    for obs in j["observations"]:
+                        dt_s = obs.get("date", "")
+                        v_s = str(obs.get("value", "")).strip()
+                        if not dt_s or not v_s or v_s == ".":
+                            continue
+                        try:
+                            vals[pd.to_datetime(dt_s)] = float(v_s)
+                        except Exception:
+                            continue
+                    if vals:
+                        ser = pd.Series(vals).sort_index()
+                        _FRED_STATE["fails"] = 0
+                        return _to_weekly_bar(ser)
+                    last_err = "api-parse-empty"
+                else:
+                    last_err = f"API HTTP {status}"
+            except Exception as e:
+                last_err = f"API {type(e).__name__}: {str(e)[:60]}"
+            if attempt == 0:
+                time.sleep(0.5)
+
+    # 2순위: 공개 fredgraph.csv 폴백 (API 키 미설정 또는 API 일시 장애 시)
     urls = [f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"]
     fred_headers = {
         "User-Agent": HEADERS["User-Agent"],
         "Accept": "text/csv,text/plain,*/*",
         "Referer": "https://fred.stlouisfed.org/",
     }
-    last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
     if not _FRED_STATE["tripped"]:
         for url in urls:
             for attempt in range(2):
@@ -1919,7 +1964,8 @@ def update_macro_indicators(payload: dict):
     macro_list = payload.get("MACRO_YIELDS", [])
     if not macro_list:
         return
-    print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
+    _fred_mode = "공식 JSON API" if os.environ.get("FRED_API_KEY", "").strip() else "공개 CSV"
+    print(f"[Macro] 24개 글로벌 매크로 지표(FRED {_fred_mode} + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
     FRED_LAST_ERRORS.clear()
     FRED_FALLBACK_USED.clear()
