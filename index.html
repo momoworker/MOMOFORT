@@ -7083,11 +7083,15 @@
       const ma20 = Number((PARTICIPATION && PARTICIPATION.aboveMa20Ratio) || 40);
       const alignR = Number((PARTICIPATION && PARTICIPATION.weeklyAlignedRatio) || 12);
       const krFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score) || 45);
+      // [v70.20] 미국 모드에서는 권장 비중 계산의 심리 축도 미국 공탐지수를 사용
+      const _isUsGauge = state.marketCountry === 'US';
+      const _usFgVal = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
+      const fgForGauge = _isUsGauge ? _usFgVal : krFg;
       const vixItem = (MACRO_YIELDS || []).find(m => m.id === 'macro-vix');
       const vix = Number((vixItem && vixItem.val) || 18);
 
       // 0~100 시장 체력 점수 -> 권장 주식 비중 (20% ~ 85%)
-      let score = ma20 * 0.45 + Math.min(40, alignR * 1.8) * 0.25 + krFg * 0.30;
+      let score = ma20 * 0.45 + Math.min(40, alignR * 1.8) * 0.25 + fgForGauge * 0.30;
       if (vix >= 25) score -= 15;
       else if (vix >= 20) score -= 7;
       const stockPct = Math.round(Math.max(20, Math.min(85, score)) / 5) * 5;
@@ -7110,7 +7114,7 @@
         pill.textContent = stockPct >= 65 ? '공격적 주도주 확장' : (stockPct >= 45 ? '선별적 분할 대응' : '방어적 현금 확보');
       }
       if (basis) {
-        basis.textContent = `20일선 상회 ${ma20.toFixed(1)}% · 주봉정배열 ${alignR.toFixed(1)}% · 韓공탐 ${krFg.toFixed(1)} · VIX ${vix.toFixed(1)}`;
+        basis.textContent = `20일선 상회 ${ma20.toFixed(1)}% · 주봉정배열 ${alignR.toFixed(1)}% · ${_isUsGauge ? '美' : '韓'}공탐 ${fgForGauge.toFixed(1)} · VIX ${vix.toFixed(1)}`;
       }
 
       // [v70.20] 데이터 상태 바 & Market Pulse 타일 갱신
