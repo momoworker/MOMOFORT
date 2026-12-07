@@ -1627,6 +1627,30 @@ def _to_weekly_bar(ser: pd.Series) -> pd.Series:
     return wk
 
 
+def fetch_nyfed_effr_weekly() -> pd.Series:
+    """뉴욕연은 공개 API에서 EFFR(실효 연방기금금리) 일별 시리즈를 받아 주봉으로 변환.
+    FRED DFF 수집이 막힐 때 쓰는 대체 경로(키 불필요)."""
+    try:
+        req = urllib.request.Request(
+            "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/400.json",
+            headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        rows = {}
+        for r in (data.get("refRates") or []):
+            d = str(r.get("effectiveDate") or "")
+            v = r.get("percentRate")
+            if len(d) == 10 and v is not None:
+                rows[pd.to_datetime(d)] = float(v)
+        if not rows:
+            return pd.Series(dtype=float)
+        return _to_weekly_bar(pd.Series(rows).sort_index())
+    except Exception as e:
+        print(f"[Macro Warn] NY Fed EFFR 수집 실패: {type(e).__name__}")
+        return pd.Series(dtype=float)
+
+
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     """미국 연준 FRED 공개 CSV(API 키 불필요) → 주봉.
     fredgraph.csv 실패 시 재시도(1.5·3·4.5초 백오프) 후 Yahoo 국채 폴백.
@@ -1657,6 +1681,12 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
                 last_err = f"{type(e).__name__}: {str(e)[:70]}"
             time.sleep(1.5 * (attempt + 1))
     FRED_LAST_ERRORS[series_id] = last_err
+    # 대체 경로: 실효 연방기금금리는 뉴욕연은 공개 API, 국채 금리는 Yahoo
+    if series_id == "DFF":
+        alt = fetch_nyfed_effr_weekly()
+        if len(alt):
+            print("[Macro 보정] 연방기금금리 FRED 실패 → 뉴욕연은 EFFR로 대체")
+            return alt
     # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
     y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
     if y_fb:
