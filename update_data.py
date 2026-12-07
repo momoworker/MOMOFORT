@@ -1777,7 +1777,12 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
 
     # 기존 장기 시계열 끝에 최신 주봉 병합 (중복 날짜 덮어쓰기)
     existing = item.get("weeklySeries", [])
-    by_t = {str(p.get("t")): p for p in existing if isinstance(p, dict) and p.get("t")}
+    # [v70.20] 이전 실행에서 남은 미래 날짜 봉(예: 2026-12-11)과,
+    #          이번에 받은 시계열의 마지막 날짜보다 뒤처진 잔여 봉을 제거
+    _last_new = w_ser.index[-1].strftime("%Y-%m-%d")
+    by_t = {str(p.get("t")): p for p in existing
+            if isinstance(p, dict) and p.get("t")
+            and str(p.get("t")) <= TODAY_STR and str(p.get("t")) <= _last_new}
     for dt_idx in w_ser.tail(26).index:
         t_str = dt_idx.strftime("%Y-%m-%d")
         by_t[t_str] = {
@@ -1837,6 +1842,16 @@ def update_macro_indicators(payload: dict):
     elif s_tie is None and s10n is not None and s_dfii is not None:
         fred_cache["macro-t10yie"] = (s10n - s_dfii).dropna()
         print("[Macro 보정] 10년 기대인플레 = 10년 금리 - 10년 실질금리 (역산)")
+    # Baa 회사채 스프레드 = Moody's Baa 수익률 - 미 10년 국채 (지표명·과거 시계열과 일치)
+    _baa, _d10 = _ok("macro-baa"), _ok("macro-dgs10")
+    if _baa is not None and _d10 is not None:
+        # 주봉 기준으로 정렬한 뒤 차감(월간 Baa와 일별 10년물의 관측일 불일치 해소)
+        _b_last = _baa.index[-1]
+        _d10_cut = _d10[_d10.index <= _b_last]
+        _b_daily = _baa.reindex(_d10_cut.index, method="ffill")
+        _spb = _to_weekly_bar((_b_daily - _d10_cut).dropna())
+        if len(_spb) >= 6:
+            fred_cache["macro-baa"] = _spb
     if FRED_LAST_ERRORS:
         print("[Macro FRED 실패] " + " | ".join(f"{k}:{v}" for k, v in FRED_LAST_ERRORS.items()))
 
@@ -1867,6 +1882,8 @@ def update_macro_indicators(payload: dict):
             _src = FRED_FALLBACK_USED.get(FRED_SERIES_MAP.get(mid, ("", ""))[0])
             if _src and item.get("periodMeta"):
                 item["periodMeta"] = re.sub(r"·\s*FRED\s*$", f"· {_src} 대체", str(item["periodMeta"]))
+            if mid == "macro-baa" and item.get("val") is not None:
+                item["current"] = f"{float(item['val']):.2f}%p"
             updated += 1 if not item.get("stale") else 0
             stale_macro_names += [str(item.get("title") or mid)] if item.get("stale") else []
         elif mid in spread_cache and not spread_cache[mid].empty:
