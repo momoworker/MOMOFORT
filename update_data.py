@@ -188,6 +188,84 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
     return df
 
 
+# =========================================================================
+# [v70.21] 시세 기준 판별 — 장중 스냅샷 / 정규장 종가 / 직전 거래일 종가
+#   기존에는 15:30 마감 전에 돌린 실행에도 meta.updatedAt·priceDate 를
+#   "KRX 15:30 정규장 종가"·당일 날짜로 고정 표기해 장중 시세가 확정 종가처럼 보였다.
+#   실행 시각과 실제 수집된 일봉의 마지막 봉 날짜를 대조해 기준일·문구를 확정한다.
+# =========================================================================
+CLOSE_CONFIRM_HM = 1540  # 15:30 종가 확정 후 피드 반영 여유(10분)까지는 '장중'으로 취급
+
+
+def _detect_last_bar_date() -> str:
+    """시장 대표 종목(삼성전자) 일봉의 마지막 봉 날짜 = 실제로 수집되는 시세의 기준일"""
+    try:
+        ref_df = fetch_ohlcv_fast("005930", market="KOSPI", count=10, overlay_krx_close=False)
+        if ref_df is not None and not ref_df.empty:
+            return ref_df.index[-1].strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    return ""
+
+
+def resolve_price_session(now: datetime = None) -> dict:
+    """실행 시각 + 실제 마지막 일봉 날짜로 장중/확정 종가/직전 거래일 종가를 판정"""
+    now = now or datetime.now(KST)
+    today = now.strftime("%Y-%m-%d")
+    hm = now.hour * 100 + now.minute
+    weekday = now.weekday() < 5
+    in_session = weekday and (900 <= hm < CLOSE_CONFIRM_HM)
+    last_bar = _detect_last_bar_date()
+
+    if last_bar == today:
+        mode = "INTRADAY" if in_session else "CLOSED"
+    elif last_bar:
+        mode = "PREV"          # 오늘 봉 없음(휴장·주말·장 시작 전) → 기준일은 직전 거래일
+    elif in_session:
+        mode = "INTRADAY"
+    elif weekday and hm >= CLOSE_CONFIRM_HM:
+        mode = "CLOSED"
+    else:
+        mode = "PREV"
+
+    price_date = last_bar or today
+    if mode == "PREV" and not last_bar:
+        # 일봉 확인까지 실패한 경우: 주말을 건너뛴 직전 평일을 기준일로 사용
+        _fb = now.date() - timedelta(days=1)
+        while _fb.weekday() >= 5:
+            _fb -= timedelta(days=1)
+        price_date = _fb.strftime("%Y-%m-%d")
+    if mode == "INTRADAY":
+        label = "KRX 장중 스냅샷 · 종가 미확정"
+        short = "KRX 장중 스냅샷"
+        meta_suffix = f"KRX 장중 스냅샷 {now.strftime('%H:%M')} · 종가 미확정"
+        standard = "KRX 장중 시세 (15:30 정규장 종가 확정 전 · NXT 대체거래소 제외)"
+    elif mode == "CLOSED":
+        label = "KRX 15:30 정규장 종가"
+        short = "KRX 15:30 종가"
+        meta_suffix = "KRX 15:30 정규장 종가"
+        standard = "KRX 정규장 종가 (15:30 KST · NXT 대체거래소 제외)"
+    else:
+        label = f"KRX 직전 거래일 종가 ({price_date})"
+        short = "KRX 직전 거래일 종가"
+        meta_suffix = f"KRX 직전 거래일({price_date}) 정규장 종가"
+        standard = f"KRX 정규장 종가 ({price_date} 기준 · NXT 대체거래소 제외)"
+
+    return {
+        "mode": mode,
+        "priceDate": price_date,
+        "lastBarDate": last_bar,
+        "label": label,
+        "short": short,
+        "metaSuffix": meta_suffix,
+        "standard": standard,
+        "isIntraday": mode == "INTRADAY",
+    }
+
+
+PRICE_SESSION = resolve_price_session()
+
+
 def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     """
     [v36 Starfolio 핵심 규칙 100% 동기화 + Quant Pro 지표]
@@ -2716,8 +2794,9 @@ def update_credit_balance(payload: dict):
     - 1순위: https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/getGrantingOfCreditBalanceInfo
       (환경변수 KOFIA_API_KEY 필요 — 개발/운영 자동승인, 무료 일 10,000건, 해외 IP 차단 없음)
       전체/유가증권(코스피)/코스닥 공식 실측치 및 전일대비 증감액을 정확히 산출합니다.
-    - 2순위: 네이버 모바일/신버전 Npay 증권(stock.naver.com) 폴백
+    - 2순위: 네이버 증권 증시자금동향(stock.naver.com/api/domestic/market/trendDeposit) — 총계 실측(인증 불필요)
     - 3순위: 다음금융(Daum Finance) JSON API 폴백
+    [v70.21] KOFIA 403·Daum 404로 12-01 값에 멈춰 있던 수집을 네이버 증시자금동향 경로로 복구.
     """
     # parsed rows: (date_str YYYY-MM-DD, total_tr, kospi_tr_or_None, kosdaq_tr_or_None, diff_tr_or_None)
     parsed = []
@@ -2865,24 +2944,40 @@ def update_credit_balance(payload: dict):
     else:
         print("[신용잔고] KOFIA_API_KEY 시크릿 미설정 -> 공개 폴백(Npay/Daum) 시도")
 
-    # 2순위: 네이버 모바일/신버전 Npay 증권 폴백
+    # [v70.21] 2순위 소스 교체: 네이버 증권 '증시자금동향'(Npay 증권) 공개 JSON
+    #   - 기존 m.stock/api/market/deposit 계열은 404, Daum API도 404가 되어 12-01 값에서 멈춰 있었다.
+    #   - stock.naver.com/api/domestic/market/trendDeposit 은 인증없이 신용융자 잔고(억원)·기준일·전일비를 그대로 준다(발표 T+2).
+    credit_src = ""
     if len(parsed) < 2:
+        naver_hdr = {
+            "User-Agent": HEADERS["User-Agent"],
+            "Referer": "https://stock.naver.com/market/stock/kr/deposit",
+            "Accept": "application/json",
+        }
         for dep_url in (
-            "https://m.stock.naver.com/api/market/deposit?page=1&pageSize=20",
-            "https://api.stock.naver.com/market/deposit?page=1&pageSize=20",
-            "https://m.stock.naver.com/api/domestic/market/deposit?page=1&pageSize=20",
+            "https://stock.naver.com/api/domestic/market/trendDeposit?startIdx=0&pageSize=40",
+            "https://m.stock.naver.com/api/market/deposit?page=1&pageSize=40",
+            "https://api.stock.naver.com/market/deposit?page=1&pageSize=40",
         ):
             if len(parsed) >= 2:
                 break
             try:
-                dj_n = _fetch_json_mobile(dep_url, timeout=8)
-                rows_n = dj_n if isinstance(dj_n, list) else (dj_n.get("datas") or dj_n.get("data") or dj_n.get("list") or dj_n.get("result") or [])
+                req_n = urllib.request.Request(dep_url, headers=naver_hdr)
+                with urllib.request.urlopen(req_n, timeout=10) as resp_n:
+                    dj_n = json.loads(resp_n.read().decode("utf-8", errors="ignore"))
+                rows_n = dj_n if isinstance(dj_n, list) else (
+                    dj_n.get("content") or dj_n.get("datas") or dj_n.get("data")
+                    or dj_n.get("list") or dj_n.get("result") or []
+                )
+                if isinstance(rows_n, dict):
+                    rows_n = rows_n.get("content") or []
+                got = 0
                 for r in rows_n:
                     if not isinstance(r, dict):
                         continue
                     dt_raw = re.sub(r"[^0-9]", "", str(r.get("bizdate") or r.get("baseDate") or r.get("date") or r.get("tradeDate") or ""))[:8]
-                    c_raw = r.get("creditBalance") or r.get("creditLoan") or r.get("credit") or r.get("creditAmount")
-                    d_raw = r.get("creditBalanceDiff") or r.get("creditLoanDiff") or r.get("creditDiff") or 0
+                    c_raw = r.get("creditLoan") or r.get("creditBalance") or r.get("credit") or r.get("creditAmount")
+                    d_raw = r.get("creditLoanDiff") or r.get("creditBalanceDiff") or r.get("creditDiff") or 0
                     if len(dt_raw) == 8 and c_raw is not None:
                         c_eok = abs(parse_korean_eok_num(c_raw))
                         d_eok = parse_korean_eok_num(d_raw)
@@ -2891,8 +2986,11 @@ def update_credit_balance(payload: dict):
                             d_eok /= 100.0
                         if c_eok >= 10000:
                             parsed.append((f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}", c_eok / 10000.0, None, None, d_eok / 10000.0))
-            except Exception:
-                pass
+                            got += 1
+                if got and not credit_src:
+                    credit_src = "네이버 증권 증시자금동향(Npay)"
+            except Exception as e_n:
+                print(f"[신용잔고 2순위 네이버 경고] {dep_url} · {e_n}")
 
     # 3순위: 다음금융(Daum Finance) 공개 JSON API 폴백
     if len(parsed) < 2:
@@ -2953,18 +3051,22 @@ def update_credit_balance(payload: dict):
         cd["chg1w"] = f"{chg1w:+.1f}%"
         cd["chg1m"] = f"{chg1m:+.1f}%"
         cd["chgPeak"] = f"{chg_peak:+.1f}%"
+        cd["source"] = "KOFIA 공식 API (금융투자협회 종합통계)" if (kofia_key and latest_kp is not None) else (credit_src or "실측 집계")
+        cd["splitEstimated"] = (latest_kp is None or latest_kq is None)
         cd["rows"] = [
             {
                 "date": dt,
                 "total": f"{tr:.1f}조",
                 "kospi": f"{(kp if kp is not None else tr * 0.77):.1f}조",
                 "kosdaq": f"{(kq if kq is not None else tr * 0.23):.1f}조",
-                "diff": f"{df_v:+.2f}조"
+                "diff": f"{df_v:+.2f}조",
+                # [v70.21] 코스피·코스닥 분리값이 없어 전체×비율로 나눈 추정치인지 표시
+                "est": bool(kp is None or kq is None)
             }
             for dt, tr, kp, kq, df_v in enriched[:30]
         ]
         payload["CREDIT_DATA"] = cd
-        src_tag = "KOFIA 공식 API 실측" if (kofia_key and latest_kp is not None) else "실측"
+        src_tag = "KOFIA 공식 API 실측" if (kofia_key and latest_kp is not None) else (credit_src or "실측")
         print(f"[신용잔고 완료 - {src_tag}] {latest_dt} 기준 {latest_tr:.2f}조원 (전일비 {latest_diff:+.2f}조, 1주 {chg1w:+.1f}%, {len(enriched)}일치)")
     else:
         print(f"[신용잔고 경고] 모든 소스 파싱 실패 ({len(parsed)}건) -> 기존 값 유지")
@@ -3935,14 +4037,20 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
 
     cd_dt = str(payload.get("CREDIT_DATA", {}).get("date", "—"))
     mac_st = str(payload.get("MACRO_META", {}).get("status", "—"))
-    krx_ok_cnt = sum(1 for st in active_stocks if st.get("priceDate") == TODAY_STR or st.get("priceStandard") == "KRX 15:30 종가")
+    _ps = PRICE_SESSION
+    krx_ok_cnt = sum(1 for st in active_stocks if st.get("priceDate") == _ps["priceDate"])
     krx_st_label = "정상" if (active_cnt > 0 and (krx_ok_cnt / active_cnt) >= 0.9) else ("부분지연" if krx_ok_cnt > 0 else "오류")
     payload["DATA_HEALTH"] = {
-        "krxDate": TODAY_STR,
+        "krxDate": _ps["priceDate"],
         "krxStatus": krx_st_label,
+        # [v70.21] 장중/종가/직전 거래일 구분을 화면에 그대로 전달
+        "priceSession": _ps["mode"],
+        "priceLabel": _ps["label"],
+        "priceShort": _ps["short"],
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
         "creditDate": cd_dt,
-        "creditStatus": "정상(T+2)" if cd_dt >= (NOW_KST - timedelta(days=5)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=8)).strftime("%Y-%m-%d") else "지연"),
+        # [v70.21] 신용잔고 T+2 발표 + 주말 지연을 감안해 정상 판정을 6일로 완화(과거 5일은 월·휴일 직후 '부분지연' 오탐)
+        "creditStatus": "정상(T+2)" if cd_dt >= (NOW_KST - timedelta(days=6)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=8)).strftime("%Y-%m-%d") else "지연"),
         "macroStatus": mac_st,
         "macroFailedNames": payload.get("MACRO_META", {}).get("failedNames", []),
         "macroFailedTitles": [str(m.get("title") or m.get("id")) for m in payload.get("MACRO_YIELDS", []) if m.get("stale")],
@@ -3959,6 +4067,11 @@ def main():
 
     with open(data_file, "r", encoding="utf-8") as f:
         payload = json.load(f)
+
+    # [v70.21] 이번 실행의 시세 기준(장중/정규장 종가/직전 거래일)을 수집 시작 시점에 확정
+    global PRICE_SESSION
+    PRICE_SESSION = resolve_price_session()
+    print(f"[시세 기준] {PRICE_SESSION['label']} · 기준일 {PRICE_SESSION['priceDate']} · 마지막 일봉 {PRICE_SESSION['lastBarDate'] or '확인실패'}")
 
     # 기존 활성 종목만 유지 (이탈 종목은 매 실행 시 전 종목 기준으로 신선하게 재구축)
     active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit"]
@@ -3981,8 +4094,8 @@ def main():
         st["lastClose"] = f"{last_c:,}원"
         st["changePct"] = round(chg_pct, 1)
         st["changeText"] = f"{sign}{abs(chg_pct):.1f}%"
-        st["priceStandard"] = "KRX 15:30 종가"
-        st["priceDate"] = TODAY_STR
+        st["priceStandard"] = PRICE_SESSION["short"]
+        st["priceDate"] = PRICE_SESSION["priceDate"]
 
         cd = st.get("consensusData")
         if isinstance(cd, dict) and cd.get("targetPrice"):
@@ -4130,8 +4243,8 @@ def main():
             "lastClose": f"{last_c:,}원",
             "changePct": chg_pct,
             "changeText": f"{sign}{abs(chg_pct):.1f}%",
-            "priceStandard": "KRX 15:30 종가",
-            "priceDate": TODAY_STR,
+            "priceStandard": PRICE_SESSION["short"],
+            "priceDate": PRICE_SESSION["priceDate"],
             "industry": sec_name,
             "subIndustry": f"{sec_name} · {cand['market']}",
             "rightBadge": grade,
@@ -4308,8 +4421,8 @@ def main():
             # [v70.20] 이탈 카드에도 가격 기준일·단위 부여 (카드에서 기준일 없이 가격만 노출되던 불일치 제거)
             "price": last_c,
             "priceText": f"{last_c:,}원",
-            "priceStandard": "KRX 15:30 종가",
-            "priceDate": TODAY_STR,
+            "priceStandard": PRICE_SESSION["short"],
+            "priceDate": PRICE_SESSION["priceDate"],
             "onsetDate": TODAY_STR,
             "opBadge": "추세 이탈",
             "opPositive": False,
@@ -4338,10 +4451,18 @@ def main():
 
     if "meta" not in payload:
         payload["meta"] = {}
-    payload["meta"]["updatedAt"] = NOW_KST.strftime("%Y-%m-%d %H:%M KST (KRX 15:30 정규장 종가)")
-    payload["meta"]["priceDate"] = TODAY_STR
-    payload["meta"]["baseDate"] = TODAY_STR
-    payload["meta"]["priceStandard"] = "KRX 정규장 종가 (15:30 KST · NXT 대체거래소 제외)"
+    # [v70.21] 장중 실행이면 '장중 스냅샷', 휴장·장전이면 '직전 거래일 종가'로 표기하고 기준일도 실제 시세와 맞춤
+    _ps = PRICE_SESSION
+    for _st in active_stocks:
+        _st["priceStandard"] = _ps["short"]
+        _st["priceDate"] = _ps["priceDate"]
+    payload["meta"]["updatedAt"] = f"{NOW_KST.strftime('%Y-%m-%d %H:%M')} KST ({_ps['metaSuffix']})"
+    payload["meta"]["priceDate"] = _ps["priceDate"]
+    payload["meta"]["baseDate"] = _ps["priceDate"]
+    payload["meta"]["priceStandard"] = _ps["standard"]
+    payload["meta"]["priceSession"] = _ps["mode"]
+    payload["meta"]["priceSessionLabel"] = _ps["label"]
+    payload["meta"]["priceSessionShort"] = _ps["short"]
     payload["meta"]["scannedCount"] = len(scan_results)
     payload["meta"]["newlyAddedOnsets"] = added_onsets
 
@@ -4463,14 +4584,14 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
     now_cur = datetime.now(KST)
     hm_int = now_cur.hour * 100 + now_cur.minute
-    is_intraday = (now_cur.weekday() < 5) and (900 <= hm_int < 1530)
+    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (900 <= hm_int < 1530))
     hhmm_str = now_cur.strftime("%H:%M")
     report_title = (
         f"📊 [주도주 탐색기] {price_date} KRX 장중 현황 리포트 ({hhmm_str})"
         if is_intraday
         else f"📊 [주도주 탐색기] {price_date} KRX 정규장 마감 리포트"
     )
-    price_tag = f"장중 {hhmm_str} 현재가" if is_intraday else "KRX 15:30 종가"
+    price_tag = f"장중 {hhmm_str} 현재가" if is_intraday else PRICE_SESSION.get("short", "KRX 15:30 종가")
 
     onsets = [s for s in stocks if s.get("stage") == "onset"]
     warnings = [s for s in stocks if s.get("stage") == "warning"]

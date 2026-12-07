@@ -5576,7 +5576,7 @@
         if (thDiff) thDiff.textContent = '월간 증감';
       } else {
         if (tEl) tEl.textContent = '신용잔고';
-        if (sEl) sEl.textContent = '빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: 금융투자협회 FreeSIS)';
+        if (sEl) sEl.textContent = `빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: ${c.source || '금융투자협회 FreeSIS'})`;
         if (ctEl) ctEl.textContent = '신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)';
         if (thDate) thDate.textContent = '일자';
         if (thTot) thTot.textContent = '전체';
@@ -5622,16 +5622,18 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
+        // [v70.21] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        const estMark = r.est ? '≈' : '';
         return `
           <tr>
             <td class="py-2 pr-3 text-gray-300">${r.date}</td>
             <td class="py-2 pr-3 text-white font-bold">${r.total}</td>
-            <td class="py-2 pr-3 text-blue-300">${r.kospi}</td>
-            <td class="py-2 pr-3 text-emerald-300">${r.kosdaq}</td>
+            <td class="py-2 pr-3 text-blue-300">${estMark}${r.kospi}</td>
+            <td class="py-2 pr-3 text-emerald-300">${estMark}${r.kosdaq}</td>
             <td class="py-2 ${diffCls}">${r.diff}</td>
           </tr>
         `;
-      }).join('');
+      }).join('') + ((c.splitEstimated) ? `<tr><td colspan="5" class="pt-2 text-[11px] text-gray-500">≈ 코스피·코스닥 분리값은 협회 시장별 집계 전 추정치입니다 (전체 잔고는 실측).</td></tr>` : '');
 
       const parseNum = (s) => parseFloat(String(s || '0').replace(/[^0-9.\-]/g, '')) || 0;
       const curTot = (typeof c.curVal === 'number' && c.curVal > 0) ? c.curVal : parseNum(c.totalTrillion);
@@ -7144,7 +7146,7 @@
       const dhMac = document.getElementById('dh-macro');
       const dhUpd = document.getElementById('dh-updated-at');
       if (DATA_HEALTH) {
-        if (dhKrx) dhKrx.textContent = `KRX종가 ${DATA_HEALTH.krxDate || ''} (${DATA_HEALTH.krxStatus || '정상'})`;
+        if (dhKrx) dhKrx.textContent = `${DATA_HEALTH.priceShort || 'KRX종가'} ${DATA_HEALTH.krxDate || ''} (${DATA_HEALTH.krxStatus || '정상'})`;
         if (dhSup) dhSup.textContent = `수급 ${DATA_HEALTH.supplyStatus || '실측'}`;
         if (dhCred) dhCred.textContent = `신용잔고 ${DATA_HEALTH.creditDate || ''} (${DATA_HEALTH.creditStatus || '확인'})`;
         if (dhMac) {
@@ -7170,7 +7172,7 @@
           }
         }
       } else {
-        if (dhKrx) dhKrx.textContent = `KRX종가 ${(DATA_META && DATA_META.priceDate) || '—'}`;
+        if (dhKrx) dhKrx.textContent = `${(DATA_META && DATA_META.priceSessionShort) || 'KRX종가'} ${(DATA_META && DATA_META.priceDate) || '—'}`;
         if (dhCred) dhCred.textContent = `신용잔고 ${(CREDIT_DATA && CREDIT_DATA.date) || '—'}`;
         if (dhMac) dhMac.textContent = `매크로 ${(MACRO_META && MACRO_META.status) || '—'}`;
       }
@@ -9262,7 +9264,7 @@
         if (state.nwVisible) fetchAllLiveNightWatchQuotes(false);
       }, 25000);
 
-      const _pdEl = document.getElementById('price-date-badge'); if (_pdEl) _pdEl.textContent = '가격 ' + (DATA_META.priceDate || '2026-11-17');
+      const _pdEl = document.getElementById('price-date-badge'); if (_pdEl) _pdEl.textContent = '가격 ' + (DATA_META.priceDate || '2026-11-17') + (DATA_META.priceSession === 'INTRADAY' ? ' · 장중' : (DATA_META.priceSession === 'PREV' ? ' · 직전 거래일' : ''));
       const provEl = document.getElementById('provisional-week-badge');
       if (provEl) provEl.textContent = DATA_META.provisionalStatus || '잠정(주중)';
       const vCount = (DATA_META.viewCount && DATA_META.viewCount > 0) ? DATA_META.viewCount : state.viewCount;
@@ -9343,7 +9345,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.20</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.21</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
