@@ -826,8 +826,17 @@ export default {
     if (url.pathname === "/api/nw-daily") {
       try {
         const rawSym = String(url.searchParams.get("sym") || "").trim();
+        const symAliasMap = {
+          "AMEX:EWY": "EWY", "k200_night": "EWY",
+          "KRX:KOSPI200": "^KS200", "kospi200_spot": "^KS200",
+          "INDEXNASDAQ:SOX": "^SOX", "NASDAQ:SOX": "^SOX", "sox_index": "^SOX",
+          "NASDAQ:QQQ": "QQQ", "nq_futures": "QQQ",
+          "FX_IDC:USDKRW": "KRW=X", "usdkrw_night": "KRW=X",
+          "TVC:USOIL": "CL=F", "NYMEX:CL1!": "CL=F", "wti_oil": "CL=F",
+        };
+        const mappedSym = symAliasMap[rawSym] || rawSym;
         const allowedSyms = new Set(["EWY", "^KS200", "^SOX", "QQQ", "KRW=X", "CL=F", "^GSPC", "^IXIC", "SOXX", "DX-Y.NYB"]);
-        const sym = allowedSyms.has(rawSym) ? rawSym : "EWY";
+        const sym = allowedSyms.has(mappedSym) ? mappedSym : "EWY";
         const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1y`;
         const resp = await fetch(yUrl, {
           headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" }

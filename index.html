@@ -78,6 +78,7 @@
       letter-spacing: -0.02em;
     }
 
+    #tv-attr-logo, a[id="tv-attr-logo"], .tv-lightweight-charts a[href*="tradingview.com"] { display: none !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -467,7 +468,7 @@
               <button type="button" id="btn-nw-mode-hist" onclick="setNightWatchChartMode('HIST_MA')" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white">주봉</button>
               <button type="button" id="btn-nw-mode-live" onclick="setNightWatchChartMode('LIVE_TV')" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white">실시간</button>
             </div>
-            <div id="nw-hist-range-btns" class="hidden inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono">
+            <div id="nw-hist-range-btns" class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono transition-opacity">
               <button type="button" onclick="setNightWatchRange('ALL')" id="btn-nw-all" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1년</button>
               <button type="button" onclick="setNightWatchRange('6M')" id="btn-nw-6m" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">6개월</button>
               <button type="button" onclick="setNightWatchRange('3M')" id="btn-nw-3m" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">3개월</button>
@@ -2742,7 +2743,7 @@
           : 'px-2.5 py-0.5 rounded text-gray-400 hover:text-white';
       }
       const isNative = state.nwChartMode === 'DAILY_KR' || state.nwChartMode === 'HIST_MA';
-      if (rBtns) rBtns.classList.toggle('hidden', !isNative);
+      if (rBtns) { rBtns.classList.toggle('invisible', !isNative); rBtns.classList.toggle('pointer-events-none', !isNative); rBtns.setAttribute('aria-hidden', String(!isNative)); }
       if (liveBox) liveBox.classList.toggle('hidden', isNative);
       if (histBox) histBox.classList.toggle('hidden', !isNative);
 
@@ -3023,7 +3024,8 @@
       const item = NIGHT_WATCH_DATA.items.find(x => x.id === state.activeNwId) || NIGHT_WATCH_DATA.items[0];
       if (!item) return;
       const isDailyNw = (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR';
-      const activeSer = isDailyNw ? (window._nwDailyCache && window._nwDailyCache[item.symbol] || item.dailySeries || []) : (item.series || []);
+      const _nwKeyR = item.id || item.symbol;
+      const activeSer = isDailyNw ? (window._nwDailyCache && window._nwDailyCache[_nwKeyR] || item.dailySeries || []) : (item.series || []);
       if (!activeSer.length) return;
       if (mode === 'ALL') {
         tvNwChart.timeScale().fitContent();
@@ -3057,21 +3059,31 @@
       const legendEl = document.getElementById('nw-crosshair-legend');
       if (!chartEl) return;
 
+      const nwYahooMap = {
+        k200_night: 'EWY',
+        kospi200_spot: '^KS200',
+        sox_index: '^SOX',
+        nq_futures: 'QQQ',
+        usdkrw_night: 'KRW=X',
+        wti_oil: 'CL=F'
+      };
+      const nwCacheKey = item.id || item.symbol;
+      const nwYahooSym = nwYahooMap[item.id] || item.symbol || 'EWY';
       const isDailyNw = (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR';
       window._nwDailyCache = window._nwDailyCache || {};
-      if (isDailyNw && !(window._nwDailyCache[item.symbol] && window._nwDailyCache[item.symbol].length)) {
+      if (isDailyNw && !(window._nwDailyCache[nwCacheKey] && window._nwDailyCache[nwCacheKey].length)) {
         if (tvNwChart) { try { tvNwChart.remove(); } catch (e) {} tvNwChart = null; }
         chartEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">한국식 1년 일봉 데이터를 불러오는 중...</div>';
         if (legendEl) legendEl.innerHTML = '';
         const reqId = item.id;
-        const symQ = encodeURIComponent(item.symbol || 'EWY');
+        const symQ = encodeURIComponent(nwYahooSym);
         fetch(getCommunityApiBase(`/api/nw-daily?sym=${symQ}`), { cache: 'default' })
           .then(r => r.json())
           .then(j => {
             if (j && j.ok && Array.isArray(j.series) && j.series.length) {
-              window._nwDailyCache[item.symbol] = j.series;
+              window._nwDailyCache[nwCacheKey] = j.series;
             } else {
-              window._nwDailyCache[item.symbol] = [];
+              window._nwDailyCache[nwCacheKey] = [];
             }
             if (state.activeNwId === reqId && (state.nwChartMode || 'DAILY_KR') === 'DAILY_KR') {
               renderNightWatchChartCanvas();
@@ -3097,6 +3109,7 @@
         height: nwH,
         autoSize: false,
         layout: {
+          attributionLogo: false,
           background: { type: 'solid', color: nwIsDay ? '#ffffff' : '#0d1117' },
           textColor: nwIsDay ? '#475569' : '#9ca3af',
           fontSize: 12,
@@ -3117,7 +3130,7 @@
       });
 
       const series = isDailyNw
-        ? ((window._nwDailyCache[item.symbol] && window._nwDailyCache[item.symbol].length) ? window._nwDailyCache[item.symbol] : (item.series || []))
+        ? ((window._nwDailyCache[nwCacheKey] && window._nwDailyCache[nwCacheKey].length) ? window._nwDailyCache[nwCacheKey] : (item.series || []))
         : (item.series || []);
       const byTime = {};
       const prevByTime = {};
@@ -4525,6 +4538,7 @@
         height: e12H,
         autoSize: false,
         layout: {
+          attributionLogo: false,
           background: { type: 'solid', color: e12Day ? '#ffffff' : '#0d1117' },
           textColor: e12Day ? '#475569' : '#9ca3af',
           fontSize: 12,
@@ -5622,7 +5636,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v70.21] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v70.27] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
@@ -9338,14 +9352,22 @@
     }
 
     window.addEventListener('DOMContentLoaded', loadDataAndInit);
-  </script>
+  
+    document.addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        const inp = document.getElementById('global-stock-search-input');
+        if (inp) { inp.focus(); inp.select(); }
+      }
+    });
+</script>
 
 
   <!-- [v32] 고정 면책 고지 푸터 -->
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.23</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.21</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
