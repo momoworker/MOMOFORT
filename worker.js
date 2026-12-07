@@ -934,6 +934,9 @@ export default {
           if (!ALLOWED_CAT_NORMS.has(catNorm)) continue;
 
           const title = stripHtml(extractTag(rawItem, "title"));
+          const rawLink = extractTag(rawItem, "link");
+          const logNoM = rawLink.match(/\/(\d{8,20})(?:[/?#]|$)/) || rawLink.match(/logNo=(\d{8,20})/i);
+          const logNo = logNoM ? logNoM[1] : `p_${idx}`;
           const rawDesc = extractTag(rawItem, "description");
           const body = formatBodyText(rawDesc);
           const descFlat = stripHtml(rawDesc);
@@ -943,7 +946,7 @@ export default {
 
           if (!title) continue;
           catCountMap[categoryRaw] = (catCountMap[categoryRaw] || 0) + 1;
-          matched.push({ id: `p_${ts || idx}_${idx}`, title, category: categoryRaw, excerpt, body, date: kst, ts });
+          matched.push({ id: logNo, title, category: categoryRaw, excerpt, body, date: kst, ts });
         }
 
         matched.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -963,6 +966,117 @@ export default {
             "Content-Type": "application/json;charset=utf-8",
             "Cache-Control": forceRefresh ? "no-store" : "public, max-age=300"
           }
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String(e?.message || e) }), {
+          status: 500,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
+    // [v70.17] 블로그 개별 글 전문 조회 API (/api/blog-post?id=<logNo>) — 원본 문단·줄바꿈 보존, 외부 주소 비노출
+    if (url.pathname === "/api/blog-post") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "Method Not Allowed" }), {
+          status: 405,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const logNo = (url.searchParams.get("id") || "").trim();
+      if (!/^\d{8,20}$/.test(logNo)) {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid post id" }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const BLOG_ID = "chulsung2";
+      const postUrl = `https://m.blog.naver.com/${BLOG_ID}/${logNo}`;
+
+      const decodeHtml = (s) => String(s || "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&#(\d+);/g, (_, n) => {
+          try { return String.fromCodePoint(parseInt(n, 10)); } catch { return ""; }
+        })
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => {
+          try { return String.fromCodePoint(parseInt(h, 16)); } catch { return ""; }
+        })
+        .replace(/[\u200B-\u200D\uFEFF]/g, "");
+
+      try {
+        const resp = await fetch(postUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "ko-KR,ko;q=0.9"
+          },
+          cf: { cacheTtl: 1800, cacheEverything: true }
+        });
+        if (!resp.ok) {
+          return new Response(JSON.stringify({ ok: false, error: `HTTP ${resp.status}` }), {
+            status: 502,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+          });
+        }
+        const html = await resp.text();
+        const paragraphs = [];
+
+        // 1) SmartEditor ONE: <p class="se-text-paragraph ...">
+        const seContainerIdx = html.indexOf("se-main-container");
+        const scopeHtml = seContainerIdx >= 0 ? html.slice(seContainerIdx) : html;
+        const pRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>/gi;
+        let m;
+        while ((m = pRegex.exec(scopeHtml)) !== null) {
+          const inner = m[1]
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<[^>]*>/g, "");
+          const cleaned = decodeHtml(inner)
+            .split("\n")
+            .map(l => l.replace(/\s+/g, " ").trim())
+            .join("\n")
+            .trim();
+          if (cleaned) {
+            paragraphs.push(cleaned);
+          } else if (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] !== "") {
+            paragraphs.push("");
+          }
+        }
+
+        // 2) Fallback for older SmartEditor 2.0 posts (postViewArea / post_ct)
+        if (!paragraphs.length) {
+          const fbM = html.match(/<div\b[^>]*(?:id="postViewArea"|class="[^"]*post_ct[^"]*")[^>]*>([\s\S]*?)<\/div>\s*(?:<div\b[^>]*class="[^"]*(?:post_tag|section_t1|post_btn)|<!--)/i);
+          if (fbM) {
+            const txt = decodeHtml(
+              fbM[1]
+                .replace(/<script[\s\S]*?<\/script>/gi, "")
+                .replace(/<style[\s\S]*?<\/style>/gi, "")
+                .replace(/<br\s*\/?>/gi, "\n")
+                .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, "\n\n")
+                .replace(/<[^>]*>/g, "")
+            );
+            txt.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(line => paragraphs.push(line));
+          }
+        }
+
+        // Trim trailing blank spacers
+        while (paragraphs.length && paragraphs[paragraphs.length - 1] === "") paragraphs.pop();
+
+        return new Response(JSON.stringify({
+          ok: true,
+          id: logNo,
+          paragraphs,
+          body: paragraphs.join("\n")
+        }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=1800" }
         });
       } catch (e) {
         return new Response(JSON.stringify({ ok: false, error: String(e?.message || e) }), {

@@ -2025,7 +2025,6 @@
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto">
             <input id="blog-search-input" type="text" oninput="renderBlogPostsList()" placeholder="제목·내용 검색..." class="w-full sm:w-52 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-blue-500" />
-            <span id="blog-updated-at" class="hidden sm:inline text-[11px] font-mono text-gray-500 shrink-0"></span>
           </div>
         </div>
 
@@ -2043,7 +2042,7 @@
           <div id="blog-reader-cat"></div>
           <h1 id="blog-reader-title" class="text-lg sm:text-xl font-bold text-white leading-snug"></h1>
         </div>
-        <div id="blog-reader-body" class="text-sm text-gray-200 leading-8 whitespace-pre-line break-words pt-2 border-t border-gray-800/70"></div>
+        <div id="blog-reader-body" class="text-sm sm:text-[15px] text-gray-200 leading-8 break-words pt-3 border-t border-gray-800/70 space-y-3"></div>
         <div id="blog-reader-nav" class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-800 text-xs"></div>
       </article>
     </div>
@@ -8492,6 +8491,18 @@
     let _blogCatsCache = [];
     let _blogCatFilter = 'ALL';
     let _blogActivePostId = null;
+    const _blogFullBodyCache = {};
+
+    function renderBlogParagraphsHtml(paragraphs, fallbackText) {
+      if (Array.isArray(paragraphs) && paragraphs.length) {
+        return paragraphs.map(p => {
+          if (!p) return '<div class="h-2"></div>';
+          return `<p class="leading-8 whitespace-pre-line">${escapeHtml(p)}</p>`;
+        }).join('');
+      }
+      const clean = String(fallbackText || '').replace(/\s+(\d+\.\s)/g, '\n\n$1');
+      return clean.split(/\n{2,}/).map(p => `<p class="leading-8 whitespace-pre-line">${escapeHtml(p.trim())}</p>`).join('');
+    }
 
     function blogCatBadgeCls(cat) {
       const norm = String(cat || '').replace(/\s+/g, '');
@@ -8570,7 +8581,31 @@
       if (catEl) catEl.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${blogCatBadgeCls(post.category)}">${escapeHtml(post.category || '블로그')}</span>`;
       if (titleEl) titleEl.textContent = post.title || '';
       if (dateEl) dateEl.textContent = post.date || '';
-      if (bodyEl) bodyEl.textContent = post.body || post.excerpt || '';
+      if (bodyEl) {
+        if (_blogFullBodyCache[post.id]) {
+          bodyEl.innerHTML = renderBlogParagraphsHtml(_blogFullBodyCache[post.id], post.body || post.excerpt || '');
+        } else {
+          bodyEl.innerHTML = '<div class="py-6 text-center text-xs text-gray-400">본문 전체를 불러오는 중...</div>';
+          if (/^\d{8,20}$/.test(String(post.id))) {
+            fetch(getCommunityApiBase('/api/blog-post?id=' + encodeURIComponent(post.id)))
+              .then(r => r.json())
+              .then(j => {
+                const paras = (j && j.ok && Array.isArray(j.paragraphs) && j.paragraphs.length) ? j.paragraphs : null;
+                if (paras) _blogFullBodyCache[post.id] = paras;
+                if (_blogActivePostId === post.id) {
+                  bodyEl.innerHTML = renderBlogParagraphsHtml(paras, post.body || post.excerpt || '');
+                }
+              })
+              .catch(() => {
+                if (_blogActivePostId === post.id) {
+                  bodyEl.innerHTML = renderBlogParagraphsHtml(null, post.body || post.excerpt || '');
+                }
+              });
+          } else {
+            bodyEl.innerHTML = renderBlogParagraphsHtml(null, post.body || post.excerpt || '');
+          }
+        }
+      }
 
       if (navEl) {
         const prev = idx > 0 ? list[idx - 1] : null;
@@ -8616,7 +8651,6 @@
 
     async function loadBlogPosts(force) {
       const box = document.getElementById('blog-posts-container');
-      const updEl = document.getElementById('blog-updated-at');
       if (!box) return;
       box.innerHTML = '<div class="col-span-full py-10 text-center text-xs text-gray-400">글을 불러오는 중...</div>';
       try {
@@ -8627,7 +8661,6 @@
         _blogLoadedOnce = true;
         _blogPostsCache = Array.isArray(j.posts) ? j.posts : [];
         _blogCatsCache = Array.isArray(j.categories) ? j.categories : [];
-        if (updEl && j.updatedAt) updEl.textContent = `동기화 ${j.updatedAt}`;
         renderBlogCatFilters();
         renderBlogPostsList();
       } catch (e) {
@@ -9074,7 +9107,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.16</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.17</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
