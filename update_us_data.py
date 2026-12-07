@@ -830,14 +830,39 @@ def main():
         return r
 
     with ThreadPoolExecutor(max_workers=16) as ex:
-        futs = [ex.submit(_worker, it) for it in universe]
+        futs = {ex.submit(_worker, it): it for it in universe}
+        got = set()
         for fut in as_completed(futs):
+            it = futs[fut]
             try:
                 r = fut.result()
                 if r and r.get("valid"):
                     results.append(r)
+                    got.add(it["ticker"])
             except Exception:
                 pass
+
+    # [v70.20] 1차 수집에서 빠진 종목은 한 번 더 재시도(야후 순간 거절 대비), 그래도 안 되면 경고만
+    missing = [it for it in universe if it["ticker"] not in got]
+    if missing:
+        print(f"[US 재시도] 1차 미수집 {len(missing)}종목 재요청...")
+        with ThreadPoolExecutor(max_workers=8) as ex2:
+            futs2 = {ex2.submit(_worker, it): it for it in missing}
+            for fut in as_completed(futs2):
+                try:
+                    r = fut.result()
+                    if r and r.get("valid"):
+                        results.append(r)
+                        got.add(futs2[fut]["ticker"])
+                except Exception:
+                    pass
+    fail_n = len(universe) - len(got)
+    if fail_n:
+        print(f"[US Warn] 수집 실패 {fail_n}종목 (유니버스 {len(universe)}) — 기존 us_data.json 유지 대상 판단은 아래 완료 로그 참조")
+    min_ok = int(os.environ.get("US_MIN_RESULTS", "50"))
+    if len(results) < min_ok:
+        print(f"[US 중단] 수집 성공 {len(results)}종목으로 기준({min_ok}) 미달 — us_data.json 을 덮어쓰지 않고 종료(기존 데이터 유지)")
+        return
 
     # 전 종목 백분위 RS 계산
     rs_vals = sorted([r["rs_raw"] for r in results if r.get("rs_raw") is not None])
