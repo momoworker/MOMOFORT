@@ -2010,9 +2010,9 @@
       </div>
     </div>
 
-    <!-- TAB: BLOG (네이버 블로그 RSS 자동 연동) -->
+    <!-- TAB: BLOG (모모포트 자체 시황 & 생각 노트 리더) -->
     <div id="view-blog" class="hidden space-y-4">
-      <section class="p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
+      <section id="blog-list-section" class="p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
             <span>✍️ 모모포트 블로그 · 시황 &amp; 생각 노트</span>
@@ -2030,9 +2030,22 @@
         </div>
 
         <div id="blog-posts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="col-span-full py-10 text-center text-xs text-gray-400">블로그 글을 불러오는 중...</div>
+          <div class="col-span-full py-10 text-center text-xs text-gray-400">글을 불러오는 중...</div>
         </div>
       </section>
+
+      <article id="blog-reader-section" class="hidden p-5 sm:p-7 rounded-2xl bg-[#161b22] border border-gray-800 space-y-5">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
+          <button type="button" onclick="closeBlogReader()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 hover:border-blue-500/60 text-xs font-semibold text-gray-200 hover:text-blue-300 transition">← 목록으로</button>
+          <span id="blog-reader-date" class="text-xs font-mono text-gray-400"></span>
+        </div>
+        <div class="space-y-2.5">
+          <div id="blog-reader-cat"></div>
+          <h1 id="blog-reader-title" class="text-lg sm:text-xl font-bold text-white leading-snug"></h1>
+        </div>
+        <div id="blog-reader-body" class="text-sm text-gray-200 leading-8 whitespace-pre-line break-words pt-2 border-t border-gray-800/70"></div>
+        <div id="blog-reader-nav" class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-800 text-xs"></div>
+      </article>
     </div>
 
     <div id="view-research" class="hidden space-y-4">
@@ -8478,13 +8491,45 @@
     let _blogPostsCache = [];
     let _blogCatsCache = [];
     let _blogCatFilter = 'ALL';
+    let _blogActivePostId = null;
+
+    function blogCatBadgeCls(cat) {
+      const norm = String(cat || '').replace(/\s+/g, '');
+      if (norm.includes('시황')) return 'bg-red-500/15 text-red-300 border-red-500/35';
+      if (norm.includes('장중')) return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+      return 'bg-blue-500/15 text-blue-300 border-blue-500/35';
+    }
+
+    function getFilteredBlogPosts() {
+      const q = (document.getElementById('blog-search-input')?.value || '').trim().toLowerCase();
+      let list = _blogPostsCache || [];
+      if (_blogCatFilter !== 'ALL') {
+        list = list.filter(p => (p.category || '') === _blogCatFilter);
+      }
+      if (q) {
+        list = list.filter(p =>
+          String(p.title || '').toLowerCase().includes(q) ||
+          String(p.body || p.excerpt || '').toLowerCase().includes(q) ||
+          String(p.category || '').toLowerCase().includes(q)
+        );
+      }
+      return list;
+    }
 
     function renderBlogTab() {
-      if (!_blogLoadedOnce) loadBlogPosts(false);
+      if (!_blogLoadedOnce) {
+        loadBlogPosts(false);
+      } else if (_blogActivePostId) {
+        openBlogPost(_blogActivePostId);
+      } else {
+        closeBlogReader(true);
+      }
     }
 
     function setBlogCatFilter(cat) {
       _blogCatFilter = cat || 'ALL';
+      _blogActivePostId = null;
+      closeBlogReader(true);
       renderBlogCatFilters();
       renderBlogPostsList();
     }
@@ -8504,71 +8549,89 @@
       }).join('');
     }
 
+    function openBlogPost(postId) {
+      const list = getFilteredBlogPosts();
+      const idx = list.findIndex(p => p.id === postId);
+      const post = idx >= 0 ? list[idx] : (_blogPostsCache || []).find(p => p.id === postId);
+      if (!post) return;
+      _blogActivePostId = post.id;
+
+      const listSec = document.getElementById('blog-list-section');
+      const readSec = document.getElementById('blog-reader-section');
+      if (listSec) listSec.classList.add('hidden');
+      if (readSec) readSec.classList.remove('hidden');
+
+      const catEl = document.getElementById('blog-reader-cat');
+      const titleEl = document.getElementById('blog-reader-title');
+      const dateEl = document.getElementById('blog-reader-date');
+      const bodyEl = document.getElementById('blog-reader-body');
+      const navEl = document.getElementById('blog-reader-nav');
+
+      if (catEl) catEl.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${blogCatBadgeCls(post.category)}">${escapeHtml(post.category || '블로그')}</span>`;
+      if (titleEl) titleEl.textContent = post.title || '';
+      if (dateEl) dateEl.textContent = post.date || '';
+      if (bodyEl) bodyEl.textContent = post.body || post.excerpt || '';
+
+      if (navEl) {
+        const prev = idx > 0 ? list[idx - 1] : null;
+        const next = (idx >= 0 && idx < list.length - 1) ? list[idx + 1] : null;
+        navEl.innerHTML = `
+          <div>${prev ? `<button type="button" onclick="openBlogPost('${escapeHtml(prev.id).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800 hover:border-blue-500/60 text-gray-300 hover:text-blue-300 transition text-left">← 최신글: ${escapeHtml(prev.title.length > 24 ? prev.title.slice(0, 24) + '…' : prev.title)}</button>` : ''}</div>
+          <div>${next ? `<button type="button" onclick="openBlogPost('${escapeHtml(next.id).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800 hover:border-blue-500/60 text-gray-300 hover:text-blue-300 transition text-right">이전글: ${escapeHtml(next.title.length > 24 ? next.title.slice(0, 24) + '…' : next.title)} →</button>` : ''}</div>
+        `;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeBlogReader(silent) {
+      _blogActivePostId = null;
+      const listSec = document.getElementById('blog-list-section');
+      const readSec = document.getElementById('blog-reader-section');
+      if (readSec) readSec.classList.add('hidden');
+      if (listSec) listSec.classList.remove('hidden');
+      if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function renderBlogPostsList() {
       const box = document.getElementById('blog-posts-container');
       if (!box) return;
-      const q = (document.getElementById('blog-search-input')?.value || '').trim().toLowerCase();
-      let list = _blogPostsCache || [];
-      if (_blogCatFilter !== 'ALL') {
-        list = list.filter(p => (p.category || '') === _blogCatFilter);
-      }
-      if (q) {
-        list = list.filter(p =>
-          String(p.title || '').toLowerCase().includes(q) ||
-          String(p.excerpt || '').toLowerCase().includes(q) ||
-          String(p.category || '').toLowerCase().includes(q)
-        );
-      }
+      const list = getFilteredBlogPosts();
       if (!list.length) {
-        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">표시할 블로그 글이 없습니다. <a href="https://blog.naver.com/chulsung2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline ml-1">네이버 블로그에서 직접 보기 ↗</a></div>`;
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">표시할 글이 없습니다.</div>`;
         return;
       }
-      const catBadgeCls = (cat) => {
-        const norm = String(cat || '').replace(/\s+/g, '');
-        if (norm.includes('시황')) return 'bg-red-500/15 text-red-300 border-red-500/35';
-        if (norm.includes('장중')) return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
-        return 'bg-blue-500/15 text-blue-300 border-blue-500/35';
-      };
       box.innerHTML = list.map(p => `
-        <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="block p-4 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] transition group flex flex-col justify-between gap-2.5">
+        <div role="button" tabindex="0" onclick="openBlogPost('${escapeHtml(p.id).replace(/'/g, "\\'")}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBlogPost('${escapeHtml(p.id).replace(/'/g, "\\'")}');}" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] cursor-pointer transition group flex flex-col justify-between gap-2.5">
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2 text-[11px]">
-              <span class="px-2 py-0.5 rounded-full border font-semibold ${catBadgeCls(p.category)}">${escapeHtml(p.category || '블로그')}</span>
+              <span class="px-2 py-0.5 rounded-full border font-semibold ${blogCatBadgeCls(p.category)}">${escapeHtml(p.category || '블로그')}</span>
               <span class="font-mono text-gray-500">${escapeHtml(p.date || '')}</span>
             </div>
             <h3 class="text-sm font-bold text-white group-hover:text-blue-300 leading-snug transition">${escapeHtml(p.title)}</h3>
             ${p.excerpt ? `<p class="text-xs text-gray-400 leading-relaxed line-clamp-3">${escapeHtml(p.excerpt)}</p>` : ''}
           </div>
-          <div class="flex items-center justify-end text-[11px] font-semibold text-blue-400 group-hover:text-blue-300 pt-1 border-t border-gray-800/60">
-            <span>원문 읽기 ↗</span>
-          </div>
-        </a>
+        </div>
       `).join('');
     }
 
     async function loadBlogPosts(force) {
       const box = document.getElementById('blog-posts-container');
-      const cntEl = document.getElementById('blog-count-badge');
       const updEl = document.getElementById('blog-updated-at');
       if (!box) return;
-      box.innerHTML = '<div class="col-span-full py-10 text-center text-xs text-gray-400">네이버 블로그 글을 불러오는 중...</div>';
+      box.innerHTML = '<div class="col-span-full py-10 text-center text-xs text-gray-400">글을 불러오는 중...</div>';
       try {
         const apiUrl = getCommunityApiBase('/api/blog-posts' + (force ? '?refresh=1' : ''));
         const res = await fetch(apiUrl, { cache: force ? 'no-store' : 'default' });
         const j = await res.json();
-        if (!j.ok) throw new Error(j.error || 'RSS 로드 실패');
+        if (!j.ok) throw new Error(j.error || '데이터 로드 실패');
         _blogLoadedOnce = true;
         _blogPostsCache = Array.isArray(j.posts) ? j.posts : [];
         _blogCatsCache = Array.isArray(j.categories) ? j.categories : [];
-        if (cntEl) cntEl.textContent = `${_blogPostsCache.length}건`;
         if (updEl && j.updatedAt) updEl.textContent = `동기화 ${j.updatedAt}`;
         renderBlogCatFilters();
         renderBlogPostsList();
       } catch (e) {
-        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500 space-y-2">
-          <div>블로그 글을 불러오지 못했습니다. (${escapeHtml(e.message || '네트워크 오류')})</div>
-          <div><a href="https://blog.naver.com/chulsung2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline">네이버 블로그 바로가기 ↗</a></div>
-        </div>`;
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">글을 불러오지 못했습니다. (${escapeHtml(e.message || '네트워크 오류')})</div>`;
       }
     }
 
@@ -9011,7 +9074,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.14</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.16</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">

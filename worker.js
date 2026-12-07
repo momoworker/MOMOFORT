@@ -885,6 +885,18 @@ export default {
           });
       };
       const stripHtml = (s) => decodeXml(s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      const formatBodyText = (s) => {
+        const decoded = decodeXml(s)
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, "\n\n")
+          .replace(/<[^>]*>/g, "")
+          .replace(/\r\n?/g, "\n")
+          .replace(/[ \t]+\n/g, "\n")
+          .replace(/\n[ \t]+/g, "\n")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+        return decoded;
+      };
       const extractTag = (xml, tag) => {
         const m = xml.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
         return m ? decodeXml(m[1].trim()).trim() : "";
@@ -905,7 +917,7 @@ export default {
           cf: forceRefresh ? { cacheTtl: 0, cacheEverything: false } : { cacheTtl: 300, cacheEverything: true }
         });
         if (!rssResp.ok) {
-          return new Response(JSON.stringify({ ok: false, error: `RSS HTTP ${rssResp.status}` }), {
+          return new Response(JSON.stringify({ ok: false, error: `Feed HTTP ${rssResp.status}` }), {
             status: 502,
             headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
           });
@@ -915,21 +927,23 @@ export default {
         const matched = [];
         const catCountMap = {};
 
-        for (const rawItem of itemMatches) {
+        for (let idx = 0; idx < itemMatches.length; idx++) {
+          const rawItem = itemMatches[idx];
           const categoryRaw = stripHtml(extractTag(rawItem, "category"));
           const catNorm = categoryRaw.replace(/\s+/g, "");
           if (!ALLOWED_CAT_NORMS.has(catNorm)) continue;
 
           const title = stripHtml(extractTag(rawItem, "title"));
-          const link = extractTag(rawItem, "link").replace(/\?fromRss=true.*$/i, "").trim();
-          const descFull = stripHtml(extractTag(rawItem, "description"));
-          const excerpt = descFull.length > 180 ? (descFull.slice(0, 180).trim() + "…") : descFull;
+          const rawDesc = extractTag(rawItem, "description");
+          const body = formatBodyText(rawDesc);
+          const descFlat = stripHtml(rawDesc);
+          const excerpt = descFlat.length > 150 ? (descFlat.slice(0, 150).trim() + "…") : descFlat;
           const pubRaw = extractTag(rawItem, "pubDate");
           const { kst, ts } = fmtKstDate(pubRaw);
 
-          if (!title || !link) continue;
+          if (!title) continue;
           catCountMap[categoryRaw] = (catCountMap[categoryRaw] || 0) + 1;
-          matched.push({ title, link, category: categoryRaw, excerpt, date: kst, ts });
+          matched.push({ id: `p_${ts || idx}_${idx}`, title, category: categoryRaw, excerpt, body, date: kst, ts });
         }
 
         matched.sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -938,10 +952,7 @@ export default {
 
         return new Response(JSON.stringify({
           ok: true,
-          blogId: BLOG_ID,
-          blogUrl: `https://blog.naver.com/${BLOG_ID}`,
           updatedAt: nowKst,
-          totalRss: itemMatches.length,
           count: matched.length,
           categories,
           posts: matched
