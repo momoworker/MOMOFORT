@@ -1593,8 +1593,9 @@ YAHOO_MACRO_MAP = {
 }
 
 
-# [v70.20] FRED 수집 실패 사유 기록(다음 실행 로그에서 원인 추적용)
+# [v70.20] FRED 수집 실패 사유·대체 경로 사용 기록
 FRED_LAST_ERRORS = {}
+FRED_FALLBACK_USED = {}
 
 
 def _fred_csv_to_series(txt: str) -> pd.Series:
@@ -1686,11 +1687,15 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
         alt = fetch_nyfed_effr_weekly()
         if len(alt):
             print("[Macro 보정] 연방기금금리 FRED 실패 → 뉴욕연은 EFFR로 대체")
+            FRED_FALLBACK_USED[series_id] = "뉴욕연은 EFFR"
             return alt
     # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
     y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
     if y_fb:
-        return fetch_yahoo_macro_weekly(y_fb)
+        _ys = fetch_yahoo_macro_weekly(y_fb)
+        if len(_ys):
+            FRED_FALLBACK_USED[series_id] = "Yahoo"
+        return _ys
     return pd.Series(dtype=float)
 
 
@@ -1799,14 +1804,16 @@ def update_macro_indicators(payload: dict):
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
     FRED_LAST_ERRORS.clear()
-    # [v70.20] FRED는 동시 요청을 제한해 일부 시리즈만 응답하는 경우가 있어 순차 수집(1스레드)으로 전환
-    with ThreadPoolExecutor(max_workers=1) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
-        fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
+    FRED_FALLBACK_USED.clear()
+    # [v70.20] FRED는 짧은 시간에 몰린 요청을 HTTP/2 stream error로 거절하는 경우가 있어
+    #  ① FRED는 순차 수집 + 시리즈 사이 간격(1.2초)을 둔다 ② Yahoo는 동시에 수집한다.
+    with ThreadPoolExecutor(max_workers=6) as ex_y:
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
-        for fut in as_completed(fred_futs):
-            mid = fred_futs[fut]
+        for i, (mid, (sid, _)) in enumerate(FRED_SERIES_MAP.items()):
+            if i:
+                time.sleep(1.2)
             try:
-                fred_cache[mid] = fut.result()
+                fred_cache[mid] = fetch_fred_weekly_series(sid)
             except Exception:
                 pass
         yahoo_cache = {}
@@ -1857,6 +1864,9 @@ def update_macro_indicators(payload: dict):
         lag_ok = MONTHLY_LAG.get(mid, 10)
         if mid in fred_cache and not fred_cache[mid].empty:
             apply_weekly_series_to_macro_item(item, fred_cache[mid], chg_unit="bp", is_rate_pct=True, fresh_days=lag_ok)
+            _src = FRED_FALLBACK_USED.get(FRED_SERIES_MAP.get(mid, ("", ""))[0])
+            if _src and item.get("periodMeta"):
+                item["periodMeta"] = re.sub(r"·\s*FRED\s*$", f"· {_src} 대체", str(item["periodMeta"]))
             updated += 1 if not item.get("stale") else 0
             stale_macro_names += [str(item.get("title") or mid)] if item.get("stale") else []
         elif mid in spread_cache and not spread_cache[mid].empty:
