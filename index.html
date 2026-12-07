@@ -7163,7 +7163,39 @@
       renderJournalTab();
     }
 
+    let _editingHoldingId = null;
+
+    function startEditHoldingItem(id) {
+      _editingHoldingId = (_editingHoldingId === id) ? null : id;
+      renderJournalTab();
+    }
+
+    function cancelEditHoldingItem() {
+      _editingHoldingId = null;
+      renderJournalTab();
+    }
+
+    function saveEditHoldingItem(id) {
+      const h = (state.myHoldings || []).find(x => x.id === id);
+      if (!h) return;
+      const avg = parseFloat(document.getElementById(`edit-hold-avg-${id}`)?.value || '');
+      const qty = parseFloat(document.getElementById(`edit-hold-qty-${id}`)?.value || '');
+      const stopRaw = document.getElementById(`edit-hold-stop-${id}`)?.value;
+      const stop = (stopRaw !== undefined && String(stopRaw).trim() !== '') ? parseFloat(stopRaw) : 0;
+      if (!Number.isFinite(avg) || avg <= 0 || !Number.isFinite(qty) || qty <= 0) {
+        alert('매수 평단가와 보유 수량을 올바르게 입력해 주세요.');
+        return;
+      }
+      h.avgPrice = avg;
+      h.qty = qty;
+      h.stopPrice = (Number.isFinite(stop) && stop > 0) ? stop : 0;
+      _editingHoldingId = null;
+      saveLocalState();
+      renderJournalTab();
+    }
+
     function deleteHoldingItem(id) {
+      if (_editingHoldingId === id) _editingHoldingId = null;
       state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
       saveLocalState();
       renderJournalTab();
@@ -7327,24 +7359,52 @@
             const linkPill = st
               ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 text-[10px] font-sans font-semibold">${stageLabelMap[st.stage] || '상세'} · 차트/수급 →</span>`
               : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans font-semibold">TV 차트·정보 →</span>`;
+            const isEditing = !!(h.id && _editingHoldingId === h.id);
             return `
-              <div onclick="openHoldingStockDetail('${safeTk}', '${safeNm}', ${Number(curP) || 0}, ${Number(stopP) || 0}, ${Number(h.avgPrice) || 0}, ${Number(h.qty) || 1})" class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-mono transition group">
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <strong class="text-sm text-white group-hover:text-blue-300 font-sans transition">${escapeHtml(h.name)}</strong>
-                    <span class="text-gray-500">${escapeHtml(h.ticker)}</span>
-                    ${alertBadge}
-                    ${linkPill}
+              <div class="rounded-xl bg-[#0d1117] border ${isEditing ? 'border-blue-500/70' : 'border-gray-800 hover:border-blue-500/70'} transition overflow-hidden">
+                <div onclick="openHoldingStockDetail('${safeTk}', '${safeNm}', ${Number(curP) || 0}, ${Number(stopP) || 0}, ${Number(h.avgPrice) || 0}, ${Number(h.qty) || 1})" class="p-3 hover:bg-[#131922] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-mono transition group">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <strong class="text-sm text-white group-hover:text-blue-300 font-sans transition">${escapeHtml(h.name)}</strong>
+                      <span class="text-gray-500">${escapeHtml(h.ticker)}</span>
+                      ${alertBadge}
+                      ${linkPill}
+                    </div>
+                    <div class="text-gray-400">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
                   </div>
-                  <div class="text-gray-400">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <div class="text-right">
-                    <div class="text-sm font-bold text-white">${fmtCurMoney(curP)}</div>
-                    <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${fmtCurMoney(pnlAmt, true)})</div>
+                  <div class="flex items-center gap-3">
+                    <div class="text-right">
+                      <div class="text-sm font-bold text-white">${fmtCurMoney(curP)}</div>
+                      <div class="font-bold ${pnlCol}">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% (${fmtCurMoney(pnlAmt, true)})</div>
+                    </div>
+                    ${h.id ? `
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
+                        <button type="button" title="삭제" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제">🗑️</button>
+                      </div>
+                    ` : ''}
                   </div>
-                  ${h.id ? `<button type="button" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-0.5 rounded text-gray-500 hover:text-red-400 hover:bg-red-500/10">삭제</button>` : ''}
                 </div>
+                ${isEditing ? `
+                  <div onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditHoldingItem(${h.id});}else if(event.key==='Escape'){cancelEditHoldingItem();}" class="px-3 pb-3 pt-2.5 border-t border-gray-800/80 bg-[#0b1017] grid grid-cols-12 gap-2 items-center text-xs font-mono">
+                    <div class="col-span-4 sm:col-span-3">
+                      <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">매수 평단가</label>
+                      <input id="edit-hold-avg-${h.id}" type="number" step="any" value="${h.avgPrice}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-3">
+                      <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">보유 수량(주)</label>
+                      <input id="edit-hold-qty-${h.id}" type="number" step="any" value="${h.qty}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-3">
+                      <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">손절가 (0=ATR자동)</label>
+                      <input id="edit-hold-stop-${h.id}" type="number" step="any" value="${h.stopPrice || 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                    </div>
+                    <div class="col-span-12 sm:col-span-3 flex items-end justify-end gap-1.5 pt-1 sm:pt-4 font-sans">
+                      <button type="button" onclick="saveEditHoldingItem(${h.id})" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">저장</button>
+                      <button type="button" onclick="cancelEditHoldingItem()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">취소</button>
+                    </div>
+                  </div>
+                ` : ''}
               </div>
             `;
           }).join('');
@@ -8824,7 +8884,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.9</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.11</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
