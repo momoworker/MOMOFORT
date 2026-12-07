@@ -7319,6 +7319,18 @@
       const hasTv = filtered.some(m => Number(m.tv) > 0);
       const useTv = !hasMc ? hasTv : (sizeBy === 'tv' && hasTv);
       const sizeBasis = useTv ? 'tv' : (hasMc ? 'mc' : 'equal');
+      // [v71.8 수정] 버튼 하이라이트·라벨도 실제 면적 기준과 일치시키기(미국은 시총 미제공)
+      const _szCls = (on) => on ? 'px-2.5 py-1 rounded bg-blue-600 text-white' : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+      const _bMc = document.getElementById('btn-tm-size-mc');
+      const _bTv = document.getElementById('btn-tm-size-tv');
+      if (_bMc) {
+        _bMc.textContent = hasMc ? '시가총액' : '시가총액(데이터 없음)';
+        _bMc.className = _szCls(sizeBasis === 'mc');
+      }
+      if (_bTv) {
+        _bTv.textContent = '거래대금';
+        _bTv.className = _szCls(sizeBasis === 'tv');
+      }
       const bySector = {};
       filtered.forEach(m => {
         const sec = m.g || m.s || '기타';
@@ -7400,7 +7412,9 @@
 
       svg.innerHTML = parts.join('');
       if (metaEl) {
-        const sLbl = sizeBasis === 'tv' ? '거래대금' : (sizeBasis === 'mc' ? '시가총액' : '균등(시총·거래대금 데이터 갱신 전)');
+        const sLbl = sizeBasis === 'tv'
+          ? (hasMc ? '거래대금' : '거래대금(미국 시총 데이터 미제공)')
+          : (sizeBasis === 'mc' ? '시가총액' : '균등(시총·거래대금 데이터 갱신 전)');
         const cLbl = is20d ? '20일 등락률' : '당일 등락률';
         metaEl.textContent = `상위 ${sectors.length}개 업종 · ${totalTiles}종목 표시 (면적: ${sLbl} · 색상: ${cLbl})`;
       }
