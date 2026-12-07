@@ -850,6 +850,118 @@ export default {
       }
     }
 
+    // [v70.12] 네이버 블로그 RSS 자동 연동 API (/api/blog-posts) — 지정 카테고리만 필터링
+    if (url.pathname === "/api/blog-posts") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: { ...corsHeaders, ...SEC_HEADERS } });
+      }
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "Method Not Allowed" }), {
+          status: 405,
+          headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const BLOG_ID = "chulsung2";
+      const RSS_URL = `https://rss.blog.naver.com/${BLOG_ID}.xml`;
+      const forceRefresh = url.searchParams.get("refresh") === "1";
+      const ALLOWED_CAT_NORMS = new Set(["주식일일시황", "생각들", "장중색각", "장중생각"]);
+
+      const decodeXml = (s) => {
+        if (!s) return "";
+        return String(s)
+          .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1")
+          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+          .replace(/&nbsp;/gi, " ")
+          .replace(/&amp;/gi, "&")
+          .replace(/&lt;/gi, "<")
+          .replace(/&gt;/gi, ">")
+          .replace(/&quot;/gi, '"')
+          .replace(/&#39;|&apos;/gi, "'")
+          .replace(/&#(\d+);/g, (_, n) => {
+            try { return String.fromCodePoint(parseInt(n, 10)); } catch { return ""; }
+          })
+          .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => {
+            try { return String.fromCodePoint(parseInt(h, 16)); } catch { return ""; }
+          });
+      };
+      const stripHtml = (s) => decodeXml(s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      const extractTag = (xml, tag) => {
+        const m = xml.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+        return m ? decodeXml(m[1].trim()).trim() : "";
+      };
+      const fmtKstDate = (pubDateStr) => {
+        const d = new Date(pubDateStr);
+        if (isNaN(d.getTime())) return { kst: pubDateStr || "", ts: 0 };
+        const kst = new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
+        return { kst, ts: d.getTime() };
+      };
+
+      try {
+        const rssResp = await fetch(RSS_URL, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; MOMOFORT/1.0; +https://momofort.com)",
+            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
+          },
+          cf: forceRefresh ? { cacheTtl: 0, cacheEverything: false } : { cacheTtl: 300, cacheEverything: true }
+        });
+        if (!rssResp.ok) {
+          return new Response(JSON.stringify({ ok: false, error: `RSS HTTP ${rssResp.status}` }), {
+            status: 502,
+            headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+          });
+        }
+        const xmlText = await rssResp.text();
+        const itemMatches = xmlText.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+        const matched = [];
+        const catCountMap = {};
+
+        for (const rawItem of itemMatches) {
+          const categoryRaw = stripHtml(extractTag(rawItem, "category"));
+          const catNorm = categoryRaw.replace(/\s+/g, "");
+          if (!ALLOWED_CAT_NORMS.has(catNorm)) continue;
+
+          const title = stripHtml(extractTag(rawItem, "title"));
+          const link = extractTag(rawItem, "link").replace(/\?fromRss=true.*$/i, "").trim();
+          const descFull = stripHtml(extractTag(rawItem, "description"));
+          const excerpt = descFull.length > 180 ? (descFull.slice(0, 180).trim() + "…") : descFull;
+          const pubRaw = extractTag(rawItem, "pubDate");
+          const { kst, ts } = fmtKstDate(pubRaw);
+
+          if (!title || !link) continue;
+          catCountMap[categoryRaw] = (catCountMap[categoryRaw] || 0) + 1;
+          matched.push({ title, link, category: categoryRaw, excerpt, date: kst, ts });
+        }
+
+        matched.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        const categories = Object.entries(catCountMap).map(([name, count]) => ({ name, count }));
+        const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
+
+        return new Response(JSON.stringify({
+          ok: true,
+          blogId: BLOG_ID,
+          blogUrl: `https://blog.naver.com/${BLOG_ID}`,
+          updatedAt: nowKst,
+          totalRss: itemMatches.length,
+          count: matched.length,
+          categories,
+          posts: matched
+        }), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            ...SEC_HEADERS,
+            "Content-Type": "application/json;charset=utf-8",
+            "Cache-Control": forceRefresh ? "no-store" : "public, max-age=300"
+          }
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String(e?.message || e) }), {
+          status: 500,
+          headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     // [v69] 공개 한줄 방명록 · 종목 의견 (/api/guestbook, Cloudflare KV 바인딩: GUESTBOOK_KV)
     if (url.pathname === "/api/guestbook") {
       const kv = env && env.GUESTBOOK_KV;
@@ -1102,7 +1214,7 @@ export default {
     if (env && env.ASSETS) {
       // [v70.2] 유효 SPA 경로 화이트리스트 — /lander/... 등 해외 스캐너 봇 경로는 즉시 404 반환 및 방문 로그 제외
       const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "");
-      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "research"]);
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
       const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^\d{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });

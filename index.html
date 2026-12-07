@@ -390,7 +390,8 @@
         <button id="tab-macro" type="button" onclick="switchTab('macro')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           매크로
         </button>
-        <button id="tab-research" type="button" onclick="switchTab('research')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+        <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그</button>
+          <button id="tab-research" type="button" onclick="switchTab('research')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           방명록
         </button>
       </nav>
@@ -2009,6 +2010,39 @@
       </div>
     </div>
 
+    <!-- TAB: BLOG (네이버 블로그 RSS 자동 연동) -->
+    <div id="view-blog" class="hidden space-y-4">
+      <section class="p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <span>✍️ 모모포트 블로그 · 시황 &amp; 생각 노트</span>
+              <span id="blog-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30">0건</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-0.5">네이버 블로그(chulsung2)의 <strong class="text-gray-200">주식일일시황 · 생각들 · 장중생각</strong> 글이 발행 즉시 자동 연동됩니다.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a href="https://blog.naver.com/chulsung2" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 hover:border-blue-500/60 text-xs font-semibold text-gray-200 hover:text-blue-300 transition">네이버 블로그 ↗</a>
+            <button type="button" onclick="loadBlogPosts(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-xs font-semibold text-blue-300 transition">↻ 새로고침</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-800/80">
+          <div id="blog-cat-filters" class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" data-blog-cat="ALL" onclick="setBlogCatFilter('ALL')" class="blog-cat-btn px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold">전체</button>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input id="blog-search-input" type="text" oninput="renderBlogPostsList()" placeholder="제목·내용 검색..." class="w-full sm:w-52 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-blue-500" />
+            <span id="blog-updated-at" class="hidden sm:inline text-[11px] font-mono text-gray-500 shrink-0"></span>
+          </div>
+        </div>
+
+        <div id="blog-posts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="col-span-full py-10 text-center text-xs text-gray-400">블로그 글을 불러오는 중...</div>
+        </div>
+      </section>
+    </div>
+
     <div id="view-research" class="hidden space-y-4">
       <section class="max-w-3xl mx-auto bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800/80">
@@ -2490,7 +2524,7 @@
       switchTab(target);
     }
 
-    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','scorecard','calendar','etf','credit','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro'];
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','scorecard','calendar','etf','credit','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro', 'blog'];
 
     function usesCleanUrlPath() {
       const host = (location && location.hostname) || '';
@@ -8300,7 +8334,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', research: '방명록' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '방명록' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -8341,7 +8375,7 @@
 
       const isUsMode = state.marketCountry === 'US';
       const KR_ONLY_TABS = ['scorecard', 'export'];
-      const t1Tabs = ['scorecard', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro', 'research'];
+      const t1Tabs = ['scorecard', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'export', 'macro', 'blog', 'research'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
@@ -8402,6 +8436,7 @@
       if (_rUs) _rUs.classList.toggle('hidden', !isUsMode);
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
+      const vBlog = document.getElementById('view-blog'); if (vBlog) vBlog.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'blog');
       document.getElementById('view-research').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'research');
 
       if (state.detailOpen) {
@@ -8429,6 +8464,8 @@
         renderExportTab();
       } else if (state.activeTab === 'macro') {
         renderMacroTab();
+      } else if (state.activeTab === 'blog') {
+        renderBlogTab();
       } else if (state.activeTab === 'research') {
         renderResearchTab();
       }
@@ -8443,6 +8480,105 @@
       const host = (window.location && window.location.hostname) || '';
       if (host.includes('workers.dev') || host === 'momofort.com' || host.endsWith('.momofort.com')) return path;
       return 'https://momofort.chulsung80.workers.dev' + path;
+    }
+
+    let _blogLoadedOnce = false;
+    let _blogPostsCache = [];
+    let _blogCatsCache = [];
+    let _blogCatFilter = 'ALL';
+
+    function renderBlogTab() {
+      if (!_blogLoadedOnce) loadBlogPosts(false);
+    }
+
+    function setBlogCatFilter(cat) {
+      _blogCatFilter = cat || 'ALL';
+      renderBlogCatFilters();
+      renderBlogPostsList();
+    }
+
+    function renderBlogCatFilters() {
+      const bar = document.getElementById('blog-cat-filters');
+      if (!bar) return;
+      const total = _blogPostsCache.length;
+      const btns = [{ key: 'ALL', label: `전체 (${total})` }].concat(
+        (_blogCatsCache || []).map(c => ({ key: c.name, label: `${c.name} (${c.count})` }))
+      );
+      bar.innerHTML = btns.map(b => {
+        const active = _blogCatFilter === b.key;
+        const cls = active
+          ? 'blog-cat-btn px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold transition'
+          : 'blog-cat-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+        return `<button type="button" onclick="setBlogCatFilter('${escapeHtml(b.key).replace(/'/g, "\\'")}')" class="${cls}">${escapeHtml(b.label)}</button>`;
+      }).join('');
+    }
+
+    function renderBlogPostsList() {
+      const box = document.getElementById('blog-posts-container');
+      if (!box) return;
+      const q = (document.getElementById('blog-search-input')?.value || '').trim().toLowerCase();
+      let list = _blogPostsCache || [];
+      if (_blogCatFilter !== 'ALL') {
+        list = list.filter(p => (p.category || '') === _blogCatFilter);
+      }
+      if (q) {
+        list = list.filter(p =>
+          String(p.title || '').toLowerCase().includes(q) ||
+          String(p.excerpt || '').toLowerCase().includes(q) ||
+          String(p.category || '').toLowerCase().includes(q)
+        );
+      }
+      if (!list.length) {
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">표시할 블로그 글이 없습니다. <a href="https://blog.naver.com/chulsung2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline ml-1">네이버 블로그에서 직접 보기 ↗</a></div>`;
+        return;
+      }
+      const catBadgeCls = (cat) => {
+        const norm = String(cat || '').replace(/\s+/g, '');
+        if (norm.includes('시황')) return 'bg-red-500/15 text-red-300 border-red-500/35';
+        if (norm.includes('장중')) return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+        return 'bg-blue-500/15 text-blue-300 border-blue-500/35';
+      };
+      box.innerHTML = list.map(p => `
+        <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="block p-4 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-blue-500/70 hover:bg-[#131922] transition group flex flex-col justify-between gap-2.5">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded-full border font-semibold ${catBadgeCls(p.category)}">${escapeHtml(p.category || '블로그')}</span>
+              <span class="font-mono text-gray-500">${escapeHtml(p.date || '')}</span>
+            </div>
+            <h3 class="text-sm font-bold text-white group-hover:text-blue-300 leading-snug transition">${escapeHtml(p.title)}</h3>
+            ${p.excerpt ? `<p class="text-xs text-gray-400 leading-relaxed line-clamp-3">${escapeHtml(p.excerpt)}</p>` : ''}
+          </div>
+          <div class="flex items-center justify-end text-[11px] font-semibold text-blue-400 group-hover:text-blue-300 pt-1 border-t border-gray-800/60">
+            <span>원문 읽기 ↗</span>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    async function loadBlogPosts(force) {
+      const box = document.getElementById('blog-posts-container');
+      const cntEl = document.getElementById('blog-count-badge');
+      const updEl = document.getElementById('blog-updated-at');
+      if (!box) return;
+      box.innerHTML = '<div class="col-span-full py-10 text-center text-xs text-gray-400">네이버 블로그 글을 불러오는 중...</div>';
+      try {
+        const apiUrl = getCommunityApiBase('/api/blog-posts' + (force ? '?refresh=1' : ''));
+        const res = await fetch(apiUrl, { cache: force ? 'no-store' : 'default' });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'RSS 로드 실패');
+        _blogLoadedOnce = true;
+        _blogPostsCache = Array.isArray(j.posts) ? j.posts : [];
+        _blogCatsCache = Array.isArray(j.categories) ? j.categories : [];
+        if (cntEl) cntEl.textContent = `${_blogPostsCache.length}건`;
+        if (updEl && j.updatedAt) updEl.textContent = `동기화 ${j.updatedAt}`;
+        renderBlogCatFilters();
+        renderBlogPostsList();
+      } catch (e) {
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500 space-y-2">
+          <div>블로그 글을 불러오지 못했습니다. (${escapeHtml(e.message || '네트워크 오류')})</div>
+          <div><a href="https://blog.naver.com/chulsung2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline">네이버 블로그 바로가기 ↗</a></div>
+        </div>`;
+      }
     }
 
     function renderResearchTab() {
@@ -8884,7 +9020,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.11</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.12</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
