@@ -1033,7 +1033,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">주도주 탐색기 전략 성적표 (가상 추적)</h2>
-            <p class="text-xs text-gray-400 mt-0.5">각 종목의 주봉 돌파(Onset) 기준가 대비 현재 KRX 종가 기준 가상 추적치입니다. (거래수수료·세금·슬리피지 미반영 · 참고용)</p>
+            <p id="sc-desc" class="text-xs text-gray-400 mt-0.5">각 종목의 주봉 돌파(Onset) 기준가 대비 현재 KRX 종가 기준 가상 추적치입니다. (거래수수료·세금·슬리피지 미반영 · 참고용)</p>
           </div>
           <div class="flex items-center gap-1.5 text-xs font-mono">
             <button type="button" onclick="setScorecardFilter('ALL')" id="sc-btn-all" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold">전체 통합(생존편향 제거)</button>
@@ -1073,7 +1073,7 @@
                 <th class="py-2 px-2 sticky left-0 bg-[#161b22] z-10">종목명</th>
                 <th class="py-2 px-2">단계</th>
                 <th class="py-2 px-2 text-right">돌파 기준가</th>
-                <th class="py-2 px-2 text-right">현재가(KRX)</th>
+                <th id="sc-th-cur" class="py-2 px-2 text-right">현재가(KRX)</th>
                 <th class="py-2 px-2 text-right">수익률</th>
                 <th class="py-2 px-2 text-right">최고 도달</th>
                 <th class="py-2 px-2 text-right">정배열</th>
@@ -8442,6 +8442,17 @@
       }
 
       const tbody = document.getElementById('sc-table-body');
+      // [v70.20] 미국 모드에서는 달러 단위·라벨로 표시(원화 단위 오표기 방지)
+      const _scIsUs = state.marketCountry === 'US';
+      const _scThCur = document.getElementById('sc-th-cur');
+      if (_scThCur) _scThCur.textContent = _scIsUs ? '현재가(US)' : '현재가(KRX)';
+      const _scDesc = document.getElementById('sc-desc');
+      if (_scDesc) _scDesc.textContent = _scIsUs
+        ? '각 종목의 주봉 돌파(Onset) 기준가 대비 현재 미국 정규장 종가 기준 가상 추적치입니다. (거래수수료·세금·슬리피지 미반영 · 참고용)'
+        : '각 종목의 주봉 돌파(Onset) 기준가 대비 현재 KRX 종가 기준 가상 추적치입니다. (거래수수료·세금·슬리피지 미반영 · 참고용)';
+      const _scPx = (v) => _scIsUs
+        ? ('$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+        : (Math.round(Number(v)).toLocaleString('ko-KR') + '원');
       if (tbody) {
         if (!state.scorecardPageSize) state.scorecardPageSize = 100;
         const shownRows = rows.slice(0, state.scorecardPageSize);
@@ -8451,8 +8462,8 @@
             <tr onclick="openStockDetailView('${r.stock.id}')" class="cursor-pointer hover:bg-[#1c232d] transition">
               <td class="py-2.5 px-2 sticky left-0 bg-[#161b22] font-sans font-bold text-white">${r.stock.name} <span class="font-mono font-normal text-gray-500 text-[11px]">${r.stock.ticker}</span></td>
               <td class="py-2.5 px-2 text-gray-300">${stageMapKo[r.stock.stage] || r.stock.stage}</td>
-              <td class="py-2.5 px-2 text-right text-gray-300">${r.entryP.toLocaleString()}원</td>
-              <td class="py-2.5 px-2 text-right text-white font-semibold">${r.curP.toLocaleString()}원</td>
+              <td class="py-2.5 px-2 text-right text-gray-300">${_scPx(r.entryP)}</td>
+              <td class="py-2.5 px-2 text-right text-white font-semibold">${_scPx(r.curP)}</td>
               <td class="py-2.5 px-2 text-right font-bold ${roiCol}">${r.roi >= 0 ? '+' : ''}${r.roi.toFixed(1)}%</td>
               <td class="py-2.5 px-2 text-right text-red-400/90">+${r.peakRoi.toFixed(1)}%</td>
               <td class="py-2.5 px-2 text-right text-gray-400">${r.stock.alignWeeks || 1}주</td>
