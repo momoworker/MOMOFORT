@@ -79,6 +79,7 @@
     }
 
     #tv-attr-logo, a[id="tv-attr-logo"], .tv-lightweight-charts a[href*="tradingview.com"] { display: none !important; }
+    #night-watch-section, #btn-nw-visibility { display: none !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -435,7 +436,7 @@
   <!-- ① 브라우저 실시간 시세 폴링(20초 주기) + ② TradingView 실시간 웹소켓 티커바 -->
   <!-- ③ 배지 클릭 시 TradingView 실시간 스트리밍 차트 + 1년 추세 차트 동시 지원 -->
   <!-- ===================================================================== -->
-  <section id="night-watch-section" class="bg-[#0f1520] border-b border-gray-800/90">
+  <section id="night-watch-section" class="hidden bg-[#0f1520] border-b border-gray-800/90">
     <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-1.5 space-y-1.5">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-4 overflow-x-auto no-scrollbar py-0.5">
@@ -742,6 +743,7 @@
               <!-- [서브탭 2] 미래 컨센서스 · 증권사 목표주가 괴리율 · 밸류에이션 (PER/PBR/ROE) -->
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
+                <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white">📦 이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
               </div>
 
               <!-- [서브탭 3] 연기금 · 사모펀드 · 투신 연속 순매수 및 외국인 지분율 추이 -->
@@ -1262,6 +1264,8 @@
     <!-- 5-B. FEAR & GREED INDEX TAB (공포·탐욕 지수: 🇰🇷 국내장 & 🇺🇸 미국장 동시 비교) -->
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
+      <!-- [v71.0] 시장 신호등 — 분배일(Distribution Day) & FTD 자동 판정 -->
+      <section id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3"></section>
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
@@ -1457,6 +1461,17 @@
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
     <div id="view-industry" class="hidden space-y-4">
+      <!-- [v71.0] 업종·주도주 트리맵 (시각적 마켓보드) -->
+      <section class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">🗺️ 업종 강도 트리맵 (한눈에 보는 자금 흐름)</h3>
+            <p class="text-xs text-gray-400">타일을 클릭하면 해당 업종 상세 종목으로 바로 이동합니다. (빨강=강세 · 파랑=약세 · 크기=업종 종목 수)</p>
+          </div>
+          <span id="ind-treemap-meta" class="text-[11px] font-mono text-gray-400"></span>
+        </div>
+        <div id="ind-treemap-grid" class="flex flex-wrap gap-1.5"></div>
+      </section>
       <!-- 상단 헤더 & 시장/기간 필터 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2127,6 +2142,7 @@
     let THERMOMETER_AXES = [];
     let MACRO_YIELDS = [];
     let FEAR_GREED_DATA = null;
+    let MARKET_SIGNAL_LIGHT = null;
     let NIGHT_WATCH_DATA = null;
     let MY_PORTFOLIO_STATUS = [];
     let DATA_HEALTH = null;
@@ -2907,12 +2923,7 @@
         _nwLiveInFlight = false;
       }
     }
-    if (!window._nwAutoPollStarted) {
-      window._nwAutoPollStarted = true;
-      setInterval(() => {
-        if (!document.hidden && NIGHT_WATCH_DATA) fetchAllLiveNightWatchQuotes(false);
-      }, 60000);
-    }
+
 
     async function _legacyUnusedNwQuoteBlock() {
       const symMap = [];
@@ -4319,6 +4330,54 @@
       }
     }
 
+    window._reverseEtfCache = window._reverseEtfCache || {};
+    async function loadReverseEtfsForStock(stock) {
+      const card = document.getElementById('det-reverse-etf-card');
+      const box = document.getElementById('det-reverse-etf-list');
+      if (!card || !box) return;
+      const tk = String((stock && stock.ticker) || '').trim();
+      if (!stock || stock.country === 'US' || !/^\d{6}$/.test(tk)) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const renderList = (etfs) => {
+        if (!etfs || !etfs.length) {
+          box.innerHTML = '<div class="col-span-full text-xs text-gray-500 py-1">편입 비중 상위 국내 ETF 데이터가 없습니다.</div>';
+          return;
+        }
+        box.innerHTML = etfs.map(e => {
+          const cCls = e.changePct > 0 ? 'text-red-400' : (e.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
+          const sgn = e.changePct > 0 ? '▲' : (e.changePct < 0 ? '▼' : '');
+          return `
+            <a href="https://finance.naver.com/item/main.naver?code=${escapeHtml(e.code)}" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 hover:border-blue-500/60 transition flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${escapeHtml(e.name)}</div>
+                <div class="text-[11px] font-mono text-gray-400 mt-0.5">${escapeHtml(e.code)} · 비중 <strong class="text-blue-300">${e.weight > 0 ? e.weight.toFixed(1) + '%' : '편입'}</strong></div>
+              </div>
+              <div class="text-right font-mono shrink-0">
+                <div class="text-white font-semibold">${e.price ? e.price.toLocaleString('ko-KR') + '원' : ''}</div>
+                <div class="text-[11px] font-bold ${cCls}">${sgn}${Math.abs(e.changePct).toFixed(2)}%</div>
+              </div>
+            </a>`;
+        }).join('');
+      };
+      if (window._reverseEtfCache[tk]) {
+        renderList(window._reverseEtfCache[tk]);
+        return;
+      }
+      box.innerHTML = '<div class="col-span-full text-xs text-gray-400 py-1">편입 ETF 조회 중...</div>';
+      try {
+        const res = await fetch(getCommunityApiBase(`/api/etf-reverse?ticker=${encodeURIComponent(tk)}`));
+        const j = await res.json();
+        const etfs = (j && j.ok && Array.isArray(j.etfs)) ? j.etfs : [];
+        window._reverseEtfCache[tk] = etfs;
+        renderList(etfs);
+      } catch (e) {
+        box.innerHTML = '<div class="col-span-full text-xs text-gray-500 py-1">ETF 역검색 정보를 불러오지 못했습니다.</div>';
+      }
+    }
+
     function renderStockDetailView() {
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
       if (!stock) return;
@@ -4509,6 +4568,7 @@
         renderEarnings12QChart(stock);
       } else if (sub === 'consensus') {
         renderConsensusPane(stock);
+      loadReverseEtfsForStock(stock);
       } else if (sub === 'supply') {
         renderSupplyPane(stock);
       }
@@ -5712,7 +5772,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v70.30] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v71.0] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
@@ -5912,7 +5972,56 @@
       `;
     }
 
+    function renderMarketSignalLight() {
+      const el = document.getElementById('market-signal-light-card');
+      if (!el) return;
+      const msl = MARKET_SIGNAL_LIGHT;
+      if (!msl || !msl.overall) {
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-white">🚦 시장 신호등 · 분배일(Distribution Day) &amp; FTD</h3>
+              <p class="text-xs text-gray-400 mt-0.5">다음 GitHub Actions 데이터 갱신 후 코스피·코스닥 25거래일 분배일과 권장 주식 비중이 자동 표시됩니다.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-700 text-xs font-mono text-gray-400">갱신 대기중</span>
+          </div>`;
+        return;
+      }
+      const ov = msl.overall;
+      const badgeCls = ov.light === 'GREEN'
+        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+        : (ov.light === 'YELLOW' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300');
+      const idxCard = (obj) => {
+        if (!obj) return '';
+        const dot = obj.light === 'GREEN' ? '🟢' : (obj.light === 'YELLOW' ? '🟡' : '🔴');
+        const datesTxt = (obj.dates && obj.dates.length) ? obj.dates.join(' · ') : '최근 25거래일 분배일 없음';
+        return `
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <strong class="text-white text-sm">${dot} ${escapeHtml(obj.name)}</strong>
+              <span class="font-mono font-bold ${obj.distDays >= 5 ? 'text-rose-400' : (obj.distDays >= 3 ? 'text-amber-300' : 'text-emerald-400')}">분배일 ${obj.distDays}회 / 25일</span>
+            </div>
+            <div class="text-[11px] text-gray-400 font-mono truncate" title="${escapeHtml(datesTxt)}">발생일: ${escapeHtml(datesTxt)}</div>
+            <div class="text-[11px] text-blue-300 font-mono">최근 FTD(추세전환일): ${escapeHtml(obj.ftdDate || '없음')}</div>
+          </div>`;
+      };
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm sm:text-base font-bold text-white">🚦 시장 신호등 (분배일 · FTD)</h3>
+            <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold ${badgeCls}">${escapeHtml(ov.label)}</span>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/35 text-xs font-mono font-bold text-blue-300">${escapeHtml(ov.equityGuide)}</span>
+        </div>
+        <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(ov.comment)}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${idxCard(msl.kospi)}
+          ${idxCard(msl.kosdaq)}
+        </div>`;
+    }
+
     function renderFearGreedTab() {
+      renderMarketSignalLight();
       const fg = FEAR_GREED_DATA;
       if (!fg) return;
 
@@ -6482,6 +6591,34 @@
       if (slEl) slEl.textContent = `🔥 힘이 강해진 산업 · ${perKo} 비교`;
       if (wlEl) wlEl.textContent = `❄️ 힘이 약해진 산업 · ${perKo} 비교`;
 
+      const tmGrid = document.getElementById('ind-treemap-grid');
+      const tmMeta = document.getElementById('ind-treemap-meta');
+      if (tmMeta) tmMeta.textContent = `${perKo} 기준 · 상위 ${Math.min(18, groups.length)}개 업종`;
+      if (tmGrid) {
+        const tmItems = groups.slice().sort((a, b) => (b.count || 1) - (a.count || 1)).slice(0, 18);
+        const maxCnt = Math.max(1, ...tmItems.map(x => Number(x.count || 1)));
+        tmGrid.innerHTML = tmItems.map(d => {
+          const dl = Number(d.delta || 0);
+          const cnt = Number(d.count || 1);
+          const ratio = cnt / maxCnt;
+          const basis = ratio >= 0.65 ? 'calc(25% - 6px)' : (ratio >= 0.35 ? 'calc(16.66% - 6px)' : 'calc(12.5% - 6px)');
+          const bg = dl >= 8 ? 'bg-red-600/80 border-red-400/60 text-white'
+            : (dl >= 3 ? 'bg-red-500/45 border-red-500/50 text-red-100'
+            : (dl > 0 ? 'bg-red-500/20 border-red-500/35 text-red-200'
+            : (dl <= -8 ? 'bg-blue-600/80 border-blue-400/60 text-white'
+            : (dl <= -3 ? 'bg-blue-500/45 border-blue-500/50 text-blue-100'
+            : 'bg-blue-500/20 border-blue-500/35 text-blue-200'))));
+          const safeNm = String(d.name || '').replace(/'/g, '');
+          return `
+            <button type="button" onclick="selectIndGroup('${safeNm}')" style="flex: 1 1 ${basis}; min-width: 112px;" class="p-2.5 rounded-lg border text-left transition hover:brightness-110 ${bg}">
+              <div class="text-xs font-bold truncate">${escapeHtml(d.name)}</div>
+              <div class="flex items-baseline justify-between gap-1 mt-1 font-mono">
+                <span class="text-sm font-extrabold">${dl >= 0 ? '+' : ''}${dl.toFixed(1)}</span>
+                <span class="text-[10px] opacity-80">${cnt}종목</span>
+              </div>
+            </button>`;
+        }).join('');
+      }
       const byDeltaDesc = groups.slice().sort((a, b) => b.delta - a.delta);
       const topStrong = byDeltaDesc.filter(x => x.delta > 0).slice(0, 3);
       const topWeak = byDeltaDesc.slice().reverse().filter(x => x.delta < 0).slice(0, 3);
@@ -7422,6 +7559,57 @@
     }
 
     let _editingHoldingId = null;
+    let _checkHoldingId = null;
+
+    function toggleHoldingChecklist(id) {
+      _checkHoldingId = (_checkHoldingId === id) ? null : id;
+      if (_checkHoldingId) _editingHoldingId = null;
+      renderJournalTab();
+    }
+
+    function saveHoldingThesisAndChecks(id) {
+      const h = (state.myHoldings || []).find(x => x.id === id);
+      if (!h) return;
+      h.thesis = String(document.getElementById(`hold-thesis-${id}`)?.value || '').trim().slice(0, 140);
+      h.sellChecks = [0, 1, 2, 3].map(i => Boolean(document.getElementById(`hold-chk-${id}-${i}`)?.checked));
+      saveLocalState();
+      renderJournalTab();
+    }
+
+    function closeHoldingToJournal(id, defaultSellPrice) {
+      const h = (state.myHoldings || []).find(x => x.id === id);
+      if (!h) return;
+      const sellIn = document.getElementById(`hold-sellpx-${id}`);
+      const sellP = parseFloat(sellIn ? sellIn.value : defaultSellPrice);
+      if (!Number.isFinite(sellP) || sellP <= 0) {
+        alert('매도 체결가를 올바르게 입력해 주세요.');
+        return;
+      }
+      const thesis = String(document.getElementById(`hold-thesis-${id}`)?.value || h.thesis || '').trim();
+      const checks = [0, 1, 2, 3].map(i => Boolean(document.getElementById(`hold-chk-${id}-${i}`)?.checked));
+      const chkCnt = checks.filter(Boolean).length;
+      const noteParts = [];
+      if (thesis) noteParts.push(`근거: ${thesis}`);
+      noteParts.push(`매도4문항 ${chkCnt}/4 체크`);
+      const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      if (!Array.isArray(state.journalEntries)) state.journalEntries = [];
+      state.journalEntries.unshift({
+        id: Date.now(),
+        date: todayKst,
+        ticker: h.ticker,
+        name: h.name,
+        buyPrice: Number(h.avgPrice),
+        sellPrice: sellP,
+        qty: Number(h.qty || 1),
+        stopPrice: Number(h.stopPrice || 0),
+        note: noteParts.join(' · ')
+      });
+      state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
+      _checkHoldingId = null;
+      saveLocalState();
+      renderJournalTab();
+      alert(`${h.name} 청산 기록이 '매매 복기' 탭으로 자동 이관되었습니다!`);
+    }
 
     function startEditHoldingItem(id) {
       _editingHoldingId = (_editingHoldingId === id) ? null : id;
@@ -7640,6 +7828,7 @@
                       ${linkPill}
                     </div>
                     <div class="text-gray-400">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
+                    ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans">📌 ${escapeHtml(h.thesis)}</div>` : ''}
                   </div>
                   <div class="flex items-center gap-3">
                     <div class="text-right">
@@ -7648,6 +7837,7 @@
                     </div>
                     ${h.id ? `
                       <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" title="매수 근거 · 매도 4문항 체크 &amp; 복기 이관" onclick="event.stopPropagation(); toggleHoldingChecklist(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition" aria-label="체크리스트">📋</button>
                         <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
                         <button type="button" title="삭제" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제">🗑️</button>
                       </div>
@@ -7671,6 +7861,34 @@
                     <div class="col-span-12 sm:col-span-3 flex items-end justify-end gap-1.5 pt-1 sm:pt-4 font-sans">
                       <button type="button" onclick="saveEditHoldingItem(${h.id})" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">저장</button>
                       <button type="button" onclick="cancelEditHoldingItem()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">취소</button>
+                    </div>
+                  </div>
+                ` : ''}
+                ${h.id && _checkHoldingId === h.id ? `
+                  <div onclick="event.stopPropagation()" class="px-3.5 pb-3.5 pt-3 border-t border-gray-800/80 bg-[#0b1017] space-y-2.5 text-xs font-sans">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input id="hold-thesis-${h.id}" type="text" maxlength="140" value="${escapeHtml(h.thesis || '')}" placeholder="매수 근거 1줄 메모 (예: AI 전력 수주 급증 + 주봉 초입 돌파)" class="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white placeholder-gray-500" />
+                      <button type="button" onclick="saveHoldingThesisAndChecks(${h.id})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shrink-0">메모 저장</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-300">
+                      ${[
+                        '01. 단순 가격 공포·욕심 때문이 아닌가?',
+                        '02. 매수 당시 실적·산업 투자 근거가 훼손됐는가?',
+                        '03. 비용 감안하고 더 나은 대안 종목이 있는가?',
+                        '04. 비중 과다 조절 또는 스윙 방어선 이탈인가?'
+                      ].map((qTxt, qi) => `
+                        <label class="flex items-center gap-1.5 p-1.5 rounded bg-[#161b22] border border-gray-800 cursor-pointer">
+                          <input id="hold-chk-${h.id}-${qi}" type="checkbox" ${Array.isArray(h.sellChecks) && h.sellChecks[qi] ? 'checked' : ''} onchange="saveHoldingThesisAndChecks(${h.id})" class="accent-emerald-500" />
+                          <span>${qTxt}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/70">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] text-gray-400">매도 체결가:</span>
+                        <input id="hold-sellpx-${h.id}" type="number" step="any" value="${Math.round(curP)}" class="w-28 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs" />
+                      </div>
+                      <button type="button" onclick="closeHoldingToJournal(${h.id}, ${Number(curP) || 0})" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">매도 완료 → 매매 복기 이관</button>
                     </div>
                   </div>
                 ` : ''}
@@ -9280,6 +9498,7 @@
       DATA_HEALTH = d.DATA_HEALTH || null;
       if (d.MACRO_META) MACRO_META = d.MACRO_META;
       if (d.FEAR_GREED_DATA) FEAR_GREED_DATA = d.FEAR_GREED_DATA;
+        if (d.MARKET_SIGNAL_LIGHT) MARKET_SIGNAL_LIGHT = d.MARKET_SIGNAL_LIGHT;
       if (d.NIGHT_WATCH_DATA) NIGHT_WATCH_DATA = d.NIGHT_WATCH_DATA;
     }
 

@@ -708,6 +708,78 @@ export default {
     }
 
 
+    // [v71.0] 개별 종목 -> 편입 ETF 역검색 API (/api/etf-reverse?ticker=005930)
+    if (url.pathname === "/api/etf-reverse") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const tk = String(url.searchParams.get("ticker") || "").trim().replace(/[^0-9]/g, "").padStart(6, "0");
+      if (!/^\d{6}$/.test(tk)) {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", etfs: [] }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const naverHdrs = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://m.stock.naver.com/"
+      };
+      try {
+        let rawList = [];
+        try {
+          const r1 = await fetch(`https://m.stock.naver.com/api/stock/${tk}/etf?pageSize=10&page=1`, {
+            headers: naverHdrs,
+            cf: { cacheTtl: 3600, cacheEverything: true }
+          });
+          if (r1.ok) {
+            const j1 = await r1.json();
+            rawList = Array.isArray(j1) ? j1 : (Array.isArray(j1?.etfList) ? j1.etfList : (Array.isArray(j1?.stocks) ? j1.stocks : []));
+          }
+        } catch (e) {}
+        if (!rawList.length) {
+          try {
+            const r2 = await fetch(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
+              headers: naverHdrs,
+              cf: { cacheTtl: 3600, cacheEverything: true }
+            });
+            if (r2.ok) {
+              const j2 = await r2.json();
+              if (Array.isArray(j2?.etfList)) rawList = j2.etfList;
+            }
+          } catch (e) {}
+        }
+        const toNum = (v) => Number(String(v ?? "").replace(/[^0-9.\-]/g, ""));
+        const etfs = rawList.map(x => {
+          const code = String(x.itemCode || x.reutersCode || x.stockCode || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 6);
+          const name = String(x.itemName || x.stockName || x.name || "").trim();
+          const weight = toNum(x.weight ?? x.etfWeight ?? x.holdingRatio ?? x.ratio ?? 0);
+          const price = toNum(x.closePrice ?? x.nowVal ?? x.price ?? 0);
+          let chgPct = toNum(x.fluctuationsRatio ?? x.changeRate ?? 0);
+          const dir = String((x.compareToPreviousPrice && x.compareToPreviousPrice.code) || "");
+          if ((dir === "4" || dir === "5") && chgPct > 0) chgPct = -chgPct;
+          if ((dir === "1" || dir === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+          return {
+            code,
+            name,
+            weight: isFinite(weight) && weight > 0 ? Number(weight.toFixed(2)) : 0,
+            price: isFinite(price) && price > 0 ? Math.round(price) : 0,
+            changePct: isFinite(chgPct) ? Number(chgPct.toFixed(2)) : 0
+          };
+        }).filter(x => x.name && x.code).sort((a, b) => (b.weight || 0) - (a.weight || 0)).slice(0, 6);
+
+        return new Response(JSON.stringify({ ok: true, ticker: tk, count: etfs.length, etfs }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=3600" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err), etfs: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     if (url.pathname === "/api/etf") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });

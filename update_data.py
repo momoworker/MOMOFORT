@@ -3448,6 +3448,101 @@ def update_night_watch(payload: dict):
     }
     print(f"[전광판 완료] {kst_now} | EWY {k200_pct:+.2f}%, KOSPI200 {ks200_px:,.2f}, SOX {sox_pct:+.2f}%, USD/KRW {krw_px:,.2f}원, WTI ${wti_px:.2f} ({len(fetched)}/7)")
 
+
+def compute_distribution_day_signal() -> dict:
+    """[v71.0] 코스피(^KS11)·코스닥(^KQ11) 최근 25거래일 분배일(Distribution Day) & FTD(추세전환일) 자동 판정"""
+    def _analyze_index(sym: str, label: str):
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval=1d&range=3mo"
+        try:
+            if _HTTP_POOL is not None:
+                r = _HTTP_POOL.get(url, headers=HEADERS, timeout=8)
+                r.raise_for_status()
+                j = r.json()
+            else:
+                req = urllib.request.Request(url, headers=HEADERS)
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            r0 = ((j.get("chart") or {}).get("result") or [None])[0]
+            if not r0:
+                return None
+            ts = r0.get("timestamp") or []
+            q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+            closes = q0.get("close") or []
+            vols = q0.get("volume") or []
+            rows = []
+            for t, c, v in zip(ts, closes, vols):
+                if c is None or c <= 0:
+                    continue
+                dt = datetime.fromtimestamp(t, tz=KST).strftime("%Y-%m-%d")
+                rows.append((dt, float(c), float(v or 0)))
+            if len(rows) < 26:
+                return None
+            recent = rows[-26:]
+            cur_close = recent[-1][1]
+            dist_dates = []
+            ftd_date = None
+            for i in range(1, len(recent)):
+                dt, c, v = recent[i]
+                _, pc, pv = recent[i - 1]
+                if pc <= 0:
+                    continue
+                ret = (c / pc - 1.0) * 100.0
+                vol_up = (v > pv) if (v > 0 and pv > 0) else False
+                # 분배일: -0.2% 이하 하락 + 전일 대비 거래량 증가 (이후 +5% 이상 반등 시 소멸)
+                if ret <= -0.2 and vol_up:
+                    max_after = max(x[1] for x in recent[i:])
+                    if max_after < c * 1.05:
+                        dist_dates.append(f"{dt[5:]} ({ret:.1f}%)")
+                # FTD(추세전환일): +1.5% 이상 강한 상승 + 거래량 증가
+                if ret >= 1.5 and vol_up:
+                    ftd_date = f"{dt[5:]} (+{ret:.1f}%)"
+            cnt = len(dist_dates)
+            light = "GREEN" if cnt <= 2 else ("YELLOW" if cnt <= 4 else "RED")
+            return {
+                "name": label,
+                "distDays": cnt,
+                "dates": dist_dates[-5:],
+                "ftdDate": ftd_date or "최근 25일 없음",
+                "light": light,
+                "lastDate": recent[-1][0],
+            }
+        except Exception:
+            return None
+
+    ks = _analyze_index("^KS11", "코스피")
+    kq = _analyze_index("^KQ11", "코스닥")
+    valid = [x for x in (ks, kq) if x]
+    if not valid:
+        return None
+    max_d = max(x["distDays"] for x in valid)
+    if max_d <= 2:
+        overall = {
+            "light": "GREEN",
+            "label": "🟢 강세 · 돌파 우호",
+            "equityGuide": "권장 주식 비중 70~90%",
+            "comment": "최근 25거래일 기관 매도(분배일) 압력이 낮습니다. 초입 주도주 돌파 매수와 추세 보유에 우호적인 구간입니다.",
+        }
+    elif max_d <= 4:
+        overall = {
+            "light": "YELLOW",
+            "label": "🟡 경계 · 선별 대응",
+            "equityGuide": "권장 주식 비중 40~60%",
+            "comment": "기관 분배일이 누적되고 있습니다. 추격 매수를 줄이고 실적·수급이 확실한 상위 주도주 위주로 선별 대응하세요.",
+        }
+    else:
+        overall = {
+            "light": "RED",
+            "label": "🔴 약세 · 방어 우선",
+            "equityGuide": "권장 주식 비중 10~30%",
+            "comment": "최근 25거래일 분배일이 5회 이상 누적된 고위험 구간입니다. 신규 진입을 자제하고 방어선 이탈 종목은 현금화를 우선하세요.",
+        }
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "kospi": ks,
+        "kosdaq": kq,
+        "overall": overall,
+    }
+
 def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     """
     [v30 공탐지수 韓·美 & 시장 체온]
@@ -3588,6 +3683,13 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
             clean_hist.append({"time": TODAY_STR, "krScore": kr_score, "usScore": us_score})
         fg["historySeries"] = clean_hist[-250:]
         payload["FEAR_GREED_DATA"] = fg
+    try:
+        msl = compute_distribution_day_signal()
+        if msl:
+            payload["MARKET_SIGNAL_LIGHT"] = msl
+            print(f"[시장 신호등] {msl['overall']['label']} (코스피 분배일 {(msl.get('kospi') or {}).get('distDays', '-')}일 · 코스닥 {(msl.get('kosdaq') or {}).get('distDays', '-')}일)")
+    except Exception as _msl_e:
+        print("[시장 신호등 경고]", _msl_e)
 
     # [시장 체온] 5대 축 자동 재계산
     ax_val = round(max(20.0, min(95.0, us10y * 16.0)), 1)
