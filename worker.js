@@ -853,12 +853,12 @@ export default {
     // [v70.12] 네이버 블로그 RSS 자동 연동 API (/api/blog-posts) — 지정 카테고리만 필터링
     if (url.pathname === "/api/blog-posts") {
       if (request.method === "OPTIONS") {
-        return new Response(null, { status: 204, headers: { ...corsHeaders, ...SEC_HEADERS } });
+        return new Response(null, { status: 204, headers: { ...CORS_HEADERS } });
       }
       if (request.method !== "GET") {
         return new Response(JSON.stringify({ ok: false, error: "Method Not Allowed" }), {
           status: 405,
-          headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
         });
       }
       const BLOG_ID = "chulsung2";
@@ -907,7 +907,7 @@ export default {
         if (!rssResp.ok) {
           return new Response(JSON.stringify({ ok: false, error: `RSS HTTP ${rssResp.status}` }), {
             status: 502,
-            headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
           });
         }
         const xmlText = await rssResp.text();
@@ -948,8 +948,7 @@ export default {
         }), {
           status: 200,
           headers: {
-            ...corsHeaders,
-            ...SEC_HEADERS,
+            ...CORS_HEADERS,
             "Content-Type": "application/json;charset=utf-8",
             "Cache-Control": forceRefresh ? "no-store" : "public, max-age=300"
           }
@@ -957,7 +956,7 @@ export default {
       } catch (e) {
         return new Response(JSON.stringify({ ok: false, error: String(e?.message || e) }), {
           status: 500,
-          headers: { ...corsHeaders, ...SEC_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
         });
       }
     }
