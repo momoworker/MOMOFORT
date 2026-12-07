@@ -1593,42 +1593,75 @@ YAHOO_MACRO_MAP = {
 }
 
 
+# [v70.20] FRED 수집 실패 사유 기록(다음 실행 로그에서 원인 추적용)
+FRED_LAST_ERRORS = {}
+
+
+def _fred_csv_to_series(txt: str) -> pd.Series:
+    """fredgraph.csv / fred data text 응답을 일별 Series로 변환"""
+    rows = []
+    for line in txt.splitlines()[1:]:
+        parts = line.strip().split(",")
+        if len(parts) >= 2 and parts[1] not in ("", ".", "nan", "NaN", "NA"):
+            try:
+                rows.append((pd.to_datetime(parts[0]), float(parts[1])))
+            except Exception:
+                continue
+    if not rows:
+        return pd.Series(dtype=float)
+    s = pd.Series({d: v for d, v in rows}).sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
+def _to_weekly_bar(ser: pd.Series) -> pd.Series:
+    """일별 시리즈를 주봉으로 변환하되 마지막 봉 라벨이 실제 관측일보다
+    미래(예: 금요일 2026-12-11)면 실제 관측일로 되돌려 미래 날짜 바를 막는다."""
+    if ser is None or len(ser) == 0:
+        return pd.Series(dtype=float)
+    obs_last = ser.index[-1]
+    wk = ser.resample("W-FRI").last().dropna()
+    if len(wk) == 0:
+        return wk
+    if wk.index[-1] > obs_last:
+        wk.index = list(wk.index[:-1]) + [obs_last]
+    return wk
+
+
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
-    """미국 연준 FRED 공개 CSV(API 키 불필요) 2회 재시도 + Yahoo 국채 금리 폴백 지원"""
+    """미국 연준 FRED 공개 CSV(API 키 불필요) → 주봉.
+    fredgraph.csv 실패 시 재시도(1.5·3·4.5초 백오프) 후 Yahoo 국채 폴백.
+    실패 사유는 FRED_LAST_ERRORS에 남겨 다음 실행 로그에서 원인을 볼 수 있게 한다."""
     start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"
-    fred_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "text/csv,*/*"}
-    txt = ""
-    for attempt in range(3):
-        try:
-            req = urllib.request.Request(url, headers=fred_headers)
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                txt = resp.read().decode("utf-8", errors="ignore")
-            if txt and "," in txt:
-                break
-        except Exception:
-            time.sleep(1.2 * (attempt + 1))
-    if not txt:
-        # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
-        y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
-        if y_fb:
-            return fetch_yahoo_macro_weekly(y_fb)
-        return pd.Series(dtype=float)
-    try:
-        rows = []
-        for line in txt.splitlines()[1:]:
-            parts = line.strip().split(",")
-            if len(parts) >= 2 and parts[1] not in ("", "."):
-                try:
-                    rows.append((pd.to_datetime(parts[0]), float(parts[1])))
-                except Exception:
-                    continue
-        if not rows:
-            return pd.Series(dtype=float)
-        s = pd.Series({d: v for d, v in rows}).sort_index()
-        return s.resample("W-FRI").last().dropna()
-    except Exception:
-        return pd.Series(dtype=float)
+    urls = [f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"]
+    fred_headers = {
+        "User-Agent": HEADERS["User-Agent"],
+        "Accept": "text/csv,text/plain,*/*",
+        "Referer": "https://fred.stlouisfed.org/",
+    }
+    last_err = "no-response"
+    for url in urls:
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(url, headers=fred_headers)
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    status = getattr(resp, "status", 200)
+                    txt = resp.read().decode("utf-8", errors="ignore")
+                if status == 200 and txt and "," in txt:
+                    ser = _fred_csv_to_series(txt)
+                    if len(ser):
+                        return _to_weekly_bar(ser)
+                    last_err = "parse-empty"
+                else:
+                    last_err = f"HTTP {status}"
+            except Exception as e:
+                last_err = f"{type(e).__name__}: {str(e)[:70]}"
+            time.sleep(1.5 * (attempt + 1))
+    FRED_LAST_ERRORS[series_id] = last_err
+    # Yahoo Finance 국채 금리 폴백 (^TNX=10년물, ^TYX=30년물, ^IRX=단기물)
+    y_fb = {"DGS10": "^TNX", "DGS30": "^TYX", "DGS2": "^IRX"}.get(series_id)
+    if y_fb:
+        return fetch_yahoo_macro_weekly(y_fb)
+    return pd.Series(dtype=float)
 
 
 def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
@@ -1650,7 +1683,7 @@ def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
                 rows[dt] = float(closes[i])
         if not rows:
             return pd.Series(dtype=float)
-        ser = pd.Series(rows).sort_index().resample("W-FRI").last().dropna()
+        ser = _to_weekly_bar(pd.Series(rows).sort_index())
         # 미래 금요일 라벨(예: 토요일 KST 변환으로 다음 주 금요일 생성) 방지
         today_ts = pd.to_datetime(TODAY_STR)
         ser = ser[ser.index <= today_ts]
@@ -1659,7 +1692,7 @@ def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
         return pd.Series(dtype=float)
 
 
-def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: str = "bp", prefix: str = "", is_rate_pct: bool = True):
+def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: str = "bp", prefix: str = "", is_rate_pct: bool = True, fresh_days: int = 10):
     if w_ser is None or len(w_ser) < 6:
         return
     prec = int(item.get("precision", 2))
@@ -1696,6 +1729,17 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     item["aligned"] = aligned
     item["badge"] = "주봉 정배열" if aligned else "주봉 비정배열"
 
+    # [v70.20] 데이터 신선도 표기 — 수집 실패로 값이 오래된 지표는 화면에 '지연' 배지로 노출
+    try:
+        last_dt = pd.Timestamp(w_ser.index[-1])
+        last_date = last_dt.strftime("%Y-%m-%d")
+        lag_days = (pd.Timestamp(TODAY_STR) - last_dt.normalize()).days
+        item["dataDate"] = last_date
+        item["staleDays"] = int(max(0, lag_days))
+        item["stale"] = bool(lag_days > fresh_days)
+    except Exception:
+        pass
+
     # 기존 장기 시계열 끝에 최신 주봉 병합 (중복 날짜 덮어쓰기)
     existing = item.get("weeklySeries", [])
     by_t = {str(p.get("t")): p for p in existing if isinstance(p, dict) and p.get("t")}
@@ -1724,7 +1768,9 @@ def update_macro_indicators(payload: dict):
         return
     print("[Macro] 24개 글로벌 매크로 지표(FRED + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
-    with ThreadPoolExecutor(max_workers=2) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
+    FRED_LAST_ERRORS.clear()
+    # [v70.20] FRED는 동시 요청을 제한해 일부 시리즈만 응답하는 경우가 있어 순차 수집(1스레드)으로 전환
+    with ThreadPoolExecutor(max_workers=1) as ex_f, ThreadPoolExecutor(max_workers=6) as ex_y:
         fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         for fut in as_completed(fred_futs):
@@ -1741,6 +1787,22 @@ def update_macro_indicators(payload: dict):
             except Exception:
                 pass
 
+    # [v70.20] 한쪽만 실패해도 나머지 두 시리즈로 역산 (10년 기대인플레 = 10년 금리 - 10년 실질금리)
+    def _ok(mid):
+        s = fred_cache.get(mid)
+        return s if (s is not None and len(s)) else None
+    s10n = _ok("macro-dgs10")
+    s_tie = _ok("macro-t10yie")
+    s_dfii = _ok("macro-dfii10")
+    if s_dfii is None and s10n is not None and s_tie is not None:
+        fred_cache["macro-dfii10"] = (s10n - s_tie).dropna()
+        print("[Macro 보정] 10년 실질금리 = 10년 금리 - 10년 기대인플레 (역산)")
+    elif s_tie is None and s10n is not None and s_dfii is not None:
+        fred_cache["macro-t10yie"] = (s10n - s_dfii).dropna()
+        print("[Macro 보정] 10년 기대인플레 = 10년 금리 - 10년 실질금리 (역산)")
+    if FRED_LAST_ERRORS:
+        print("[Macro FRED 실패] " + " | ".join(f"{k}:{v}" for k, v in FRED_LAST_ERRORS.items()))
+
     # 장단기 금리 스프레드 자동 산출 (10Y-2Y, 30Y-10Y, 30Y-2Y)
     s2 = fred_cache.get("macro-dgs2")
     s10 = fred_cache.get("macro-dgs10")
@@ -1755,20 +1817,27 @@ def update_macro_indicators(payload: dict):
 
     updated = 0
     failed_macro_names = []
+    stale_macro_names = []
+    # 월간 지표(BAA)는 발표 주기가 길어 허용 지연일을 따로 둔다
+    MONTHLY_LAG = {"macro-baa": 50}
     by_id = {}
     for item in macro_list:
         mid = item.get("id")
         by_id[mid] = item
+        lag_ok = MONTHLY_LAG.get(mid, 10)
         if mid in fred_cache and not fred_cache[mid].empty:
-            apply_weekly_series_to_macro_item(item, fred_cache[mid], chg_unit="bp", is_rate_pct=True)
-            updated += 1
+            apply_weekly_series_to_macro_item(item, fred_cache[mid], chg_unit="bp", is_rate_pct=True, fresh_days=lag_ok)
+            updated += 1 if not item.get("stale") else 0
+            stale_macro_names += [str(item.get("title") or mid)] if item.get("stale") else []
         elif mid in spread_cache and not spread_cache[mid].empty:
-            apply_weekly_series_to_macro_item(item, spread_cache[mid], chg_unit="bp", is_rate_pct=True)
-            updated += 1
+            apply_weekly_series_to_macro_item(item, spread_cache[mid], chg_unit="bp", is_rate_pct=True, fresh_days=lag_ok)
+            updated += 1 if not item.get("stale") else 0
+            stale_macro_names += [str(item.get("title") or mid)] if item.get("stale") else []
         elif mid in yahoo_cache and not yahoo_cache[mid].empty:
             _, unit, pfx = YAHOO_MACRO_MAP[mid]
-            apply_weekly_series_to_macro_item(item, yahoo_cache[mid], chg_unit=unit, prefix=pfx, is_rate_pct=False)
-            updated += 1
+            apply_weekly_series_to_macro_item(item, yahoo_cache[mid], chg_unit=unit, prefix=pfx, is_rate_pct=False, fresh_days=lag_ok)
+            updated += 1 if not item.get("stale") else 0
+            stale_macro_names += [str(item.get("title") or mid)] if item.get("stale") else []
         else:
             failed_macro_names.append(str(item.get("name") or mid))
     payload.setdefault("MACRO_META", {})["failedNames"] = failed_macro_names
@@ -1786,16 +1855,25 @@ def update_macro_indicators(payload: dict):
 
         sig_infl = ("인플레 압력 확대", "원자재 다수와 기대인플레이션이 동반 상승 추세입니다.") if (comm_aligned >= 3 and t10_aligned) else ("인플레 신호 안정·혼조", "원자재와 기대인플레이션이 동반 과열 구간은 아닙니다.")
         sig_risk = ("위험 선호(안정)", f"VIX({vix_v:.1f})와 하이일드 스프레드({hy_v:.2f}%)가 안정 구간입니다.") if (vix_v < 20 and hy_v < 4.0) else ("위험 경계 구간", f"VIX({vix_v:.1f}) 또는 신용스프레드({hy_v:.2f}%) 변동성 확대에 유의하세요.")
+
+        # [v70.20] 문구에 쓰인 지표가 지연 상태면 기준일을 함께 밝힌다
+        def _lag_note(mid):
+            it = by_id.get(mid, {})
+            return f" {it.get('dataDate')} 기준·지연" if it.get("stale") and it.get("dataDate") else ""
+
+        dfii_note, sp_note = _lag_note("macro-dfii10"), _lag_note("macro-sp-10y2y")
+        hy_note = _lag_note("macro-hy-oas")
         payload["MACRO_META"] = {
             "refDate": TODAY_STR,
             "genTime": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
-            "status": f"자동 갱신 ({updated}/24 정상)",
+            "status": f"자동 갱신 ({updated}/24 정상)" + (f" · 지연 {len(stale_macro_names)}건" if stale_macro_names else ""),
             "failedNames": failed_macro_names,
+            "staleNames": stale_macro_names,
             "signals": [
                 {"category": "물가", "title": sig_infl[0], "desc": sig_infl[1]},
-                {"category": "할인율", "title": f"10년 실질금리 ({dfii_chg})", "desc": "실질금리 급등 시 성장주 밸류에이션 부담, 안정 시 주도주 유리"},
-                {"category": "위험", "title": sig_risk[0], "desc": sig_risk[1]},
-                {"category": "금리곡선", "title": f"10Y-2Y ({sp_chg})", "desc": "장단기 금리차 방향성으로 경기 사이클 국면을 점검합니다."}
+                {"category": "할인율", "title": f"10년 실질금리 ({dfii_chg}){dfii_note}", "desc": "실질금리 급등 시 성장주 밸류에이션 부담, 안정 시 주도주 유리"},
+                {"category": "위험", "title": sig_risk[0], "desc": sig_risk[1] + hy_note},
+                {"category": "금리곡선", "title": f"10Y-2Y ({sp_chg}){sp_note}", "desc": "장단기 금리차 방향성으로 경기 사이클 국면을 점검합니다."}
             ]
         }
     print(f"[Macro 완료] {updated}/24개 매크로 지표 최신화 완료")
@@ -3810,6 +3888,7 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         "creditStatus": "정상(T+2)" if cd_dt >= (NOW_KST - timedelta(days=5)).strftime("%Y-%m-%d") else ("부분지연" if cd_dt >= (NOW_KST - timedelta(days=8)).strftime("%Y-%m-%d") else "지연"),
         "macroStatus": mac_st,
         "macroFailedNames": payload.get("MACRO_META", {}).get("failedNames", []),
+        "macroFailedTitles": [str(m.get("title") or m.get("id")) for m in payload.get("MACRO_YIELDS", []) if m.get("stale")],
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
     }
 

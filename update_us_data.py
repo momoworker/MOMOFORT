@@ -7,6 +7,7 @@ MOMOFORT 미국 주도주 탐색기 — S&P 500 + Nasdaq 100 주봉 정배열 �
 - 결과물: us_data.json (한국장 data.json과 완전 분리)
 """
 
+import io
 import json
 import math
 import os
@@ -91,14 +92,15 @@ def fetch_us_universe() -> list:
     by_tk = {}
     sources = (
         ("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "SP500"),
-        ("https://en.wikipedia.org/wiki/Nasdaq-100", "NDX100"),
+        # [v70.20] Nasdaq-100 본문에서는 구성종목 표가 사라져 '구성종목 목록' 문서로 변경
+        ("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies", "NDX100"),
     )
     for wiki_url, idx_tag in sources:
         try:
             req = urllib.request.Request(wiki_url, headers={"User-Agent": HEADERS["User-Agent"]})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 html = resp.read().decode("utf-8", errors="ignore")
-            tables = pd.read_html(html)
+            tables = pd.read_html(io.StringIO(html))
             matched = 0
             for tbl in tables:
                 cols = [str(c).strip() for c in tbl.columns]
@@ -322,6 +324,45 @@ def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
         return df
     except Exception:
         return pd.DataFrame()
+
+
+def fetch_us_daily_change(ticker: str) -> dict:
+    """직전 거래일 일봉 종가로 당일 등락률·기준일을 구합니다.
+    주봉(1wk)만 쓰면 등락률이 '주간' 값이 되어 카드의 '금일' 표기와 어긋나는 문제를 없앱니다."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=1mo&interval=1d"
+    for _ in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            res = ((j.get("chart") or {}).get("result") or [None])[0]
+            if not res:
+                return {}
+            ts = res.get("timestamp") or []
+            q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+            closes = q.get("close") or []
+            rows = []
+            for i, t in enumerate(ts):
+                c = closes[i] if i < len(closes) else None
+                if c is None or not math.isfinite(c) or c <= 0:
+                    continue
+                rows.append((datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d"), float(c)))
+            if len(rows) < 2:
+                return {}
+            rows = list({d: v for d, v in rows}.items())
+            rows.sort(key=lambda x: x[0])
+            last_d, last_c = rows[-1]
+            prev_c = rows[-2][1]
+            if prev_c <= 0:
+                return {}
+            return {
+                "dayDate": last_d,
+                "dayClose": round(last_c, 2),
+                "dayChangePct": round((last_c / prev_c - 1.0) * 100.0, 2),
+            }
+        except Exception:
+            time.sleep(0.5)
+    return {}
 
 
 def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
@@ -771,8 +812,22 @@ def main():
     def _worker(item):
         df = fetch_us_weekly_ohlcv(item["ticker"])
         if df.empty:
+            time.sleep(0.6)
+            df = fetch_us_weekly_ohlcv(item["ticker"])
+        if df.empty:
             return None
-        return evaluate_us_weekly_df(item, df)
+        r = evaluate_us_weekly_df(item, df)
+        if not r:
+            return None
+        # [v70.20] 등락률은 주봉이 아닌 '직전 거래일 일봉' 기준으로 계산
+        day = fetch_us_daily_change(item["ticker"])
+        if day:
+            r["weekChgPct"] = r.get("chg_pct", 0.0)
+            r["chg_pct"] = day["dayChangePct"]
+            r["priceDate"] = day["dayDate"]
+            r["last_c"] = day["dayClose"]
+        r["changeBasis"] = "1일" if day else "1주"
+        return r
 
     with ThreadPoolExecutor(max_workers=16) as ex:
         futs = [ex.submit(_worker, it) for it in universe]
@@ -793,6 +848,7 @@ def main():
         rs_map[r["ticker"]] = int(max(1, min(99, round((idx / n_rs) * 98 + 1))))
 
     latest_date = max([r["priceDate"] for r in results if r.get("priceDate")], default=TODAY_STR)
+    print(f"[US Step 1.5] 유니버스 {len(universe)}종목 중 {len(results)}종목 주봉+일봉 수집 완료 (기준일 {latest_date})")
 
     def _to_card(r):
         tk = r["ticker"]
@@ -821,7 +877,9 @@ def main():
             "lastClose": f"${r['last_c']:,.2f}",
             "changePct": r["chg_pct"],
             "changeText": f"{sign}{abs(r['chg_pct']):.1f}%",
-            "priceStandard": "US 정규장 종가",
+            "changeBasis": r.get("changeBasis", "1일"),
+            "weekChangePct": r.get("weekChgPct"),
+            "priceStandard": f"US 정규장 종가 · {r.get('changeBasis', '1일')} 등락",
             "priceDate": r["priceDate"],
             "industry": r["sectorKo"],
             "subIndustry": f"{r['sectorEn']} · US",
@@ -1125,7 +1183,11 @@ def main():
             "priceDate": latest_date,
             "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
             "totalScanned": len(results),
-            "thermometerScore": round(min(99, max(10, ma20_r * 0.7 + al_r * 1.2)), 1),
+            # [v70.20] 화면의 '미국 체온' 3축(20일선 40% + 주봉정배열 35% + 공탐 25%)과 같은 식.
+            #  공탐지수는 한국장 파이프라인(data.json FEAR_GREED_DATA.US)이 계산하므로 여기서는
+            #  중립 50을 가정한 참고값이며, 화면 표시값은 index.html이 공탐 실값으로 재계산해 사용한다.
+            "thermometerScore": round(ma20_r * 0.40 + min(100.0, al_r * 3) * 0.35 + 50 * 0.25, 1),
+            "thermometerBasis": "3축(20일선 40%·주봉정배열 35%·공탐 25%) · 공탐 중립 50 가정",
         },
         "STAGE_COUNTS": stage_counts,
         "CREDIT_DATA": us_credit_data,
