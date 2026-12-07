@@ -2051,8 +2051,8 @@
       <section class="max-w-3xl mx-auto bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800/80">
           <div>
-            <h2 class="text-base font-bold text-white">💬 공개 방명록 · 종목 의견</h2>
-            <p class="text-xs text-gray-400 mt-0.5">방문 인사, 관심 종목, 사이트 개선 의견을 자유롭게 남겨주세요.</p>
+            <h2 class="text-base font-bold text-white">💬 자유게시판</h2>
+            <p class="text-xs text-gray-400 mt-0.5">관심 종목, 시황 의견, 질문을 자유롭게 남겨주세요. 글별 비밀번호로 수정·삭제할 수 있습니다.</p>
           </div>
           <div class="flex items-center gap-1.5">
             <span id="guestbook-count-badge" class="px-2.5 py-0.5 rounded-full bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300">0건</span>
@@ -2063,7 +2063,7 @@
         </div>
 
         <div id="guestbook-kv-notice" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 leading-relaxed">
-          <strong>⚙️ 공개 방명록 활성화 안내:</strong> Cloudflare Workers → <strong>Settings → Bindings</strong>에서 무료 KV 네임스페이스를 변수명 <code class="px-1 py-0.5 rounded bg-black/40 text-amber-300">GUESTBOOK_KV</code>로 연결하면 모든 방문자가 실시간으로 글을 공유합니다.
+          <strong>⚙️ 자유게시판 활성화 안내:</strong> Cloudflare Workers → <strong>Settings → Bindings</strong>에서 무료 KV 네임스페이스를 변수명 <code class="px-1 py-0.5 rounded bg-black/40 text-amber-300">GUESTBOOK_KV</code>로 연결하면 모든 방문자가 실시간으로 글을 공유합니다.
         </div>
 
         <form id="guestbook-form" onsubmit="submitGuestbookPost(event)" class="space-y-2 bg-[#0d1117] rounded-xl border border-gray-800 p-3">
@@ -2076,12 +2076,13 @@
               <option value="피드백">피드백</option>
             </select>
             <input id="gb-nickname" type="text" maxlength="20" placeholder="닉네임 (선택)" class="col-span-4 sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500" />
-            <input id="gb-password" type="password" maxlength="20" placeholder="삭제 비번" class="col-span-4 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500" />
+            <input id="gb-password" type="password" maxlength="20" placeholder="비밀번호 (수정·삭제용)" class="col-span-4 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500" required />
           </div>
-          <div class="flex gap-1.5">
-            <input id="gb-content" type="text" maxlength="500" placeholder="한줄 방명록이나 종목 의견을 남겨보세요..." class="flex-1 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-gray-500" required />
+          <input id="gb-title" type="text" maxlength="80" placeholder="제목 (선택)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white placeholder-gray-500" />
+          <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-end">
+            <textarea id="gb-content" rows="2" maxlength="2000" placeholder="자유롭게 글이나 종목 의견을 남겨보세요..." class="flex-1 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-gray-500 resize-y" required></textarea>
             <button id="gb-submit-btn" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs sm:text-sm font-bold text-white transition shrink-0">
-              남기기
+              글 등록
             </button>
           </div>
           <div id="gb-form-msg" class="hidden text-[11px] font-mono"></div>
@@ -2096,7 +2097,7 @@
         </div>
 
         <div id="guestbook-posts-container" class="space-y-2">
-          <div class="py-10 text-center text-xs text-gray-400">방명록을 불러오는 중...</div>
+          <div class="py-10 text-center text-xs text-gray-400">게시글을 불러오는 중...</div>
         </div>
       </section>
     </div>
@@ -4635,7 +4636,7 @@
       if (!box) return;
       const cd = stock.consensusData || null;
       const hasTarget = Boolean(cd && cd.targetPrice && cd.targetPrice !== '—' && cd.targetPrice !== '-');
-      const hasVal = Boolean(cd && (cd.fwdPer && cd.fwdPer !== '—'));
+      const hasVal = Boolean(cd && ((cd.fwdPer && cd.fwdPer !== '—') || (cd.pbr && cd.pbr !== '—')));
       if (!hasTarget && !hasVal) {
         box.innerHTML = '<div class="p-6 rounded-xl bg-[#0d1117] border border-gray-800 text-center text-xs text-gray-400">증권사 컨센서스(목표주가·추정치) 미제공 종목입니다.</div>';
         return;
@@ -4704,8 +4705,8 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-xs font-bold">증권사 컨센서스</span>
-                <span class="text-sm font-bold text-white">평균 목표주가 ${escapeHtml(cd.targetPrice || '—')}</span>
-                <span class="text-sm font-mono font-bold ${upCol}">(상승여력 ${escapeHtml(cd.upsideText || '—')})</span>
+                <span class="text-sm font-bold text-white">${hasTarget ? `평균 목표주가 ${escapeHtml(cd.targetPrice)}` : '목표주가 미제공 (밸류에이션 지표 제공)'}</span>
+                ${hasTarget ? `<span class="text-sm font-mono font-bold ${upCol}">(상승여력 ${escapeHtml(cd.upsideText || '—')})</span>` : ''}
               </div>
               <span class="text-xs font-mono text-gray-300">${cd.rating ? `투자의견 <strong class="text-blue-400">${escapeHtml(cd.rating)}</strong>` : escapeHtml(cd.ratingText || '')}${cd.analystCount ? ` · 추정기관 ${cd.analystCount}곳` : ''}</span>
             </div>
@@ -8442,7 +8443,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '방명록' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -8787,6 +8788,43 @@
       renderGuestbookList();
     }
 
+    let _editingGbId = null;
+
+    function startEditGuestbookPost(id) {
+      _editingGbId = (_editingGbId === id) ? null : id;
+      renderGuestbookList();
+    }
+
+    function cancelEditGuestbookPost() {
+      _editingGbId = null;
+      renderGuestbookList();
+    }
+
+    async function saveEditGuestbookPost(id) {
+      const tag = document.getElementById(`gb-edit-tag-${id}`)?.value || '자유';
+      const title = (document.getElementById(`gb-edit-title-${id}`)?.value || '').trim();
+      const content = (document.getElementById(`gb-edit-content-${id}`)?.value || '').trim();
+      const password = (document.getElementById(`gb-edit-pw-${id}`)?.value || '').trim();
+      if (content.length < 2) { alert('내용을 2자 이상 입력해 주세요.'); return; }
+      if (!password) { alert('글 작성 시 설정한 비밀번호(또는 관리자 PIN)를 입력해 주세요.'); return; }
+      try {
+        const res = await fetch(getCommunityApiBase('/api/guestbook'), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, tag, title, content, password })
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          alert(j.error || '수정에 실패했습니다.');
+          return;
+        }
+        _editingGbId = null;
+        await loadGuestbook(true);
+      } catch (e) {
+        alert('수정 중 오류가 발생했습니다.');
+      }
+    }
+
     function renderGuestbookList() {
       const box = document.getElementById('guestbook-posts-container');
       if (!box) return;
@@ -8794,7 +8832,7 @@
         ? _guestbookPostsCache
         : _guestbookPostsCache.filter(p => (p.tag || '자유') === _guestbookFilter);
       if (!list.length) {
-        box.innerHTML = `<div class="py-10 text-center text-xs text-gray-500">${_guestbookKvBound ? '아직 등록된 글이 없습니다. 첫 번째 방명록을 남겨보세요!' : 'KV 연결 후 첫 방명록을 남길 수 있습니다.'}</div>`;
+        box.innerHTML = `<div class="py-10 text-center text-xs text-gray-500">${_guestbookKvBound ? '아직 등록된 글이 없습니다. 첫 번째 글을 남겨보세요!' : 'KV 연결 후 첫 글을 남길 수 있습니다.'}</div>`;
         return;
       }
       const tagCls = (t) => ({
@@ -8802,21 +8840,50 @@
         '질문': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
         '피드백': 'bg-blue-500/15 text-blue-300 border-blue-500/30',
       }[t] || 'bg-gray-800 text-gray-300 border-gray-700');
-      box.innerHTML = list.map(p => `
-        <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800/90 space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="px-1.5 py-0.2 rounded border text-[10px] font-semibold ${tagCls(p.tag)}">${escapeHtml(p.tag || '자유')}</span>
-              <strong class="text-gray-200 truncate">${escapeHtml(p.nickname || '익명')}</strong>
+      box.innerHTML = list.map(p => {
+        const isEd = _editingGbId === p.id;
+        const safeId = escapeHtml(p.id).replace(/'/g, "\\'");
+        return `
+        <div class="rounded-xl bg-[#0d1117] border ${isEd ? 'border-blue-500/70' : 'border-gray-800/90'} overflow-hidden">
+          <div class="p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold ${tagCls(p.tag)}">${escapeHtml(p.tag || '자유')}</span>
+                <strong class="text-gray-200 truncate">${escapeHtml(p.nickname || '익명')}</strong>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 text-[11px] text-gray-500 font-mono">
+                <span>${escapeHtml(p.createdAt || '')}${p.updatedAt ? ' (수정됨)' : ''}</span>
+                <button type="button" title="수정" onclick="startEditGuestbookPost('${safeId}')" class="px-1 py-0.5 rounded text-xs text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
+                <button type="button" title="삭제" onclick="deleteGuestbookPost('${safeId}')" class="px-1 py-0.5 rounded text-xs text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제">🗑️</button>
+              </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0 text-[11px] text-gray-500 font-mono">
-              <span>${escapeHtml(p.createdAt || '')}</span>
-              <button type="button" onclick="deleteGuestbookPost('${escapeHtml(p.id)}')" class="text-gray-500 hover:text-rose-400 font-sans">삭제</button>
-            </div>
+            ${p.title ? `<div class="text-sm font-bold text-white leading-snug">${escapeHtml(p.title)}</div>` : ''}
+            <div class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line break-words">${escapeHtml(p.content)}</div>
           </div>
-          <div class="text-xs sm:text-sm text-gray-200 leading-relaxed break-words">${escapeHtml(p.content)}</div>
+          ${isEd ? `
+            <div class="px-3.5 pb-3.5 pt-2.5 border-t border-gray-800/80 bg-[#0b1017] space-y-2 text-xs">
+              <div class="grid grid-cols-12 gap-1.5">
+                <select id="gb-edit-tag-${escapeHtml(p.id)}" class="col-span-4 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200">
+                  <option value="자유" ${(p.tag || '자유') === '자유' ? 'selected' : ''}>자유</option>
+                  <option value="종목의견" ${p.tag === '종목의견' ? 'selected' : ''}>종목의견</option>
+                  <option value="질문" ${p.tag === '질문' ? 'selected' : ''}>질문</option>
+                  <option value="피드백" ${p.tag === '피드백' ? 'selected' : ''}>피드백</option>
+                </select>
+                <input id="gb-edit-title-${escapeHtml(p.id)}" type="text" maxlength="80" value="${escapeHtml(p.title || '')}" placeholder="제목 (선택)" class="col-span-8 sm:col-span-9 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white placeholder-gray-500" />
+              </div>
+              <textarea id="gb-edit-content-${escapeHtml(p.id)}" rows="3" maxlength="2000" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white resize-y">${escapeHtml(p.content || '')}</textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <input id="gb-edit-pw-${escapeHtml(p.id)}" type="password" maxlength="20" placeholder="작성 시 비밀번호 (또는 관리자 PIN)" class="flex-1 min-w-[160px] bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white placeholder-gray-500" />
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="saveEditGuestbookPost('${safeId}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">저장</button>
+                  <button type="button" onclick="cancelEditGuestbookPost()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">취소</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function loadGuestbook(force) {
@@ -8824,7 +8891,7 @@
       const cntEl = document.getElementById('guestbook-count-badge');
       const noticeEl = document.getElementById('guestbook-kv-notice');
       if (!box) return;
-      if (force) box.innerHTML = '<div class="py-10 text-center text-xs text-gray-400">방명록을 불러오는 중...</div>';
+      if (force) box.innerHTML = '<div class="py-10 text-center text-xs text-gray-400">게시글을 불러오는 중...</div>';
       try {
         const res = await fetch(getCommunityApiBase('/api/guestbook'), { cache: 'no-store' });
         const j = await res.json();
@@ -8835,7 +8902,7 @@
         if (cntEl) cntEl.textContent = `${_guestbookPostsCache.length}건`;
         renderGuestbookList();
       } catch (e) {
-        box.innerHTML = '<div class="py-10 text-center text-xs text-gray-500">방명록을 불러오지 못했습니다.</div>';
+        box.innerHTML = '<div class="py-10 text-center text-xs text-gray-500">게시글을 불러오지 못했습니다.</div>';
       }
     }
 
@@ -8845,18 +8912,25 @@
       const btn = document.getElementById('gb-submit-btn');
       const tag = document.getElementById('gb-tag')?.value || '자유';
       const nickname = document.getElementById('gb-nickname')?.value || '';
-      const password = document.getElementById('gb-password')?.value || '';
+      const passwordEl = document.getElementById('gb-password');
+      const password = (passwordEl?.value || '').trim();
+      const titleEl = document.getElementById('gb-title');
+      const title = (titleEl?.value || '').trim();
       const contentEl = document.getElementById('gb-content');
       const content = (contentEl?.value || '').trim();
       const hp = document.getElementById('gb-hp')?.value || '';
       if (!content || content.length < 2) return;
+      if (password.length < 2) {
+        if (msgEl) { msgEl.className = 'text-[11px] font-mono text-amber-300'; msgEl.textContent = '수정·삭제용 비밀번호를 2자 이상 입력해 주세요.'; }
+        return;
+      }
       if (btn) btn.disabled = true;
       if (msgEl) { msgEl.className = 'text-[11px] font-mono text-gray-400'; msgEl.textContent = '등록 중...'; }
       try {
         const res = await fetch(getCommunityApiBase('/api/guestbook'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tag, nickname, password, content, hp })
+          body: JSON.stringify({ tag, nickname, password, title, content, hp })
         });
         const j = await res.json();
         if (!res.ok || !j.ok || j.kvBound === false) {
@@ -8866,7 +8940,9 @@
           }
           return;
         }
+        if (titleEl) titleEl.value = '';
         if (contentEl) contentEl.value = '';
+        if (passwordEl) passwordEl.value = '';
         if (msgEl) {
           msgEl.className = 'text-[11px] font-mono text-emerald-400';
           msgEl.textContent = '등록되었습니다!';
@@ -8894,6 +8970,7 @@
           alert(j.error || '삭제에 실패했습니다.');
           return;
         }
+        if (_editingGbId === id) _editingGbId = null;
         await loadGuestbook(true);
       } catch (e) {
         alert('삭제 중 오류가 발생했습니다.');
@@ -9218,7 +9295,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.18</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v70.19</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">

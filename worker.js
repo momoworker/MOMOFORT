@@ -10,7 +10,7 @@ const SEC_HEADERS = {
 const CORS_HEADERS = {
   ...SEC_HEADERS,
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -450,19 +450,49 @@ export default {
               return hit ? String(hit.value || "").trim() : "";
             };
             marketCapStr = findInfo("marketValue") || "—";
+            const cnsPerStr = findInfo("cnsPer") || "";
             const perStr = findInfo("per") || "";
+            const bestPerStr = (cnsPerStr && cnsPerStr !== "N/A" && cnsPerStr !== "-") ? cnsPerStr : perStr;
             const pbrStr = findInfo("pbr") || "";
             const cons = integ.consensusInfo || {};
             const tp = toNum(cons.priceTargetMean);
-            if (Number.isFinite(tp) && tp > 0) {
-              const upside = lastCloseNum > 0 ? (((tp / lastCloseNum) - 1) * 100) : 0;
+            const hasTp = Number.isFinite(tp) && tp > 0;
+            const hasPer = Boolean(bestPerStr && bestPerStr !== "N/A" && bestPerStr !== "-");
+            const hasPbr = Boolean(pbrStr && pbrStr !== "N/A" && pbrStr !== "-");
+            // Compute peer/sector PER if industryCompareInfo exists
+            let sectorPerStr = "—";
+            let perDiffText = "";
+            try {
+              const peers = Array.isArray(integ.industryCompareInfo) ? integ.industryCompareInfo : [];
+              const peerPers = peers.map(p => toNum(p?.per)).filter(v => Number.isFinite(v) && v > 0 && v < 200);
+              if (peerPers.length) {
+                const avgPeerPer = peerPers.reduce((a, b) => a + b, 0) / peerPers.length;
+                sectorPerStr = `${avgPeerPer.toFixed(1)}배`;
+                const myPerNum = toNum(bestPerStr);
+                if (Number.isFinite(myPerNum) && myPerNum > 0) {
+                  const diffPct = ((myPerNum / avgPeerPer) - 1) * 100;
+                  perDiffText = diffPct <= -10 ? `업종 대비 ${Math.abs(diffPct).toFixed(0)}% 저평가`
+                    : (diffPct >= 10 ? `업종 대비 +${diffPct.toFixed(0)}% 프리미엄` : "업종 평균 수준");
+                }
+              }
+            } catch (e) {}
+            if (hasTp || hasPer || hasPbr) {
+              const upside = (hasTp && lastCloseNum > 0) ? (((tp / lastCloseNum) - 1) * 100) : 0;
+              const recNum = toNum(cons.recommMean);
+              const ratingLbl = Number.isFinite(recNum)
+                ? (recNum >= 4.0 ? "매수(BUY)" : (recNum >= 3.0 ? "중립(HOLD)" : "매도(SELL)"))
+                : "";
               consensusData = {
-                targetPrice: fmtPx(tp),
-                upsideText: `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%`,
-                upsidePct: Number(upside.toFixed(1)),
-                ratingText: cons.recommMean ? `투자의견 ${cons.recommMean}` : "컨센서스",
-                fwdPer: perStr || "—",
-                pbr: pbrStr || "—",
+                targetPrice: hasTp ? fmtPx(tp) : "—",
+                targetPriceNum: hasTp ? Math.round(tp) : 0,
+                upsideText: hasTp ? `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%` : "—",
+                upsidePct: hasTp ? Number(upside.toFixed(1)) : 0,
+                rating: ratingLbl,
+                ratingText: cons.recommMean ? `투자의견 ${cons.recommMean}` : (hasTp ? "컨센서스" : "밸류에이션"),
+                fwdPer: hasPer ? bestPerStr : "—",
+                pbr: hasPbr ? pbrStr : "—",
+                sectorPer: sectorPerStr,
+                perDiffText,
                 analystCount: cons.analystCount || "",
               };
             }
@@ -536,6 +566,12 @@ export default {
                 history12Q: hist12,
                 future4Q: estimates.slice(0, 4),
               };
+              if (estimates.length) {
+                if (!consensusData) {
+                  consensusData = { targetPrice: "—", targetPriceNum: 0, upsideText: "—", upsidePct: 0, fwdPer: "—", pbr: "—", ratingText: "추정치" };
+                }
+                consensusData.future4Q = estimates.slice(0, 4);
+              }
             }
           }
         } catch (e) { sectionErrors.push("finQ:" + String(e)); }
@@ -940,7 +976,8 @@ export default {
           const rawDesc = extractTag(rawItem, "description");
           const body = formatBodyText(rawDesc);
           const descFlat = stripHtml(rawDesc);
-          const excerpt = descFlat.length > 150 ? (descFlat.slice(0, 150).trim() + "…") : descFlat;
+          const descFixed = (!/^1[.)]\s/.test(descFlat) && /\s2\.\s/.test(descFlat)) ? ("1. " + descFlat) : descFlat;
+          const excerpt = descFixed.length > 150 ? (descFixed.slice(0, 150).trim() + "…") : descFixed;
           const pubRaw = extractTag(rawItem, "pubDate");
           const { kst, ts } = fmtKstDate(pubRaw);
 
@@ -1029,9 +1066,28 @@ export default {
         const html = await resp.text();
         const paragraphs = [];
 
-        // 1) SmartEditor ONE: <p class="se-text-paragraph ...">
+        // 1) SmartEditor ONE: <ol><li> 번호·<ul><li> 글머리 기호 복원 후 <p class="se-text-paragraph ..."> 추출
         const seContainerIdx = html.indexOf("se-main-container");
-        const scopeHtml = seContainerIdx >= 0 ? html.slice(seContainerIdx) : html;
+        let scopeHtml = seContainerIdx >= 0 ? html.slice(seContainerIdx) : html;
+        scopeHtml = scopeHtml.replace(/<ol\b[^>]*>([\s\S]*?)<\/ol>/gi, (olFull, olInner) => {
+          let num = 0;
+          return olInner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (liFull, liInner) => {
+            num += 1;
+            const prefix = `${num}. `;
+            if (/<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>/i.test(liInner)) {
+              return liInner.replace(/(<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>)/i, `$1${prefix}`);
+            }
+            return `<p class="se-text-paragraph">${prefix}${liInner}</p>`;
+          });
+        });
+        scopeHtml = scopeHtml.replace(/<ul\b[^>]*>([\s\S]*?)<\/ul>/gi, (ulFull, ulInner) => {
+          return ulInner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (liFull, liInner) => {
+            if (/<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>/i.test(liInner)) {
+              return liInner.replace(/(<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>)/i, `$1• `);
+            }
+            return `<p class="se-text-paragraph">• ${liInner}</p>`;
+          });
+        });
         const pRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>/gi;
         let m;
         while ((m = pRegex.exec(scopeHtml)) !== null) {
@@ -1114,10 +1170,12 @@ export default {
           const list = raw ? JSON.parse(raw) : [];
           const safeList = (Array.isArray(list) ? list : []).slice(0, 100).map(p => ({
             id: p.id,
+            title: p.title || "",
             nickname: p.nickname,
             tag: p.tag || "자유",
             content: p.content,
             createdAt: p.createdAt,
+            updatedAt: p.updatedAt || "",
             hasPw: Boolean(p.pwHash),
           }));
           return new Response(JSON.stringify({ ok: true, kvBound: true, posts: safeList }), {
@@ -1146,7 +1204,8 @@ export default {
           const nickname = String(body.nickname || "익명").trim().slice(0, 20) || "익명";
           const allowedTags = ["자유", "종목의견", "질문", "피드백"];
           const tag = allowedTags.includes(String(body.tag || "")) ? String(body.tag) : "자유";
-          const content = String(body.content || "").trim().slice(0, 500);
+          const title = String(body.title || "").trim().slice(0, 80);
+          const content = String(body.content || "").trim().slice(0, 2000);
           const password = String(body.password || "").trim().slice(0, 20);
           if (content.length < 2) {
             return new Response(JSON.stringify({ ok: false, error: "내용을 2자 이상 입력해 주세요." }), {
@@ -1154,14 +1213,22 @@ export default {
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
           }
-          const pwHash = password ? await sha256Hex(password) : "";
+          if (password.length < 2) {
+            return new Response(JSON.stringify({ ok: false, error: "수정·삭제용 비밀번호를 2자 이상 설정해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const pwHash = await sha256Hex(password);
           const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
           const newPost = {
             id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title,
             nickname,
             tag,
             content,
             createdAt: nowKst,
+            updatedAt: "",
             pwHash,
           };
           const raw = await kv.get(GB_KEY);
@@ -1172,7 +1239,60 @@ export default {
           return new Response(JSON.stringify({
             ok: true,
             kvBound: true,
-            post: { id: newPost.id, nickname: newPost.nickname, tag: newPost.tag, content: newPost.content, createdAt: newPost.createdAt, hasPw: Boolean(pwHash) },
+            post: { id: newPost.id, title: newPost.title, nickname: newPost.nickname, tag: newPost.tag, content: newPost.content, createdAt: newPost.createdAt, updatedAt: "", hasPw: true },
+          }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+
+        if (request.method === "PUT") {
+          const body = await request.json().catch(() => ({}));
+          const targetId = String(body.id || "").trim();
+          const inputSecret = String(body.password || body.adminPin || "").trim();
+          const allowedTags = ["자유", "종목의견", "질문", "피드백"];
+          const tag = allowedTags.includes(String(body.tag || "")) ? String(body.tag) : "자유";
+          const title = String(body.title || "").trim().slice(0, 80);
+          const content = String(body.content || "").trim().slice(0, 2000);
+          if (!targetId || !inputSecret) {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호를 입력해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          if (content.length < 2) {
+            return new Response(JSON.stringify({ ok: false, error: "내용을 2자 이상 입력해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const raw = await kv.get(GB_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          const idx = (Array.isArray(list) ? list : []).findIndex(p => p.id === targetId);
+          if (idx < 0) {
+            return new Response(JSON.stringify({ ok: false, error: "글을 찾을 수 없습니다." }), {
+              status: 404,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const isAdmin = Boolean(env.ADMIN_PIN && inputSecret === String(env.ADMIN_PIN).trim());
+          const inputHash = await sha256Hex(inputSecret);
+          const isOwner = Boolean(list[idx].pwHash && list[idx].pwHash === inputHash);
+          if (!isAdmin && !isOwner) {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호가 일치하지 않습니다." }), {
+              status: 403,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
+          list[idx].tag = tag;
+          list[idx].title = title;
+          list[idx].content = content;
+          list[idx].updatedAt = nowKst;
+          await kv.put(GB_KEY, JSON.stringify(list));
+          return new Response(JSON.stringify({
+            ok: true,
+            post: { id: list[idx].id, title: list[idx].title, nickname: list[idx].nickname, tag: list[idx].tag, content: list[idx].content, createdAt: list[idx].createdAt, updatedAt: list[idx].updatedAt, hasPw: Boolean(list[idx].pwHash) },
           }), {
             status: 200,
             headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
