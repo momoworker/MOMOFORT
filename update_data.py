@@ -4248,6 +4248,11 @@ def main():
             "sectorRank": "—",
             "marketCap": mcap_s,
             "lastClose": f"{last_c:,}원",
+            # [v70.20] 이탈 카드에도 가격 기준일·단위 부여 (카드에서 기준일 없이 가격만 노출되던 불일치 제거)
+            "price": last_c,
+            "priceText": f"{last_c:,}원",
+            "priceStandard": "KRX 15:30 종가",
+            "priceDate": TODAY_STR,
             "onsetDate": TODAY_STR,
             "opBadge": "추세 이탈",
             "opPositive": False,
