@@ -442,7 +442,7 @@
           <div id="night-watch-pills" class="flex items-center gap-4"></div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0 text-xs">
+        <div class="hidden items-center gap-2 shrink-0 text-xs">
           <span id="nw-live-clock" class="font-mono text-[11px] text-gray-400 hidden md:inline">실시간</span>
           <button type="button" onclick="fetchAllLiveNightWatchQuotes(true)" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-mono text-[11px] transition">
             갱신
@@ -5712,7 +5712,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v70.29] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v70.30] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
