@@ -864,7 +864,7 @@ export default {
       const BLOG_ID = "chulsung2";
       const RSS_URL = `https://rss.blog.naver.com/${BLOG_ID}.xml`;
       const forceRefresh = url.searchParams.get("refresh") === "1";
-      const ALLOWED_CAT_NORMS = new Set(["주식일일시황", "생각들", "장중색각", "장중생각"]);
+      const ALLOWED_CAT_NORMS = new Set(["주식일일시황", "장중색각", "장중생각", "장중시황"]);
 
       const decodeXml = (s) => {
         if (!s) return "";
