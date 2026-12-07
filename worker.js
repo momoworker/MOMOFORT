@@ -837,6 +837,55 @@ export default {
         const mappedSym = symAliasMap[rawSym] || rawSym;
         const allowedSyms = new Set(["EWY", "^KS200", "^SOX", "QQQ", "KRW=X", "CL=F", "^GSPC", "^IXIC", "SOXX", "DX-Y.NYB"]);
         const sym = allowedSyms.has(mappedSym) ? mappedSym : "EWY";
+        // [v70.28] 코스피200(^KS200)은 Yahoo 1년 일봉이 1봉만 반환되는 경우가 있어 네이버 공식 KPI200 일봉 API(5페이지=300거래일) 최우선 사용
+        if (sym === "^KS200") {
+          try {
+            const naverHdrs = {
+              "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+              "Accept": "application/json, text/plain, */*",
+              "Referer": "https://m.stock.naver.com/"
+            };
+            const pages = await Promise.all([1, 2, 3, 4, 5].map(pg =>
+              fetch(`https://m.stock.naver.com/api/index/KPI200/price?pageSize=60&page=${pg}`, { headers: naverHdrs })
+                .then(r => r.ok ? r.json() : [])
+                .catch(() => [])
+            ));
+            const byDateN = new Map();
+            const numOf = (v) => Number(String(v || "0").replace(/,/g, ""));
+            for (const arr of pages) {
+              if (!Array.isArray(arr)) continue;
+              for (const r of arr) {
+                if (!r || typeof r !== "object") continue;
+                const dt = String(r.localTradedAt || "").slice(0, 10);
+                const c = numOf(r.closePrice);
+                if (dt.length !== 10 || !isFinite(c) || c <= 0) continue;
+                const o = numOf(r.openPrice) || c;
+                const h = numOf(r.highPrice) || Math.max(o, c);
+                const l = numOf(r.lowPrice) || Math.min(o, c);
+                byDateN.set(dt, {
+                  time: dt,
+                  open: Number(o.toFixed(2)),
+                  high: Number(h.toFixed(2)),
+                  low: Number(l.toFixed(2)),
+                  close: Number(c.toFixed(2))
+                });
+              }
+            }
+            const barsN = Array.from(byDateN.values()).sort((a, b) => a.time.localeCompare(b.time)).slice(-260);
+            if (barsN.length >= 20) {
+              const closesN = [];
+              const avgN = (arr, n) => arr.length >= n ? Number((arr.slice(-n).reduce((s, x) => s + x, 0) / n).toFixed(2)) : null;
+              const seriesN = barsN.map(b => {
+                closesN.push(b.close);
+                return { ...b, ma5: avgN(closesN, 5), ma20: avgN(closesN, 20), ma60: avgN(closesN, 60), ma120: avgN(closesN, 120) };
+              });
+              return new Response(JSON.stringify({ ok: true, sym, source: "naver-kpi200", series: seriesN }), {
+                status: 200,
+                headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" }
+              });
+            }
+          } catch (e) {}
+        }
         const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1y`;
         const resp = await fetch(yUrl, {
           headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" }

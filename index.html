@@ -322,13 +322,12 @@
               type="text"
               autocomplete="off"
               spellcheck="false"
-              placeholder="종목명 · 코드 검색"
+              placeholder="종목명 · 코드 검색 (Ctrl+K)"
               oninput="onGlobalSearchInput(this.value)"
               onfocus="onGlobalSearchFocus()"
               onkeydown="onGlobalSearchKeydown(event)"
               class="w-full pl-7 pr-8 py-1 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-500 transition"
             />
-            <span class="pointer-events-none absolute right-2 px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-[10px] font-mono text-gray-500 hidden sm:inline">/</span>
           </div>
           <div id="global-stock-search-dropdown" class="hidden absolute left-0 sm:min-w-[350px] w-full mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
         </div>
@@ -5636,7 +5635,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v70.27] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v70.28] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
