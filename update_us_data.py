@@ -432,11 +432,31 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     bar_rng = max(1e-6, float(h.iloc[-1] - l.iloc[-1]))
     close_strength = float((c.iloc[-1] - l.iloc[-1]) / bar_rng)
 
-    # RS 원점수 (3M 40% + 6M 30% + 12M 30%)
-    r3 = (last_c / float(c.iloc[-13]) - 1.0) if len(c) >= 13 else 0.0
-    r6 = (last_c / float(c.iloc[-26]) - 1.0) if len(c) >= 26 else r3
-    r12 = (last_c / float(c.iloc[-52]) - 1.0) if len(c) >= 52 else r6
+    # RS 원점수 (3M 40% + 6M 30% + 12M 30%) + [v71.8] 기간별 RS 원수익률 (1M/3M/6M/12M)
+    r1 = (last_c / float(c.iloc[-5]) - 1.0) if len(c) >= 5 and float(c.iloc[-5]) > 0 else 0.0
+    r3 = (last_c / float(c.iloc[-13]) - 1.0) if len(c) >= 13 and float(c.iloc[-13]) > 0 else r1
+    r6 = (last_c / float(c.iloc[-26]) - 1.0) if len(c) >= 26 and float(c.iloc[-26]) > 0 else r3
+    r12 = (last_c / float(c.iloc[-52]) - 1.0) if len(c) >= 52 and float(c.iloc[-52]) > 0 else r6
     rs_raw = r3 * 0.4 + r6 * 0.3 + r12 * 0.3
+
+    # [v71.8] 미너비니 트렌드 템플릿(MTT) 7개 가격·이평선 조건 (주봉 10w≈50d, 30w≈150d, 40w≈200d)
+    m10_w = c.rolling(10).mean()
+    m30_w = c.rolling(30).mean()
+    m40_w = c.rolling(40).mean()
+    ma50_eq = float(m10_w.iloc[-1]) if pd.notna(m10_w.iloc[-1]) else 0.0
+    ma150_eq = float(m30_w.iloc[-1]) if pd.notna(m30_w.iloc[-1]) else 0.0
+    ma200_eq = float(m40_w.iloc[-1]) if pd.notna(m40_w.iloc[-1]) else 0.0
+    ma200_1m_eq = float(m40_w.iloc[-5]) if (len(m40_w) >= 5 and pd.notna(m40_w.iloc[-5])) else 0.0
+    low52_mtt = float(l.tail(52).min()) if len(l) >= 10 else last_c
+    mtt_c1 = (ma150_eq > 0 and ma200_eq > 0 and last_c > ma150_eq and last_c > ma200_eq)
+    mtt_c2 = (ma150_eq > 0 and ma200_eq > 0 and ma150_eq > ma200_eq)
+    mtt_c3 = (ma200_eq > 0 and ma200_1m_eq > 0 and ma200_eq > ma200_1m_eq)
+    mtt_c4 = (ma50_eq > 0 and ma150_eq > 0 and ma200_eq > 0 and ma50_eq > ma150_eq and ma50_eq > ma200_eq)
+    mtt_c5 = (ma50_eq > 0 and last_c > ma50_eq)
+    mtt_c6 = (low52_mtt > 0 and last_c >= low52_mtt * 1.30)
+    mtt_c7 = (high52 > 0 and last_c >= high52 * 0.75)
+    mtt_base_score = int(mtt_c1) + int(mtt_c2) + int(mtt_c3) + int(mtt_c4) + int(mtt_c5) + int(mtt_c6) + int(mtt_c7)
+    avg_turn_m = round((turn_ma4 / 5.0) / 1_000_000.0, 1) if turn_ma4 > 0 else 0.0
 
     # 단계 판정
     stage = None
@@ -498,6 +518,12 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         "indices": item.get("indices") or ["SP500"],
         "sectorKo": GICS_KO_MAP.get(item["sectorEn"], "기타 업종"),
         "rs_raw": rs_raw,
+        "r1m_raw": round(r1 * 100.0, 2),
+        "r3m_raw": round(r3 * 100.0, 2),
+        "r6m_raw": round(r6 * 100.0, 2),
+        "r12m_raw": round(r12 * 100.0, 2),
+        "mtt_base_score": mtt_base_score,
+        "avg_turn_m": avg_turn_m,
         "last_c": round(last_c, 2),
         "chg_pct": chg_pct,
         "ret1w": ret1w,
@@ -804,6 +830,93 @@ def generate_us_gemini_deep_briefings(stocks_out: list):
     print(f"[US AI 완료] Gemini {ai_ok}종목 + 자동요약 {fb_ok}종목 완료")
 
 
+def compute_us_distribution_day_signal() -> dict:
+    """[v71.8] 미국 S&P 500(^GSPC) · Nasdaq(^IXIC) 최근 25거래일 분배일(Distribution Day) & FTD 자동 판정"""
+    def _analyze_us_index(sym: str, label: str):
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval=1d&range=3mo"
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            r0 = ((j.get("chart") or {}).get("result") or [None])[0]
+            if not r0:
+                return None
+            ts = r0.get("timestamp") or []
+            q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+            closes = q0.get("close") or []
+            vols = q0.get("volume") or []
+            rows = []
+            for t, c_v, v_v in zip(ts, closes, vols):
+                if c_v is None or c_v <= 0:
+                    continue
+                dt = datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d")
+                rows.append((dt, float(c_v), float(v_v or 0)))
+            if len(rows) < 26:
+                return None
+            recent = rows[-26:]
+            dist_dates = []
+            ftd_date = None
+            for i in range(1, len(recent)):
+                dt, c_v, v_v = recent[i]
+                _, pc, pv = recent[i - 1]
+                if pc <= 0:
+                    continue
+                ret = (c_v / pc - 1.0) * 100.0
+                vol_up = (v_v > pv) if (v_v > 0 and pv > 0) else False
+                if ret <= -0.2 and vol_up:
+                    max_after = max(x[1] for x in recent[i:])
+                    if max_after < c_v * 1.05:
+                        dist_dates.append(f"{dt[5:]} ({ret:.1f}%)")
+                if ret >= 1.5 and vol_up:
+                    ftd_date = f"{dt[5:]} (+{ret:.1f}%)"
+            cnt = len(dist_dates)
+            light = "GREEN" if cnt <= 2 else ("YELLOW" if cnt <= 4 else "RED")
+            return {
+                "name": label,
+                "distDays": cnt,
+                "dates": dist_dates[-5:],
+                "ftdDate": ftd_date or "최근 25일 없음",
+                "light": light,
+                "lastDate": recent[-1][0],
+            }
+        except Exception:
+            return None
+
+    sp = _analyze_us_index("^GSPC", "S&P 500")
+    nq = _analyze_us_index("^IXIC", "Nasdaq")
+    valid = [x for x in (sp, nq) if x]
+    if not valid:
+        return None
+    max_d = max(x["distDays"] for x in valid)
+    if max_d <= 2:
+        overall = {
+            "light": "GREEN",
+            "label": "🟢 강세 · 돌파 우호",
+            "equityGuide": "권장 주식 비중 70~90%",
+            "comment": "미국 주요 지수의 최근 25거래일 기관 분배일 압력이 낮습니다. 주도주 돌파 매수와 추세 보유에 우호적인 구간입니다.",
+        }
+    elif max_d <= 4:
+        overall = {
+            "light": "YELLOW",
+            "label": "🟡 경계 · 선별 대응",
+            "equityGuide": "권장 주식 비중 40~60%",
+            "comment": "미국 지수에 기관 분배일이 누적되고 있습니다. 추격 매수를 줄이고 실적·RS 상위 주도주 위주로 선별 대응하세요.",
+        }
+    else:
+        overall = {
+            "light": "RED",
+            "label": "🔴 약세 · 방어 우선",
+            "equityGuide": "권장 주식 비중 10~30%",
+            "comment": "최근 25거래일 분배일이 5회 이상 누적된 고위험 구간입니다. 신규 진입을 자제하고 방어선 이탈 종목은 현금화를 우선하세요.",
+        }
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "sp500": sp,
+        "nasdaq": nq,
+        "overall": overall,
+    }
+
+
 def main():
     t0 = time.time()
     universe = fetch_us_universe()
@@ -872,6 +985,35 @@ def main():
         idx = int(np.searchsorted(rs_vals, r["rs_raw"]))
         rs_map[r["ticker"]] = int(max(1, min(99, round((idx / n_rs) * 98 + 1))))
 
+    # [v71.8] 미국장 기간별 RS (1M · 3M · 6M · 12M, 0~100 정수 백분위) + MTT (0~8)
+    def _build_us_pct_map(key):
+        vals = sorted([float(r[key]) for r in results if r.get(key) is not None])
+        denom = max(1, len(vals) - 1)
+        out = {}
+        if len(vals) < 2:
+            return out
+        for r in results:
+            v = r.get(key)
+            if v is None:
+                continue
+            pos = int(np.searchsorted(vals, float(v)))
+            out[r["ticker"]] = int(max(0, min(100, round((pos / denom) * 100))))
+        return out
+
+    rs1m_map = _build_us_pct_map("r1m_raw")
+    rs3m_map = _build_us_pct_map("r3m_raw")
+    rs6m_map = _build_us_pct_map("r6m_raw")
+    rs12m_map = _build_us_pct_map("r12m_raw")
+    mtt_score_map = {}
+    mtt_pass_map = {}
+    for r in results:
+        tk_u = r["ticker"]
+        base_m = int(r.get("mtt_base_score") or 0)
+        r12_u = rs12m_map.get(tk_u, rs_map.get(tk_u, 0))
+        sc_m = base_m + (1 if r12_u >= 70 else 0)
+        mtt_score_map[tk_u] = int(max(0, min(8, sc_m)))
+        mtt_pass_map[tk_u] = bool(sc_m >= 8)
+
     latest_date = max([r["priceDate"] for r in results if r.get("priceDate")], default=TODAY_STR)
     print(f"[US Step 1.5] 유니버스 {len(universe)}종목 중 {len(results)}종목 주봉+일봉 수집 완료 (기준일 {latest_date})")
 
@@ -931,6 +1073,12 @@ def main():
             "trailingStopPrice": f"${r['stop_p']:,.2f}",
             "trailingStopBadge": f"🛡️ 주봉 ATR방어선 ${r['stop_p']:,.2f} ({r['stop_pct']:+.1f}%)",
             "rsPercentile": rs_v,
+            "rs1m": rs1m_map.get(tk, rs_v),
+            "rs3m": rs3m_map.get(tk, rs_v),
+            "rs6m": rs6m_map.get(tk, rs_v),
+            "rs12m": rs12m_map.get(tk, rs_v),
+            "mttScore": mtt_score_map.get(tk, 0),
+            "mttPass": mtt_pass_map.get(tk, False),
             "fullAligned52": True,
             "dist52wHighPct": r["dist_52w"],
             "breakoutImminent": near_52w,
@@ -1183,7 +1331,9 @@ def main():
             "g": _gics_group_label(r.get("sectorEn") or "Information Technology"),
             "s": r.get("subIndustry") or r.get("sectorEn") or "Information Technology",
             "c": r["last_c"],
+            "r1": r["chg_pct"],
             "r5": r["ret1w"],
+            "tv": r.get("avg_turn_m", 0.0),
             "r20": r["ret4w"],
             "r60": r["ret12w"],
             "r200": r["ret40w"],
@@ -1202,6 +1352,14 @@ def main():
         "members": us_members,
     }
 
+    us_market_signal_light = None
+    try:
+        us_market_signal_light = compute_us_distribution_day_signal()
+        if us_market_signal_light:
+            print(f"[US 시장 신호등] {us_market_signal_light['overall']['label']} (S&P500 {(us_market_signal_light.get('sp500') or {}).get('distDays', '-')}일 · Nasdaq {(us_market_signal_light.get('nasdaq') or {}).get('distDays', '-')}일)")
+    except Exception as _us_msl_e:
+        print("[US 시장 신호등 경고]", _us_msl_e)
+
     payload = {
         "DATA_META": {
             "market": "US",
@@ -1217,6 +1375,7 @@ def main():
         "STAGE_COUNTS": stage_counts,
         "CREDIT_DATA": us_credit_data,
         "PARTICIPATION": us_participation,
+        "MARKET_SIGNAL_LIGHT": us_market_signal_light,
         "INDUSTRY_BOARD": us_industry_board,
         "EARNINGS_CALENDAR": sorted(
             [

@@ -1330,10 +1330,29 @@ def scan_single_stock_worker(item: dict) -> dict:
         p1 = float(series_c.iloc[idx_end])
         return round((p1 / p0 - 1.0) * 100.0, 1) if p0 > 0 else None
 
+    ret_1d = _calc_ret(d_close, 1, 0)
     ret_5d = _calc_ret(d_close, 5, 0)
     ret_20d = _calc_ret(d_close, 20, 0)
     ret_60d = _calc_ret(d_close, 60, 0)
+    ret_120d = _calc_ret(d_close, 120, 0)
     ret_200d = _calc_ret(d_close, 200, 0)
+    ret_250d = _calc_ret(d_close, 250, 0)
+
+    # [v71.8] 마크 미너비니 트렌드 템플릿(MTT) 7개 가격·이평선 조건 (8번째 조건 rs12m >= 70은 백분위 산출 후 합산)
+    ma50_d = float(d_close.tail(50).mean()) if len(d_close) >= 50 else 0.0
+    ma150_d = float(d_close.tail(150).mean()) if len(d_close) >= 150 else 0.0
+    ma200_d = float(d_close.tail(200).mean()) if len(d_close) >= 200 else 0.0
+    ma200_1m_d = float(d_close.iloc[-220:-20].mean()) if len(d_close) >= 220 else (
+        float(d_close.iloc[:-20].tail(200).mean()) if len(d_close) >= 180 else 0.0
+    )
+    mtt_c1 = (ma150_d > 0 and ma200_d > 0 and close_p > ma150_d and close_p > ma200_d)
+    mtt_c2 = (ma150_d > 0 and ma200_d > 0 and ma150_d > ma200_d)
+    mtt_c3 = (ma200_d > 0 and ma200_1m_d > 0 and ma200_d > ma200_1m_d)
+    mtt_c4 = (ma50_d > 0 and ma150_d > 0 and ma200_d > 0 and ma50_d > ma150_d and ma50_d > ma200_d)
+    mtt_c5 = (ma50_d > 0 and close_p > ma50_d)
+    mtt_c6 = (low52 > 0 and close_p >= low52 * 1.30)
+    mtt_c7 = (high52 > 0 and close_p >= high52 * 0.75)
+    mtt_base_score = int(mtt_c1) + int(mtt_c2) + int(mtt_c3) + int(mtt_c4) + int(mtt_c5) + int(mtt_c6) + int(mtt_c7)
     prev_ret_5d = _calc_ret(d_close, 5, 5)
     prev_ret_20d = _calc_ret(d_close, 20, 20)
     prev_ret_60d = _calc_ret(d_close, 60, 60)
@@ -1434,10 +1453,14 @@ def scan_single_stock_worker(item: dict) -> dict:
         "above_ma60": above_ma60,
         "is_high52w": is_high52w,
         "is_low52w": is_low52w,
+        "ret_1d": ret_1d if ret_1d is not None else 0.0,
         "ret_5d": ret_5d,
         "ret_20d": ret_20d,
         "ret_60d": ret_60d,
+        "ret_120d": ret_120d,
         "ret_200d": ret_200d,
+        "ret_250d": ret_250d,
+        "mtt_base_score": mtt_base_score,
         "prev_ret_5d": prev_ret_5d,
         "prev_ret_20d": prev_ret_20d,
         "prev_ret_60d": prev_ret_60d,
@@ -2398,8 +2421,11 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
             "g": r["_group"],
             "s": r["_sub"],
             "c": int(r["close_p"]),
+            "r1": r.get("ret_1d", 0.0),
             "r5": r.get("ret_5d"),
             "r20": r.get("ret_20d"),
+            "mc": round(float(r.get("marcap") or 0) / 1_0000_0000, 1),
+            "tv": float(r.get("avg_turn_eok") or 0.0),
             "r60": r.get("ret_60d"),
             "r200": r.get("ret_200d"),
             "h5": int(r.get("high5d_cnt") or 0),
@@ -3527,6 +3553,7 @@ def compute_distribution_day_signal() -> dict:
             "light": "YELLOW",
             "label": "🟡 경계 · 선별 대응",
             "equityGuide": "권장 주식 비중 40~60%",
+            # [v71.8 수정] 중복 글자 오타 정정(권-권장 → 권장)
             "comment": "기관 분배일이 누적되고 있습니다. 추격 매수를 줄이고 실적·수급이 확실한 상위 주도주 위주로 선별 대응하세요.",
         }
     else:
@@ -4368,6 +4395,36 @@ def main():
                     continue
                 idx = np.searchsorted(raw_list, r["rs_raw"])
                 rs_map[r["ticker"]] = int(max(1, min(99, round((idx / max(1, n_rs - 1)) * 98 + 1))))
+
+    # [v71.8] 기간별 RS (1M · 3M · 6M · 12M, 0~100 정수 백분위) + 미너비니 트렌드 템플릿(MTT 0~8)
+    def _build_period_rs_map(field_key):
+        vals = sorted([float(r[field_key]) for r in scan_results if r.get(field_key) is not None])
+        n_v = len(vals)
+        out = {}
+        if n_v < 2:
+            return out
+        denom = max(1, n_v - 1)
+        for r in scan_results:
+            v = r.get(field_key)
+            if v is None:
+                continue
+            pos = int(np.searchsorted(vals, float(v)))
+            out[r["ticker"]] = int(max(0, min(100, round((pos / denom) * 100))))
+        return out
+
+    rs1m_map = _build_period_rs_map("ret_20d")
+    rs3m_map = _build_period_rs_map("ret_60d")
+    rs6m_map = _build_period_rs_map("ret_120d")
+    rs12m_map = _build_period_rs_map("ret_250d")
+    mtt_score_map = {}
+    mtt_pass_map = {}
+    for r in scan_results:
+        tk_r = r["ticker"]
+        base_mtt = int(r.get("mtt_base_score") or 0)
+        r12_v = rs12m_map.get(tk_r, rs_map.get(tk_r, 0))
+        sc_mtt = base_mtt + (1 if r12_v >= 70 else 0)
+        mtt_score_map[tk_r] = int(max(0, min(8, sc_mtt)))
+        mtt_pass_map[tk_r] = bool(sc_mtt >= 8)
         # 기존 추적 종목 RS 및 증권사 WICS/KIND 세분화 업종도 일괄 현행화 ('미분류/소속부' 영구 제거)
         scan_sec_map = {
             r["ticker"]: r["sector"]
@@ -4646,6 +4703,18 @@ def main():
         active_stocks.append(obj)
         existing_by_ticker[tk] = obj
         added_exits += 1
+
+    # [v71.8] 전 추적 종목에 기간별 RS(1M/3M/6M/12M) + 미너비니 MTT 필드 일괄 주입
+    for _st in active_stocks:
+        _tk = str(_st.get("ticker", "")).zfill(6)
+        _rs_fb = int(_st.get("rsPercentile") or rs_map.get(_tk, 50))
+        _st["rs1m"] = int(rs1m_map.get(_tk, _st.get("rs1m", _rs_fb)))
+        _st["rs3m"] = int(rs3m_map.get(_tk, _st.get("rs3m", _rs_fb)))
+        _st["rs6m"] = int(rs6m_map.get(_tk, _st.get("rs6m", _rs_fb)))
+        _st["rs12m"] = int(rs12m_map.get(_tk, _st.get("rs12m", _rs_fb)))
+        _mtt_sc = int(mtt_score_map.get(_tk, _st.get("mttScore", 0)))
+        _st["mttScore"] = _mtt_sc
+        _st["mttPass"] = bool(mtt_pass_map.get(_tk, _mtt_sc >= 8))
 
     payload["STOCKS_DATA"] = active_stocks
 
