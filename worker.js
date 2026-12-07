@@ -66,6 +66,85 @@ export default {
     }
 
 
+    // [v71.6] 종목 분봉 차트 API (/api/intraday?ticker=012750&interval=5m|15m|30m|60m&market=KOSPI|KOSDAQ|US)
+    if (url.pathname === "/api/intraday") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const rawTk = String(url.searchParams.get("ticker") || "").trim();
+      const rawIv = String(url.searchParams.get("interval") || "15m").trim().toLowerCase();
+      const rawMkt = String(url.searchParams.get("market") || "KR").trim().toUpperCase();
+      const ivRangeMap = { "5m": "5d", "15m": "1mo", "30m": "1mo", "60m": "3mo" };
+      const interval = ivRangeMap[rawIv] ? rawIv : "15m";
+      const range = ivRangeMap[interval];
+      const isUs = rawMkt === "US" || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(rawTk);
+      const tkClean = isUs ? rawTk.toUpperCase() : rawTk.replace(/[^0-9]/g, "").padStart(6, "0");
+      if (!tkClean || (!isUs && !/^\d{6}$/.test(tkClean))) {
+        return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", candles: [] }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const candidates = isUs
+        ? [tkClean]
+        : (rawMkt.includes("KOSDAQ") ? [`${tkClean}.KQ`, `${tkClean}.KS`] : [`${tkClean}.KS`, `${tkClean}.KQ`]);
+
+      try {
+        let bestBars = [];
+        for (const ySym of candidates) {
+          const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=${interval}&range=${range}`;
+          const resp = await fetch(yUrl, {
+            headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+            cf: { cacheTtl: 30, cacheEverything: true }
+          });
+          if (!resp.ok) continue;
+          const j = await resp.json();
+          const r0 = ((j.chart || {}).result || [null])[0];
+          const ts = (r0 && r0.timestamp) || [];
+          const q0 = (((r0 && r0.indicators) || {}).quote || [{}])[0] || {};
+          if (!ts.length) continue;
+          const tzOffsetSec = isUs ? -5 * 3600 : 9 * 3600;
+          const byTs = new Map();
+          for (let i = 0; i < ts.length; i++) {
+            const c = (q0.close || [])[i];
+            if (c == null || !isFinite(c) || c <= 0) continue;
+            const o = (q0.open || [])[i];
+            const h = (q0.high || [])[i];
+            const l = (q0.low || [])[i];
+            const v = (q0.volume || [])[i];
+            const tSec = Math.floor(Number(ts[i])) + tzOffsetSec;
+            const ov = (o != null && isFinite(o) && o > 0) ? Number(o) : Number(c);
+            const hv = (h != null && isFinite(h) && h > 0) ? Number(h) : Math.max(ov, Number(c));
+            const lv = (l != null && isFinite(l) && l > 0) ? Number(l) : Math.min(ov, Number(c));
+            const cv = Number(c);
+            const rnd = (x) => isUs ? Number(x.toFixed(2)) : Math.round(x);
+            byTs.set(tSec, {
+              time: tSec,
+              open: rnd(ov),
+              high: rnd(hv),
+              low: rnd(lv),
+              close: rnd(cv),
+              volume: (v != null && isFinite(v) && v >= 0) ? Math.round(Number(v)) : 0
+            });
+          }
+          const sorted = Array.from(byTs.values()).sort((a, b) => a.time - b.time);
+          if (sorted.length > bestBars.length) {
+            bestBars = sorted;
+            break;
+          }
+        }
+        return new Response(JSON.stringify({ ok: bestBars.length > 0, ticker: tkClean, interval, count: bestBars.length, candles: bestBars }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": bestBars.length ? "public, max-age=30" : "no-store" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err), candles: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     if (url.pathname === "/api/daily") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -743,7 +822,7 @@ export default {
           const s = String(v ?? "").trim();
           return (!s || s === "N/A" || s === "-" || s === "null" || s === "undefined") ? "—" : s;
         };
-        const peers = rawPeers.slice(0, 6).map(p => {
+        const basePeers = rawPeers.slice(0, 6).map(p => {
           const code = String(p.itemCode || p.reutersCode || "").replace(/[^0-9]/g, "").padStart(6, "0");
           const name = String(p.stockName || p.itemName || "").trim();
           const price = toNum(p.closePrice);
@@ -762,6 +841,34 @@ export default {
             roe: cleanVal(p.roe)
           };
         }).filter(x => x.name && /^\d{6}$/.test(x.code));
+
+        // [v71.5] 네이버 industryCompareInfo에 PER/PBR이 누락되는 경우 각 피어 /integration totalInfos를 병렬 보강
+        const extractInfo = (infos, codeKey) => {
+          const hit = (Array.isArray(infos) ? infos : []).find(it => it && it.code === codeKey);
+          return cleanVal(hit && hit.value);
+        };
+        const peers = await Promise.all(basePeers.map(async (bp) => {
+          if (bp.per !== "—" && bp.pbr !== "—" && bp.marketCap !== "—") return bp;
+          try {
+            const pj = (bp.code === tk)
+              ? j
+              : await fetch(`https://m.stock.naver.com/api/stock/${bp.code}/integration`, {
+                  headers: naverHdrs,
+                  cf: { cacheTtl: 3600, cacheEverything: true }
+                }).then(pr => pr.ok ? pr.json() : null).catch(() => null);
+            const infos = pj && pj.totalInfos;
+            if (Array.isArray(infos)) {
+              const cnsPer = extractInfo(infos, "cnsPer");
+              const curPer = extractInfo(infos, "per");
+              const curPbr = extractInfo(infos, "pbr");
+              const curMcap = extractInfo(infos, "marketValue");
+              if (bp.per === "—") bp.per = cnsPer !== "—" ? cnsPer : curPer;
+              if (bp.pbr === "—") bp.pbr = curPbr;
+              if (bp.marketCap === "—") bp.marketCap = curMcap;
+            }
+          } catch (e) {}
+          return bp;
+        }));
         return new Response(JSON.stringify({ ok: true, ticker: tk, count: peers.length, peers }), {
           status: 200,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=3600" }

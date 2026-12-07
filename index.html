@@ -744,7 +744,7 @@
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
                 <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white">📦 이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
-                <!-- [v71.3] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
+                <!-- [v71.6] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
                 <div id="det-peer-compare-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <h3 class="text-xs sm:text-sm font-bold text-white">🏢 동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
@@ -849,6 +849,10 @@
             <div class="flex flex-wrap items-center gap-2">
               <!-- 고정 위치 일봉 / 주봉 세그먼트 토글 -->
               <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-700 text-[13px] font-semibold shrink-0">
+                <button id="btn-tf-5m" type="button" onclick="setChartIntradayMode('5m')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">5분</button>
+                <button id="btn-tf-15m" type="button" onclick="setChartIntradayMode('15m')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">15분</button>
+                <button id="btn-tf-30m" type="button" onclick="setChartIntradayMode('30m')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">30분</button>
+                <button id="btn-tf-60m" type="button" onclick="setChartIntradayMode('60m')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">60분</button>
                 <button id="btn-tf-daily" type="button" onclick="setChartTimeframeMode(true)" class="px-2.5 py-0.5 rounded text-gray-400 hover:text-white transition">일봉</button>
                 <button id="btn-tf-weekly" type="button" onclick="setChartTimeframeMode(false)" class="px-2.5 py-0.5 rounded bg-blue-600 text-white font-bold transition">주봉</button>
               </div>
@@ -4289,9 +4293,185 @@
       }
     }
 
+    function syncAllTfButtonStyles(activeKey) {
+      ['5m', '15m', '30m', '60m', 'daily', 'weekly'].forEach(k => {
+        const b = document.getElementById('btn-tf-' + k);
+        if (!b) return;
+        const isAct = activeKey === k;
+        const pad = (k === 'daily' || k === 'weekly') ? 'px-2.5' : 'px-2';
+        b.className = isAct
+          ? `${pad} py-0.5 rounded bg-blue-600 text-white font-bold transition`
+          : `${pad} py-0.5 rounded text-gray-400 hover:text-white transition`;
+      });
+      const rw = document.getElementById('chart-weekly-range-wrap');
+      const isMin = ['5m', '15m', '30m', '60m'].includes(activeKey);
+      if (rw) {
+        rw.classList.toggle('invisible', isMin);
+        rw.classList.toggle('pointer-events-none', isMin);
+      }
+    }
+
     function setChartTimeframeMode(isDaily) {
-      if (Boolean(state.tvWidgetMode) === Boolean(isDaily)) return;
+      const wasIntraday = Boolean(state.chartIntradayInterval);
+      state.chartIntradayInterval = null;
+      if (wasIntraday) {
+        state.tvWidgetMode = !Boolean(isDaily);
+        toggleTvWidgetMode();
+        syncAllTfButtonStyles(isDaily ? 'daily' : 'weekly');
+        return;
+      }
+      if (Boolean(state.tvWidgetMode) === Boolean(isDaily)) {
+        syncAllTfButtonStyles(isDaily ? 'daily' : 'weekly');
+        return;
+      }
       toggleTvWidgetMode();
+      syncAllTfButtonStyles(isDaily ? 'daily' : 'weekly');
+    }
+
+    window._intradayCache = window._intradayCache || {};
+    async function setChartIntradayMode(interval) {
+      const iv = ['5m', '15m', '30m', '60m'].includes(interval) ? interval : '15m';
+      const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
+      if (!stock) return;
+      state.chartIntradayInterval = iv;
+      state.tvWidgetMode = true;
+      syncAllTfButtonStyles(iv);
+
+      const customBox = document.getElementById('tv-weekly-chart');
+      const overlayBar = document.getElementById('tv-custom-overlay-bar');
+      const widgetBox = document.getElementById('tv-advanced-widget-box');
+      const legWeekly = document.getElementById('chart-legend-weekly');
+      const legDaily = document.getElementById('chart-legend-daily');
+      if (customBox) customBox.classList.add('hidden');
+      if (widgetBox) widgetBox.classList.remove('hidden');
+      if (overlayBar) overlayBar.classList.remove('hidden');
+      if (legWeekly) legWeekly.classList.add('hidden');
+      if (legDaily) legDaily.classList.remove('hidden');
+
+      await renderNativeIntradayChart(stock, widgetBox, iv);
+    }
+
+    async function renderNativeIntradayChart(stock, container, interval) {
+      if (!container || !window.LightweightCharts) return;
+      const isUs = Boolean(stock.country === 'US' || stock.currency === 'USD');
+      const mkt = isUs ? 'US' : (stock.exchange || 'KOSPI');
+      const cacheKey = `${stock.ticker}:${interval}:${mkt}`;
+      const nowMs = Date.now();
+
+      if (tvDailyChart) { try { tvDailyChart.remove(); } catch (e) {} tvDailyChart = null; }
+      container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">${interval.replace('m','분')}봉 데이터를 불러오는 중...</div>`;
+
+      let candles = null;
+      const cached = window._intradayCache[cacheKey];
+      if (cached && (nowMs - cached.ts) < 30000 && cached.candles.length) {
+        candles = cached.candles;
+      } else {
+        try {
+          const apiUrl = getCommunityApiBase(`/api/intraday?ticker=${encodeURIComponent(stock.ticker)}&interval=${encodeURIComponent(interval)}&market=${encodeURIComponent(mkt)}`);
+          const res = await fetch(apiUrl, { cache: 'default' });
+          const j = await res.json();
+          if (j && j.ok && Array.isArray(j.candles) && j.candles.length) {
+            candles = j.candles;
+            window._intradayCache[cacheKey] = { ts: nowMs, candles };
+          }
+        } catch (e) {}
+      }
+
+      if (state.chartIntradayInterval !== interval || (state.selectedStockId && state.selectedStockId !== stock.id)) return;
+      if (!candles || !candles.length) {
+        container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-gray-400 font-sans">${interval.replace('m','분')}봉 데이터를 불러오지 못했습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      const isDayTheme = state.themeMode === 'day';
+      void container.offsetWidth;
+      const cw = container.clientWidth || Math.max(300, Math.floor((window.innerWidth || 390) - 36));
+      const ch = container.clientHeight || 400;
+      tvDailyChart = LightweightCharts.createChart(container, {
+        width: cw,
+        height: ch,
+        autoSize: false,
+        layout: {
+          attributionLogo: false,
+          background: { type: 'solid', color: isDayTheme ? '#ffffff' : '#0d1117' },
+          textColor: isDayTheme ? '#475569' : '#9ca3af',
+          fontSize: 12,
+          fontFamily: "'JetBrains Mono', 'Pretendard', sans-serif"
+        },
+        grid: { vertLines: { color: isDayTheme ? '#f1f5f9' : '#1f2937' }, horzLines: { color: isDayTheme ? '#f1f5f9' : '#1f2937' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: {
+          borderColor: isDayTheme ? '#cbd5e1' : '#374151',
+          mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal,
+          scaleMargins: { top: 0.08, bottom: 0.22 }
+        },
+        timeScale: { borderColor: isDayTheme ? '#cbd5e1' : '#374151', timeVisible: true, secondsVisible: false, rightOffset: 4 }
+      });
+
+      const dPriceFmt = isUs ? { type: 'price', precision: 2, minMove: 0.01 } : { type: 'price', precision: 0, minMove: 1 };
+      const cs = tvDailyChart.addCandlestickSeries({
+        upColor: '#ef4444', downColor: '#3b82f6', borderVisible: false,
+        wickUpColor: '#ef4444', wickDownColor: '#3b82f6', priceFormat: dPriceFmt
+      });
+      cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      applyHoldingPriceLines(cs, stock);
+
+      const volSeries = tvDailyChart.addHistogramSeries({
+        priceFormat: { type: 'volume' }, priceScaleId: '', lastValueVisible: false, priceLineVisible: false
+      });
+      tvDailyChart.priceScale('').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      volSeries.setData(candles.map(c => ({
+        time: c.time,
+        value: c.volume || 0,
+        color: c.close >= c.open ? 'rgba(239,68,68,0.42)' : 'rgba(59,130,246,0.42)'
+      })));
+
+      const calcSma = (n) => {
+        const out = [];
+        let sum = 0;
+        for (let i = 0; i < candles.length; i++) {
+          sum += candles[i].close;
+          if (i >= n) sum -= candles[i - n].close;
+          if (i >= n - 1) out.push({ time: candles[i].time, value: isUs ? Number((sum / n).toFixed(2)) : Math.round(sum / n) });
+        }
+        return out;
+      };
+      [
+        { n: 5, col: '#f59e0b' },
+        { n: 20, col: '#ef4444' },
+        { n: 60, col: '#3b82f6' },
+        { n: 120, col: '#a855f7' }
+      ].forEach(({ n, col }) => {
+        const pts = calcSma(n);
+        if (pts.length) {
+          const ls = tvDailyChart.addLineSeries({ color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+          ls.setData(pts);
+        }
+      });
+
+      const lastC = candles[candles.length - 1];
+      const volLbl = document.getElementById('det-volume-label');
+      if (volLbl && lastC) {
+        volLbl.textContent = `${interval.replace('m','분')}봉 거래대금 ${formatTurnoverAmt(lastC.close, lastC.volume, isUs)}`;
+      }
+      const chInfo = document.getElementById('tv-crosshair-info');
+      const fmtBarTime = (tSec) => {
+        const d = new Date(Number(tSec) * 1000);
+        return `${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`;
+      };
+      const fmtBarPx = (v) => isUs ? `$${Number(v).toFixed(2)}` : `${Math.round(Number(v)).toLocaleString('ko-KR')}원`;
+      if (chInfo && lastC) {
+        chInfo.textContent = `${fmtBarTime(lastC.time)} (${interval.replace('m','분')}) · 종가 ${fmtBarPx(lastC.close)}`;
+      }
+      tvDailyChart.subscribeCrosshairMove(param => {
+        if (!chInfo) return;
+        const bar = param && param.time ? candles.find(x => x.time === param.time) : lastC;
+        if (bar) {
+          chInfo.textContent = `${fmtBarTime(bar.time)} (${interval.replace('m','분')}) · 시 ${fmtBarPx(bar.open)} · 고 ${fmtBarPx(bar.high)} · 저 ${fmtBarPx(bar.low)} · 종 ${fmtBarPx(bar.close)}`;
+        }
+      });
+      tvDailyChart.timeScale().fitContent();
     }
 
     function toggleTvWidgetMode() {
@@ -4498,6 +4678,8 @@
     }
 
     function renderStockDetailView() {
+      state.chartIntradayInterval = null;
+      syncAllTfButtonStyles(state.tvWidgetMode ? 'daily' : 'weekly');
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
       if (!stock) return;
 
@@ -5893,7 +6075,7 @@
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
         const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v71.3] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
+        // [v71.6] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
         const estMark = r.est ? '≈' : '';
         return `
           <tr>
@@ -7205,7 +7387,6 @@
                     ${extraBadgeHtml}
                     ${staleBadgeHtml}
                   </div>
-                  <div class="text-[13px] font-mono text-gray-400 mt-0.5">${m.periodMeta || 'FRED / Yahoo Finance'}</div>
                 </div>
                 <div class="text-right font-mono">
                   <div class="text-lg sm:text-xl font-bold text-white">${m.current} <span class="text-xs font-normal text-gray-400">(${m.change1m})</span></div>
