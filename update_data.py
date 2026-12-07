@@ -4566,10 +4566,10 @@ def main():
     with open(data_file, "w", encoding="utf-8") as f:
         f.write(serialized)
 
-    send_telegram_closing_report(active_stocks, stage_counts, TODAY_STR, added_onsets, my_pf_status)
-    send_telegram_buy_sell_calls(active_stocks, TODAY_STR, my_pf_status)
+    send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status)
+    send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status)
     save_full_krx_search_index()
-    sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, TODAY_STR, my_pf_status)
+    sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
 
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
     print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
@@ -4784,23 +4784,24 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         or "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec"
     )
 
-    dm = payload.get("DATA_META") or {}
+    dm = payload.get("meta") or {}
     fg = payload.get("FEAR_GREED_DATA") or {}
     part = payload.get("PARTICIPATION") or {}
-    cred = payload.get("CREDIT_BALANCE") or {}
+    # [v70.21] 실제 저장 키는 CREDIT_DATA/meta — CREDIT_BALANCE/DATA_META로 읽고 있어 브리핑의 신용잔고·시장체온이 계속 '—'로 빈칸이었다
+    cred = payload.get("CREDIT_DATA") or {}
     exp = payload.get("EXPORT_RADAR") or {}
 
     kr_fg = (fg.get("KR") or {}).get("score", "—")
     us_fg = (fg.get("US") or {}).get("score", "—")
     lines = [
-        f"# MOMOFORT 데일리 시장·주도주 브리핑 ({price_date} KRX 종가 기준)",
+        f"# MOMOFORT 데일리 시장·주도주 브리핑 ({price_date} {PRICE_SESSION.get('short', 'KRX 종가')} 기준)",
         f"- 생성시각: {datetime.now(KST).strftime('%Y-%m-%d %H:%M KST')}",
         f"- 단계 현황: 초입 {stage_counts.get('onset', 0)} · 진행 {stage_counts.get('progress', 0)} · 경계 {stage_counts.get('warning', 0)} · 장기 {stage_counts.get('longterm', 0)} · 이탈 {stage_counts.get('exit', 0)}",
         "",
         "## 1. 시장 심리 · 참여도 · 신용잔고",
         f"- 시장 체온: {dm.get('thermometerScore', '—')}pt | 공탐지수: 한국 {kr_fg} / 미국 {us_fg}",
         f"- 시장 참여도: 20일선 상회 {part.get('aboveMa20Ratio', '—')}% · 주봉 정배열 {part.get('weeklyAlignedRatio', '—')}% · 52주 순신고가 {part.get('netHighLow', '—')}%p",
-        f"- 신용잔고: {cred.get('latestTotal', '—')}조원 (기준일 {cred.get('latestDate', '—')})",
+        f"- 신용잔고: {cred.get('totalTrillion', '—')} (기준일 {cred.get('date', '—')} · 출처 {cred.get('source', '—')})",
         "",
     ]
 
