@@ -1751,10 +1751,12 @@ def fetch_nyfed_effr_weekly() -> pd.Series:
         return pd.Series(dtype=float)
 
 
+_FRED_STATE = {"fails": 0, "tripped": False}
+
+
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     """미국 연준 FRED 공개 CSV(API 키 불필요) → 주봉.
-    fredgraph.csv 실패 시 재시도(1.5·3·4.5초 백오프) 후 Yahoo 국채 폴백.
-    실패 사유는 FRED_LAST_ERRORS에 남겨 다음 실행 로그에서 원인을 볼 수 있게 한다."""
+    [v70.23] 타임아웃 8초·최대 2회 + 연속 3회 타임아웃 시 서킷브레이커 발동(즉시 NY Fed/Yahoo 폴백으로 전환, 12분 지연 원천 차단)."""
     start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
     urls = [f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start_str}"]
     fred_headers = {
@@ -1762,24 +1764,36 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
         "Accept": "text/csv,text/plain,*/*",
         "Referer": "https://fred.stlouisfed.org/",
     }
-    last_err = "no-response"
-    for url in urls:
-        for attempt in range(3):
-            try:
-                req = urllib.request.Request(url, headers=fred_headers)
-                with urllib.request.urlopen(req, timeout=25) as resp:
-                    status = getattr(resp, "status", 200)
-                    txt = resp.read().decode("utf-8", errors="ignore")
-                if status == 200 and txt and "," in txt:
-                    ser = _fred_csv_to_series(txt)
-                    if len(ser):
-                        return _to_weekly_bar(ser)
-                    last_err = "parse-empty"
-                else:
-                    last_err = f"HTTP {status}"
-            except Exception as e:
-                last_err = f"{type(e).__name__}: {str(e)[:70]}"
-            time.sleep(1.5 * (attempt + 1))
+    last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
+    if not _FRED_STATE["tripped"]:
+        for url in urls:
+            for attempt in range(2):
+                try:
+                    if _HTTP_POOL is not None:
+                        r = _HTTP_POOL.get(url, headers=fred_headers, timeout=8)
+                        status = r.status_code
+                        txt = r.text
+                    else:
+                        req = urllib.request.Request(url, headers=fred_headers)
+                        with urllib.request.urlopen(req, timeout=8) as resp:
+                            status = getattr(resp, "status", 200)
+                            txt = resp.read().decode("utf-8", errors="ignore")
+                    if status == 200 and txt and "," in txt:
+                        ser = _fred_csv_to_series(txt)
+                        if len(ser):
+                            _FRED_STATE["fails"] = 0
+                            return _to_weekly_bar(ser)
+                        last_err = "parse-empty"
+                    else:
+                        last_err = f"HTTP {status}"
+                except Exception as e:
+                    last_err = f"{type(e).__name__}: {str(e)[:70]}"
+                if attempt == 0:
+                    time.sleep(0.8)
+        _FRED_STATE["fails"] += 1
+        if _FRED_STATE["fails"] >= 3:
+            _FRED_STATE["tripped"] = True
+            print(f"[Macro CircuitBreaker] FRED 연속 3회 실패({last_err}) -> 잔여 시리즈 즉시 폴백 전환")
     FRED_LAST_ERRORS[series_id] = last_err
     # 대체 경로: 실효 연방기금금리는 뉴욕연은 공개 API, 국채 금리는 Yahoo
     if series_id == "DFF":
@@ -1909,15 +1923,16 @@ def update_macro_indicators(payload: dict):
     fred_cache = {}
     FRED_LAST_ERRORS.clear()
     FRED_FALLBACK_USED.clear()
-    # [v70.20] FRED는 짧은 시간에 몰린 요청을 HTTP/2 stream error로 거절하는 경우가 있어
-    #  ① FRED는 순차 수집 + 시리즈 사이 간격(1.2초)을 둔다 ② Yahoo는 동시에 수집한다.
-    with ThreadPoolExecutor(max_workers=6) as ex_y:
+    _FRED_STATE["fails"] = 0
+    _FRED_STATE["tripped"] = False
+    # [v70.23] FRED 3-Thread 병렬 + 8초 타임아웃 + 서킷브레이커 (정상 시 ~5초, 차단 시 최대 ~20초 내 종료)
+    with ThreadPoolExecutor(max_workers=3) as ex_f, ThreadPoolExecutor(max_workers=8) as ex_y:
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
-        for i, (mid, (sid, _)) in enumerate(FRED_SERIES_MAP.items()):
-            if i:
-                time.sleep(1.2)
+        fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
+        for fut in as_completed(fred_futs):
+            mid = fred_futs[fut]
             try:
-                fred_cache[mid] = fetch_fred_weekly_series(sid)
+                fred_cache[mid] = fut.result()
             except Exception:
                 pass
         yahoo_cache = {}
