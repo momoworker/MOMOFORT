@@ -822,6 +822,80 @@ export default {
 
 
 
+    // [v70.29] 라이브 전광판 6대 지표 실시간 시세 API (/api/nw-quotes) — CORS·단위 오류 없이 서버 병렬 조회
+    if (url.pathname === "/api/nw-quotes") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const force = url.searchParams.get("refresh") === "1";
+      const fetchYahooSpot = async (sym) => {
+        try {
+          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`, {
+            headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+            cf: force ? { cacheTtl: 0, cacheEverything: false } : { cacheTtl: 30, cacheEverything: true }
+          });
+          if (!r.ok) return null;
+          const j = await r.json();
+          const r0 = ((j.chart || {}).result || [null])[0];
+          const meta = (r0 && r0.meta) || {};
+          const closes = ((((r0 && r0.indicators) || {}).quote || [{}])[0].close || []).filter(v => v != null && isFinite(v) && v > 0);
+          const price = Number(meta.regularMarketPrice || closes[closes.length - 1] || 0);
+          if (!isFinite(price) || price <= 0) return null;
+          let prev = Number(meta.previousClose || meta.chartPreviousClose || 0);
+          if ((!isFinite(prev) || prev <= 0 || Math.abs(prev - price) < 1e-9) && closes.length >= 2) {
+            prev = Number(closes[closes.length - 2]);
+          }
+          if (!isFinite(prev) || prev <= 0) prev = price;
+          const chg = price - prev;
+          const chgPct = prev > 0 ? (chg / prev) * 100 : 0;
+          return { price: Number(price.toFixed(2)), chg: Number(chg.toFixed(2)), chgPct: Number(chgPct.toFixed(2)) };
+        } catch (e) { return null; }
+      };
+      const fetchNaverKpi200Spot = async () => {
+        try {
+          const r = await fetch("https://m.stock.naver.com/api/index/KPI200/basic", {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+              "Accept": "application/json", "Referer": "https://m.stock.naver.com/"
+            },
+            cf: force ? { cacheTtl: 0, cacheEverything: false } : { cacheTtl: 30, cacheEverything: true }
+          });
+          if (!r.ok) return null;
+          const j = await r.json();
+          const p = Number(String(j.closePrice || "0").replace(/,/g, ""));
+          if (!isFinite(p) || p <= 0) return null;
+          let chg = Number(String(j.compareToPreviousClosePrice || "0").replace(/,/g, ""));
+          let pct = Number(String(j.fluctuationsRatio || "0").replace(/,/g, ""));
+          const dir = String((j.compareToPreviousPrice && j.compareToPreviousPrice.code) || "");
+          if ((dir === "4" || dir === "5") && pct > 0) { pct = -pct; chg = -Math.abs(chg); }
+          if ((dir === "1" || dir === "2") && pct < 0) { pct = Math.abs(pct); chg = Math.abs(chg); }
+          return { price: Number(p.toFixed(2)), chg: Number(chg.toFixed(2)), chgPct: Number(pct.toFixed(2)) };
+        } catch (e) { return null; }
+      };
+
+      const [ewy, ks200, sox, qqq, krw, wti] = await Promise.all([
+        fetchYahooSpot("EWY"),
+        fetchNaverKpi200Spot().then(v => v || fetchYahooSpot("^KS200")),
+        fetchYahooSpot("^SOX"),
+        fetchYahooSpot("QQQ"),
+        fetchYahooSpot("KRW=X"),
+        fetchYahooSpot("CL=F"),
+      ]);
+      const quotes = {};
+      if (ewy) quotes.k200_night = ewy;
+      if (ks200) quotes.kospi200_spot = ks200;
+      if (sox) quotes.sox_index = sox;
+      if (qqq) quotes.nq_futures = qqq;
+      if (krw) quotes.usdkrw_night = krw;
+      if (wti) quotes.wti_oil = wti;
+
+      const kstTime = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(11, 16);
+      return new Response(JSON.stringify({ ok: Object.keys(quotes).length > 0, kstTime, quotes }), {
+        status: 200,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": force ? "no-store" : "public, max-age=30" }
+      });
+    }
+
     // [v69.5] 라이브 전광판 한국식 1년 일봉 캔들 API (/api/nw-daily?sym=EWY|^KS200|^SOX|QQQ|KRW=X|CL=F)
     if (url.pathname === "/api/nw-daily") {
       try {
