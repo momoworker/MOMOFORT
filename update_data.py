@@ -37,7 +37,19 @@ IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SC
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
-MAX_WORKERS = int(os.environ.get("SCREENER_WORKERS", "24"))
+MAX_WORKERS = max(40, int(os.environ.get("SCREENER_WORKERS", "40")))
+
+# [v70.22] HTTPS Keep-Alive 커넥션 풀 (TLS 핸드셰이크 반복 제거 -> 병렬 스캔 2~3배 가속)
+_HTTP_POOL = None
+try:
+    import requests as _req_lib
+    from requests.adapters import HTTPAdapter as _HTTPAdapter
+    _HTTP_POOL = _req_lib.Session()
+    _adapter = _HTTPAdapter(pool_connections=64, pool_maxsize=64)
+    _HTTP_POOL.mount("https://", _adapter)
+    _HTTP_POOL.mount("http://", _adapter)
+except Exception:
+    _HTTP_POOL = None
 MAX_SAFE_JSON_BYTES = 18 * 1024 * 1024  # Cloudflare 25 MiB 한도 대비 안전 상한
 
 HEADERS = {
@@ -125,9 +137,14 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
     df = pd.DataFrame()
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={tk}&timeframe=day&count={count}&requestType=0"
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            xml_bytes = resp.read()
+        if _HTTP_POOL is not None:
+            r = _HTTP_POOL.get(url, headers=HEADERS, timeout=7)
+            r.raise_for_status()
+            xml_bytes = r.content
+        else:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=7) as resp:
+                xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes.decode("euc-kr", errors="ignore"))
         rows = []
         for item in root.findall(".//item"):
@@ -600,6 +617,10 @@ def _fetch_json_mobile(url: str, timeout: int = 8):
         "Accept": "application/json, text/plain, */*",
         "Referer": "https://m.stock.naver.com/"
     }
+    if _HTTP_POOL is not None:
+        r = _HTTP_POOL.get(url, headers=hdrs, timeout=timeout)
+        r.raise_for_status()
+        return r.json()
     req = urllib.request.Request(url, headers=hdrs)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="ignore"))
@@ -4073,11 +4094,32 @@ def main():
     PRICE_SESSION = resolve_price_session()
     print(f"[시세 기준] {PRICE_SESSION['label']} · 기준일 {PRICE_SESSION['priceDate']} · 마지막 일봉 {PRICE_SESSION['lastBarDate'] or '확인실패'}")
 
+    # [v70.22] 독립 사이드 모듈 4종(매크로·신용잔고·야간전광판·DART 공시)을 Step 1~3과 완전 병렬 실행
+    def _bg_macro_task():
+        tmp = {"MACRO_YIELDS": payload.get("MACRO_YIELDS", []), "MACRO_META": dict(payload.get("MACRO_META") or {})}
+        update_macro_indicators(tmp)
+        return tmp
+    def _bg_credit_task():
+        tmp = {"CREDIT_DATA": dict(payload.get("CREDIT_DATA") or {})}
+        update_credit_balance(tmp)
+        return tmp
+    def _bg_nw_task():
+        tmp = {"NIGHT_WATCH_DATA": dict(payload.get("NIGHT_WATCH_DATA") or {})}
+        update_night_watch(tmp)
+        return tmp
+    _bg_exec = ThreadPoolExecutor(max_workers=4)
+    _fut_bg_macro = _bg_exec.submit(_bg_macro_task)
+    _fut_bg_credit = _bg_exec.submit(_bg_credit_task)
+    _fut_bg_nw = _bg_exec.submit(_bg_nw_task)
+    _fut_bg_dart = _bg_exec.submit(prefetch_opendart_disclosures_21d)
+    print("[Parallel BG] 매크로·신용잔고·야간전광판·DART 공시 백그라운드 병렬 수집 시작...")
+
     # 기존 활성 종목만 유지 (이탈 종목은 매 실행 시 전 종목 기준으로 신선하게 재구축)
     active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit"]
     existing_by_ticker = {str(st.get("ticker", "")).zfill(6): st for st in active_stocks}
 
-    print(f"[Step 1] 기존 추적 {len(active_stocks)}종목 KRX 15:30 정규장 종가 12-Thread 병렬 동기화 중...")
+    _t1 = time.time()
+    print(f"[Step 1] 기존 추적 {len(active_stocks)}종목 KRX 15:30 정규장 종가 20-Thread 병렬 동기화 중...")
     def _update_active_one(st):
         tk = str(st.get("ticker", "")).zfill(6)
         mkt = st.get("exchange", st.get("market", "KOSPI"))
@@ -4125,7 +4167,7 @@ def main():
             st["trailingStopPrice"] = f"{stop_p:,}원"
             st["trailingStopBadge"] = f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)"
 
-    with ThreadPoolExecutor(max_workers=12) as ex1:
+    with ThreadPoolExecutor(max_workers=20) as ex1:
         futs1 = [ex1.submit(_update_active_one, st) for st in active_stocks]
         for fut in as_completed(futs1):
             try:
@@ -4136,7 +4178,9 @@ def main():
     # 2. KRX 전 종목 16-Thread 병렬 전수 스크리닝
     universe, total_raw = load_full_krx_universe()
     enrich_missing_sectors_with_cache(payload, universe, active_stocks)
-    print(f"[Step 2] KRX 전 종목 {len(universe)}개 (원본 {total_raw}개) 16-Thread 병렬 스크리닝 시작...")
+    print(f"[Timer] Step 1 + 유니버스 로드: {time.time() - _t1:.1f}s")
+    _t2 = time.time()
+    print(f"[Step 2] KRX 전 종목 {len(universe)}개 (원본 {total_raw}개) {MAX_WORKERS}-Thread Keep-Alive 병렬 스크리닝 시작...")
     scan_results = []
     if universe:
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
@@ -4282,7 +4326,7 @@ def main():
         }
 
     added_onsets = 0
-    with ThreadPoolExecutor(max_workers=10) as ex3:
+    with ThreadPoolExecutor(max_workers=16) as ex3:
         futs3 = [ex3.submit(_eval_onset_candidate, cand) for cand in onset_cands[:25]]
         for fut in as_completed(futs3):
             try:
@@ -4316,7 +4360,7 @@ def main():
                 return True
             return False
         ed_ok = 0
-        with ThreadPoolExecutor(max_workers=8) as ex_ed:
+        with ThreadPoolExecutor(max_workers=16) as ex_ed:
             for ok_flag in ex_ed.map(_backfill_ed, need_ed):
                 if ok_flag:
                     ed_ok += 1
@@ -4466,16 +4510,27 @@ def main():
     payload["meta"]["scannedCount"] = len(scan_results)
     payload["meta"]["newlyAddedOnsets"] = added_onsets
 
-    # 5. 24개 매크로 지표 + 6대 시장 탭(참여도·산업강도·오실레이터·신용잔고·공탐지수·체온) 전면 자동 갱신
-    update_macro_indicators(payload)
+    print(f"[Timer] Step 2~4 전종목 스캔·초입·이탈 처리: {time.time() - _t2:.1f}s")
+    _t5 = time.time()
+    # 5. 백그라운드 병렬 수집 결과 병합 + 수출 레이더·수급·공시 동시 병렬 실행
+    for _lbl, _fut in [("매크로", _fut_bg_macro), ("신용잔고", _fut_bg_credit), ("야간전광판", _fut_bg_nw)]:
+        try:
+            _res_d = _fut.result(timeout=180)
+            if isinstance(_res_d, dict):
+                payload.update(_res_d)
+        except Exception as _e:
+            print(f"[Parallel BG] {_lbl} 병합 경고: {_e}")
+    try:
+        _fut_bg_dart.result(timeout=60)
+    except Exception as _e:
+        print(f"[Parallel BG] DART 병합 경고: {_e}")
+    _bg_exec.shutdown(wait=False)
+
     update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
     update_oscillator_tab(payload, active_stocks)
-    update_credit_balance(payload)
-    update_export_radar(payload, active_stocks)
-    update_night_watch(payload)
     update_fear_greed_and_thermometer(payload, stage_counts)
-
-    prefetch_opendart_disclosures_21d()
+    _exp_exec = ThreadPoolExecutor(max_workers=1)
+    _fut_export = _exp_exec.submit(update_export_radar, payload, active_stocks)
     # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
     def _enrich_active_parallel(st):
         hit = 0
@@ -4527,14 +4582,19 @@ def main():
         return hit
 
     cat_hits = 0
-    with ThreadPoolExecutor(max_workers=12) as ex_enr:
+    with ThreadPoolExecutor(max_workers=20) as ex_enr:
         futs_e = [ex_enr.submit(_enrich_active_parallel, st) for st in active_stocks]
         for fut in as_completed(futs_e):
             try:
                 cat_hits += fut.result()
             except Exception:
                 pass
-    print(f"[병렬 수급·실적·공시 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착")
+    try:
+        _fut_export.result(timeout=90)
+    except Exception as _e:
+        print(f"[수출 레이더] 병렬 대기 경고: {_e}")
+    _exp_exec.shutdown(wait=False)
+    print(f"[병렬 수급·실적·공시·수출 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착 ({time.time() - _t5:.1f}s)")
 
     # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
@@ -4572,6 +4632,7 @@ def main():
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
 
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
+    print(f"[Timer] 전체 파이프라인 총 소요시간: {time.time() - t0:.1f}s")
     print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
 
 
