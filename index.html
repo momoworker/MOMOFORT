@@ -295,7 +295,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v73.6] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
+    /* [v73.8] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
     html { -webkit-tap-highlight-color: transparent; }
     body {
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -307,7 +307,7 @@
     }
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
-    /* [v73.6] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v73.8] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -321,7 +321,7 @@
     }
 
     /* ===================================================================== */
-    /* ✨ [v73.6] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* ✨ [v73.8] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
       --bg-canvas: #080a0f;
@@ -437,7 +437,7 @@
       border-top-color: rgba(15, 23, 42, 0.08) !important;
     }
 
-    /* [v73.6] 헤더 유틸리티 버튼 크기·폰트·높이(32px) 완전 통일 */
+    /* [v73.8] 헤더 유틸리티 버튼 크기·폰트·높이(32px) 완전 통일 */
     .hdr-pill {
       height: 32px !important;
       padding: 0 11px !important;
@@ -517,7 +517,7 @@
           </div>
         </div>
 
-        <!-- [v73.6] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
+        <!-- [v73.8] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
         <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-56 md:w-68">
           <div class="relative flex items-center">
             <svg class="pointer-events-none absolute left-3 w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -634,7 +634,7 @@
         </button>
       </nav>
 
-      <!-- [v73.6] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
+      <!-- [v73.8] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
       <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
@@ -1289,7 +1289,6 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">주도주 탐색기 전략 성적표 (가상 추적)</h2>
-            <p id="sc-desc" class="text-xs text-gray-400 mt-0.5">각 종목의 주봉 돌파(Onset) 기준가 대비 현재 KRX 종가 기준 가상 추적치입니다. (거래수수료·세금·슬리피지 미반영 · 참고용)</p>
           </div>
           <div class="flex items-center gap-1.5 text-xs font-mono">
             <button type="button" onclick="setScorecardFilter('ALL')" id="sc-btn-all" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold">전체 통합(생존편향 제거)</button>
@@ -1365,7 +1364,6 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="cal-view-title" class="text-base sm:text-lg font-bold text-white">일정 · 실적 캘린더</h2>
-            <p class="text-xs text-gray-400 mt-0.5">FOMC · 한국은행 금통위 · 옵션만기 등 핵심 거시 일정과 보유·주도주 실적 시즌을 한눈에 점검합니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
             <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="px-2.5 py-1 rounded-md bg-blue-600 text-white">전체</button>
@@ -1400,7 +1398,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v73.6] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v73.8] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -1452,7 +1450,6 @@
               <h2 id="etf-view-title" class="text-base sm:text-lg font-bold text-white">ETF 자금흐름 보드</h2>
               <span id="etf-updated-badge" class="text-[11px] font-mono text-gray-400">실시간 집계</span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">지수 · 핵심 섹터 · 채권/원자재 대표 ETF의 주봉 정배열과 기간별 수익률로 큰 자금의 이동 방향을 추적합니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-semibold">
@@ -1506,7 +1503,6 @@
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div>
           <h2 id="credit-view-title" class="text-base font-bold text-white">신용잔고</h2>
-          <p id="credit-view-subtitle" class="text-xs text-gray-400">빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: 금융투자협회 FreeSIS)</p>
         </div>
 
         <div id="credit-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
@@ -1565,7 +1561,7 @@
     <div id="view-feargreed" class="hidden space-y-4">
       <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
       <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
-      <!-- [v73.6] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
+      <!-- [v73.8] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
       <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
@@ -1576,9 +1572,6 @@
               <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-indigo-600 text-white">KR &amp; US FEAR AND GREED INDEX</span>
               <h2 class="text-base sm:text-lg font-bold text-white">국내장(🇰🇷) · 미국장(🇺🇸) 공포·탐욕 지수 비교 대시보드</h2>
             </div>
-            <p class="text-xs text-gray-400 mt-1">
-              미국 CNN Fear &amp; Greed 7대 표준 지표와 한국 증시(KOSPI·KOSDAQ·VKOSPI·수급·신용잔고) 7대 체감 지표를 각각 0~100점으로 산출해 양국 시장의 투자심리와 과매도·과열 변곡점을 동시에 비교합니다.
-            </p>
           </div>
           
         </div>
@@ -1650,9 +1643,6 @@
               <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white">MARKET BREADTH &amp; 52W HIGH-LOW</span>
               <h2 id="part-view-title" class="text-base sm:text-lg font-bold text-white">시장 참여도 · 52주 신고가/신저가 통합 대시보드</h2>
             </div>
-            <p id="part-view-subtitle" class="text-xs text-gray-400 mt-1">
-              <strong class="text-gray-200">시장 참여도(시장 폭)란?</strong> 지수(코스피·코스닥)만 보고 매매할 때 빠지기 쉬운 '착시'를 걸러내는 지표로, <strong class="text-blue-300">① 오늘 상승에 동참한 종목 비율</strong>, <strong class="text-emerald-300">② 이평선·정배열 위에 있는 건강한 종목 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 지금이 공격적으로 돌파 매수할 때인지, 소수 주도주만 짧게 대응할 때인지 알려줍니다.
-            </p>
           </div>
           
         </div>
@@ -1771,7 +1761,6 @@
               <h2 id="ind-view-title" class="text-base font-bold text-white">산업 강도판</h2>
               <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">강도는 0~100점의 상대 순위입니다. 실제 수익률 및 강도 변화폭과 함께 읽으세요.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
@@ -1932,11 +1921,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="portfolio-panel-title" class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
-            <p class="text-xs text-gray-400 mt-0.5">보유 종목은 현재 브라우저 및 개인 드라이브에 안전하게 저장됩니다.</p>
           </div>
-          <button type="button" onclick="copyPortfolioJsonForGithub()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-blue-400 font-semibold transition">
-            Secrets용 JSON 복사 (비공개)
-          </button>
 
         </div>
 
@@ -6782,7 +6767,6 @@
 
       if (isUs) {
         if (tEl) tEl.textContent = '🇺🇸 미국 신용잔고 (FINRA Margin Debt)';
-        if (sEl) sEl.textContent = '미국 브로커 마진 계좌 대출 잔고 — 늘면 위험선호, 급감하면 디레버리징 압력 (출처: FINRA Margin Statistics · 월간)';
         if (ctEl) ctEl.textContent = '미국 마진 부채 & 고객 예탁금 추이 ($B · 월간 증감)';
         if (thDate) thDate.textContent = '기준월';
         if (thTot) thTot.textContent = '마진 부채(Debit)';
@@ -6791,7 +6775,6 @@
         if (thDiff) thDiff.textContent = '월간 증감';
       } else {
         if (tEl) tEl.textContent = '신용잔고';
-        if (sEl) sEl.textContent = `빚내서 산 돈의 크기 — 늘면 위험선호, 급감하면 반대매매 압력 (출처: ${c.source || '금융투자협회 FreeSIS'})`;
         if (ctEl) ctEl.textContent = '신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)';
         if (thDate) thDate.textContent = '일자';
         if (thTot) thTot.textContent = '전체';
@@ -7219,11 +7202,9 @@
       const pcEl = document.getElementById('part-cmp-title');
       if (isUs) {
         if (ptEl) ptEl.textContent = '🇺🇸 미국 시장 참여도 · 52주 신고가/신저가 통합 대시보드';
-        if (psEl) psEl.innerHTML = '<strong class="text-gray-200">미국 시장 참여도(Market Breadth)란?</strong> S&amp;P 500 · 나스닥 100 지수만 보고 매매할 때 빠지기 쉬운 빅테크 착시를 걸러내는 지표로, <strong class="text-blue-300">① 상승 동참 비율</strong>, <strong class="text-emerald-300">② 이평선·주봉 정배열 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 미국장 내부 체력을 진단합니다.';
         if (pcEl) pcEl.textContent = 'S&P 500 vs 나스닥 100(NDX100) 참여도 비교';
       } else {
         if (ptEl) ptEl.textContent = '시장 참여도 · 52주 신고가/신저가 통합 대시보드';
-        if (psEl) psEl.innerHTML = '<strong class="text-gray-200">시장 참여도(시장 폭)란?</strong> 지수(코스피·코스닥)만 보고 매매할 때 빠지기 쉬운 \'착시\'를 걸러내는 지표로, <strong class="text-blue-300">① 오늘 상승에 동참한 종목 비율</strong>, <strong class="text-emerald-300">② 이평선·정배열 위에 있는 건강한 종목 비율</strong>, <strong class="text-amber-300">③ 52주 신고가 vs 신저가 비율</strong>을 통합해 지금이 공격적으로 돌파 매수할 때인지, 소수 주도주만 짧게 대응할 때인지 알려줍니다.';
         if (pcEl) pcEl.textContent = '코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교';
       }
       const total = p.totalScanned || 1835;
@@ -11639,7 +11620,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.6</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.8</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -11715,7 +11696,7 @@
     </div>
   </noscript>
 
-  <!-- [v73.6] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
+  <!-- [v73.8] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePwaInstallModal()">
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
@@ -11803,7 +11784,7 @@
   </script>
 
   <script>
-    // [v73.6] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
+    // [v73.8] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
     const _stockNewsCache = new Map();
     let _stockNewsReqSeq = 0;
 
