@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MOMOFORT 미국 주도주 탐색기 — S&P 500 + Nasdaq 100 주봉 정배열 스크리너 (v56)
+MOMOFORT 미국 주도주 탐색기 — S&P 500 + Nasdaq 100 주봉 정배열 스크리너 (v71.10)
 - Yahoo Finance v8 Chart API 기반 16-Thread 병렬 수집 (무료 · 해외 IP 차단 없음)
 - Starfolio 공식 주봉 4·13·26·52주 정배열 + 준비기간 20주+ + 과열 필터 + VCP + RS 백분위 + ATR 방어선
+- [v71.10] 숫자 시총(mc, USD 백만 달러) · GICS 11대 섹터 업종 매핑 · 트리맵 시가총액 면적 대응
 - 결과물: us_data.json (한국장 data.json과 완전 분리)
 """
 
@@ -30,20 +31,7 @@ HEADERS = {
 }
 
 GICS_KO_MAP = {
-    "Information Technology": "반도체·IT장비",
-    "Communication Services": "소프트웨어·AI",
-    "Industrials": "전력·기계·방산",
-    "Health Care": "바이오·헬스케어",
-    "Consumer Discretionary": "화장품·소비재",
-    "Consumer Staples": "화장품·소비재",
-    "Financials": "금융·지주",
-    "Energy": "2차전지·화학·소재",
-    "Materials": "2차전지·화학·소재",
-    "Utilities": "건설·인프라",
-    "Real Estate": "금융·지주",
-}
-
-GICS_SECTOR_KO = {
+    # [v71.10] 미국장 업종은 GICS 11대 섹터를 그대로 사용 (한국식 테마 버킷으로 변환하지 않음)
     "Information Technology": "정보기술",
     "Communication Services": "커뮤니케이션",
     "Industrials": "산업재",
@@ -56,6 +44,8 @@ GICS_SECTOR_KO = {
     "Utilities": "유틸리티",
     "Real Estate": "부동산",
 }
+
+GICS_SECTOR_KO = GICS_KO_MAP
 
 
 FALLBACK_US_UNIVERSE = [
@@ -592,6 +582,59 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
 
 
 
+def _format_us_mcap_usd(v) -> str:
+    """시가총액(USD)을 카드 표기 문자열로 변환합니다. (예: $5.08T · $511.5B · $36.5B)"""
+    try:
+        v = float(v or 0)
+    except Exception:
+        v = 0.0
+    if v <= 0:
+        return "US 대형주"
+    if v >= 1e12:
+        return f"${v / 1e12:.2f}T"
+    if v >= 1e9:
+        return f"${v / 1e9:.1f}B"
+    return f"${v / 1e6:.0f}M"
+
+
+def fetch_us_market_caps(tickers: list, workers: int = 12) -> dict:
+    """yfinance info에서 미국 종목 시가총액(USD)을 병렬 수집합니다.
+
+    [v71.10] 카드의 숫자 시총(mc, USD 백만 달러)과 INDUSTRY_BOARD.members.mc를 채워
+    미국 트리맵이 '시가총액 면적' 기준으로 동작하도록 합니다. (tv와 같은 USD 백만 달러 단위)
+    """
+    out = {}
+    tickers = [str(t).strip() for t in (tickers or []) if t and str(t).strip()]
+    if not tickers:
+        return out
+    try:
+        import yfinance as yf
+    except Exception as e:
+        print(f"[US 시총 경고] yfinance 미설치: {e}")
+        return out
+
+    def _one(tk):
+        for _attempt in range(2):
+            try:
+                info = yf.Ticker(tk).info or {}
+                mc = info.get("marketCap")
+                if mc:
+                    return tk, float(mc)
+            except Exception:
+                pass
+        return tk, 0.0
+
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for tk, mc in ex.map(_one, tickers):
+                if mc and mc > 0:
+                    out[tk] = mc
+    except Exception as e:
+        print(f"[US 시총 경고] 수집 실패: {e}")
+    print(f"[US Step 1.6] 시가총액 확보 {len(out)}/{len(tickers)}종목")
+    return out
+
+
 def enrich_us_fundamentals_card(card: dict):
     """yfinance에서 미국 종목의 실제 분기 매출·영업이익(earningsDetail) 및 월가 컨센서스(consensusData)·시총을 채웁니다."""
     try:
@@ -605,15 +648,13 @@ def enrich_us_fundamentals_card(card: dict):
         t = yf.Ticker(tk)
         info = t.info or {}
 
-        # 1) 시가총액 ($B / $T)
+        # 1) 시가총액 ($B / $T) + 숫자 시총 mc(USD 백만 달러)
         mcap = info.get("marketCap")
         if mcap and mcap > 0:
-            if mcap >= 1e12:
-                mc_s = f"${mcap / 1e12:.2f}T"
-            else:
-                mc_s = f"${mcap / 1e9:.1f}B"
+            mc_s = _format_us_mcap_usd(mcap)
             card["marketCap"] = mc_s
             card["mcapText"] = mc_s
+            card["mc"] = round(float(mcap) / 1e6, 1)
 
         # 2) 월가 컨센서스 & 밸류에이션 (consensusData)
         cur_p = float(card.get("price") or 0)
@@ -1017,6 +1058,11 @@ def main():
     latest_date = max([r["priceDate"] for r in results if r.get("priceDate")], default=TODAY_STR)
     print(f"[US Step 1.5] 유니버스 {len(universe)}종목 중 {len(results)}종목 주봉+일봉 수집 완료 (기준일 {latest_date})")
 
+    # [v71.10] 미국 시가총액(USD) 수집 → 카드 mc·INDUSTRY_BOARD members.mc·트리맵 면적 기준
+    us_mcap_map = fetch_us_market_caps([r.get("ticker") for r in results])
+    for _r in results:
+        _r["mcap_usd"] = us_mcap_map.get(_r.get("ticker"), 0.0)
+
     def _to_card(r):
         tk = r["ticker"]
         rs_v = rs_map.get(tk, 50)
@@ -1031,6 +1077,10 @@ def main():
         grade = "B" if (r["stage"] == "onset" and sc12 >= 9.0) else ("확산" if r["stage"] == "progress" else "W")
         sign = "▲" if r["chg_pct"] > 0 else ("▼" if r["chg_pct"] < 0 else "")
         near_52w = r["dist_52w"] >= -6.0
+        _mc_usd = float(r.get("mcap_usd") or 0)
+        _mc_musd = round(_mc_usd / 1e6, 1) if _mc_usd > 0 else 0
+        _mc_txt = _format_us_mcap_usd(_mc_usd)
+        _sub_en = r.get("subIndustry") or r["sectorEn"]
         return {
             "id": f"US-{tk}",
             "country": "US",
@@ -1049,7 +1099,10 @@ def main():
             "priceStandard": f"US 정규장 종가 · {r.get('changeBasis', '1일')} 등락",
             "priceDate": r["priceDate"],
             "industry": r["sectorKo"],
-            "subIndustry": f"{r['sectorEn']} · US",
+            "subIndustry": f"{r['sectorEn']} · {_sub_en} · US" if _sub_en and _sub_en != r["sectorEn"] else f"{r['sectorEn']} · US",
+            "gicsSector": r["sectorEn"],
+            "gicsSectorKo": r["sectorKo"],
+            "gicsSubIndustry": _sub_en,
             "rightBadge": grade,
             "rightBadgeType": "BUY" if grade == "B" else "WATCH",
             "alignWeeks": int(r["align_w"]),
@@ -1057,8 +1110,10 @@ def main():
             "score": f"{sc12:.1f}/12",
             "statusLabel": "52주 신고가 근접" if near_52w else f"고점 {r['dist_52w']:.0f}%",
             "sectorRank": r["sectorEn"],
-            "marketCap": "US 대형주",
-            "mcapText": "US 대형주",
+            "marketCap": _mc_txt,
+            "mcapText": _mc_txt,
+            "mc": _mc_musd,
+            "mcBasis": "USD 백만 달러",
             "onsetDate": r["priceDate"],
             "opBadge": f"RS {rs_v}",
             "opPositive": True,
@@ -1334,6 +1389,8 @@ def main():
             "r1": r["chg_pct"],
             "r5": r["ret1w"],
             "tv": r.get("avg_turn_m", 0.0),
+            # [v71.10] 숫자 시총 (USD 백만 달러 · tv와 동일 단위라 트리맵 면적 기준 전환 시 일관됨)
+            "mc": round(float(r.get("mcap_usd") or 0.0) / 1e6, 1),
             "r20": r["ret4w"],
             "r60": r["ret12w"],
             "r200": r["ret40w"],

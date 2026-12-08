@@ -990,6 +990,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-white">실전 포지션 · 손절/익절 계산기</span>
+            <span id="calc-unit-hint" class="hidden text-[10px] font-sans px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">🇺🇸 달러($) 기준</span>
             <span id="det-timing-signal-pill" class="text-[11px] font-mono px-2 py-0.5 rounded border border-gray-700 text-gray-300">신호 판정 중...</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1004,11 +1005,11 @@
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
             <div class="flex items-center justify-between text-[11px] text-gray-400">
-              <span>총 투자금 (원)</span>
+              <span id="calc-capital-label">총 투자금 (원)</span>
               <span class="space-x-1">
-                <button type="button" onclick="setCalcCapital(10000000)" class="hover:text-white underline">1천만</button>
-                <button type="button" onclick="setCalcCapital(30000000)" class="hover:text-white underline">3천만</button>
-                <button type="button" onclick="setCalcCapital(50000000)" class="hover:text-white underline">5천만</button>
+                <button type="button" id="calc-cap-preset-0" onclick="applyCalcCapitalPreset(0)" class="hover:text-white underline">1천만</button>
+                <button type="button" id="calc-cap-preset-1" onclick="applyCalcCapitalPreset(1)" class="hover:text-white underline">3천만</button>
+                <button type="button" id="calc-cap-preset-2" onclick="applyCalcCapitalPreset(2)" class="hover:text-white underline">5천만</button>
               </span>
             </div>
             <input id="calc-capital" type="number" step="1000000" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="10000000" />
@@ -1027,7 +1028,7 @@
           </div>
 
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
-            <div class="text-[11px] text-gray-400">진입가 (KRX 종가)</div>
+            <div id="calc-entry-label" class="text-[11px] text-gray-400">진입가 (KRX 종가)</div>
             <input id="calc-entry" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="0" />
           </div>
 
@@ -7343,7 +7344,7 @@
           ? Number(m.r20 != null ? m.r20 : (m.r5 || 0))
           : Number(m.r1 != null ? m.r1 : (st ? st.changePct : (m.r5 || 0)));
         if (!bySector[sec]) bySector[sec] = { name: sec, weight: 0, stocks: [] };
-        bySector[sec].stocks.push({ t: m.t, n: m.n, g: sec, c: m.c, weight: wVal, pct: pct });
+        bySector[sec].stocks.push({ t: m.t, n: m.n, g: sec, c: m.c, weight: wVal, wt: wVal, pct: pct });
         bySector[sec].weight += wVal;
       });
 
@@ -7359,6 +7360,16 @@
 
       const W = Math.max(360, Math.floor(svg.clientWidth || svg.parentElement.clientWidth || 960));
       const H = 540;
+      // [v71.10] 툴팁에 면적 기준 실제 값 표시 (미국=달러 $M/$T, 한국=억원/조원)
+      const _isUsTm = state.marketCountry === 'US';
+      const _fmtSizeVal = (v) => {
+        const n = Number(v) || 0;
+        if (sizeBasis === 'equal' || n <= 0) return '';
+        if (_isUsTm) {
+          return (sizeBasis === 'mc' && n >= 1e6) ? '$' + (n / 1e6).toFixed(2) + 'T' : '$' + Math.round(n).toLocaleString('en-US') + 'M';
+        }
+        return (sizeBasis === 'mc' && n >= 10000) ? (n / 10000).toFixed(1) + '조원' : Math.round(n).toLocaleString('ko-KR') + '억원';
+      };
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const secRects = _squarifyLayout(sectors, 2, 2, W - 4, H - 4);
       const parts = [];
@@ -7392,7 +7403,7 @@
           const safeSec = escapeHtml(st.g);
           const safeTk = escapeHtml(String(st.t));
           parts.push(
-            `<g class="cursor-pointer tm-tile" data-tk="${safeTk}" data-nm="${safeName}" data-sec="${safeSec}" data-pct="${pctTxt}" data-px="${st.c || 0}" onclick="openTreemapStock('${safeTk}','${safeName.replace(/'/g, '')}')">` +
+            `<g class="cursor-pointer tm-tile" data-tk="${safeTk}" data-nm="${safeName}" data-sec="${safeSec}" data-pct="${pctTxt}" data-px="${st.c || 0}" data-w="${st.wt || 0}" onclick="openTreemapStock('${safeTk}','${safeName.replace(/'/g, '')}')">` +
             `<rect x="${tr.x.toFixed(1)}" y="${tr.y.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="2.5" fill="${fill}" stroke="#0d1117" stroke-width="1"/>`
           );
           if (rw > 44 && rh > 26) {
@@ -7425,7 +7436,8 @@
             const tk = node.getAttribute('data-tk') || '';
             const sec = node.getAttribute('data-sec') || '';
             const pct = node.getAttribute('data-pct') || '';
-            tip.innerHTML = `<div class="font-bold text-white">${nm} <span class="text-gray-400">${tk}</span></div><div class="text-gray-300">${sec} · ${is20d ? '20일' : '당일'} <strong>${pct}</strong></div>`;
+            const wTxt = _fmtSizeVal(node.getAttribute('data-w'));
+            tip.innerHTML = `<div class="font-bold text-white">${nm} <span class="text-gray-400">${tk}</span></div><div class="text-gray-300">${sec} · ${is20d ? '20일' : '당일'} <strong>${pct}</strong></div>` + (wTxt ? `<div class="text-gray-400">${sizeBasis === 'mc' ? '시총' : (sizeBasis === 'tv' ? '거래대금' : '면적')} ${wTxt}</div>` : '');
             tip.classList.remove('hidden');
           });
           node.addEventListener('mousemove', (ev) => {
@@ -9243,9 +9255,13 @@
       renderScreenerList();
     }
 
+    // [v71.10] 미국장 업종 분류는 GICS 11대 섹터명을 그대로 사용 (한국식 버킷 변환 금지)
+    const GICS_KO_SECTORS = ['정보기술', '커뮤니케이션', '산업재', '헬스케어', '임의소비재', '필수소비재', '금융', '에너지', '소재', '유틸리티', '부동산'];
+
     function normalizeMacroSector(rawInd) {
       const s = String(rawInd || '').trim();
       if (!s || /기업부|환기|일반업종|주도업종|미분류|기타/.test(s)) return '기타 업종';
+      if (GICS_KO_SECTORS.includes(s)) return s;
       if (/반도체|웨이퍼|디스플레이|전자장비|전자부품|IT하드웨어|하드웨어|휴대폰|핸드셋|전기전자/.test(s)) return '반도체·IT장비';
       if (/소프트웨어|IT서비스|게임|인터넷|통신|미디어|엔터|콘텐츠|광고|방송/.test(s)) return '소프트웨어·AI';
       if (/조선|선박|해운|운송|항공|물류/.test(s)) return '조선·해운·운송';
@@ -9515,18 +9531,23 @@
       const stopEl = document.getElementById('calc-stop');
       if (!capEl || !entryEl || !stopEl) return;
 
+      // [v71.10] 미국 종목은 달러($) 기준으로 입력·계산 (한국 종목은 기존 원화 유지)
+      const _isUsMode = calcIsUsStock(stock);
+      syncCalcMarketUi(_isUsMode);
       try {
-        const savedCap = localStorage.getItem('kr_calc_capital');
+        const savedCap = localStorage.getItem(_isUsMode ? 'us_calc_capital' : 'kr_calc_capital');
         const savedRisk = localStorage.getItem('kr_calc_risk');
-        if (savedCap) capEl.value = savedCap;
+        capEl.value = savedCap || (_isUsMode ? '30000' : '10000000');
+        // 예전 원화 값이 달러 칸에 그대로 남는 경우 방지
+        if (_isUsMode && Number(savedCap) >= 1000000) capEl.value = '30000';
         if (savedRisk) riskEl.value = savedRisk;
-      } catch (e) {}
+      } catch (e) { if (!capEl.value) capEl.value = _isUsMode ? '30000' : '10000000'; }
 
       const curP = parsePriceNum(stock.lastClose || stock.price);
       let stopP = parsePriceNum(stock.trailingStopPrice);
-      if (!stopP || stopP >= curP) stopP = roundKrxTickJs(curP * 0.92);
-      entryEl.value = curP;
-      stopEl.value = stopP;
+      if (!stopP || stopP >= curP) stopP = calcRoundPx(curP * 0.92, _isUsMode);
+      entryEl.value = _isUsMode ? Number(curP.toFixed(2)) : curP;
+      stopEl.value = _isUsMode ? Number(stopP.toFixed(2)) : stopP;
       renderHoldingSellCheckBox(stock);
       const aiBox = document.getElementById('det-ai-briefing-box');
       if (aiBox) {
@@ -9593,6 +9614,49 @@
       recalcPositionSizer();
     }
 
+    // [v71.10] 계산기 통화 단위: 미국 종목은 달러($) 기준 프리셋·계산, 한국 종목은 원화 유지
+    const CALC_CAP_PRESETS = { KR: [10000000, 30000000, 50000000], US: [10000, 30000, 50000] };
+    let CALC_IS_US = false;
+
+    function calcIsUsStock(stock) {
+      return Boolean((stock && (stock.country === 'US' || stock.currency === 'USD')) || state.marketCountry === 'US');
+    }
+
+    function calcRoundPx(v, isUs) {
+      const n = Number(v) || 0;
+      return isUs ? Math.round(n * 100) / 100 : roundKrxTickJs(n);
+    }
+
+    function syncCalcMarketUi(isUs) {
+      CALC_IS_US = Boolean(isUs);
+      const capLabel = document.getElementById('calc-capital-label');
+      if (capLabel) capLabel.textContent = isUs ? '총 투자금 ($)' : '총 투자금 (원)';
+      const entryLabel = document.getElementById('calc-entry-label');
+      if (entryLabel) entryLabel.textContent = isUs ? '진입가 (미국 종가)' : '진입가 (KRX 종가)';
+      const hint = document.getElementById('calc-unit-hint');
+      if (hint) hint.classList.toggle('hidden', !isUs);
+      const capInput = document.getElementById('calc-capital');
+      if (capInput) capInput.step = isUs ? '1000' : '1000000';
+      ['calc-entry', 'calc-stop'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.step = isUs ? '0.01' : '100';
+      });
+      const presets = CALC_CAP_PRESETS[isUs ? 'US' : 'KR'];
+      const labels = isUs ? ['1만', '3만', '5만'] : ['1천만', '3천만', '5천만'];
+      labels.forEach((lb, i) => {
+        const btn = document.getElementById('calc-cap-preset-' + i);
+        if (btn) { btn.textContent = lb; btn.setAttribute('title', isUs ? '미국 달러 기준' : '원화 기준'); }
+        if (btn && presets[i]) btn.setAttribute('data-v', String(presets[i]));
+      });
+    }
+
+    function applyCalcCapitalPreset(idx) {
+      const arr = CALC_CAP_PRESETS[CALC_IS_US ? 'US' : 'KR'];
+      const v = arr[Number(idx) || 0] != null ? arr[Number(idx) || 0] : arr[0];
+      const el = document.getElementById('calc-capital');
+      if (el) { el.value = v; recalcPositionSizer(); }
+    }
+
     function setCalcCapital(val) {
       const el = document.getElementById('calc-capital');
       if (el) { el.value = val; recalcPositionSizer(); }
@@ -9608,13 +9672,14 @@
       const entryP = Number(document.getElementById('calc-entry')?.value || 0);
       const stopEl = document.getElementById('calc-stop');
       if (!stopEl || entryP <= 0) return;
+      const _isUs = calcIsUsStock(stock);
       if (mode === 'ATR' && stock) {
         const atrP = parsePriceNum(stock.trailingStopPrice);
-        stopEl.value = (atrP > 0 && atrP < entryP) ? atrP : roundKrxTickJs(entryP * 0.92);
+        stopEl.value = (atrP > 0 && atrP < entryP) ? atrP : calcRoundPx(entryP * 0.92, _isUs);
       } else if (mode === 'PCT7') {
-        stopEl.value = roundKrxTickJs(entryP * 0.93);
+        stopEl.value = calcRoundPx(entryP * 0.93, _isUs);
       } else if (mode === 'PCT10') {
-        stopEl.value = roundKrxTickJs(entryP * 0.90);
+        stopEl.value = calcRoundPx(entryP * 0.90, _isUs);
       }
       recalcPositionSizer();
     }
@@ -9625,8 +9690,14 @@
       const entry = Math.max(0, Number(document.getElementById('calc-entry')?.value || 0));
       const stop = Math.max(0, Number(document.getElementById('calc-stop')?.value || 0));
 
+      const _curStock = (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA))
+        ? STOCKS_DATA.find(s => s.id === state.selectedStockId)
+        : null;
+      const _isUsCalc = calcIsUsStock(_curStock);
+      CALC_IS_US = _isUsCalc;
+
       try {
-        localStorage.setItem('kr_calc_capital', String(cap));
+        localStorage.setItem(_isUsCalc ? 'us_calc_capital' : 'kr_calc_capital', String(cap));
         localStorage.setItem('kr_calc_risk', String(riskPct));
       } catch (e) {}
 
@@ -9657,14 +9728,10 @@
       const invested = qty * entry;
       const allocPct = cap > 0 ? (invested / cap) * 100 : 0;
       const actualLoss = qty * riskPerShare;
-      const tp1 = roundKrxTickJs(entry + riskPerShare * 2);
-      const tp2 = roundKrxTickJs(entry + riskPerShare * 3);
+      const tp1 = calcRoundPx(entry + riskPerShare * 2, _isUsCalc);
+      const tp2 = calcRoundPx(entry + riskPerShare * 3, _isUsCalc);
       const tp1Profit = qty * (tp1 - entry);
       const tp2Profit = qty * (tp2 - entry);
-      const _curStock = (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA))
-        ? STOCKS_DATA.find(s => s.id === state.selectedStockId)
-        : null;
-      const _isUsCalc = Boolean((_curStock && (_curStock.country === 'US' || _curStock.currency === 'USD')) || state.marketCountry === 'US');
       const _fmtCalcPx = (v) => _isUsCalc
         ? ('$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
         : (Math.round(Number(v || 0)).toLocaleString('ko-KR') + '원');
@@ -10747,7 +10814,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v71.9</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v71.10</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
