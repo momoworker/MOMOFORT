@@ -295,7 +295,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v73.8] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
+    /* [v73.9] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
     html { -webkit-tap-highlight-color: transparent; }
     body {
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -307,7 +307,7 @@
     }
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
-    /* [v73.8] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -321,7 +321,7 @@
     }
 
     /* ===================================================================== */
-    /* ✨ [v73.8] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* ✨ [v73.9] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
       --bg-canvas: #080a0f;
@@ -437,7 +437,7 @@
       border-top-color: rgba(15, 23, 42, 0.08) !important;
     }
 
-    /* [v73.8] 헤더 유틸리티 버튼 크기·폰트·높이(32px) 완전 통일 */
+    /* [v73.9] 헤더 유틸리티 버튼 크기·폰트·높이(32px) 완전 통일 */
     .hdr-pill {
       height: 32px !important;
       padding: 0 11px !important;
@@ -517,7 +517,7 @@
           </div>
         </div>
 
-        <!-- [v73.8] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
+        <!-- [v73.9] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
         <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-56 md:w-68">
           <div class="relative flex items-center">
             <svg class="pointer-events-none absolute left-3 w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -634,7 +634,7 @@
         </button>
       </nav>
 
-      <!-- [v73.8] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
+      <!-- [v73.9] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
       <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
@@ -1398,7 +1398,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v73.8] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v73.9] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -1561,7 +1561,7 @@
     <div id="view-feargreed" class="hidden space-y-4">
       <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
       <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
-      <!-- [v73.8] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
+      <!-- [v73.9] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
       <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
@@ -10435,21 +10435,69 @@
     state.kiwoomCart = loadKiwoomCart();
     setTimeout(updateKiwoomCartBadge, 0);
 
+    function _fmtCommaInt(v) {
+      const n = Math.round(Number(String(v ?? '').replace(/[^0-9.-]/g, '')) || 0);
+      return n > 0 ? n.toLocaleString('ko-KR') : '';
+    }
+
+    function _parseCommaInt(v) {
+      return Math.max(0, Math.round(Number(String(v ?? '').replace(/[^0-9]/g, '')) || 0));
+    }
+
+    function expandKiwoomSplitOrders(it) {
+      const basePrice = Math.max(0, Math.round(Number(it.price) || 0));
+      const totalQty = Math.max(1, Math.floor(Number(it.qty) || 1));
+      const trdeTp = ['00', '03', '05'].includes(it.trdeTp) ? it.trdeTp : '00';
+      const splits = (trdeTp === '03') ? 1 : Math.min(3, Math.max(1, Number(it.splits) || 1));
+      const gapPct = Math.min(10, Math.max(1, Number(it.splitGapPct) || 2));
+      if (splits <= 1 || basePrice <= 0) {
+        return [{
+          ticker: it.ticker, name: it.name, price: basePrice, qty: totalQty,
+          trdeTp, exchange: it.exchange || 'KRX', tranche: 1, totalTranches: 1
+        }];
+      }
+      const out = [];
+      let rem = totalQty;
+      for (let i = 0; i < splits; i++) {
+        const q = (i === splits - 1) ? rem : Math.max(1, Math.floor(totalQty / splits));
+        rem -= q;
+        if (q <= 0) continue;
+        const p = (i === 0) ? basePrice : roundKrxTickJs(basePrice * (1 - (gapPct * i) / 100));
+        out.push({
+          ticker: it.ticker, name: it.name, price: p, qty: q,
+          trdeTp, exchange: it.exchange || 'KRX', tranche: i + 1, totalTranches: splits
+        });
+      }
+      return out;
+    }
+
     function addCalcPlanToKiwoomCart() {
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId);
       if (!stock) return;
       if (stock.country === 'US' || stock.currency === 'USD') {
-        alert('키움 국내주식 예약주문(kt03311)은 한국장 종목만 지원합니다.');
+        alert('키움 국내주식 예약주문은 한국장 종목만 지원합니다.');
         return;
       }
       const entry = Math.round(Number(document.getElementById('calc-entry')?.value || 0));
+      const stopVal = Math.round(Number(document.getElementById('calc-stop')?.value || 0));
       const rawQtyTxt = String(document.getElementById('calc-out-qty')?.textContent || '').replace(/[^0-9]/g, '');
       const qty = rawQtyTxt ? Math.floor(Number(rawQtyTxt)) : 0;
       if (!entry || entry <= 0) { alert('진입가를 먼저 입력해 주세요.'); return; }
       if (!qty || qty <= 0) { alert('손절가를 진입가보다 낮게 입력해 목표 수량을 먼저 계산해 주세요.'); return; }
       const cart = loadKiwoomCart();
       const idx = cart.findIndex(x => String(x.ticker) === String(stock.ticker));
-      const item = { ticker: String(stock.ticker).padStart(6, '0'), name: stock.name, price: roundKrxTickJs(entry), qty, trdeTp: '00', exchange: 'KRX' };
+      const item = {
+        ticker: String(stock.ticker).padStart(6, '0'),
+        name: stock.name,
+        price: roundKrxTickJs(entry),
+        qty,
+        trdeTp: '00',
+        exchange: 'KRX',
+        splits: 1,
+        splitGapPct: 2,
+        autoTrailStop: stopVal > 0,
+        stopPrice: stopVal > 0 ? roundKrxTickJs(stopVal) : 0
+      };
       if (idx >= 0) cart[idx] = item;
       else cart.unshift(item);
       saveKiwoomCart(cart);
@@ -10472,9 +10520,13 @@
     function updateKiwoomCartItem(idx, field, val) {
       const cart = loadKiwoomCart();
       if (!cart[idx]) return;
-      if (field === 'qty') cart[idx].qty = Math.max(1, Math.floor(Number(val) || 1));
-      else if (field === 'price') cart[idx].price = Math.max(0, Math.round(Number(val) || 0));
+      if (field === 'qty') cart[idx].qty = Math.max(1, _parseCommaInt(val) || 1);
+      else if (field === 'price') cart[idx].price = _parseCommaInt(val);
+      else if (field === 'stopPrice') cart[idx].stopPrice = _parseCommaInt(val);
       else if (field === 'trdeTp') cart[idx].trdeTp = ['00', '03', '05'].includes(val) ? val : '00';
+      else if (field === 'splits') cart[idx].splits = Math.min(3, Math.max(1, Number(val) || 1));
+      else if (field === 'splitGapPct') cart[idx].splitGapPct = Math.min(10, Math.max(1, Number(val) || 2));
+      else if (field === 'autoTrailStop') cart[idx].autoTrailStop = Boolean(val);
       saveKiwoomCart(cart);
       renderKiwoomCartList();
     }
@@ -10499,45 +10551,87 @@
       if (!box) return;
       const cart = state.kiwoomCart || [];
       if (!cart.length) {
-        box.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[#0d1117] border border-gray-800">담겨 있는 종목이 없습니다. 한국장 종목 상세의 포지션 계산기에서 <strong>[🛒 예약매수 담기]</strong>를 눌러 추가하세요.</div>';
+        box.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[#0d1117] border border-gray-800">담겨 있는 종목이 없습니다. 한국장 종목 상세의 포지션 계산기에서 <strong>[예약매수 담기]</strong>를 눌러 추가하세요.</div>';
         if (totEl) totEl.textContent = '0종목 · 0원';
         return;
       }
       let totalKrw = 0;
+      let totalOrders = 0;
       box.innerHTML = cart.map((it, idx) => {
-        const amt = (Number(it.qty) || 0) * (Number(it.price) || 0);
+        const legs = expandKiwoomSplitOrders(it);
+        totalOrders += legs.length;
+        const amt = legs.reduce((s, lg) => s + lg.qty * lg.price, 0);
         totalKrw += amt;
+        const sp = Number(it.splits) || 1;
+        const gap = Number(it.splitGapPct) || 2;
+        const ladderHtml = (sp > 1 && it.trdeTp !== '03')
+          ? `<div class="mt-2 pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-blue-300">
+              <span class="text-gray-400">분할 주문:</span>
+              ${legs.map(lg => `<span class="px-1.5 py-0.5 rounded bg-blue-500/10 border border-blue-500/25">${lg.tranche}차 ${lg.price.toLocaleString('ko-KR')}원 × ${lg.qty.toLocaleString('ko-KR')}주</span>`).join('')}
+            </div>`
+          : '';
         return `
-          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 grid grid-cols-12 gap-2 items-center text-xs font-mono">
-            <div class="col-span-12 sm:col-span-4 min-w-0">
-              <div class="font-sans font-bold text-white truncate">${escapeHtml(it.name)}</div>
-              <div class="text-[11px] text-gray-400">${escapeHtml(it.ticker)} · 예상 ${amt.toLocaleString('ko-KR')}원</div>
+          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2 text-xs font-mono">
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-11 sm:col-span-4 min-w-0">
+                <div class="font-sans font-bold text-white truncate">${escapeHtml(it.name)}</div>
+                <div class="text-[11px] text-gray-400">${escapeHtml(it.ticker)} · 예상 ${amt.toLocaleString('ko-KR')}원</div>
+              </div>
+              <div class="col-span-1 sm:hidden text-right">
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 font-bold">✕</button>
+              </div>
+              <div class="col-span-4 sm:col-span-2">
+                <select onchange="updateKiwoomCartItem(${idx},'trdeTp',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-1.5 py-1 text-[11px] text-white">
+                  <option value="00" ${it.trdeTp === '00' ? 'selected' : ''}>지정가</option>
+                  <option value="03" ${it.trdeTp === '03' ? 'selected' : ''}>시장가</option>
+                </select>
+              </div>
+              <div class="col-span-4 sm:col-span-3">
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.price)}" ${it.trdeTp === '03' ? 'disabled' : ''} onchange="updateKiwoomCartItem(${idx},'price',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white disabled:opacity-40" placeholder="단가(원)" title="주문단가(원)" />
+              </div>
+              <div class="col-span-4 sm:col-span-2">
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.qty)}" onchange="updateKiwoomCartItem(${idx},'qty',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white" placeholder="수량(주)" title="총 주문수량(주)" />
+              </div>
+              <div class="hidden sm:block sm:col-span-1 text-right">
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 font-bold">✕</button>
+              </div>
             </div>
-            <div class="col-span-4 sm:col-span-2">
-              <select onchange="updateKiwoomCartItem(${idx},'trdeTp',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-1.5 py-1 text-[11px] text-white">
-                <option value="00" ${it.trdeTp === '00' ? 'selected' : ''}>지정가</option>
-                <option value="03" ${it.trdeTp === '03' ? 'selected' : ''}>시장가</option>
-              </select>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/70 text-[11px]">
+              <div class="flex items-center gap-1.5">
+                <span class="text-gray-400 font-sans">분할</span>
+                <select onchange="updateKiwoomCartItem(${idx},'splits',this.value)" ${it.trdeTp === '03' ? 'disabled' : ''} class="bg-[#161b22] border border-gray-700 rounded px-1.5 py-0.5 text-white disabled:opacity-40">
+                  <option value="1" ${sp === 1 ? 'selected' : ''}>1회 일괄</option>
+                  <option value="2" ${sp === 2 ? 'selected' : ''}>2분할</option>
+                  <option value="3" ${sp === 3 ? 'selected' : ''}>3분할</option>
+                </select>
+                ${sp > 1 && it.trdeTp !== '03' ? `
+                <select onchange="updateKiwoomCartItem(${idx},'splitGapPct',this.value)" class="bg-[#161b22] border border-gray-700 rounded px-1.5 py-0.5 text-white" title="분할 호가 간격">
+                  <option value="1" ${gap === 1 ? 'selected' : ''}>-1% 간격</option>
+                  <option value="2" ${gap === 2 ? 'selected' : ''}>-2% 간격</option>
+                  <option value="3" ${gap === 3 ? 'selected' : ''}>-3% 간격</option>
+                  <option value="5" ${gap === 5 ? 'selected' : ''}>-5% 간격</option>
+                </select>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label class="inline-flex items-center gap-1 cursor-pointer text-gray-300 font-sans">
+                  <input type="checkbox" ${it.autoTrailStop ? 'checked' : ''} onchange="updateKiwoomCartItem(${idx},'autoTrailStop',this.checked)" class="rounded accent-blue-500" />
+                  <span>트레일링 스탑 감시</span>
+                </label>
+                ${it.autoTrailStop ? `
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.stopPrice)}" onchange="updateKiwoomCartItem(${idx},'stopPrice',this.value)" class="w-24 bg-[#161b22] border border-gray-700 rounded px-2 py-0.5 text-right text-amber-300" placeholder="스탑가(원)" title="ATR 트레일링 스탑 감시가(원)" />` : ''}
+              </div>
             </div>
-            <div class="col-span-4 sm:col-span-3">
-              <input type="number" step="100" value="${it.price}" ${it.trdeTp === '03' ? 'disabled' : ''} onchange="updateKiwoomCartItem(${idx},'price',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white disabled:opacity-40" title="주문단가(원)" />
-            </div>
-            <div class="col-span-3 sm:col-span-2">
-              <input type="number" min="1" step="1" value="${it.qty}" onchange="updateKiwoomCartItem(${idx},'qty',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white" title="주문수량(주)" />
-            </div>
-            <div class="col-span-1 text-right">
-              <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 font-bold">✕</button>
-            </div>
+            ${ladderHtml}
           </div>`;
       }).join('');
-      if (totEl) totEl.textContent = `${cart.length}종목 · 약 ${totalKrw.toLocaleString('ko-KR')}원`;
+      if (totEl) totEl.textContent = `${cart.length}종목 (${totalOrders}건) · 약 ${totalKrw.toLocaleString('ko-KR')}원`;
     }
 
     async function checkKiwoomRelayStatus() {
       const bar = document.getElementById('kiwoom-relay-status-bar');
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (!pin) { alert('관리자 PIN을 먼저 입력해 주세요.'); return; }
-      if (bar) bar.innerHTML = '<span>🔄 오라클 중계 서버 상태 확인 중...</span>';
+      if (bar) bar.innerHTML = '<span>🔄 중계 서버 상태 확인 중...</span>';
       try {
         const r = await fetch('/api/kiwoom/status', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
@@ -10553,39 +10647,91 @@
       }
     }
 
+    function _autoRegisterTrailingStopHoldings(cart, results) {
+      if (!Array.isArray(results) || !results.length) return 0;
+      const okByTicker = new Map();
+      for (const r of results) {
+        if (!r || !r.ok || r.dryRun) continue;
+        const tk = String(r.ticker || '').padStart(6, '0');
+        okByTicker.set(tk, (okByTicker.get(tk) || 0) + 1);
+      }
+      let added = 0;
+      for (const it of cart) {
+        if (!it.autoTrailStop) continue;
+        const tk = String(it.ticker || '').padStart(6, '0');
+        if (!okByTicker.has(tk)) continue;
+        const legs = expandKiwoomSplitOrders(it);
+        const totQty = legs.reduce((s, lg) => s + lg.qty, 0);
+        const avgPrice = Math.round(legs.reduce((s, lg) => s + lg.qty * lg.price, 0) / Math.max(1, totQty));
+        const stopPrice = Number(it.stopPrice) || 0;
+        const exist = (state.myHoldings || []).find(h => String(h.ticker || '').padStart(6, '0') === tk);
+        if (exist) {
+          const prevQty = Number(exist.qty) || 0;
+          const prevAvg = Number(exist.avgPrice) || avgPrice;
+          const newQty = prevQty + totQty;
+          exist.avgPrice = Math.round((prevQty * prevAvg + totQty * avgPrice) / Math.max(1, newQty));
+          exist.qty = newQty;
+          if (stopPrice > 0) exist.stopPrice = stopPrice;
+        } else {
+          state.myHoldings = state.myHoldings || [];
+          state.myHoldings.unshift({
+            id: 'h_' + Date.now() + '_' + tk,
+            ticker: tk,
+            name: it.name || tk,
+            avgPrice,
+            qty: totQty,
+            stopPrice: stopPrice > 0 ? stopPrice : Math.round(avgPrice * 0.92),
+            addedAt: new Date().toISOString().slice(0, 10)
+          });
+        }
+        added++;
+      }
+      if (added > 0) {
+        try { if (typeof savePersonalState === 'function') savePersonalState(); } catch (e) {}
+        try { if (typeof syncToGDriveCloud === 'function') syncToGDriveCloud(true); } catch (e) {}
+      }
+      return added;
+    }
+
     async function submitKiwoomReserveCart() {
       const cart = loadKiwoomCart();
       if (!cart.length) { alert('전송할 종목이 없습니다.'); return; }
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
-      if (!pin) { alert('관리자 PIN(ADMIN_PIN)을 입력해 주세요.'); return; }
-      const totalKrw = cart.reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
-      if (!confirm(`총 ${cart.length}종목 (약 ${totalKrw.toLocaleString('ko-KR')}원)을 키움 영웅문 예약매수(kt03311)로 전송할까요?`)) return;
+      if (!pin) { alert('관리자 PIN을 입력해 주세요.'); return; }
+      const expanded = [];
+      for (const it of cart) expanded.push(...expandKiwoomSplitOrders(it));
+      const totalKrw = expanded.reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
+      if (!confirm(`총 ${cart.length}종목 (${expanded.length}건 · 약 ${totalKrw.toLocaleString('ko-KR')}원)을 키움 예약매수로 전송할까요?`)) return;
 
       const btn = document.getElementById('btn-kiwoom-submit');
       const resBox = document.getElementById('kiwoom-submit-results');
       if (btn) { btn.disabled = true; btn.textContent = '전송 중...'; }
-      if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = '<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">키움 예약주문 전송 중...</div>'; }
+      if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = '<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">예약주문 전송 중...</div>'; }
       try {
         const r = await fetch('/api/kiwoom/reserve-buy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
-          body: JSON.stringify({ pin, orders: cart })
+          body: JSON.stringify({ pin, orders: expanded })
         });
         const j = await r.json();
         if (!j.ok && (!j.results || !j.results.length)) {
           resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">⚠️ ${escapeHtml(j.error || '전송 실패')}</div>`;
           return;
         }
+        const trailed = _autoRegisterTrailingStopHoldings(cart, j.results || []);
         const rows = (j.results || []).map(it => {
           const okCls = it.ok ? 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300' : 'bg-rose-950/35 border-rose-500/35 text-rose-300';
           const icon = it.ok ? (it.dryRun ? '🧪' : '✅') : '❌';
           return `<div class="p-2 rounded-lg border ${okCls}">${icon} <strong>${escapeHtml(it.name || it.ticker)}</strong>(${escapeHtml(it.ticker)}) — ${escapeHtml(it.msg || '')}${it.ordNo ? ` [주문번호 ${escapeHtml(it.ordNo)}]` : ''}</div>`;
         }).join('');
-        resBox.innerHTML = rows;
+        const trailNote = trailed > 0
+          ? `<div class="p-2 rounded-lg border bg-blue-950/35 border-blue-500/35 text-blue-300">🛡️ ${trailed}종목의 ATR 트레일링 스탑 감시가 보유 감시판에 자동 등록되었습니다.</div>`
+          : '';
+        resBox.innerHTML = rows + trailNote;
       } catch (e) {
         if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🚀 키움 예약매수 일괄 전송'; }
+        if (btn) { btn.disabled = false; btn.textContent = '예약매수 일괄 전송'; }
       }
     }
 
@@ -11620,7 +11766,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.8</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.9</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -11656,15 +11802,9 @@
   <!-- [v71.11] 키움 영웅문 원클릭 예약매수 장바구니 모달 (kt03311) -->
   <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-4 sm:p-5 space-y-4">
-      <div class="flex items-start justify-between gap-2 pb-3 border-b border-gray-800">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-base font-bold text-white">🛒 키움 영웅문 예약매수 장바구니</h3>
-            <span class="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-[11px] font-mono text-blue-300">kt03311</span>
-          </div>
-          <p class="text-xs text-gray-400 mt-0.5">접수 가능시간: 평일 16:00 ~ 익영업일 07:30 KST · 오라클 고정 IP 중계 서버 경유</p>
-        </div>
-        <button type="button" onclick="closeKiwoomCartModal()" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 ✕</button>
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
+        <h3 class="text-base font-bold text-white">키움 예약매수 장바구니</h3>
+        <button type="button" onclick="closeKiwoomCartModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 ✕</button>
       </div>
 
       <div id="kiwoom-relay-status-bar" class="px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
@@ -11680,8 +11820,8 @@
           <strong id="kiwoom-cart-total" class="text-sm text-white">0종목 · 0원</strong>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input id="kiwoom-admin-pin" type="password" placeholder="관리자 PIN (ADMIN_PIN)" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white" />
-          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">🚀 키움 예약매수 일괄 전송</button>
+          <input id="kiwoom-admin-pin" type="password" placeholder="관리자 PIN" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white" />
+          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">예약매수 일괄 전송</button>
           <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs text-gray-400 hover:text-white transition">비우기</button>
         </div>
       </div>
@@ -11696,7 +11836,7 @@
     </div>
   </noscript>
 
-  <!-- [v73.8] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
+  <!-- [v73.9] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePwaInstallModal()">
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
@@ -11784,7 +11924,7 @@
   </script>
 
   <script>
-    // [v73.8] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
+    // [v73.9] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
     const _stockNewsCache = new Map();
     let _stockNewsReqSeq = 0;
 
