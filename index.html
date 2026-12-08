@@ -265,7 +265,7 @@
     html.day-mode .text-orange-400 { color: #ea580c !important; }
     html.day-mode .text-purple-400 { color: #7c3aed !important; }
     html.day-mode .text-cyan-400 { color: #0891b2 !important; }
-    html.day-mode #hub-sub-nav-bar, html.day-mode #macro-sub-nav-bar { border-top-color: #e5e8eb !important; }
+    html.day-mode #hub-sub-nav-bar, html.day-mode #market-sub-nav-bar, html.day-mode #macro-sub-nav-bar { border-top-color: #e5e8eb !important; }
     html.day-mode .bg-blue-600 > span { color: #ffffff !important; }
     html.day-mode .bg-blue-600 > span.rounded-full { background-color: rgba(255,255,255,0.22) !important; }
     html.day-mode .buy-band-box,
@@ -295,7 +295,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v73.2] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
+    /* [v73.4] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
     html { -webkit-tap-highlight-color: transparent; }
     body {
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -307,7 +307,7 @@
     }
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
-    /* [v73.2] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v73.4] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -321,7 +321,7 @@
     }
 
     /* ===================================================================== */
-    /* ✨ [v73.2] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* ✨ [v73.4] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
       --bg-canvas: #080a0f;
@@ -461,7 +461,7 @@
           </div>
         </div>
 
-        <!-- [v73.2] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
+        <!-- [v73.4] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
         <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-56 md:w-68">
           <div class="relative flex items-center">
             <svg class="pointer-events-none absolute left-3 w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -532,17 +532,11 @@
         <button id="tab-etf" type="button" onclick="switchTab('etf')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           ETF 흐름
         </button>
-        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          신용잔고
-        </button>
         <button id="tab-derivatives" type="button" onclick="switchTab('derivatives')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수급
         </button>
-        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          시장 심리
-        </button>
-        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          시장 참여도·신고가
+        <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          시장 진단
         </button>
         <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           산업 강도
@@ -585,6 +579,19 @@
         </button>
         <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
           매수·매도 규칙
+        </button>
+      </nav>
+
+      <!-- [v73.4] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
+      <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
+        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
+          시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
+        </button>
+        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
+          시장 심리 <span class="text-[11px] opacity-65 ml-0.5">공포·탐욕</span>
+        </button>
+        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
+          참여도 · 신고가 <span class="text-[11px] opacity-65 ml-0.5">주도주 폭</span>
         </button>
       </nav>
 
@@ -820,6 +827,7 @@
             </p>
             <div id="det-tags" class="flex flex-wrap gap-1 mt-1.5"></div>
             <div id="det-shields-strip" class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-gray-800/80 text-[13px] font-mono"></div>
+            <div id="det-news-strip" class="hidden mt-2 pt-2 border-t border-gray-800/70 text-xs"></div>
           </div>
 
           <div class="flex items-center gap-1.5">
@@ -1345,7 +1353,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v73.2] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v73.4] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -1510,6 +1518,8 @@
     <div id="view-feargreed" class="hidden space-y-4">
       <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
       <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
+      <!-- [v73.4] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
+      <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
@@ -2822,11 +2832,19 @@
 
     const HUB_SUB_TABS = ['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules'];
     const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유감시', journal: '매매복기', rules: '매매규칙' };
+    const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
       const target = HUB_SUB_TABS.includes(state.activeTab) && !state.detailOpen
         ? 'onset'
         : (state.lastHubTab || 'onset');
+      switchTab(target);
+    }
+
+    function openMarketHubMenu() {
+      const target = MARKET_SUB_TABS.includes(state.activeTab) && !state.detailOpen
+        ? 'credit'
+        : (state.lastMarketTab || 'credit');
       switchTab(target);
     }
 
@@ -2850,6 +2868,9 @@
       state.activeTab = tabKey;
       if (HUB_SUB_TABS.includes(tabKey)) {
         state.lastHubTab = tabKey;
+      }
+      if (MARKET_SUB_TABS.includes(tabKey)) {
+        state.lastMarketTab = (tabKey === 'thermometer') ? 'feargreed' : tabKey;
       }
       state.detailOpen = false;
       state.listPageSize = 30;
@@ -5257,6 +5278,7 @@
           stock.supplyCorrobBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.supplyCorrobBadge)}</span>` : ''
         ].filter(Boolean).join('');
       }
+      try { loadStockLatestNews(stock); } catch (e) {}
 
       const scoreBtn = document.getElementById('det-score-btn');
       if (stock.scoreBreakdown && stock.scoreBreakdown.length > 0) {
@@ -7026,6 +7048,7 @@
     }
 
     function renderFearGreedTab() {
+      try { loadMarketBottomCheck(); } catch (e) {}
       renderMarketSignalLight();
       const fg = FEAR_GREED_DATA;
       if (!fg) return;
@@ -10679,10 +10702,13 @@
 
     function renderAll() {
       const isHubActive = HUB_SUB_TABS.includes(state.activeTab);
+      const isMarketHubActive = MARKET_SUB_TABS.includes(state.activeTab);
       const t1Nav = document.getElementById('tier1-nav-bar');
       if (t1Nav) t1Nav.classList.toggle('hidden', false);
       const subNav = document.getElementById('hub-sub-nav-bar');
       if (subNav) subNav.classList.toggle('hidden', state.detailOpen || !isHubActive);
+      const marketSubNav = document.getElementById('market-sub-nav-bar');
+      if (marketSubNav) marketSubNav.classList.toggle('hidden', state.detailOpen || !isMarketHubActive);
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
@@ -10727,15 +10753,29 @@
 
       const isUsMode = state.marketCountry === 'US';
       const KR_ONLY_TABS = ['scorecard', 'export', 'derivatives'];
-      const t1Tabs = ['scorecard', 'calendar', 'etf', 'credit', 'derivatives', 'feargreed', 'participation', 'industry', 'export', 'macro', 'blog', 'research'];
+      const mktHubBtn = document.getElementById('tab-market-hub');
+      if (mktHubBtn) {
+        mktHubBtn.className = (isMarketHubActive && !state.detailOpen)
+          ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
+          : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
+      }
+      const t1Tabs = ['scorecard', 'calendar', 'etf', 'derivatives', 'industry', 'export', 'macro', 'blog', 'research'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
         const hideTab = isUsMode && KR_ONLY_TABS.includes(t);
-        const isActive = !state.detailOpen && (state.activeTab === t || (t === 'feargreed' && state.activeTab === 'thermometer'));
+        const isActive = !state.detailOpen && state.activeTab === t;
         el.className = (hideTab ? 'hidden ' : '') + (isActive
           ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]');
+      });
+      ['credit', 'feargreed', 'participation'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (!el) return;
+        const isAct = state.activeTab === t || (t === 'feargreed' && state.activeTab === 'thermometer');
+        el.className = isAct
+          ? 't2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
+          : 't2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
       });
       // Hide KR-only Live Quotes pill & KR summary strip on US mode
       const liveBtn = document.getElementById('btn-live-quotes');
@@ -11556,7 +11596,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.2</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.4</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -11632,7 +11672,7 @@
     </div>
   </noscript>
 
-  <!-- [v73.2] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
+  <!-- [v73.4] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePwaInstallModal()">
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
@@ -11717,6 +11757,142 @@
         });
       }
     })();
+  </script>
+
+  <script>
+    // [v73.4] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
+    const _stockNewsCache = new Map();
+    let _stockNewsReqSeq = 0;
+
+    function _renderStockNewsStrip(items, expanded = false) {
+      const el = document.getElementById('det-news-strip');
+      if (!el) return;
+      if (!Array.isArray(items) || !items.length) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+      const list = expanded ? items : items.slice(0, 1);
+      const rows = list.map((it, idx) => {
+        const badge = it.isToday
+          ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-bold">뉴스</span>'
+          : '<span class="shrink-0 px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700 text-[10px] font-semibold">지난 뉴스</span>';
+        const moreBtn = (idx === 0 && items.length > 1)
+          ? `<button type="button" onclick="toggleStockNewsExpand()" class="shrink-0 text-[11px] font-semibold text-gray-400 hover:text-blue-400 ml-1">${expanded ? '접기' : `+${items.length - 1}`}</button>`
+          : '';
+        const safeUrl = (it.url && /^https?:\/\//i.test(it.url)) ? it.url : '#';
+        return `<div class="flex items-center justify-between gap-2 ${idx > 0 ? 'mt-1.5 pt-1.5 border-t border-gray-800/50' : ''}">
+          <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="min-w-0 flex items-center gap-1.5 hover:text-blue-400 transition group">
+            ${badge}
+            <span class="truncate text-gray-200 group-hover:text-blue-400 font-medium">${escapeHtml(it.title)}</span>
+          </a>
+          <div class="shrink-0 flex items-center gap-1.5 text-[11px] text-gray-500 font-mono">
+            <span class="hidden sm:inline">${escapeHtml(it.office || '')}</span>
+            <span>${escapeHtml(it.date || '')}</span>
+            ${moreBtn}
+          </div>
+        </div>`;
+      }).join('');
+      el.innerHTML = rows;
+      el.classList.remove('hidden');
+    }
+
+    window._currentStockNewsItems = [];
+    window._currentStockNewsExpanded = false;
+    window.toggleStockNewsExpand = function () {
+      window._currentStockNewsExpanded = !window._currentStockNewsExpanded;
+      _renderStockNewsStrip(window._currentStockNewsItems, window._currentStockNewsExpanded);
+    };
+
+    window.loadStockLatestNews = async function (stock) {
+      const el = document.getElementById('det-news-strip');
+      if (!el || !stock) return;
+      const code = String(stock.ticker || stock.id || '').trim();
+      if (!code) { el.classList.add('hidden'); return; }
+      const mkt = (typeof state !== 'undefined' && state.marketCountry === 'US') || !/^\d{6}$/.test(code) ? 'US' : 'KR';
+      const cacheKey = `${mkt}:${code}`;
+      const cached = _stockNewsCache.get(cacheKey);
+      window._currentStockNewsExpanded = false;
+      if (cached && (Date.now() - cached.ts) < 300000) {
+        window._currentStockNewsItems = cached.items;
+        _renderStockNewsStrip(cached.items, false);
+        return;
+      }
+      const seq = ++_stockNewsReqSeq;
+      el.classList.add('hidden');
+      try {
+        const r = await fetch(`/api/stock-news?code=${encodeURIComponent(code)}&market=${mkt}`);
+        if (!r.ok || seq !== _stockNewsReqSeq) return;
+        const j = await r.json();
+        const items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
+        _stockNewsCache.set(cacheKey, { ts: Date.now(), items });
+        window._currentStockNewsItems = items;
+        _renderStockNewsStrip(items, false);
+      } catch (e) {}
+    };
+
+    let _bottomCheckData = null;
+    let _bottomCheckOpen = false;
+    let _bottomCheckLoading = false;
+
+    window.toggleMarketBottomCheck = function () {
+      _bottomCheckOpen = !_bottomCheckOpen;
+      _renderMarketBottomCheck();
+    };
+
+    function _renderMarketBottomCheck() {
+      const box = document.getElementById('market-bottom-check-card');
+      if (!box) return;
+      if (!_bottomCheckData || !_bottomCheckData.ok) {
+        box.innerHTML = '';
+        return;
+      }
+      const d = _bottomCheckData;
+      const toneCls = d.metCount >= 4
+        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+        : (d.metCount >= 2 ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' : 'bg-gray-800 text-gray-300 border-gray-700');
+      const itemsHtml = (d.checks || []).map(c => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-800/80 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="shrink-0 font-bold ${c.met ? 'text-emerald-400' : 'text-gray-500'}">${c.met ? '✓' : '·'}</span>
+            <span class="truncate ${c.met ? 'text-white font-semibold' : 'text-gray-400'}">${escapeHtml(c.name)}</span>
+          </div>
+          <span class="shrink-0 font-mono text-[11px] ${c.met ? 'text-emerald-400 font-bold' : 'text-gray-500'}">${escapeHtml(c.detail || '')}</span>
+        </div>`).join('');
+      box.innerHTML = `
+        <button type="button" onclick="toggleMarketBottomCheck()" class="w-full px-4 py-3 flex items-center justify-between gap-2 hover:bg-gray-800/40 transition text-left">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-white">코스피 단기 바닥 체크</span>
+            <span class="px-2 py-0.5 rounded-full border font-mono font-bold text-[11px] ${toneCls}">${d.metCount} / ${d.total} 충족</span>
+            <span class="text-gray-400">${escapeHtml(d.label || '')}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-[11px] font-mono text-gray-400">
+            <span class="hidden sm:inline">${escapeHtml(d.date || '')} 기준</span>
+            <span>${_bottomCheckOpen ? '▴' : '▾'}</span>
+          </div>
+        </button>
+        <div class="${_bottomCheckOpen ? '' : 'hidden'} px-4 pb-3.5 pt-1 border-t border-gray-800/70">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">${itemsHtml}</div>
+        </div>`;
+    }
+
+    window.loadMarketBottomCheck = async function () {
+      if (_bottomCheckData) { _renderMarketBottomCheck(); return; }
+      if (_bottomCheckLoading) return;
+      _bottomCheckLoading = true;
+      try {
+        const r = await fetch('/api/market-bottom');
+        if (r.ok) {
+          const j = await r.json();
+          if (j && j.ok) {
+            _bottomCheckData = j;
+            _renderMarketBottomCheck();
+          }
+        }
+      } catch (e) {} finally {
+        _bottomCheckLoading = false;
+      }
+    };
   </script>
 </body>
 </html>
