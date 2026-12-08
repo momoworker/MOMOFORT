@@ -10639,9 +10639,14 @@
           bar.innerHTML = `<span class="text-amber-300">⚠️ ${escapeHtml(j.error || '연결 실패')}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
           return;
         }
+        window._kiwoomOrderSession = { type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'), label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간') };
         const modeTxt = j.dryRun ? '🧪 DRY-RUN(테스트)' : (j.mode === 'real' ? '🔴 실전투자' : '🟡 모의투자');
-        const winTxt = j.withinWindow ? '예약가능시간' : '시간외(16:00~07:30)';
-        bar.innerHTML = `<span class="text-emerald-300">🟢 중계서버 연결됨 · ${modeTxt} · ${winTxt} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
+        const winTxt = j.orderLabel || (j.withinWindow ? '주문가능시간' : '주문 대기시간(08:30·16:00 개시)');
+        bar.innerHTML = `<span class="text-emerald-300">🟢 중계서버 연결됨 · ${modeTxt} · ${escapeHtml(winTxt)} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
+        const submitBtn = document.getElementById('btn-kiwoom-submit');
+        if (submitBtn && !submitBtn.disabled) {
+          submitBtn.textContent = j.orderType === 'live' ? '장중 매수 일괄 전송' : (j.orderType === 'reserve' ? '예약매수 일괄 전송' : '매수 일괄 전송');
+        }
       } catch (e) {
         if (bar) bar.innerHTML = `<span class="text-rose-400">❌ 통신 오류: ${escapeHtml(e.message || e)}</span>`;
       }
@@ -10701,12 +10706,13 @@
       const expanded = [];
       for (const it of cart) expanded.push(...expandKiwoomSplitOrders(it));
       const totalKrw = expanded.reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
-      if (!confirm(`총 ${cart.length}종목 (${expanded.length}건 · 약 ${totalKrw.toLocaleString('ko-KR')}원)을 키움 예약매수로 전송할까요?`)) return;
+      const sessLabel = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 일반매수' : ((window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'reserve') ? '예약매수' : '자동 매수');
+      if (!confirm(`총 ${cart.length}종목 (${expanded.length}건 · 약 ${totalKrw.toLocaleString('ko-KR')}원)을 키움 ${sessLabel}로 전송할까요?`)) return;
 
       const btn = document.getElementById('btn-kiwoom-submit');
       const resBox = document.getElementById('kiwoom-submit-results');
       if (btn) { btn.disabled = true; btn.textContent = '전송 중...'; }
-      if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = '<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">예약주문 전송 중...</div>'; }
+      if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">${escapeHtml(sessLabel)} 전송 중...</div>`; }
       try {
         const r = await fetch('/api/kiwoom/reserve-buy', {
           method: 'POST',
@@ -10731,7 +10737,7 @@
       } catch (e) {
         if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '예약매수 일괄 전송'; }
+        if (btn) { btn.disabled = false; btn.textContent = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 매수 일괄 전송' : '매수 일괄 전송'; }
       }
     }
 
@@ -11803,7 +11809,7 @@
   <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
-        <h3 class="text-base font-bold text-white">키움 예약매수 장바구니</h3>
+        <h3 class="text-base font-bold text-white">키움 매수 장바구니</h3>
         <button type="button" onclick="closeKiwoomCartModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 ✕</button>
       </div>
 
@@ -11816,12 +11822,12 @@
 
       <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-          <span class="text-gray-400">총 예약매수 합계</span>
+          <span class="text-gray-400">총 매수 합계</span>
           <strong id="kiwoom-cart-total" class="text-sm text-white">0종목 · 0원</strong>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
           <input id="kiwoom-admin-pin" type="password" placeholder="관리자 PIN" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white" />
-          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">예약매수 일괄 전송</button>
+          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">매수 일괄 전송</button>
           <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs text-gray-400 hover:text-white transition">비우기</button>
         </div>
       </div>
