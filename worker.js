@@ -22,6 +22,70 @@ export default {
     // [v71.11] 키움 REST API 예약매수 중계 프록시 (/api/kiwoom/status, /api/kiwoom/reserve-buy)
     // - 관리자 PIN(ADMIN_PIN) 검증 후 오라클 고정 IP 중계 서버(KIWOOM_RELAY_URL)로 전달
     // =========================================================================
+    // =========================================================================
+    // [v72.0] 롱앤숏 스타일 파생 수급 실시간 API (/api/derivatives)
+    // - 오라클 KIS 중계 서버(env.DERIV_RELAY_URL) 연동 시 5종 시간별 외인·기관·개인 수급 제공
+    // - [v72.0_fix] 네이버 금융 시간별 투자자 매매동향 페이지가 종료(HTTP 410)되어 공개 스크래핑 대체 경로 제거
+    //   미연동 시 available:false + 사유를 반환하고 화면은 안내 카드를 표시 (가짜 수치 미생성)
+    // =========================================================================
+    if (url.pathname === "/api/derivatives") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+      const pad2 = n => String(n).padStart(2, "0");
+      const fmtYmd = d => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}`;
+      const reqDate = (url.searchParams.get("date") || "").replace(/[^0-9]/g, "");
+      const todayYmd = /^\d{8}$/.test(reqDate) ? reqDate : fmtYmd(kstNow);
+
+      const jsonOut = (obj, maxAge) => new Response(JSON.stringify(obj), {
+        status: 200,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` }
+      });
+
+      // [v72.0_fix] 공개 소스 미연동 시 반환할 빈 상태 (가짜 데이터를 만들지 않고 사유를 함께 내려줌)
+      const emptyPayload = (notice) => ({
+        ok: true,
+        available: false,
+        source: "none",
+        unit: "억원",
+        bizdate: `${todayYmd.slice(0, 4)}-${todayYmd.slice(4, 6)}-${todayYmd.slice(6, 8)}`,
+        updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
+        notice,
+        series: { call: [], put: [], futures: [], stockFutures: [], mini: [] },
+        reports: {
+          "12:00": { ready: false, time: "12:00", label: "12:00 장중 중간 리포트" },
+          "16:15": { ready: false, time: "16:15", label: "16:15 장 마감 종합 리포트" }
+        }
+      });
+      const NOTICE_NO_FEED = "현재 연결된 공개 데이터 소스가 없습니다. 네이버 금융의 시간별 투자자별 매매동향(선물·옵션) 페이지는 2026-12 기준 서비스가 종료되어(HTTP 410) 더 이상 수집할 수 없습니다. 오라클 중계 서버에 한국투자증권(KIS) 파생 API를 연결하고 Worker에 DERIV_RELAY_URL을 등록하면 시간별 외인·기관·개인 수급이 표시됩니다.";
+
+      try {
+        // 오라클 KIS 파생 중계 서버가 설정된 경우 우선 사용
+        const relayDerivUrl = (env && env.DERIV_RELAY_URL) ? String(env.DERIV_RELAY_URL).trim().replace(/\/+$/, "") : "";
+        if (relayDerivUrl) {
+          try {
+            const rr = await fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
+              headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
+              signal: AbortSignal.timeout(7000)
+            });
+            if (rr.ok) {
+              const rj = await rr.json();
+              if (rj && rj.ok && rj.series) {
+                return jsonOut(rj, 5);
+              }
+            }
+          } catch (e) {}
+        }
+        return jsonOut(emptyPayload(NOTICE_NO_FEED), 60);
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }), {
+          status: 500,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
     if (url.pathname === "/api/kiwoom/status" || url.pathname === "/api/kiwoom/reserve-buy") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -1907,7 +1971,7 @@ export default {
     if (env && env.ASSETS) {
       // [v70.2] 유효 SPA 경로 화이트리스트 — /lander/... 등 해외 스캐너 봇 경로는 즉시 404 반환 및 방문 로그 제외
       const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "");
-      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
       const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^\d{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
