@@ -47,6 +47,25 @@ GICS_KO_MAP = {
 
 GICS_SECTOR_KO = GICS_KO_MAP
 
+# [v71.10] 나스닥100 표는 ICB 분류를 쓰므로 GICS 섹터로 정규화 (예: Technology → Information Technology)
+ICB_TO_GICS_SECTOR = {
+    "Technology": "Information Technology",
+    "Telecommunications": "Communication Services",
+    "Health Care": "Health Care",
+    "Financials": "Financials",
+    "Consumer Discretionary": "Consumer Discretionary",
+    "Consumer Staples": "Consumer Staples",
+    "Industrials": "Industrials",
+    "Basic Materials": "Materials",
+    "Energy": "Energy",
+    "Utilities": "Utilities",
+    "Real Estate": "Real Estate",
+    "Oil & Gas": "Energy",
+    "Chemicals": "Materials",
+    "Banks": "Financials",
+    "Insurance": "Financials",
+}
+
 
 FALLBACK_US_UNIVERSE = [
     ("NVDA", "NVIDIA", "Information Technology"), ("AAPL", "Apple", "Information Technology"),
@@ -109,6 +128,7 @@ def fetch_us_universe() -> list:
                     sub_en = str(row[sub_col]).strip() if sub_col and pd.notna(row[sub_col]) else sec_en
                     if sec_en.lower() in ("nan", "none", ""):
                         sec_en = "Information Technology"
+                    sec_en = ICB_TO_GICS_SECTOR.get(sec_en, sec_en)
                     if sub_en.lower() in ("nan", "none", ""):
                         sub_en = sec_en
                     if tk not in by_tk:
@@ -288,6 +308,7 @@ def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
             return pd.DataFrame()
         ts = res.get("timestamp") or []
         q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+        meta = res.get("meta") or {}
         rows = []
         for i, t in enumerate(ts):
             c = (q.get("close") or [None] * len(ts))[i]
@@ -303,6 +324,22 @@ def fetch_us_weekly_ohlcv(ticker: str) -> pd.DataFrame:
             v = 0 if (v is None or not math.isfinite(v)) else v
             dt_s = datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d")
             rows.append((dt_s, float(o), float(h), float(l), float(c), float(v)))
+        # [v71.10] 마지막 거래일 봉의 종가가 null로 내려오는 Yahoo 정산 지연 보완
+        #  (meta.regularMarketPrice가 실제 종가를 갖고 있어 이 값으로 마지막 봉을 채움)
+        try:
+            last_c_raw = (q.get("close") or [None])[-1] if ts else None
+            rmp = meta.get("regularMarketPrice")
+            rmt = meta.get("regularMarketTime")
+            if ts and (last_c_raw is None or not math.isfinite(last_c_raw)) and rmp and rmt:
+                dt_m = datetime.fromtimestamp(int(rmt), tz=timezone.utc).strftime("%Y-%m-%d")
+                if rows and dt_m > rows[-1][0]:
+                    _o = float(meta.get("regularMarketOpen") or rmp)
+                    _h = float(meta.get("regularMarketDayHigh") or max(_o, float(rmp)))
+                    _l = float(meta.get("regularMarketDayLow") or min(_o, float(rmp)))
+                    rows.append((dt_m, _o, _h, _l, float(rmp), float(meta.get("regularMarketVolume") or 0)))
+                    print(f"[US 보완] {ticker} 마지막 봉 종가 null → meta 종가 {rmp} ({dt_m})로 채움")
+        except Exception:
+            pass
         if not rows:
             return pd.DataFrame()
         df = pd.DataFrame(rows, columns=["date", "Open", "High", "Low", "Close", "Volume"])
@@ -330,6 +367,7 @@ def fetch_us_daily_change(ticker: str) -> dict:
                 return {}
             ts = res.get("timestamp") or []
             q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+            meta = res.get("meta") or {}
             closes = q.get("close") or []
             rows = []
             for i, t in enumerate(ts):
@@ -337,6 +375,17 @@ def fetch_us_daily_change(ticker: str) -> dict:
                 if c is None or not math.isfinite(c) or c <= 0:
                     continue
                 rows.append((datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d"), float(c)))
+            # [v71.10] 마지막 일봉 종가 null(Yahoo 정산 지연) → meta 종가로 보완
+            try:
+                last_c_raw = closes[-1] if closes else None
+                rmp = meta.get("regularMarketPrice")
+                rmt = meta.get("regularMarketTime")
+                if closes and (last_c_raw is None or not math.isfinite(last_c_raw)) and rmp and rmt:
+                    dt_m = datetime.fromtimestamp(int(rmt), tz=timezone.utc).strftime("%Y-%m-%d")
+                    if rows and dt_m > rows[-1][0]:
+                        rows.append((dt_m, float(rmp)))
+            except Exception:
+                pass
             if len(rows) < 2:
                 return {}
             rows = list({d: v for d, v in rows}.items())
