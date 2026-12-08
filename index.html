@@ -1212,11 +1212,11 @@
 
       <!-- 수급 리포트 카드 (12:00 / 16:15) -->
       <div class="rounded-2xl bg-[#11161f] border border-indigo-500/40 p-3.5 sm:p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-bold bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">수급흐름 리포트</span>
-          <div class="flex items-center gap-2 text-xs font-mono text-gray-300">
-            <span id="deriv-bizdate-label">오늘 기준</span>
-            <button type="button" onclick="fetchDerivativesData(true)" class="px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span class="shrink-0 whitespace-nowrap text-sm font-bold bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">수급흐름 리포트</span>
+          <div class="flex items-center gap-2 text-xs font-mono text-gray-300 ml-auto min-w-0">
+            <span id="deriv-bizdate-label" class="truncate">오늘 기준</span>
+            <button type="button" onclick="fetchDerivativesData(true)" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
