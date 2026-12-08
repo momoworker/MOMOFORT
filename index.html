@@ -996,7 +996,7 @@
             <button type="button" onclick="applyCalcStopPreset('ATR')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">주봉 ATR 방어선</button>
             <button type="button" onclick="applyCalcStopPreset('PCT7')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-7% 손절</button>
             <button type="button" onclick="applyCalcStopPreset('PCT10')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-10% 손절</button>
-            <button type="button" onclick="saveCalcPlanToJournal()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">매매일지에 계획 저장</button>
+            <button type="button" onclick="saveCalcPlanToHoldings()" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-semibold text-white transition">🛡️ 보유감시에 등록</button>
           </div>
         </div>
         <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
@@ -9679,30 +9679,65 @@
       tp2pEl.textContent = `예상 +${_fmtCalcPx(tp2Profit)}`;
     }
 
-    function saveCalcPlanToJournal() {
+    function saveCalcPlanToHoldings() {
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId);
       if (!stock) return;
       const entry = Number(document.getElementById('calc-entry')?.value || 0);
       const stop = Number(document.getElementById('calc-stop')?.value || 0);
-      const qtyTxt = document.getElementById('calc-out-qty')?.textContent || '0주';
-      const tp1Txt = document.getElementById('calc-out-tp1')?.textContent || '';
-      const tp2Txt = document.getElementById('calc-out-tp2')?.textContent || '';
-      const stageKo = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' }[stock.stage] || '초입';
-      const note = `진입 ${entry.toLocaleString()}원 · ${qtyTxt} · 손절 ${stop.toLocaleString()}원 · 1차 ${tp1Txt} · 2차 ${tp2Txt}`;
-      state.journalEntries.unshift({
-        id: Date.now(),
-        date: new Date().toISOString().slice(0, 10),
-        stock: `${escapeHtml(stock.name)}(${stock.ticker})`,
-        stage: stageKo,
-        note
-      });
+      const rawQtyTxt = String(document.getElementById('calc-out-qty')?.textContent || '').replace(/[^0-9.]/g, '');
+      if (!entry || entry <= 0) {
+        alert('진입가를 먼저 입력해 주세요.');
+        return;
+      }
+      // [v71.9 수정] 계산기가 수량을 못 낸 상태(손절가 ≥ 진입가 등)면 1주로 임의 등록하지 않음
+      if (!rawQtyTxt) {
+        alert('손절가를 진입가보다 낮게 입력하면 목표 수량이 계산됩니다.\n계산 후 다시 등록해 주세요.');
+        return;
+      }
+      const qty = Math.max(1, Math.floor(Number(rawQtyTxt) || 0));
+      const isUs = Boolean(stock.country === 'US' || stock.currency === 'USD');
+      const curMkt = isUs ? 'US' : 'KR';
+      const unitStr = isUs ? `$${entry.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${Math.round(entry).toLocaleString('ko-KR')}원`;
+      const stopStr = stop > 0
+        ? (isUs ? `$${stop.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${Math.round(stop).toLocaleString('ko-KR')}원`)
+        : '주봉 ATR 자동';
+
+      if (!Array.isArray(state.myHoldings)) state.myHoldings = [];
+      const existing = state.myHoldings.find(h =>
+        String(h.ticker || '').toUpperCase() === String(stock.ticker || '').toUpperCase()
+        && ((h.market || 'KR') === curMkt)
+      );
+      if (existing) {
+        const oldQty = Number(existing.qty || 0);
+        const oldAvg = Number(existing.avgPrice || 0);
+        const newQty = oldQty + qty;
+        const newAvg = newQty > 0
+          ? (isUs ? Number(((oldAvg * oldQty + entry * qty) / newQty).toFixed(2)) : Math.round((oldAvg * oldQty + entry * qty) / newQty))
+          : entry;
+        const ok = confirm(`'${stock.name}'은(는) 이미 보유 감시에 등록되어 있습니다.\n추가 매수로 합산할까요?\n(기존 ${oldQty}주 → 합산 ${newQty}주 · 새 평단 ${isUs ? '$' + newAvg : newAvg.toLocaleString('ko-KR') + '원'})`);
+        if (!ok) return;
+        existing.qty = newQty;
+        existing.avgPrice = newAvg;
+        if (stop > 0) existing.stopPrice = stop;
+      } else {
+        state.myHoldings.unshift({
+          id: Date.now(),
+          market: curMkt,
+          ticker: stock.ticker,
+          name: stock.name,
+          avgPrice: isUs ? Number(entry.toFixed(2)) : Math.round(entry),
+          qty: qty,
+          stopPrice: stop > 0 ? (isUs ? Number(stop.toFixed(2)) : Math.round(stop)) : 0
+        });
+      }
       saveLocalState();
       const pCntEl = document.getElementById('portfolio-count-badge');
       if (pCntEl) pCntEl.textContent = (state.myHoldings || []).length;
-      const cntEl = document.getElementById('journal-count-badge');
-      if (cntEl) cntEl.textContent = state.journalEntries.length;
-      alert(`'${escapeHtml(stock.name)}' 매수 계획이 [내 기록] 탭에 저장되었습니다.`);
+      if (typeof renderJournalTab === 'function') renderJournalTab();
+      if (typeof _refreshActiveDetailChart === 'function') _refreshActiveDetailChart();
+      alert(`'${stock.name}'이(가) [보유 감시]에 등록되었습니다.\n평단 ${unitStr} · ${qty}주 · 방어선 ${stopStr}`);
     }
+    const saveCalcPlanToJournal = saveCalcPlanToHoldings;
 
     // =========================================================================
     // [EDGE #1] 전략 성적표 (가상 포트폴리오 성과 추적)
@@ -10712,7 +10747,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v71.8</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v71.9</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
