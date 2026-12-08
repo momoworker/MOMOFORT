@@ -295,7 +295,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v73.4] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
+    /* [v73.5] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
     html { -webkit-tap-highlight-color: transparent; }
     body {
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -307,7 +307,7 @@
     }
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
-    /* [v73.4] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v73.5] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -321,7 +321,7 @@
     }
 
     /* ===================================================================== */
-    /* ✨ [v73.4] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* ✨ [v73.5] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
       --bg-canvas: #080a0f;
@@ -419,14 +419,12 @@
       background-color: #eef1f6 !important;
       border-color: rgba(15, 23, 42, 0.05) !important;
     }
-    html.day-mode #btn-watchlist-only,
     html.day-mode #btn-kiwoom-cart-open,
     html.day-mode #btn-mobile-tools-toggle {
       background-color: #ffffff !important;
       border-color: rgba(15, 23, 42, 0.09) !important;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
-    html.day-mode #btn-watchlist-only:hover,
     html.day-mode #btn-kiwoom-cart-open:hover,
     html.day-mode #btn-mobile-tools-toggle:hover {
       background-color: #f8fafc !important;
@@ -461,7 +459,7 @@
           </div>
         </div>
 
-        <!-- [v73.4] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
+        <!-- [v73.5] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
         <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-56 md:w-68">
           <div class="relative flex items-center">
             <svg class="pointer-events-none absolute left-3 w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -502,11 +500,6 @@
               <button type="button" onclick="adjustRootFontSize(1)" class="px-1.5 rounded-full hover:bg-gray-800 text-gray-300 hover:text-white font-semibold">가+</button>
             </div>
           </div>
-          <button id="btn-watchlist-only" type="button" onclick="toggleWatchlistFilter()" class="px-3 py-1.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-amber-400 font-semibold transition inline-flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-            <span>관심</span>
-            <span id="watchlist-count" class="font-mono font-bold">0</span>
-          </button>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-xs font-semibold text-emerald-300 transition inline-flex items-center gap-1.5" title="키움 영웅문 예약매수 장바구니 열기">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <span>예약매수</span>
@@ -582,7 +575,7 @@
         </button>
       </nav>
 
-      <!-- [v73.4] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
+      <!-- [v73.5] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
       <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
@@ -830,11 +823,6 @@
             <div id="det-news-strip" class="hidden mt-2 pt-2 border-t border-gray-800/70 text-xs"></div>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <button id="btn-det-bookmark" type="button" onclick="toggleCurrentStockBookmark()" class="px-2.5 py-1 rounded bg-[#0d1117] border border-gray-700 text-xs text-amber-400">
-              ★ 관심등록
-            </button>
-          </div>
         </div>
 
         <!-- Score Breakdown Collapsible Box -->
@@ -1353,7 +1341,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v73.4] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v73.5] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -1518,7 +1506,7 @@
     <div id="view-feargreed" class="hidden space-y-4">
       <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
       <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
-      <!-- [v73.4] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
+      <!-- [v73.5] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
       <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
@@ -3651,7 +3639,6 @@
       }
 
       const list = stageAll.filter(s => {
-        if (state.watchlistOnly && !state.watchlist.has(s.id)) return false;
         if (state.breakoutImminentOnly && !s.breakoutImminent) return false;
         if (state.mttPassOnly && !(s.mttPass || Number(s.mttScore || 0) >= 8)) return false;
         if (state.strategyPreset === 'GREEN') {
@@ -3763,7 +3750,6 @@
                   ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}">🚨 ${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
                   ${stock.divergenceLabel ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-400'}">${stock.divergenceLabel}</span>` : ''}
                   ${buildMttBadgeHtml(stock)}
-                  ${state.watchlist.has(stock.id) ? '<span class="text-amber-400 text-xs">★</span>' : ''}
                 </div>
                 <div class="text-[13px] font-mono text-gray-400 truncate">${midLine}</div>
               </div>
@@ -5369,8 +5355,6 @@
       if (oscBodyEl) oscBodyEl.classList.add('hidden');
       if (oscCaretEl) oscCaretEl.textContent = '펼치기 ▾';
 
-      const bmBtn = document.getElementById('btn-det-bookmark');
-      bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '☆ 관심등록';
 
       renderTradingViewCharts(stock);
       scheduleDetailCanvasWatchdog(stock);
@@ -8731,7 +8715,7 @@
           if (Array.isArray(obj.watchlist)) state.watchlist = new Set(obj.watchlist);
           saveLocalState();
           renderAll();
-          alert(`복원 완료! 보유 ${state.myHoldings.length}건 · 매매일지 ${state.journalEntries.length}건 · 관심 ${state.watchlist.size}건`);
+          alert(`복원 완료! 보유 ${state.myHoldings.length}건 · 매매일지 ${state.journalEntries.length}건`);
         } catch (err) {
           alert('백업 JSON 형식이 올바르지 않습니다.');
         }
@@ -11596,7 +11580,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.4</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.5</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -11672,7 +11656,7 @@
     </div>
   </noscript>
 
-  <!-- [v73.4] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
+  <!-- [v73.5] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePwaInstallModal()">
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
@@ -11760,7 +11744,7 @@
   </script>
 
   <script>
-    // [v73.4] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
+    // [v73.5] 종목 상세 1줄 최신 뉴스 ("움직인 이유") + 코스피 단기 바닥 6개 체크리스트 (평소 1줄 접힘)
     const _stockNewsCache = new Map();
     let _stockNewsReqSeq = 0;
 
