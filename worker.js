@@ -18,6 +18,78 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    // =========================================================================
+    // [v71.11] 키움 REST API 예약매수 중계 프록시 (/api/kiwoom/status, /api/kiwoom/reserve-buy)
+    // - 관리자 PIN(ADMIN_PIN) 검증 후 오라클 고정 IP 중계 서버(KIWOOM_RELAY_URL)로 전달
+    // =========================================================================
+    if (url.pathname === "/api/kiwoom/status" || url.pathname === "/api/kiwoom/reserve-buy") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
+      const relayUrl = (env && env.KIWOOM_RELAY_URL) ? String(env.KIWOOM_RELAY_URL).trim().replace(/\/+$/, "") : "";
+      const relaySecret = (env && env.KIWOOM_RELAY_SECRET) ? String(env.KIWOOM_RELAY_SECRET).trim() : "";
+      const jsonResp = (obj, status = 200) => new Response(JSON.stringify(obj), {
+        status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+      });
+
+      if (!adminPin) {
+        return jsonResp({ ok: false, error: "Cloudflare Worker에 ADMIN_PIN이 설정되지 않았습니다." }, 503);
+      }
+      let reqBody = null;
+      let inputPin = (request.headers.get("X-Admin-Pin") || url.searchParams.get("pin") || "").trim();
+      if (request.method === "POST") {
+        try { reqBody = await request.json(); } catch (e) { return jsonResp({ ok: false, error: "잘못된 JSON 요청입니다." }, 400); }
+        if (!inputPin && reqBody && reqBody.pin) inputPin = String(reqBody.pin).trim();
+      }
+      if (!inputPin || inputPin !== adminPin) {
+        return jsonResp({ ok: false, error: "관리자 PIN이 일치하지 않습니다." }, 401);
+      }
+      if (!relayUrl || !relaySecret) {
+        return jsonResp({
+          ok: false,
+          configured: false,
+          error: "오라클 중계 서버가 아직 연결되지 않았습니다. Cloudflare Worker Secrets에 KIWOOM_RELAY_URL과 KIWOOM_RELAY_SECRET을 등록해 주세요."
+        }, 503);
+      }
+      try {
+        if (url.pathname === "/api/kiwoom/status") {
+          const r = await fetch(`${relayUrl}/health`, {
+            headers: { "X-Relay-Secret": relaySecret },
+            signal: AbortSignal.timeout(8000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp({ configured: true, ...j }, r.ok ? 200 : 502);
+        }
+        if (request.method !== "POST") {
+          return jsonResp({ ok: false, error: "POST 요청만 허용됩니다." }, 405);
+        }
+        const orders = Array.isArray(reqBody && reqBody.orders) ? reqBody.orders : [];
+        if (!orders.length) {
+          return jsonResp({ ok: false, error: "예약매수할 종목이 비어 있습니다." }, 400);
+        }
+        const cleanOrders = orders.slice(0, 15).map(o => ({
+          ticker: String(o.ticker || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+          name: String(o.name || o.ticker || "").slice(0, 40),
+          qty: Math.max(0, Math.floor(Number(o.qty) || 0)),
+          price: Math.max(0, Math.round(Number(o.price) || 0)),
+          trdeTp: ["00", "03", "05"].includes(String(o.trdeTp || "00")) ? String(o.trdeTp || "00") : "00",
+          exchange: String(o.exchange || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
+        }));
+        const r = await fetch(`${relayUrl}/reserve-buy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+          body: JSON.stringify({ orders: cleanOrders }),
+          signal: AbortSignal.timeout(25000)
+        });
+        const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+        return jsonResp(j, r.status);
+      } catch (err) {
+        return jsonResp({ ok: false, error: `오라클 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }, 502);
+      }
+    }
+
     if (url.pathname === "/api/sync") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });

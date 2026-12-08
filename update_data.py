@@ -3527,7 +3527,7 @@ def compute_distribution_day_signal() -> dict:
             return {
                 "name": label,
                 "distDays": cnt,
-                "dates": dist_dates[-5:],
+                "dates": dist_dates,
                 "ftdDate": ftd_date or "최근 25일 없음",
                 "light": light,
                 "lastDate": recent[-1][0],
