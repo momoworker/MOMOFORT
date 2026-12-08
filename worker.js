@@ -45,7 +45,11 @@ export default {
       const INST_CODES = new Set(["1000", "2000", "3000", "3100", "4000", "5000", "6000"]);
       const FRG_CODES = new Set(["9000", "9001"]);
       const fmtTime = (raw) => {
-        const digits = String(raw || "").replace(/[^0-9]/g, "");
+        const s = String(raw || "").trim();
+        const colonM = s.match(/(\d{2}):(\d{2})/);
+        if (colonM) return `${colonM[1]}:${colonM[2]}`;
+        const digits = s.replace(/[^0-9]/g, "");
+        if (digits.length >= 12) return `${digits.slice(8, 10)}:${digits.slice(10, 12)}`;
         if (digits.length >= 4) return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
         return "";
       };
