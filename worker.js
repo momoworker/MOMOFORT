@@ -23,12 +23,11 @@ export default {
     // - 관리자 PIN(ADMIN_PIN) 검증 후 오라클 고정 IP 중계 서버(KIWOOM_RELAY_URL)로 전달
     // =========================================================================
     // =========================================================================
-    // [v72.0] 롱앤숏 스타일 파생 수급 실시간 API (/api/derivatives)
-    // - 오라클 KIS 중계 서버(env.DERIV_RELAY_URL) 연동 시 5종 시간별 외인·기관·개인 수급 제공
-    // - [v72.0_fix] 네이버 금융 시간별 투자자 매매동향 페이지가 종료(HTTP 410)되어 공개 스크래핑 대체 경로 제거
-    //   미연동 시 available:false + 사유를 반환하고 화면은 안내 카드를 표시 (가짜 수치 미생성)
+    // [v72.1] 2트랙 수급 실시간 API (/api/derivatives, /api/supply)
+    // - Track 1: 네이버 증권 현행 공개 JSON API (stock.naver.com) 국내 현물 코스피·코스닥 시간별 수급
+    // - Track 2: 오라클 KIS 중계 서버(env.DERIV_RELAY_URL) 연동 시 파생 5종(콜·풋·지수선물·주식선물·미니선물) 병합
     // =========================================================================
-    if (url.pathname === "/api/derivatives") {
+    if (url.pathname === "/api/derivatives" || url.pathname === "/api/supply") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
@@ -43,41 +42,150 @@ export default {
         headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` }
       });
 
-      // [v72.0_fix] 공개 소스 미연동 시 반환할 빈 상태 (가짜 데이터를 만들지 않고 사유를 함께 내려줌)
-      const emptyPayload = (notice) => ({
-        ok: true,
-        available: false,
-        source: "none",
-        unit: "억원",
-        bizdate: `${todayYmd.slice(0, 4)}-${todayYmd.slice(4, 6)}-${todayYmd.slice(6, 8)}`,
-        updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
-        notice,
-        series: { call: [], put: [], futures: [], stockFutures: [], mini: [] },
-        reports: {
-          "12:00": { ready: false, time: "12:00", label: "12:00 장중 중간 리포트" },
-          "16:15": { ready: false, time: "16:15", label: "16:15 장 마감 종합 리포트" }
+      const INST_CODES = new Set(["1000", "2000", "3000", "3100", "4000", "5000", "6000"]);
+      const FRG_CODES = new Set(["9000", "9001"]);
+      const fmtTime = (raw) => {
+        const digits = String(raw || "").replace(/[^0-9]/g, "");
+        if (digits.length >= 4) return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+        return "";
+      };
+
+      const fetchNaverSpotTime = async (marketType) => {
+        const hdrs = {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          "Accept": "application/json, text/plain, */*",
+          "Referer": "https://stock.naver.com/"
+        };
+        // [v72.1_fix] pageSize 상한은 200(초과 시 400 too_big). page/offset 파라미터는 서버가 무시하고
+        //   항상 '최신 200행'만 돌려주므로(2026-12-08 실측: page=0/1/2 응답 동일) 200행 단일 요청으로 통일.
+        //   종전 pageSize=100 + page=2 추가 요청은 완전 중복(같은 100행)이라 네트워크만 2배 낭비했다.
+        const fetchPage = async () => {
+          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=1&pageSize=200`;
+          const r = await fetch(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
+          if (!r.ok) return [];
+          const j = await r.json();
+          return Array.isArray(j && j.content) ? j.content : [];
+        };
+        try {
+          const all = await fetchPage();
+          const byTime = new Map();
+          let latestBiz = "";
+          for (const row of all) {
+            const hhmm = fmtTime(row && row.time);
+            if (!hhmm) continue;
+            if (row.bizdate && String(row.bizdate) > latestBiz) latestBiz = String(row.bizdate).replace(/[^0-9]/g, "");
+            let indW = 0, frgW = 0, insW = 0, etcW = 0;
+            const nets = Array.isArray(row.netAmounts) ? row.netAmounts : [];
+            for (const na of nets) {
+              const g = String(na && na.investorGubun != null ? na.investorGubun : "").trim();
+              const dv = Number(na && na.diffValue != null ? na.diffValue : 0);
+              if (!Number.isFinite(dv)) continue;
+              if (g === "8000") indW += dv;
+              else if (FRG_CODES.has(g)) frgW += dv;
+              else if (INST_CODES.has(g)) insW += dv;
+              else if (g === "7100") etcW += dv;
+            }
+            const toEok = (w) => Math.round((w / 100000000) * 10) / 10;
+            if (!byTime.has(hhmm)) {
+              byTime.set(hhmm, { t: hhmm, ind: toEok(indW), frg: toEok(frgW), ins: toEok(insW), etc: toEok(etcW) });
+            }
+          }
+          const rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
+          return { rows, bizdate: latestBiz };
+        } catch (e) {
+          return { rows: [], bizdate: "" };
         }
-      });
-      const NOTICE_NO_FEED = "현재 연결된 공개 데이터 소스가 없습니다. 네이버 금융의 시간별 투자자별 매매동향(선물·옵션) 페이지는 2026-12 기준 서비스가 종료되어(HTTP 410) 더 이상 수집할 수 없습니다. 오라클 중계 서버에 한국투자증권(KIS) 파생 API를 연결하고 Worker에 DERIV_RELAY_URL을 등록하면 시간별 외인·기관·개인 수급이 표시됩니다.";
+      };
+
+      const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 오라클 중계 서버에 한국투자증권(KIS) API를 연결하고 Worker Secret(DERIV_RELAY_URL)을 등록하면 자동 활성화됩니다.";
 
       try {
-        // 오라클 KIS 파생 중계 서버가 설정된 경우 우선 사용
         const relayDerivUrl = (env && env.DERIV_RELAY_URL) ? String(env.DERIV_RELAY_URL).trim().replace(/\/+$/, "") : "";
-        if (relayDerivUrl) {
-          try {
-            const rr = await fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
-              headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
-              signal: AbortSignal.timeout(7000)
-            });
-            if (rr.ok) {
-              const rj = await rr.json();
-              if (rj && rj.ok && rj.series) {
-                return jsonOut(rj, 5);
-              }
-            }
-          } catch (e) {}
-        }
-        return jsonOut(emptyPayload(NOTICE_NO_FEED), 60);
+        const [kospiRes, kosdaqRes, derivRes] = await Promise.all([
+          fetchNaverSpotTime("KOSPI"),
+          fetchNaverSpotTime("KOSDAQ"),
+          relayDerivUrl
+            ? fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
+                headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
+                signal: AbortSignal.timeout(6000)
+              }).then(r => r.ok ? r.json() : null).catch(() => null)
+            : Promise.resolve(null)
+        ]);
+
+        const kospiRows = kospiRes.rows || [];
+        const kosdaqRows = kosdaqRes.rows || [];
+        const dSer = (derivRes && derivRes.ok && derivRes.series) ? derivRes.series : {};
+        const callRows = Array.isArray(dSer.call) ? dSer.call : [];
+        const putRows = Array.isArray(dSer.put) ? dSer.put : [];
+        const futRows = Array.isArray(dSer.futures) ? dSer.futures : [];
+        const stkFutRows = Array.isArray(dSer.stockFutures) ? dSer.stockFutures : [];
+        const miniRows = Array.isArray(dSer.mini) ? dSer.mini : [];
+
+        const spotAvailable = (kospiRows.length > 0 || kosdaqRows.length > 0);
+        const derivAvailable = (futRows.length > 0 || callRows.length > 0 || putRows.length > 0 || stkFutRows.length > 0 || miniRows.length > 0);
+        const usedYmd = kospiRes.bizdate || kosdaqRes.bizdate || (derivRes && derivRes.bizdate ? String(derivRes.bizdate).replace(/[^0-9]/g, "") : "") || todayYmd;
+        const bizFmt = usedYmd.length === 8 ? `${usedYmd.slice(0, 4)}-${usedYmd.slice(4, 6)}-${usedYmd.slice(6, 8)}` : todayYmd;
+
+        const snapAt = (arr, hhmm) => {
+          if (!arr || !arr.length) return null;
+          let best = null;
+          for (const r of arr) { if (r.t <= hhmm) best = r; }
+          return best;
+        };
+        const lastOf = (arr) => (arr && arr.length ? arr[arr.length - 1].t : "");
+        const buildReport = (hhmm, label, isFinal) => {
+          const ks = snapAt(kospiRows, hhmm);
+          const kq = snapAt(kosdaqRows, hhmm);
+          const ft = snapAt(futRows, hhmm);
+          if (!ks && !kq && !ft) return { ready: false, time: hhmm, label };
+          // [v72.1_fix] 슬롯 시각에 아직 도달하지 않은 리포트를 '완성'으로 표시하지 않도록 게이트
+          //  - 12:00 중간 리포트: 최신 데이터가 12:00 이후여야 함
+          //  - 16:15 마감 종합: 장 종료(15:30) 이후 데이터가 있어야 확정치로 인정
+          const latestT = [lastOf(kospiRows), lastOf(kosdaqRows), lastOf(futRows)].filter(Boolean).sort().pop() || "";
+          const gate = isFinal ? "15:30" : hhmm;
+          if (!latestT || latestT < gate) return { ready: false, time: hhmm, label };
+          const snapTimes = [ks && ks.t, kq && kq.t, ft && ft.t].filter(Boolean).sort();
+          const snapTime = snapTimes.length ? snapTimes[snapTimes.length - 1] : hhmm;
+          const frgSum = (ks ? ks.frg : 0) + (kq ? kq.frg : 0);
+          const insSum = (ks ? ks.ins : 0) + (kq ? kq.ins : 0);
+          const stance = (frgSum > 0 && insSum > 0)
+            ? "외인·기관 동반 순매수 (현물 수급 우호)"
+            : (frgSum < 0 && insSum < 0)
+              ? "외인·기관 동반 순매도 (방어 우위)"
+              : (frgSum > 0 ? "외인 매수 주도 · 기관 매도 혼조" : "기관 매수 방어 · 외인 매도 혼조");
+          return { ready: true, time: hhmm, label, stance, snapTime, kospi: ks, kosdaq: kq, futures: ft };
+        };
+
+        return jsonOut({
+          ok: true,
+          available: spotAvailable || derivAvailable,
+          spotAvailable,
+          derivAvailable,
+          source: derivAvailable ? "naver+kis" : (spotAvailable ? "naver_spot" : "none"),
+          unit: "억원",
+          derivUnit: (derivRes && derivRes.unit) ? derivRes.unit : "계약",
+          bizdate: bizFmt,
+          updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
+          notice: spotAvailable ? "" : "현물 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          derivNotice: derivAvailable ? "" : NOTICE_DERIV_UNLINKED,
+          series: {
+            kospi: kospiRows,
+            kosdaq: kosdaqRows,
+            call: callRows,
+            put: putRows,
+            futures: futRows,
+            stockFutures: stkFutRows,
+            mini: miniRows
+          },
+          summary: {
+            kospi: kospiRows.length ? kospiRows[kospiRows.length - 1] : null,
+            kosdaq: kosdaqRows.length ? kosdaqRows[kosdaqRows.length - 1] : null
+          },
+          reports: {
+            "12:00": buildReport("12:00", "12:00 장중 중간 수급 리포트", false),
+            "16:15": buildReport("16:15", "16:15 장 마감 종합 수급 리포트", true)
+          }
+        }, 10);
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }), {
           status: 500,

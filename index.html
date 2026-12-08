@@ -381,7 +381,7 @@
           신용잔고
         </button>
         <button id="tab-derivatives" type="button" onclick="switchTab('derivatives')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          파생
+          수급
         </button>
         <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           시장 심리
@@ -1190,12 +1190,16 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v72.0] 롱앤숏(longshort.kr) 스타일 파생 수급 대시보드 (#view-derivatives) -->
+    <!-- [v72.1] 2트랙 수급 대시보드: 국내 현물(코스피·코스닥) + 파생(선물·옵션) (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
-      <!-- 상단 6종 서브탭 (파생흐름 · 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물) -->
-      <div class="border-b border-gray-800 flex items-center gap-5 overflow-x-auto no-scrollbar px-1">
-        <button type="button" id="deriv-sub-flow" onclick="setDerivSubTab('flow')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">파생흐름</button>
+      <!-- 상단 서브탭: 현물 수급(기본) · 코스피 · 코스닥 | 파생흐름 · 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
+      <div class="border-b border-gray-800 flex items-center gap-4 overflow-x-auto no-scrollbar px-1">
+        <button type="button" id="deriv-sub-spot" onclick="setDerivSubTab('spot')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">현물 수급</button>
+        <button type="button" id="deriv-sub-kospi" onclick="setDerivSubTab('kospi')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">코스피</button>
+        <button type="button" id="deriv-sub-kosdaq" onclick="setDerivSubTab('kosdaq')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">코스닥</button>
+        <span class="h-4 w-px bg-gray-700/80 mb-2 shrink-0" aria-hidden="true"></span>
+        <button type="button" id="deriv-sub-flow" onclick="setDerivSubTab('flow')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">파생흐름</button>
         <button type="button" id="deriv-sub-call" onclick="setDerivSubTab('call')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">콜옵션</button>
         <button type="button" id="deriv-sub-put" onclick="setDerivSubTab('put')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">풋옵션</button>
         <button type="button" id="deriv-sub-futures" onclick="setDerivSubTab('futures')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">지수선물</button>
@@ -1203,10 +1207,13 @@
         <button type="button" id="deriv-sub-mini" onclick="setDerivSubTab('mini')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">미니선물</button>
       </div>
 
-      <!-- 파생흐름 리포트 카드 (12:00 / 16:15) -->
+      <!-- 상단 요약 카드: 당일 현물 누적 순매수 (코스피 · 코스닥) -->
+      <div id="deriv-spot-summary-bar" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+      <!-- 수급 리포트 카드 (12:00 / 16:15) -->
       <div class="rounded-2xl bg-[#11161f] border border-indigo-500/40 p-3.5 sm:p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-bold bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">파생흐름 리포트</span>
+          <span class="text-sm font-bold bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">수급흐름 리포트</span>
           <div class="flex items-center gap-2 text-xs font-mono text-gray-300">
             <span id="deriv-bizdate-label">오늘 기준</span>
             <button type="button" onclick="fetchDerivativesData(true)" class="px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
@@ -1225,10 +1232,10 @@
         <div id="deriv-report-drawer" class="hidden rounded-xl bg-[#0d1117] border border-gray-800 p-3 text-xs space-y-1.5"></div>
       </div>
 
-      <!-- 파생 수급 컨트롤 바 (전체 | 3시간 | 1시간 + 갱신 변화량 + 다음 업데이트 카운트다운) -->
+      <!-- 컨트롤 바 (전체 | 3시간 | 1시간 + 갱신 변화량 + 다음 업데이트 카운트다운) -->
       <div class="space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-base font-bold text-white">파생 수급</h2>
+          <h2 id="deriv-section-heading" class="text-base font-bold text-white">국내 현물 시간별 수급 (억원)</h2>
           <span id="deriv-countdown" class="text-xs font-mono text-gray-400">다음 업데이트 : 15초</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1244,10 +1251,10 @@
         </div>
       </div>
 
-      <!-- 차트 카드 컨테이너 (파생흐름=5카드 / 개별탭=대형차트+시간표) -->
+      <!-- 차트 & 시간표 카드 컨테이너 -->
       <div id="deriv-cards-container" class="space-y-3">
         <div class="p-8 rounded-2xl bg-[#161b22] border border-gray-800 text-center text-xs text-gray-400">
-          실시간 파생 수급 데이터를 불러오는 중...
+          실시간 수급 데이터를 불러오는 중...
         </div>
       </div>
     </div>
@@ -9874,7 +9881,7 @@
     // [v72.0] 롱앤숏(longshort.kr) 스타일 파생 수급 대시보드 엔진
     // =========================================================================
     const derivUiState = {
-      subTab: 'flow',
+      subTab: 'spot',
       range: 'all',
       deltaMode: false,
       openReport: null,
@@ -9883,17 +9890,22 @@
       countdown: 15,
       timerId: null
     };
-    const DERIV_META = [
-      { key: 'call', title: '콜옵션' },
-      { key: 'put', title: '풋옵션' },
-      { key: 'futures', title: '지수선물' },
-      { key: 'stockFutures', title: '주식선물' },
-      { key: 'mini', title: '미니선물' }
+    const SPOT_META = [
+      { key: 'kospi', title: '코스피 현물 수급', unit: '억원', isSpot: true },
+      { key: 'kosdaq', title: '코스닥 현물 수급', unit: '억원', isSpot: true }
     ];
+    const DERIV_META = [
+      { key: 'call', title: '콜옵션', isSpot: false },
+      { key: 'put', title: '풋옵션', isSpot: false },
+      { key: 'futures', title: '지수선물', isSpot: false },
+      { key: 'stockFutures', title: '주식선물', isSpot: false },
+      { key: 'mini', title: '미니선물', isSpot: false }
+    ];
+    const ALL_SUB_TABS = ['spot', 'kospi', 'kosdaq', 'flow', 'call', 'put', 'futures', 'stockFutures', 'mini'];
 
     function setDerivSubTab(tab) {
-      derivUiState.subTab = tab || 'flow';
-      ['flow', 'call', 'put', 'futures', 'stockFutures', 'mini'].forEach(k => {
+      derivUiState.subTab = tab || 'spot';
+      ALL_SUB_TABS.forEach(k => {
         const b = document.getElementById('deriv-sub-' + k);
         if (!b) return;
         const on = k === derivUiState.subTab;
@@ -9901,6 +9913,11 @@
           ? 'deriv-sub-btn shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition'
           : 'deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition';
       });
+      const hEl = document.getElementById('deriv-section-heading');
+      if (hEl) {
+        const isSpotTab = ['spot', 'kospi', 'kosdaq'].includes(derivUiState.subTab);
+        hEl.textContent = isSpotTab ? '국내 현물 시간별 수급 (억원)' : '파생 수급 (선물 · 옵션)';
+      }
       renderDerivativesCards();
     }
 
@@ -9926,6 +9943,42 @@
       renderDerivReportDrawer();
     }
 
+    function _fmtSupplyEok(v) {
+      const n = Number(v) || 0;
+      const absStr = Math.abs(n) >= 100
+        ? Math.round(n).toLocaleString('ko-KR')
+        : n.toFixed(1);
+      const sign = n > 0 ? '+' : '';
+      const cls = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-300');
+      return `<strong class="${cls} font-mono">${sign}${absStr}</strong>`;
+    }
+
+    function renderSpotSummaryBar() {
+      const el = document.getElementById('deriv-spot-summary-bar');
+      if (!el) return;
+      const d = derivUiState.data;
+      if (!d || !d.summary || (!d.summary.kospi && !d.summary.kosdaq)) {
+        el.innerHTML = '';
+        return;
+      }
+      const card = (title, obj, tabKey) => {
+        if (!obj) return '';
+        return `
+          <div onclick="setDerivSubTab('${tabKey}')" class="cursor-pointer rounded-2xl bg-[#161b22] hover:bg-[#1b2230] border border-gray-800 p-3.5 transition space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <strong class="text-white text-sm">${title} <span class="text-gray-500 font-normal text-xs">당일 누적(억원)</span></strong>
+              <span class="font-mono text-[11px] text-gray-400">${escapeHtml(obj.t || '')} 기준</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs font-mono">
+              <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/80"><div class="text-[10px] text-purple-300">외국인</div><div class="text-sm mt-0.5">${_fmtSupplyEok(obj.frg)}</div></div>
+              <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/80"><div class="text-[10px] text-emerald-300">기관</div><div class="text-sm mt-0.5">${_fmtSupplyEok(obj.ins)}</div></div>
+              <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/80"><div class="text-[10px] text-gray-300">개인</div><div class="text-sm mt-0.5">${_fmtSupplyEok(obj.ind)}</div></div>
+            </div>
+          </div>`;
+      };
+      el.innerHTML = card('🇰🇷 코스피', d.summary.kospi, 'kospi') + card('🇰🇷 코스닥', d.summary.kosdaq, 'kosdaq');
+    }
+
     function renderDerivReportDrawer() {
       const box = document.getElementById('deriv-report-drawer');
       if (!box) return;
@@ -9940,30 +9993,29 @@
         box.innerHTML = `<div class="text-gray-400">${escapeHtml(slot)} 기준 데이터가 아직 생성되지 않았습니다.</div>`;
         return;
       }
-      const u = escapeHtml(derivUiState.data.unit || '억원');
-      const fmtS = (v) => `${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('ko-KR')}`;
-      const line = (lbl, obj) => obj
-        ? `<div class="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-gray-800/70"><span class="text-gray-300 font-semibold">${lbl}</span><span class="font-mono"><span class="text-purple-400">외인 ${fmtS(obj.frg)}</span> · <span class="text-emerald-400">기관 ${fmtS(obj.ins)}</span> · <span class="text-gray-200">개인 ${fmtS(obj.ind)}</span> <span class="text-gray-500">(${u})</span></span></div>`
+      const line = (lbl, obj, u) => obj
+        ? `<div class="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-gray-800/70"><span class="text-gray-300 font-semibold">${lbl}</span><span class="font-mono"><span class="text-purple-400">외인 ${_fmtSupplyEok(obj.frg)}</span> · <span class="text-emerald-400">기관 ${_fmtSupplyEok(obj.ins)}</span> · <span class="text-gray-200">개인 ${_fmtSupplyEok(obj.ind)}</span> <span class="text-gray-500">(${u})</span></span></div>`
         : '';
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <strong class="text-white">${escapeHtml(rep.label || slot)}</strong>
+          <strong class="text-white">${escapeHtml(rep.label || slot)} <span class="text-gray-500 font-mono text-[11px] font-normal">${escapeHtml(rep.snapTime || '')} 기준</span></strong>
           <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold">${escapeHtml(rep.stance || '')}</span>
         </div>
-        ${line('지수선물', rep.futures)}
-        ${line('콜옵션', rep.call)}
-        ${line('풋옵션', rep.put)}
+        ${line('코스피 현물', rep.kospi, '억원')}
+        ${line('코스닥 현물', rep.kosdaq, '억원')}
+        ${line('지수선물', rep.futures, derivUiState.data.derivUnit || '계약')}
       `;
     }
 
     async function fetchDerivativesData(force = false) {
       if (derivUiState.loading && !force) return;
       derivUiState.loading = true;
-      const box0 = document.getElementById('deriv-cards-container');
       try {
         const r = await fetch('/api/derivatives?v=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
         if (r.ok) {
           const j = await r.json();
+          if (!j || !j.ok) throw new Error('API 응답 오류');
           if (j && j.ok) {
             derivUiState.data = j;
             const dLbl = document.getElementById('deriv-bizdate-label');
@@ -9972,16 +10024,15 @@
             const d16 = document.getElementById('dot-deriv-1615');
             if (d12 && j.reports && j.reports['12:00']) d12.className = j.reports['12:00'].ready ? 'w-1.5 h-1.5 rounded-full bg-rose-500' : 'w-1.5 h-1.5 rounded-full bg-gray-600';
             if (d16 && j.reports && j.reports['16:15']) d16.className = j.reports['16:15'].ready ? 'w-1.5 h-1.5 rounded-full bg-emerald-400' : 'w-1.5 h-1.5 rounded-full bg-gray-600';
+            renderSpotSummaryBar();
             renderDerivReportDrawer();
             renderDerivativesCards();
           }
-        } else if (box0 && !derivUiState.data) {
-          box0.innerHTML = `<div class="p-6 rounded-2xl bg-[#161b22] border border-gray-800 text-center text-xs text-gray-400">파생 수급 API를 아직 사용할 수 없습니다. (HTTP ${r.status})<br><span class="text-[11px] text-gray-500">Cloudflare Worker 배포가 끝난 뒤 다시 시도해 주세요.</span></div>`;
         }
       } catch (e) {
         const c = document.getElementById('deriv-cards-container');
         if (c && !derivUiState.data) {
-          c.innerHTML = `<div class="p-6 rounded-2xl bg-[#161b22] border border-gray-800 text-center text-xs text-rose-400">파생 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>`;
+          c.innerHTML = `<div class="p-6 rounded-2xl bg-[#161b22] border border-gray-800 text-center text-xs text-rose-400">실시간 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>`;
         }
       } finally {
         derivUiState.loading = false;
@@ -9997,9 +10048,10 @@
         for (let i = 1; i < pts.length; i++) {
           dPts.push({
             t: pts[i].t,
-            frg: pts[i].frg - pts[i - 1].frg,
-            ins: pts[i].ins - pts[i - 1].ins,
-            ind: pts[i].ind - pts[i - 1].ind
+            frg: Number((pts[i].frg - pts[i - 1].frg).toFixed(1)),
+            ins: Number((pts[i].ins - pts[i - 1].ins).toFixed(1)),
+            ind: Number((pts[i].ind - pts[i - 1].ind).toFixed(1)),
+            etc: Number(((pts[i].etc || 0) - (pts[i - 1].etc || 0)).toFixed(1))
           });
         }
         pts = dPts;
@@ -10014,11 +10066,11 @@
       return pts.filter(p => toMin(p.t) >= cut);
     }
 
-    function _drawDerivCanvas(canvas, pts, unit) {
+    function _drawDerivCanvas(canvas, pts, isSpot) {
       if (!canvas || !pts.length) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = Math.max(300, Math.floor(canvas.clientWidth || canvas.parentElement.clientWidth || 340));
-      const H = Math.floor(canvas.clientHeight || 195);
+      const H = Math.floor(canvas.clientHeight || 205);
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       const ctx = canvas.getContext('2d');
@@ -10031,11 +10083,14 @@
         const [h, m] = String(hhmm || '09:00').split(':').map(Number);
         return (h || 9) * 60 + (m || 0);
       };
-      const minT = derivUiState.range === 'all' ? 540 : toMin(pts[0].t);
-      const maxT = derivUiState.range === 'all' ? 960 : Math.max(minT + 10, toMin(pts[pts.length - 1].t));
-      const vals = [];
+      // [v72.1_fix] 현물 시리즈는 네이버 API가 '최신 200행'만 제공하므로 실제 데이터 구간을 축으로 사용.
+      //  (09:00 고정 시작 + 15:30 고정 끝은 오전 구간이 통째로 비고 15:30 이후 마지막 점이 캔버스 밖으로 잘렸다)
+      const dataMinT = toMin(pts[0].t);
+      const dataMaxT = Math.max(dataMinT + 10, toMin(pts[pts.length - 1].t));
+      const minT = derivUiState.range === 'all' ? (isSpot ? dataMinT : 540) : dataMinT;
+      const maxT = derivUiState.range === 'all' ? (isSpot ? dataMaxT : 960) : dataMaxT;
+      const vals = [0];
       pts.forEach(p => { vals.push(p.frg, p.ins, p.ind); });
-      vals.push(0);
       let yMin = Math.min(...vals);
       let yMax = Math.max(...vals);
       if (yMax - yMin < 1e-6) { yMax += 10; yMin -= 10; }
@@ -10045,13 +10100,13 @@
       const xOf = (t) => padL + ((toMin(t) - minT) / Math.max(1, maxT - minT)) * pw;
       const yOf = (v) => padT + (1 - (v - yMin) / Math.max(1e-6, yMax - yMin)) * ph;
 
-      // Vertical hour gridlines (9시 ~ 16시)
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
       ctx.lineWidth = 1;
       ctx.fillStyle = '#9ca3af';
       ctx.font = '11px JetBrains Mono, Pretendard, sans-serif';
       ctx.textAlign = 'center';
-      for (let hr = 9; hr <= 16; hr++) {
+      const maxHr = 16;
+      for (let hr = 9; hr <= maxHr; hr++) {
         const mVal = hr * 60;
         if (mVal < minT - 5 || mVal > maxT + 5) continue;
         const gx = padL + ((mVal - minT) / Math.max(1, maxT - minT)) * pw;
@@ -10062,7 +10117,6 @@
         ctx.fillText(`${hr}시`, gx, H - 6);
       }
 
-      // Dashed zero line
       const y0 = yOf(0);
       ctx.save();
       ctx.setLineDash([3, 3]);
@@ -10096,71 +10150,93 @@
       if (!box) return;
       const d = derivUiState.data;
       if (!d || !d.series) return;
-      const hasAny = DERIV_META.some(m => Array.isArray(d.series[m.key]) && d.series[m.key].length > 0);
-      if (!hasAny) {
-        const notice = d.notice || '실시간 파생 수급 피드를 사용할 수 없습니다.';
+
+      const sub = derivUiState.subTab || 'spot';
+      const isSpotView = ['spot', 'kospi', 'kosdaq'].includes(sub);
+
+      if (!isSpotView && !d.derivAvailable) {
         box.innerHTML = `
-          <div class="rounded-2xl bg-[#161b22] border border-amber-500/40 p-4 sm:p-5 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <strong class="text-sm sm:text-base font-bold text-amber-300">파생 수급 데이터 미연동</strong>
-              <span class="text-[11px] font-mono text-gray-500">${escapeHtml(d.bizdate || '')} 기준</span>
+          <div class="rounded-2xl bg-[#161b22] border border-amber-500/35 p-5 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold">파생 중계 미연동</span>
+              <strong class="text-sm text-white">선물 · 옵션 파생 수급 안내</strong>
             </div>
-            <p class="text-xs sm:text-[13px] text-gray-300 leading-relaxed">${escapeHtml(notice)}</p>
-            <p class="text-[11px] text-gray-500 leading-relaxed">연동 방법: 오라클 중계 서버에 한국투자증권(KIS) 파생 API를 붙이고 Cloudflare Worker Secrets에 <code class="font-mono text-gray-300">DERIV_RELAY_URL</code>을 등록하면, 지수선물·콜옵션·풋옵션·주식선물·미니선물의 시간별 외인/기관/개인 수급이 이 화면에 자동으로 표시됩니다.</p>
+            <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(d.derivNotice || '오라클 중계 서버에 한국투자증권(KIS) API를 연결하고 DERIV_RELAY_URL을 등록하면 파생 5종 실시간 수급이 자동 활성화됩니다.')}</p>
+            <div class="pt-1">
+              <button type="button" onclick="setDerivSubTab('spot')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition">← 코스피·코스닥 현물 수급 보기</button>
+            </div>
           </div>`;
         return;
       }
-      const unit = d.unit || '억원';
-      const isSingle = derivUiState.subTab !== 'flow';
-      const list = isSingle ? DERIV_META.filter(m => m.key === derivUiState.subTab) : DERIV_META;
-      const fmtVal = (v) => {
-        const n = Math.round(Number(v) || 0);
-        const cls = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-300');
-        return `<strong class="${cls} font-mono">${n > 0 ? '+' : ''}${n.toLocaleString('ko-KR')}</strong>`;
-      };
 
+      // [v72.1_fix] 현물 수급을 못 받아온 경우(네이버 응답 실패·차단 등) 빈 카드 대신 사유와 재시도를 안내
+      if (isSpotView && !d.spotAvailable) {
+        box.innerHTML = `
+          <div class="rounded-2xl bg-[#161b22] border border-amber-500/35 p-5 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold">현물 수급 대기</span>
+              <strong class="text-sm text-white">코스피 · 코스닥 시간별 수급</strong>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(d.notice || '현물 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')}</p>
+            <div class="pt-1">
+              <button type="button" onclick="fetchDerivativesData(true)" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition">↻ 다시 시도</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      let list = [];
+      let showTable = false;
+      if (sub === 'spot') { list = SPOT_META; showTable = true; }
+      else if (sub === 'kospi' || sub === 'kosdaq') { list = SPOT_META.filter(m => m.key === sub); showTable = true; }
+      else if (sub === 'flow') { list = DERIV_META; showTable = false; }
+      else { list = DERIV_META.filter(m => m.key === sub); showTable = true; }
+
+      const isSingle = list.length === 1;
       box.innerHTML = list.map(meta => {
         const raw = d.series[meta.key] || [];
         const pts = _sliceDerivSeries(raw);
+        const unit = meta.isSpot ? (d.unit || '억원') : (d.derivUnit || '계약');
         if (!pts.length) {
           return `
             <div class="rounded-2xl bg-[#161b22] border border-gray-800 p-4 space-y-2">
               <div class="flex items-center justify-between">
-                <div class="flex items-center gap-1.5">
-                  <strong class="text-sm font-bold text-white">${meta.title}</strong>
-                  <span class="text-xs text-gray-500">${escapeHtml(unit)}</span>
-                </div>
-                <span class="text-[11px] font-mono text-gray-500">공개 피드 미제공</span>
+                <strong class="text-sm font-bold text-white">${meta.title} <span class="text-xs text-gray-500 font-normal">${escapeHtml(unit)}</span></strong>
+                <span class="text-[11px] font-mono text-gray-500">데이터 없음</span>
               </div>
-              <div class="py-8 text-center text-xs text-gray-500 rounded-xl bg-[#0d1117] border border-gray-800/70">
-                ${meta.title} 실시간 수급은 오라클 서버에 한투(KIS) API 연동 시 자동 표시됩니다.
-              </div>
+              <div class="py-6 text-center text-xs text-gray-500 rounded-xl bg-[#0d1117] border border-gray-800/70">현재 표시할 시간별 데이터가 없습니다.</div>
             </div>`;
         }
         const last = pts[pts.length - 1];
-        const chH = isSingle ? 'h-[280px]' : 'h-[195px]';
-        const tableHtml = isSingle ? `
-          <div class="mt-3 pt-3 border-t border-gray-800 overflow-x-auto max-h-[260px] overflow-y-auto">
-            <table class="w-full text-xs font-mono text-right">
-              <thead class="text-gray-400 border-b border-gray-800 sticky top-0 bg-[#161b22]">
-                <tr>
-                  <th class="py-1.5 text-left">시각</th>
-                  <th class="py-1.5 text-purple-300">외인</th>
-                  <th class="py-1.5 text-emerald-300">기관</th>
-                  <th class="py-1.5 text-gray-200">개인</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-800/60">
-                ${pts.slice().reverse().slice(0, 30).map(p => `
+        const chH = isSingle ? 'h-[280px]' : 'h-[205px]';
+        const recent30 = pts.slice().reverse().slice(0, 30);
+        const tableHtml = showTable ? `
+          <details ${isSingle ? 'open' : ''} class="mt-2 pt-2 border-t border-gray-800/80">
+            <summary class="cursor-pointer text-xs font-semibold text-gray-300 hover:text-white select-none py-1">📋 최근 ${recent30.length}행 시간별 수급 표 (${escapeHtml(unit)})</summary>
+            <div class="mt-2 overflow-x-auto max-h-[260px] overflow-y-auto">
+              <table class="w-full text-xs font-mono text-right">
+                <thead class="text-gray-400 border-b border-gray-800 sticky top-0 bg-[#161b22]">
                   <tr>
-                    <td class="py-1.5 text-left text-gray-400">${escapeHtml(p.t)}</td>
-                    <td class="py-1.5">${fmtVal(p.frg)}</td>
-                    <td class="py-1.5">${fmtVal(p.ins)}</td>
-                    <td class="py-1.5">${fmtVal(p.ind)}</td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
-          </div>` : '';
+                    <th class="py-1.5 text-left">시각</th>
+                    <th class="py-1.5 text-purple-300">외인</th>
+                    <th class="py-1.5 text-emerald-300">기관</th>
+                    <th class="py-1.5 text-gray-200">개인</th>
+                    ${meta.isSpot ? '<th class="py-1.5 text-gray-400">기타</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60">
+                  ${recent30.map(p => `
+                    <tr>
+                      <td class="py-1.5 text-left text-gray-400">${escapeHtml(p.t)}</td>
+                      <td class="py-1.5">${_fmtSupplyEok(p.frg)}</td>
+                      <td class="py-1.5">${_fmtSupplyEok(p.ins)}</td>
+                      <td class="py-1.5">${_fmtSupplyEok(p.ind)}</td>
+                      ${meta.isSpot ? `<td class="py-1.5">${_fmtSupplyEok(p.etc || 0)}</td>` : ''}
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </details>` : '';
 
         return `
           <div class="rounded-2xl bg-[#161b22] border border-gray-800 p-4 space-y-2.5">
@@ -10176,9 +10252,9 @@
               <canvas id="deriv-canvas-${meta.key}" class="w-full h-full block"></canvas>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
-              <span class="inline-flex items-center gap-1"><span class="text-purple-400">•</span><span class="text-gray-300">외인</span> ${fmtVal(last.frg)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-emerald-400">•</span><span class="text-gray-300">기관</span> ${fmtVal(last.ins)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-gray-100">•</span><span class="text-gray-300">개인</span> ${fmtVal(last.ind)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-purple-400">•</span><span class="text-gray-300">외인</span> ${_fmtSupplyEok(last.frg)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-emerald-400">•</span><span class="text-gray-300">기관</span> ${_fmtSupplyEok(last.ins)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-gray-100">•</span><span class="text-gray-300">개인</span> ${_fmtSupplyEok(last.ind)}</span>
             </div>
             ${tableHtml}
           </div>`;
@@ -10188,7 +10264,7 @@
         list.forEach(meta => {
           const pts = _sliceDerivSeries(d.series[meta.key] || []);
           const cv = document.getElementById('deriv-canvas-' + meta.key);
-          if (cv && pts.length) _drawDerivCanvas(cv, pts, unit);
+          if (cv && pts.length) _drawDerivCanvas(cv, pts, meta.isSpot);
         });
       });
     }
@@ -10197,15 +10273,16 @@
       if (!derivUiState.data) {
         fetchDerivativesData(true);
       } else {
+        renderSpotSummaryBar();
         renderDerivativesCards();
       }
       if (!derivUiState.timerId) {
         derivUiState.timerId = setInterval(() => {
           if (state.activeTab !== 'derivatives' || state.detailOpen) return;
           const cd = document.getElementById('deriv-countdown');
-          // 데이터 소스 미연동(available:false) 상태에서는 15초 자동 갱신을 돌리지 않음
-          if (derivUiState.data && derivUiState.data.available === false) {
-            if (cd) cd.textContent = '자동 갱신 대기 (데이터 소스 미연동)';
+          const d = derivUiState.data;
+          if (d && !d.spotAvailable && !d.derivAvailable) {
+            if (cd) cd.textContent = '자동 갱신 대기';
             return;
           }
           derivUiState.countdown -= 1;
@@ -11404,7 +11481,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.0_fix</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.1_fix</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
