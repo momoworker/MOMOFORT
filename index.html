@@ -288,13 +288,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v72.3] 수급(현물·파생) 탭 & 리포트 데이모드 완벽 대응 */
-    html.day-mode #deriv-report-card { background-color: #ffffff !important; border-color: #c7d2fe !important; box-shadow: 0 2px 10px rgba(15,23,42,0.05); }
-    html.day-mode #deriv-report-title { background: none !important; -webkit-text-fill-color: #1d4ed8 !important; color: #1d4ed8 !important; }
-    html.day-mode #btn-deriv-rep-1200, html.day-mode #btn-deriv-rep-1615 { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
-    html.day-mode #btn-deriv-rep-1200.is-rep-active, html.day-mode #btn-deriv-rep-1615.is-rep-active { background-color: #eff6ff !important; border-color: #3b82f6 !important; }
-    html.day-mode #btn-deriv-rep-1200 span, html.day-mode #btn-deriv-rep-1615 span { color: #1e3a8a !important; }
-    html.day-mode #deriv-report-drawer { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #1e293b !important; }
+    /* [v72.6] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -1202,7 +1196,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v72.3] 2트랙 수급 대시보드: 수급흐름 리포트 상단 배치 + 데이모드 최적화 (#view-derivatives) -->
+    <!-- [v72.6] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -1217,28 +1211,6 @@
         <button type="button" id="deriv-sub-mini" onclick="setDerivSubTab('mini')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">미니선물</button>
       </div>
 
-      <!-- 최상단: 수급흐름 리포트 카드 (12:00 / 16:15 · 데이/나이트 모드 대응) -->
-      <div id="deriv-report-card" class="rounded-2xl bg-[#11161f] border border-indigo-500/40 p-3.5 sm:p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <span id="deriv-report-title" class="text-sm font-bold bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">수급흐름 리포트</span>
-          <div class="flex items-center gap-2 text-xs font-mono text-gray-300">
-            <span id="deriv-bizdate-label">오늘 기준</span>
-            <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="btn-deriv-rep-1200" onclick="toggleDerivReport('12:00')" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-blue-500/45 text-left transition hover:bg-[#1c2433]">
-            <span class="font-mono font-bold text-sm text-sky-400">12:00</span>
-            <span class="inline-flex items-center gap-1 text-gray-400 text-xs"><span id="dot-deriv-1200" class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>›</span>
-          </button>
-          <button type="button" id="btn-deriv-rep-1615" onclick="toggleDerivReport('16:15')" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-gray-800 text-left transition hover:bg-[#1c2433]">
-            <span class="font-mono font-bold text-sm text-gray-300">16:15</span>
-            <span class="inline-flex items-center gap-1 text-gray-500 text-xs"><span id="dot-deriv-1615" class="w-1.5 h-1.5 rounded-full bg-gray-600"></span>›</span>
-          </button>
-        </div>
-        <div id="deriv-report-drawer" class="hidden rounded-xl bg-[#0d1117] border border-gray-800 p-3 text-xs space-y-1.5"></div>
-      </div>
-
       <!-- 요약 카드: 당일 현물 누적 순매수 (코스피 · 코스닥) -->
       <div id="deriv-spot-summary-bar" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
 
@@ -1246,7 +1218,10 @@
       <div class="space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <h2 id="deriv-section-heading" class="text-base font-bold text-white">국내 현물 시간별 수급 (억원)</h2>
-          <span id="deriv-countdown" class="text-xs font-mono text-gray-400">다음 업데이트 : 15초</span>
+          <div class="flex items-center gap-2">
+            <span id="deriv-countdown" class="text-xs font-mono text-gray-400">다음 업데이트 : 15초</span>
+            <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
+          </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex items-center gap-1 rounded-xl bg-[#161b22] border border-gray-800 p-1 text-xs font-semibold">
@@ -9948,11 +9923,6 @@
       renderDerivativesCards();
     }
 
-    function toggleDerivReport(slot) {
-      derivUiState.openReport = (derivUiState.openReport === slot) ? null : slot;
-      renderDerivReportDrawer();
-    }
-
     function _fmtSupplyEok(v) {
       const n = Number(v) || 0;
       const absStr = Math.abs(n) >= 100
@@ -9989,72 +9959,6 @@
       el.innerHTML = card('🇰🇷 코스피', d.summary.kospi, 'kospi') + card('🇰🇷 코스닥', d.summary.kosdaq, 'kosdaq');
     }
 
-    function renderDerivReportDrawer() {
-      const box = document.getElementById('deriv-report-drawer');
-      const b12 = document.getElementById('btn-deriv-rep-1200');
-      const b16 = document.getElementById('btn-deriv-rep-1615');
-      const slot = derivUiState.openReport;
-      if (b12) b12.classList.toggle('is-rep-active', slot === '12:00');
-      if (b16) b16.classList.toggle('is-rep-active', slot === '16:15');
-      if (!box) return;
-      if (!slot) {
-        box.classList.add('hidden');
-        return;
-      }
-      box.classList.remove('hidden');
-      const d = derivUiState.data;
-      if (!d) {
-        box.innerHTML = `<div class="text-gray-400">수급 데이터를 불러오는 중입니다... 잠시 후 다시 눌러주세요.</div>`;
-        return;
-      }
-      let rep = (d.reports && d.reports[slot] && d.reports[slot].ready) ? d.reports[slot] : null;
-      // 클라이언트 폴백: 서버 reports가 비었거나 타임스탬프가 달라도 series에서 즉시 스냅샷 생성
-      if (!rep && d.series) {
-        const pick = (arr) => {
-          if (!Array.isArray(arr) || !arr.length) return null;
-          let best = null;
-          for (const p of arr) { if (p && p.t && p.t <= slot) best = p; }
-          return best || arr[arr.length - 1];
-        };
-        const ks = pick(d.series.kospi);
-        const kq = pick(d.series.kosdaq);
-        const ft = pick(d.series.futures);
-        if (ks || kq || ft) {
-          const frgSum = (ks ? ks.frg : 0) + (kq ? kq.frg : 0);
-          const insSum = (ks ? ks.ins : 0) + (kq ? kq.ins : 0);
-          const stance = (frgSum > 0 && insSum > 0)
-            ? '외인·기관 동반 순매수 (현물 수급 우호)'
-            : (frgSum < 0 && insSum < 0)
-              ? '외인·기관 동반 순매도 (방어 우위)'
-              : (frgSum > 0 ? '외인 매수 주도 · 기관 매도 혼조' : '기관 매수 방어 · 외인 매도 혼조');
-          rep = {
-            ready: true,
-            label: slot === '12:00' ? '12:00 장중 중간 수급 리포트' : '16:15 장 마감 종합 수급 리포트',
-            stance,
-            kospi: ks,
-            kosdaq: kq,
-            futures: ft
-          };
-        }
-      }
-      if (!rep) {
-        box.innerHTML = `<div class="text-gray-400">${escapeHtml(slot)} 기준 집계할 수급 데이터가 아직 없습니다.</div>`;
-        return;
-      }
-      const line = (lbl, obj, u) => obj
-        ? `<div class="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-gray-800/70"><span class="text-gray-300 font-semibold">${lbl} <span class="text-[10px] font-mono text-gray-500">(${escapeHtml(obj.t || slot)})</span></span><span class="font-mono"><span class="text-purple-400">외인 ${_fmtSupplyEok(obj.frg)}</span> · <span class="text-emerald-400">기관 ${_fmtSupplyEok(obj.ins)}</span> · <span class="text-gray-200">개인 ${_fmtSupplyEok(obj.ind)}</span> <span class="text-gray-500">(${u})</span></span></div>`
-        : '';
-      box.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <strong class="text-white">${escapeHtml(rep.label || slot)}</strong>
-          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold">${escapeHtml(rep.stance || '')}</span>
-        </div>
-        ${line('코스피 현물', rep.kospi, '억원')}
-        ${line('코스닥 현물', rep.kosdaq, '억원')}
-        ${line('지수선물', rep.futures, d.derivUnit || '계약')}
-      `;
-    }
-
     async function fetchDerivativesData(force = false) {
       if (derivUiState.loading && !force) return;
       derivUiState.loading = true;
@@ -10064,14 +9968,7 @@
           const j = await r.json();
           if (j && j.ok) {
             derivUiState.data = j;
-            const dLbl = document.getElementById('deriv-bizdate-label');
-            if (dLbl) dLbl.textContent = `${j.bizdate || '오늘'} 기준 · ${j.updatedAt || ''}`;
-            const d12 = document.getElementById('dot-deriv-1200');
-            const d16 = document.getElementById('dot-deriv-1615');
-            if (d12 && j.reports && j.reports['12:00']) d12.className = j.reports['12:00'].ready ? 'w-1.5 h-1.5 rounded-full bg-rose-500' : 'w-1.5 h-1.5 rounded-full bg-gray-600';
-            if (d16 && j.reports && j.reports['16:15']) d16.className = j.reports['16:15'].ready ? 'w-1.5 h-1.5 rounded-full bg-emerald-400' : 'w-1.5 h-1.5 rounded-full bg-gray-600';
             renderSpotSummaryBar();
-            renderDerivReportDrawer();
             renderDerivativesCards();
           }
         }
@@ -11507,7 +11404,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.5</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.6</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
