@@ -4,10 +4,18 @@ on:
   schedule:
     # 화~토 오전 06:30 KST (UTC 전일 21:30 = 미국 월~금 정규장 마감 직후)
     - cron: '30 21 * * 1-5'
+    # [v71.10] 백업: 08:30 KST (화~토) — 무료 큐 혼잡으로 1차가 지연·누락될 때 대비
+    - cron: '30 23 * * 1-5'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# [v71.10] 같은 작업이 겹치면 순차 실행(동시 push 충돌 방지). 앞 실행이 끝난 뒤 백업 회차는
+#  '오늘 이미 갱신됨' 가드에서 건너뜁니다.
+concurrency:
+  group: us-daily-update
+  cancel-in-progress: false
 
 jobs:
   update-us:
@@ -15,27 +23,74 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # [v71.10] 얕은 클론(fetch-depth:1)에서는 git pull --rebase가 실패해 push가 거부됨
+          fetch-depth: 0
+
+      - name: Check if today's US data is already updated
+        id: fresh
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          kst = timezone(timedelta(hours=9))
+          today = datetime.now(kst).strftime('%Y-%m-%d')
+          meta = {}
+          try:
+              with open('us_data.json', encoding='utf-8') as f:
+                  meta = (json.load(f) or {}).get('DATA_META') or {}
+          except Exception as e:
+              print(f'[guard] us_data.json 읽기 실패(첫 실행으로 간주): {e}')
+          price_date = str(meta.get('priceDate') or '')
+          updated_at = str(meta.get('updatedAt') or '')
+          done = (price_date == today) or updated_at.startswith(today)
+          # 수동 실행은 항상 진행
+          skip = done and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
+          print(f'[guard] priceDate={price_date} updatedAt={updated_at} today={today} -> skip={skip}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f"skip={'true' if skip else 'false'}\n")
+          PY
+        env:
+          EVENT_NAME: ${{ github.event_name }}
 
       - name: Setup Python
+        if: steps.fresh.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install dependencies
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           pip install --quiet pandas numpy lxml html5lib yfinance
 
       - name: Run US Screener (S&P 500 + Nasdaq 100)
+        if: steps.fresh.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python update_us_data.py
 
       - name: Commit and push us_data.json
+        if: steps.fresh.outputs.skip != 'true'
         run: |
+          set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add us_data.json
-          git diff --staged --quiet || git commit -m "chore: daily US S&P500/NDX100 update"
-          git pull --rebase --autostash origin main
-          git push
+          if git diff --staged --quiet; then
+            echo "[push] 변경된 데이터 없음 — 커밋 생략"
+            exit 0
+          fi
+          git commit -m "chore: daily US S&P500/NDX100 update"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              echo "[push] 성공 (시도 $i)"
+              exit 0
+            fi
+            echo "[push] 시도 $i 실패 — 재시도"
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          echo "::error::데이터 push가 5회 재시도 후에도 거부되었습니다."
+          exit 1

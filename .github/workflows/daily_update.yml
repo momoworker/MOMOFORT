@@ -2,11 +2,20 @@ name: Daily Data Update
 
 on:
   schedule:
+    # 1차: 15:45 KST (평일) — 한국장 마감 직후
     - cron: '45 6 * * 1-5'
+    # [v71.10] 백업: 17:15 KST (평일) — 무료 큐 혼잡으로 1차가 지연·누락될 때 대비
+    - cron: '15 8 * * 1-5'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# [v71.10] 같은 작업이 겹치면 순차 실행(동시 push 충돌 방지). 앞 실행이 끝난 뒤 백업 회차는
+#  '오늘 이미 갱신됨' 가드에서 건너뜁니다.
+concurrency:
+  group: kr-daily-update
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -14,18 +23,52 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # [v71.10] 얕은 클론(fetch-depth:1)에서는 git pull --rebase가 실패해 push가 거부됨
+          fetch-depth: 0
+
+      - name: Check if today's data is already updated
+        id: fresh
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          kst = timezone(timedelta(hours=9))
+          today = datetime.now(kst).strftime('%Y-%m-%d')
+          meta = {}
+          try:
+              with open('data.json', encoding='utf-8') as f:
+                  _obj = json.load(f) or {}
+              # data.json은 소문자 meta, us_data.json은 DATA_META를 사용
+              meta = _obj.get('meta') or _obj.get('DATA_META') or {}
+          except Exception as e:
+              print(f'[guard] data.json 읽기 실패(첫 실행으로 간주): {e}')
+          price_date = str(meta.get('priceDate') or '')
+          updated_at = str(meta.get('updatedAt') or '')
+          done = (price_date == today) or updated_at.startswith(today)
+          # 수동 실행은 항상 진행
+          skip = done and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
+          print(f'[guard] priceDate={price_date} updatedAt={updated_at} today={today} -> skip={skip}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f"skip={'true' if skip else 'false'}\n")
+          PY
+        env:
+          EVENT_NAME: ${{ github.event_name }}
 
       - name: Set up Python
+        if: steps.fresh.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
       - name: Install dependencies
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           pip install -r requirements.txt
 
       - name: Run KRX Turbo Parallel Screener & Private Telegram Report
+        if: steps.fresh.outputs.skip != 'true'
         env:
           FORCE_FULL_SCREEN: '0'
           MIN_MCAP_EOK: '2000'
@@ -43,12 +86,25 @@ jobs:
         run: python update_data.py
 
       - name: Commit and push updated data.json
+        if: steps.fresh.outputs.skip != 'true'
         run: |
+          set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data.json krx_index.json 2>/dev/null || git add data.json
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: daily KRX turbo parallel update"
-            git pull --rebase --autostash origin main
-            git push
+          if git diff --staged --quiet; then
+            echo "[push] 변경된 데이터 없음 — 커밋 생략"
+            exit 0
           fi
+          git commit -m "chore: daily KRX turbo parallel update"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              echo "[push] 성공 (시도 $i)"
+              exit 0
+            fi
+            echo "[push] 시도 $i 실패 — 재시도"
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          echo "::error::데이터 push가 5회 재시도 후에도 거부되었습니다."
+          exit 1
