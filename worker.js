@@ -71,8 +71,10 @@ export default {
           const p1 = await fetchPage(1);
           let all = p1;
           if (p1.length >= 100) {
-            const p2 = await fetchPage(2).catch(() => []);
-            if (p2.length) all = p1.concat(p2);
+            const rest = await Promise.all([2, 3, 4, 5].map(pg => fetchPage(pg).catch(() => [])));
+            for (const arr of rest) {
+              if (arr.length) all = all.concat(arr);
+            }
           }
           const byTime = new Map();
           let latestBiz = "";
@@ -211,7 +213,10 @@ export default {
           stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
         }
 
-        if (gotAny && kv) {
+        const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
+        const isMarketSaveWin = (kstHm >= 855 && kstHm <= 1605);
+        const hadPrev = Object.values(stored).some(arr => arr.length > 1);
+        if (gotAny && kv && (isMarketSaveWin || !hadPrev)) {
           try { await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 }); } catch (e) {}
         }
 
@@ -2241,5 +2246,13 @@ export default {
       return new Response(finalResp.body, { status: finalResp.status, statusText: finalResp.statusText, headers: hdrs });
     }
     return new Response("Not Found", { status: 404 });
+  },
+
+  // [v72.5] 평일 장중(KST 09:00~15:58) 매 2분 자동 실행 — 사이트 미접속 시에도 KIS 파생 5종 KV 시계열 누적
+  async scheduled(event, env, ctx) {
+    if (!env || !env.KIS_APP_KEY || !env.KIS_APP_SECRET) return;
+    try {
+      await this.fetch(new Request("https://momofort.com/api/derivatives?cron=1"), env, ctx);
+    } catch (e) {}
   },
 };
