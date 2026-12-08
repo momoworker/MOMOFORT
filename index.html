@@ -295,7 +295,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v73.1] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
+    /* [v73.2] PWA 웹앱 스탠드얼론 안전 영역(Safe-Area) & 네이티브 터치 최적화 */
     html { -webkit-tap-highlight-color: transparent; }
     body {
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -307,7 +307,7 @@
     }
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
-    /* [v73.1] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v73.2] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -319,6 +319,125 @@
       color: #ffffff !important;
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
     }
+
+    /* ===================================================================== */
+    /* ✨ [v73.2] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* ===================================================================== */
+    :root {
+      --bg-canvas: #080a0f;
+      --bg-surface: #11141d;
+      --bg-surface-hover: #171b26;
+      --bg-subtle: #161a24;
+      --border-hairline: rgba(255, 255, 255, 0.065);
+      --border-strong: rgba(255, 255, 255, 0.13);
+    }
+
+    button { transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease; }
+    button:active:not(:disabled) { transform: scale(0.975); }
+
+    /* 프리미엄 카드 서피스 & 글래스 탑 하이라이트 (다크 모드) */
+    .rounded-2xl.bg-\[\#161b22\],
+    .rounded-2xl.bg-\[\#11161f\],
+    .stock-card-modern {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 6px 20px -6px rgba(0, 0, 0, 0.38);
+    }
+
+    /* 리세스드(Inset) 상단 검색창 & 세그먼트 컨트롤 */
+    #global-stock-search-input {
+      background-color: rgba(255, 255, 255, 0.055) !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      height: 36px;
+    }
+    #global-stock-search-input:focus {
+      background-color: rgba(255, 255, 255, 0.085) !important;
+      border-color: var(--accent-blue) !important;
+      box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.22) !important;
+    }
+    #market-switch-seg {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+      border: 1px solid rgba(255, 255, 255, 0.07) !important;
+      padding: 2.5px !important;
+    }
+    #market-switch-seg button.bg-blue-600 {
+      box-shadow: 0 2px 8px rgba(49, 130, 246, 0.35);
+    }
+
+    /* 상단 네비게이션 탭 정교화 */
+    #tier1-nav-bar .t1-btn {
+      font-size: 13px;
+      letter-spacing: -0.02em;
+      padding: 6px 13px;
+    }
+    #tier1-nav-bar .t1-btn.bg-blue-600 {
+      box-shadow: 0 2px 10px rgba(49, 130, 246, 0.30);
+    }
+
+    /* 표 헤더 & 숫자 정렬 정교화 */
+    table thead th {
+      font-weight: 600 !important;
+      letter-spacing: -0.015em;
+    }
+    table tbody tr {
+      transition: background-color 0.14s ease;
+    }
+
+    /* ☀️ 데이 모드: 토스증권·애플주식 스타일 에어리 서피스 & 2중 앰비언트 섀도우 */
+    html.day-mode {
+      --bg-canvas: #f5f7fa;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f8fafc;
+      --bg-subtle: #f1f4f8;
+      --border-hairline: rgba(15, 23, 42, 0.07);
+      --border-strong: rgba(15, 23, 42, 0.14);
+    }
+    html.day-mode body {
+      background-color: #f5f7fa !important;
+    }
+    html.day-mode header {
+      background-color: rgba(255, 255, 255, 0.88) !important;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.065) !important;
+      box-shadow: 0 1px 16px rgba(15, 23, 42, 0.045) !important;
+    }
+    html.day-mode .rounded-2xl.bg-\[\#161b22\],
+    html.day-mode .rounded-2xl.bg-\[\#11161f\],
+    html.day-mode .stock-card-modern {
+      background-color: #ffffff !important;
+      border-color: rgba(15, 23, 42, 0.065) !important;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035), 0 8px 24px -8px rgba(15, 23, 42, 0.065) !important;
+    }
+    html.day-mode #global-stock-search-input {
+      background-color: #f1f4f8 !important;
+      border-color: transparent !important;
+      color: #191f28 !important;
+    }
+    html.day-mode #global-stock-search-input:focus {
+      background-color: #ffffff !important;
+      border-color: #3182f6 !important;
+      box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.16) !important;
+    }
+    html.day-mode #market-switch-seg {
+      background-color: #eef1f6 !important;
+      border-color: rgba(15, 23, 42, 0.05) !important;
+    }
+    html.day-mode #btn-watchlist-only,
+    html.day-mode #btn-kiwoom-cart-open,
+    html.day-mode #btn-mobile-tools-toggle {
+      background-color: #ffffff !important;
+      border-color: rgba(15, 23, 42, 0.09) !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    html.day-mode #btn-watchlist-only:hover,
+    html.day-mode #btn-kiwoom-cart-open:hover,
+    html.day-mode #btn-mobile-tools-toggle:hover {
+      background-color: #f8fafc !important;
+      border-color: rgba(15, 23, 42, 0.16) !important;
+    }
+    html.day-mode #tier1-nav-bar .t1-btn.bg-blue-600 {
+      box-shadow: 0 3px 10px rgba(49, 130, 246, 0.25);
+    }
+    html.day-mode footer {
+      border-top-color: rgba(15, 23, 42, 0.08) !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -329,20 +448,23 @@
       <!-- Modern Clean Top Bar -->
       <div class="flex flex-wrap items-center justify-between gap-2.5 py-1 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="resetToKoreaMain()" class="flex items-center gap-2 group">
-            <span class="w-7 h-7 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm">M</span>
-            <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight group-hover:opacity-85 transition">MOMOFORT <span class="font-medium text-gray-400 text-xs sm:text-sm">주도주 탐색기</span></h1>
+          <button type="button" onclick="resetToKoreaMain()" class="flex items-center gap-2.5 group">
+            <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] shadow-md ring-1 ring-white/15 shrink-0 object-cover" />
+            <div class="flex items-baseline gap-1.5 text-left">
+              <h1 class="text-[16px] sm:text-[18px] font-black text-white tracking-[-0.03em] group-hover:opacity-85 transition">MOMOFORT</h1>
+              <span class="font-semibold text-gray-400 text-[11px] sm:text-xs tracking-tight">주도주 탐색기</span>
+            </div>
           </button>
-          <div class="inline-flex items-center rounded-full bg-[#161b22] border border-gray-800 p-0.5 text-[11px] font-bold">
-            <button id="btn-mkt-kr" type="button" onclick="switchMarketCountry('KR')" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white transition">🇰🇷 한국</button>
-            <button id="btn-mkt-us" type="button" onclick="switchMarketCountry('US')" class="px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition">🇺🇸 미국</button>
+          <div id="market-switch-seg" class="inline-flex items-center rounded-full bg-[#161b22] border border-gray-800 p-0.5 text-[11px] font-bold">
+            <button id="btn-mkt-kr" type="button" onclick="switchMarketCountry('KR')" class="px-2.5 py-1 rounded-full bg-blue-600 text-white transition">🇰🇷 한국</button>
+            <button id="btn-mkt-us" type="button" onclick="switchMarketCountry('US')" class="px-2.5 py-1 rounded-full text-gray-400 hover:text-white transition">🇺🇸 미국</button>
           </div>
         </div>
 
-        <!-- [v62.2] 글로벌 전 종목 검색창 (컴팩트 사이즈 · 드롭다운 자동 확장) -->
-        <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-52 md:w-64">
+        <!-- [v73.2] 상업 핀테크 스타일 리세스드 글로벌 검색창 -->
+        <div id="global-stock-search-wrap" class="relative order-3 sm:order-none w-full sm:w-56 md:w-68">
           <div class="relative flex items-center">
-            <span class="pointer-events-none absolute left-2.5 text-gray-400 text-xs">🔍</span>
+            <svg class="pointer-events-none absolute left-3 w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <input
               id="global-stock-search-input"
               type="text"
@@ -352,7 +474,7 @@
               oninput="onGlobalSearchInput(this.value)"
               onfocus="onGlobalSearchFocus()"
               onkeydown="onGlobalSearchKeydown(event)"
-              class="w-full pl-7 pr-8 py-1 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-500 transition"
+              class="w-full pl-9 pr-8 py-1.5 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-400 transition"
             />
           </div>
           <div id="global-stock-search-dropdown" class="hidden absolute left-0 sm:min-w-[350px] w-full mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
@@ -380,14 +502,19 @@
               <button type="button" onclick="adjustRootFontSize(1)" class="px-1.5 rounded-full hover:bg-gray-800 text-gray-300 hover:text-white font-semibold">가+</button>
             </div>
           </div>
-          <button id="btn-watchlist-only" type="button" onclick="toggleWatchlistFilter()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-amber-400 font-semibold transition">
-            ★ 관심 <span id="watchlist-count">0</span>
+          <button id="btn-watchlist-only" type="button" onclick="toggleWatchlistFilter()" class="px-3 py-1.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-amber-400 font-semibold transition inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span>관심</span>
+            <span id="watchlist-count" class="font-mono font-bold">0</span>
           </button>
-          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="px-3 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-xs font-medium text-emerald-300 transition inline-flex items-center gap-1" title="키움 영웅문 예약매수 장바구니 열기">
-            <span>🛒 예약매수</span>
+          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-xs font-semibold text-emerald-300 transition inline-flex items-center gap-1.5" title="키움 영웅문 예약매수 장바구니 열기">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span>예약매수</span>
             <span id="kiwoom-cart-badge" class="font-mono font-bold text-white">0</span>
           </button>
-          <button id="btn-mobile-tools-toggle" type="button" onclick="toggleMobileHeaderTools()" class="sm:hidden px-2.5 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 font-bold transition" title="화면 설정 열기/접기">⋯</button>
+          <button id="btn-mobile-tools-toggle" type="button" onclick="toggleMobileHeaderTools()" class="sm:hidden p-1.5 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition inline-flex items-center justify-center" title="화면 설정 열기/접기" aria-label="화면 설정">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
         </div>
       </div>
 
@@ -1218,7 +1345,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v73.1] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v73.2] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -11426,7 +11553,11 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v73.1</span> — 투자 유의 및 면책 고지</div>
+        <div class="flex items-center gap-2 font-bold text-gray-300">
+          <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
+          <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.2</span>
+        </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
@@ -11501,7 +11632,7 @@
     </div>
   </noscript>
 
-  <!-- [v73.1] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
+  <!-- [v73.2] PWA 웹앱 설치 안내 모달 (iOS Safari / 데스크톱 안내) -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePwaInstallModal()">
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
