@@ -107,13 +107,30 @@ export default {
 
       const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 Cloudflare Worker Secrets에 KIS_APP_KEY · KIS_APP_SECRET(한국투자증권 OpenAPI)을 등록하면 즉시 활성화됩니다.";
 
-      // [v72.2] 한국투자증권(KIS) OpenAPI 직결 — OAuth2 토큰 KV 18시간 캐시 + FHPTJ04030000 5종 파생 수급 + KV 장중 시계열 누적
+      // [v72.8] 한국투자증권(KIS) OpenAPI 직결 — 장 마감(15:50 KST 이후/주말) 시 KV 캐시 즉시 반환(불필요한 KIS 갱신 중지)
       const fetchKisDerivatives = async () => {
         const appKey = (env && env.KIS_APP_KEY) ? String(env.KIS_APP_KEY).trim() : "";
         const appSecret = (env && env.KIS_APP_SECRET) ? String(env.KIS_APP_SECRET).trim() : "";
         if (!appKey || !appSecret) return { enabled: false };
         const KIS_BASE = "https://openapi.koreainvestment.com:9443";
         const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
+
+        // 0) 장중 여부 확인 및 기존 KV 캐시 선조회 (평일 08:55~15:50 KST 외에는 저장된 마감 데이터 즉시 반환)
+        const kstDay = kstNow.getUTCDay();
+        const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
+        const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550);
+        const kvKey = `kis_deriv_series_${todayYmd}`;
+        let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
+        if (kv) {
+          try {
+            const prev = await kv.get(kvKey, "json");
+            if (prev && typeof prev === "object") stored = { ...stored, ...prev };
+          } catch (e) {}
+        }
+        const hasStored = Object.values(stored).some(arr => Array.isArray(arr) && arr.length > 0);
+        if (!isDerivLiveWin && hasStored) {
+          return { enabled: true, ok: true, unit: "계약", series: stored, error: "", marketClosed: true };
+        }
 
         // 1) Access Token (KV 캐시 우선 -> 1분 1회 발급 제한 보호)
         let token = "";
@@ -161,7 +178,7 @@ export default {
           const rawT = String(row.stck_cntg_hour || row.bsop_hour || "").replace(/[^0-9]/g, "");
           const hhmm = rawT.length >= 4
             ? `${rawT.slice(0, 2)}:${rawT.slice(2, 4)}`
-            : `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`;
+            : (kstHm > 1545 ? "15:45" : `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`);
           return { t: hhmm, frg: Math.round(frg || 0), ins: Math.round(ins || 0), ind: Math.round(ind || 0) };
         };
 
@@ -192,15 +209,6 @@ export default {
         }));
 
         // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합, 7일 보관)
-        const kvKey = `kis_deriv_series_${todayYmd}`;
-        let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
-        if (kv) {
-          try {
-            const prev = await kv.get(kvKey, "json");
-            if (prev && typeof prev === "object") stored = { ...stored, ...prev };
-          } catch (e) {}
-        }
-
         let gotAny = false;
         let firstErr = "";
         for (const item of fetched) {
@@ -213,10 +221,7 @@ export default {
           stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
         }
 
-        const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
-        const isMarketSaveWin = (kstHm >= 855 && kstHm <= 1605);
-        const hadPrev = Object.values(stored).some(arr => arr.length > 1);
-        if (gotAny && kv && (isMarketSaveWin || !hadPrev)) {
+        if (gotAny && kv && (isDerivLiveWin || !hasStored)) {
           try { await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 }); } catch (e) {}
         }
 
@@ -2248,9 +2253,13 @@ export default {
     return new Response("Not Found", { status: 404 });
   },
 
-  // [v72.5] 평일 장중(KST 09:00~15:58) 매 2분 자동 실행 — 사이트 미접속 시에도 KIS 파생 5종 KV 시계열 누적
+  // [v72.8] 평일 파생 장중(KST 08:55~15:50) 매 2분 자동 실행 — 거래 종료 후 불필요한 갱신 중지
   async scheduled(event, env, ctx) {
     if (!env || !env.KIS_APP_KEY || !env.KIS_APP_SECRET) return;
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const d = kst.getUTCDay();
+    const hm = kst.getUTCHours() * 100 + kst.getUTCMinutes();
+    if (d < 1 || d > 5 || hm < 855 || hm > 1550) return;
     try {
       await this.fetch(new Request("https://momofort.com/api/derivatives?cron=1"), env, ctx);
     } catch (e) {}

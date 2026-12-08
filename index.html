@@ -288,7 +288,7 @@
       color: #0f172a !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
-    /* [v72.7] 수급(현물·파생) 탭 데이모드 대응 */
+    /* [v72.8] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
@@ -1196,7 +1196,7 @@
     <!-- [v63] ETF 자금흐름 보드 (한국 14종 / 미국 16종 실시간 주봉 추세·수익률) -->
     <!-- =================================================================== -->
     <!-- =================================================================== -->
-    <!-- [v72.7] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
+    <!-- [v72.8] 2트랙 수급 대시보드: 코스피·코스닥 + 파생 5종 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- 상단 서브탭: 코스피 · 코스닥 | 콜옵션 · 풋옵션 · 지수선물 · 주식선물 · 미니선물 -->
@@ -9900,6 +9900,7 @@
         hEl.textContent = isSpotTab ? '국내 현물 시간별 수급 (억원)' : '파생 수급 (선물 · 옵션)';
       }
       renderDerivativesCards();
+      _syncDerivCountdownLabel();
     }
 
     function setDerivRange(rng) {
@@ -10161,16 +10162,45 @@
       });
     }
 
+    function _getSupplyMarketState(subTab) {
+      const kst = new Date(Date.now() + 9 * 3600 * 1000);
+      const day = kst.getUTCDay();
+      const hm = kst.getUTCHours() * 100 + kst.getUTCMinutes();
+      const isSpot = (subTab === 'kospi' || subTab === 'kosdaq');
+      if (day === 0 || day === 6) return { live: false, label: '주말 휴장 (자동갱신 중지)' };
+      if (hm < 855) return { live: false, label: '장 시작 전 (09:00 자동시작)' };
+      if (isSpot && hm > 1535) return { live: false, label: '장 마감 (자동갱신 중지)' };
+      if (!isSpot && hm > 1550) return { live: false, label: '거래 종료 (자동갱신 중지)' };
+      return { live: true, label: '' };
+    }
+
+    function _syncDerivCountdownLabel() {
+      const cd = document.getElementById('deriv-countdown');
+      if (!cd) return;
+      const ms = _getSupplyMarketState(derivUiState.subTab);
+      if (!ms.live) {
+        cd.textContent = ms.label;
+      } else {
+        cd.textContent = `다음 업데이트 : ${derivUiState.countdown}초`;
+      }
+    }
+
     function renderDerivativesTab() {
       if (!derivUiState.data) {
         fetchDerivativesData(true);
       } else {
         renderDerivativesCards();
       }
+      _syncDerivCountdownLabel();
       if (!derivUiState.timerId) {
         derivUiState.timerId = setInterval(() => {
           if (state.activeTab !== 'derivatives' || state.detailOpen) return;
           const cd = document.getElementById('deriv-countdown');
+          const ms = _getSupplyMarketState(derivUiState.subTab);
+          if (!ms.live) {
+            if (cd) cd.textContent = ms.label;
+            return;
+          }
           const d = derivUiState.data;
           if (d && !d.spotAvailable && !d.derivAvailable) {
             if (cd) cd.textContent = '자동 갱신 대기';
@@ -11372,7 +11402,7 @@
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
-        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.7</span> — 투자 유의 및 면책 고지</div>
+        <div class="font-semibold text-gray-400">모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 <span class="text-gray-600 font-mono text-[10px]">v72.8</span> — 투자 유의 및 면책 고지</div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
