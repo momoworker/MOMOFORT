@@ -2248,6 +2248,9 @@ export default {
         : assetResp;
       const hdrs = new Headers(finalResp.headers);
       Object.entries(SEC_HEADERS).forEach(([k, v]) => { if (!hdrs.has(k)) hdrs.set(k, v); });
+      if (url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest") {
+        hdrs.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      }
       return new Response(finalResp.body, { status: finalResp.status, statusText: finalResp.statusText, headers: hdrs });
     }
     return new Response("Not Found", { status: 404 });
