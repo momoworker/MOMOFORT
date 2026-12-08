@@ -56,18 +56,20 @@ export default {
           "Accept": "application/json, text/plain, */*",
           "Referer": "https://stock.naver.com/"
         };
-        // [v72.1_fix] pageSize 상한은 200(초과 시 400 too_big). page/offset 파라미터는 서버가 무시하고
-        //   항상 '최신 200행'만 돌려주므로(2026-12-08 실측: page=0/1/2 응답 동일) 200행 단일 요청으로 통일.
-        //   종전 pageSize=100 + page=2 추가 요청은 완전 중복(같은 100행)이라 네트워크만 2배 낭비했다.
-        const fetchPage = async () => {
-          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=1&pageSize=200`;
+        const fetchPage = async (pg) => {
+          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=${pg}&pageSize=100`;
           const r = await fetch(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
           if (!r.ok) return [];
           const j = await r.json();
           return Array.isArray(j && j.content) ? j.content : [];
         };
         try {
-          const all = await fetchPage();
+          const p1 = await fetchPage(1);
+          let all = p1;
+          if (p1.length >= 100) {
+            const p2 = await fetchPage(2).catch(() => []);
+            if (p2.length) all = p1.concat(p2);
+          }
           const byTime = new Map();
           let latestBiz = "";
           for (const row of all) {
@@ -97,13 +99,133 @@ export default {
         }
       };
 
-      const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 오라클 중계 서버에 한국투자증권(KIS) API를 연결하고 Worker Secret(DERIV_RELAY_URL)을 등록하면 자동 활성화됩니다.";
+      const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 Cloudflare Worker Secrets에 KIS_APP_KEY · KIS_APP_SECRET(한국투자증권 OpenAPI)을 등록하면 즉시 활성화됩니다.";
+
+      // [v72.2] 한국투자증권(KIS) OpenAPI 직결 — OAuth2 토큰 KV 18시간 캐시 + FHPTJ04030000 5종 파생 수급 + KV 장중 시계열 누적
+      const fetchKisDerivatives = async () => {
+        const appKey = (env && env.KIS_APP_KEY) ? String(env.KIS_APP_KEY).trim() : "";
+        const appSecret = (env && env.KIS_APP_SECRET) ? String(env.KIS_APP_SECRET).trim() : "";
+        if (!appKey || !appSecret) return { enabled: false };
+        const KIS_BASE = "https://openapi.koreainvestment.com:9443";
+        const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
+
+        // 1) Access Token (KV 캐시 우선 -> 1분 1회 발급 제한 보호)
+        let token = "";
+        if (kv) {
+          try {
+            const cached = await kv.get("kis_access_token_v1", "json");
+            if (cached && cached.token && Number(cached.exp || 0) > Date.now() + 300000) {
+              token = cached.token;
+            }
+          } catch (e) {}
+        }
+        if (!token) {
+          const tr = await fetch(`${KIS_BASE}/oauth2/tokenP`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=UTF-8" },
+            body: JSON.stringify({ grant_type: "client_credentials", appkey: appKey, appsecret: appSecret }),
+            signal: AbortSignal.timeout(7000)
+          });
+          const tj = await tr.json().catch(() => ({}));
+          token = tj.access_token || "";
+          if (!token) {
+            return { enabled: true, ok: false, error: `KIS 토큰 발급 실패: ${tj.error_description || tj.msg1 || tr.status}` };
+          }
+          if (kv) {
+            try {
+              await kv.put("kis_access_token_v1", JSON.stringify({ token, exp: Date.now() + 18 * 3600 * 1000 }), { expirationTtl: 19 * 3600 });
+            } catch (e) {}
+          }
+        }
+
+        // 2) FHPTJ04030000 (시장별 투자자매매동향 시세) 5종 병렬 호출
+        const targets = [
+          { key: "futures", iscd: "K2I", iscd2: "F001" },
+          { key: "call", iscd: "K2I", iscd2: "OC01" },
+          { key: "put", iscd: "K2I", iscd2: "OP01" },
+          { key: "stockFutures", iscd: "999", iscd2: "S001" },
+          { key: "mini", iscd: "K2I", iscd2: "MF01" }
+        ];
+        const parseKisRow = (row) => {
+          if (!row || typeof row !== "object") return null;
+          const frg = Number(row.frgn_ntby_qty ?? row.frgn_ntby_tr_pbmn ?? 0);
+          const ins = Number(row.orgn_ntby_qty ?? row.orgn_ntby_tr_pbmn ?? 0);
+          const ind = Number(row.prsn_ntby_qty ?? row.prsn_ntby_tr_pbmn ?? 0);
+          if (!Number.isFinite(frg) && !Number.isFinite(ins) && !Number.isFinite(ind)) return null;
+          const rawT = String(row.stck_cntg_hour || row.bsop_hour || "").replace(/[^0-9]/g, "");
+          const hhmm = rawT.length >= 4
+            ? `${rawT.slice(0, 2)}:${rawT.slice(2, 4)}`
+            : `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`;
+          return { t: hhmm, frg: Math.round(frg || 0), ins: Math.round(ins || 0), ind: Math.round(ind || 0) };
+        };
+
+        const fetched = await Promise.all(targets.map(async (tg) => {
+          try {
+            const u = `${KIS_BASE}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market?fid_input_iscd=${tg.iscd}&fid_input_iscd_2=${tg.iscd2}`;
+            const r = await fetch(u, {
+              headers: {
+                "Content-Type": "application/json; charset=UTF-8",
+                "authorization": `Bearer ${token}`,
+                "appkey": appKey,
+                "appsecret": appSecret,
+                "tr_id": "FHPTJ04030000",
+                "custtype": "P"
+              },
+              signal: AbortSignal.timeout(7000)
+            });
+            const j = await r.json().catch(() => ({}));
+            if (j.rt_cd && j.rt_cd !== "0") {
+              return { key: tg.key, rows: [], err: j.msg1 || j.rt_cd };
+            }
+            const outRaw = Array.isArray(j.output) ? j.output : (j.output ? [j.output] : []);
+            const rows = outRaw.map(parseKisRow).filter(Boolean);
+            return { key: tg.key, rows, err: "" };
+          } catch (e) {
+            return { key: tg.key, rows: [], err: String(e && e.message ? e.message : e) };
+          }
+        }));
+
+        // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합, 7일 보관)
+        const kvKey = `kis_deriv_series_${todayYmd}`;
+        let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
+        if (kv) {
+          try {
+            const prev = await kv.get(kvKey, "json");
+            if (prev && typeof prev === "object") stored = { ...stored, ...prev };
+          } catch (e) {}
+        }
+
+        let gotAny = false;
+        let firstErr = "";
+        for (const item of fetched) {
+          if (item.err && !firstErr) firstErr = item.err;
+          if (!item.rows.length) continue;
+          gotAny = true;
+          const byT = new Map();
+          for (const p of (stored[item.key] || [])) { if (p && p.t) byT.set(p.t, p); }
+          for (const p of item.rows) { byT.set(p.t, p); }
+          stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
+        }
+
+        if (gotAny && kv) {
+          try { await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 }); } catch (e) {}
+        }
+
+        return {
+          enabled: true,
+          ok: gotAny || Object.values(stored).some(arr => arr.length > 0),
+          unit: "계약",
+          series: stored,
+          error: gotAny ? "" : firstErr
+        };
+      };
 
       try {
         const relayDerivUrl = (env && env.DERIV_RELAY_URL) ? String(env.DERIV_RELAY_URL).trim().replace(/\/+$/, "") : "";
-        const [kospiRes, kosdaqRes, derivRes] = await Promise.all([
+        const [kospiRes, kosdaqRes, kisRes, relayRes] = await Promise.all([
           fetchNaverSpotTime("KOSPI"),
           fetchNaverSpotTime("KOSDAQ"),
+          fetchKisDerivatives(),
           relayDerivUrl
             ? fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
                 headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
@@ -111,6 +233,7 @@ export default {
               }).then(r => r.ok ? r.json() : null).catch(() => null)
             : Promise.resolve(null)
         ]);
+        const derivRes = (kisRes && kisRes.enabled && kisRes.ok) ? kisRes : relayRes;
 
         const kospiRows = kospiRes.rows || [];
         const kosdaqRows = kosdaqRes.rows || [];
@@ -132,20 +255,11 @@ export default {
           for (const r of arr) { if (r.t <= hhmm) best = r; }
           return best;
         };
-        const lastOf = (arr) => (arr && arr.length ? arr[arr.length - 1].t : "");
-        const buildReport = (hhmm, label, isFinal) => {
+        const buildReport = (hhmm, label) => {
           const ks = snapAt(kospiRows, hhmm);
           const kq = snapAt(kosdaqRows, hhmm);
           const ft = snapAt(futRows, hhmm);
           if (!ks && !kq && !ft) return { ready: false, time: hhmm, label };
-          // [v72.1_fix] 슬롯 시각에 아직 도달하지 않은 리포트를 '완성'으로 표시하지 않도록 게이트
-          //  - 12:00 중간 리포트: 최신 데이터가 12:00 이후여야 함
-          //  - 16:15 마감 종합: 장 종료(15:30) 이후 데이터가 있어야 확정치로 인정
-          const latestT = [lastOf(kospiRows), lastOf(kosdaqRows), lastOf(futRows)].filter(Boolean).sort().pop() || "";
-          const gate = isFinal ? "15:30" : hhmm;
-          if (!latestT || latestT < gate) return { ready: false, time: hhmm, label };
-          const snapTimes = [ks && ks.t, kq && kq.t, ft && ft.t].filter(Boolean).sort();
-          const snapTime = snapTimes.length ? snapTimes[snapTimes.length - 1] : hhmm;
           const frgSum = (ks ? ks.frg : 0) + (kq ? kq.frg : 0);
           const insSum = (ks ? ks.ins : 0) + (kq ? kq.ins : 0);
           const stance = (frgSum > 0 && insSum > 0)
@@ -153,7 +267,7 @@ export default {
             : (frgSum < 0 && insSum < 0)
               ? "외인·기관 동반 순매도 (방어 우위)"
               : (frgSum > 0 ? "외인 매수 주도 · 기관 매도 혼조" : "기관 매수 방어 · 외인 매도 혼조");
-          return { ready: true, time: hhmm, label, stance, snapTime, kospi: ks, kosdaq: kq, futures: ft };
+          return { ready: true, time: hhmm, label, stance, kospi: ks, kosdaq: kq, futures: ft };
         };
 
         return jsonOut({
@@ -167,7 +281,7 @@ export default {
           bizdate: bizFmt,
           updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
           notice: spotAvailable ? "" : "현물 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
-          derivNotice: derivAvailable ? "" : NOTICE_DERIV_UNLINKED,
+          derivNotice: derivAvailable ? "" : ((kisRes && kisRes.enabled && kisRes.error) ? `KIS API 응답 오류: ${kisRes.error}` : NOTICE_DERIV_UNLINKED),
           series: {
             kospi: kospiRows,
             kosdaq: kosdaqRows,
@@ -182,8 +296,8 @@ export default {
             kosdaq: kosdaqRows.length ? kosdaqRows[kosdaqRows.length - 1] : null
           },
           reports: {
-            "12:00": buildReport("12:00", "12:00 장중 중간 수급 리포트", false),
-            "16:15": buildReport("16:15", "16:15 장 마감 종합 수급 리포트", true)
+            "12:00": buildReport("12:00", "12:00 장중 중간 수급 리포트"),
+            "16:15": buildReport("16:15", "16:15 장 마감 종합 수급 리포트")
           }
         }, 10);
       } catch (err) {
