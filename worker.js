@@ -1232,6 +1232,47 @@ export default {
             break;
           }
         }
+        if (!bestBars.length && !isUs) {
+          try {
+            const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+            const startKst = new Date(nowKst.getTime() - 7 * 86400 * 1000);
+            const fmtDt = (d) => d.toISOString().replace(/[-:T]/g, "").slice(0, 12);
+            const nUrl = `https://api.stock.naver.com/chart/domestic/item/${encodeURIComponent(tkClean)}/minute?startDateTime=${fmtDt(startKst)}&endDateTime=${fmtDt(nowKst)}`;
+            const nr = await fetch(nUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (nr.ok) {
+              const arr = await nr.json();
+              if (Array.isArray(arr) && arr.length) {
+                const stepMin = parseInt(interval, 10) || 15;
+                const stepSec = stepMin * 60;
+                const buckets = new Map();
+                for (const row of arr) {
+                  const dt = String(row.localDateTime || "");
+                  if (dt.length < 12) continue;
+                  const ms = Date.UTC(Number(dt.slice(0,4)), Number(dt.slice(4,6))-1, Number(dt.slice(6,8)), Number(dt.slice(8,10)), Number(dt.slice(10,12)));
+                  const tSec = Math.floor(ms / 1000);
+                  const bKey = Math.floor(tSec / stepSec) * stepSec;
+                  const c = Math.round(Number(row.currentPrice || row.closePrice || 0));
+                  if (!(c > 0)) continue;
+                  const o = Math.round(Number(row.openPrice || c)) || c;
+                  const h = Math.round(Number(row.highPrice || Math.max(o, c))) || Math.max(o, c);
+                  const l = Math.round(Number(row.lowPrice || Math.min(o, c))) || Math.min(o, c);
+                  const v = Math.round(Number(row.accumulatedTradingVolume || row.volume || 0)) || 0;
+                  const prev = buckets.get(bKey);
+                  if (!prev) {
+                    buckets.set(bKey, { time: bKey, open: o, high: h, low: l, close: c, volume: v });
+                  } else {
+                    prev.high = Math.max(prev.high, h);
+                    prev.low = Math.min(prev.low, l);
+                    prev.close = c;
+                    prev.volume = Math.max(prev.volume, v);
+                  }
+                }
+                const sorted = Array.from(buckets.values()).sort((a, b) => a.time - b.time);
+                if (sorted.length) bestBars = sorted;
+              }
+            }
+          } catch (e) {}
+        }
         return new Response(JSON.stringify({ ok: bestBars.length > 0, ticker: tkClean, interval, count: bestBars.length, candles: bestBars }), {
           status: 200,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": bestBars.length ? "public, max-age=30" : "no-store" }
@@ -1290,6 +1331,37 @@ export default {
               status: 200,
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" },
             });
+          }
+        } catch (e) {}
+      }
+      if (!isUsMkt) {
+        try {
+          const tkKr = tk.toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
+          const nfUrl = `https://fchart.stock.naver.com/sise.nhn?symbol=${encodeURIComponent(tkKr)}&timeframe=day&count=260&requestType=0`;
+          const nr = await fetch(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+          if (nr.ok) {
+            const xml = await nr.text();
+            const byDate = new Map();
+            const itemRe = /data="([0-9]{8})\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)"/g;
+            let im;
+            while ((im = itemRe.exec(xml)) !== null) {
+              const dt = im[1];
+              const c = Math.round(Number(im[5]));
+              if (!(c > 0)) continue;
+              const o = Math.round(Number(im[2])) || c;
+              const h = Math.round(Number(im[3])) || Math.max(o, c);
+              const l = Math.round(Number(im[4])) || Math.min(o, c);
+              const v = Math.round(Number(im[6])) || 0;
+              const tStr = `${dt.slice(0, 4)}-${dt.slice(4, 6)}-${dt.slice(6, 8)}`;
+              byDate.set(tStr, { time: tStr, open: o, high: h, low: l, close: c, volume: v });
+            }
+            const candles = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+            if (candles.length >= 2) {
+              return new Response(JSON.stringify({ ok: true, symbol: tkKr + ".NAVER", candles }), {
+                status: 200,
+                headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" },
+              });
+            }
           }
         } catch (e) {}
       }
@@ -1522,6 +1594,33 @@ export default {
               const bars = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
               if (bars.length >= 10) {
                 return { bars, symbol: ticker + sfx, metaName: meta.shortName || meta.longName || ticker };
+              }
+            } catch (e) {}
+          }
+          if (!isUs) {
+            try {
+              const nfUrl = `https://fchart.stock.naver.com/sise.nhn?symbol=${encodeURIComponent(ticker)}&timeframe=week&count=160&requestType=0`;
+              const nr = await fetch(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+              if (nr.ok) {
+                const xml = await nr.text();
+                const byDate = new Map();
+                const itemRe = /data="([0-9]{8})\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)\|([0-9.]+)"/g;
+                let im;
+                while ((im = itemRe.exec(xml)) !== null) {
+                  const dt = im[1];
+                  const c = Math.round(Number(im[5]));
+                  if (!(c > 0)) continue;
+                  const o = Math.round(Number(im[2])) || c;
+                  const h = Math.round(Number(im[3])) || Math.max(o, c);
+                  const l = Math.round(Number(im[4])) || Math.min(o, c);
+                  const v = Math.round(Number(im[6])) || 0;
+                  const tStr = `${dt.slice(0, 4)}-${dt.slice(4, 6)}-${dt.slice(6, 8)}`;
+                  byDate.set(tStr, { time: tStr, open: o, high: h, low: l, close: c, volume: v });
+                }
+                const bars = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+                if (bars.length >= 2) {
+                  return { bars, symbol: ticker + ".NAVER", metaName: ticker };
+                }
               }
             } catch (e) {}
           }
