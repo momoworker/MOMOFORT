@@ -2522,6 +2522,20 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
         inv = st.get("investorDetail") if isinstance(st.get("investorDetail"), dict) else {}
         f_stk = int(st.get("frgnStreak") or inv.get("frgnStreak") or 0)
         i_stk = int(st.get("instStreak") or inv.get("instStreak") or 0)
+        # [v77.7_fix] 구버전 investorDetail에는 연속일 필드가 없어 TOP10이 항상 비었음 → actors 문구로 보강
+        if not f_stk or not i_stk:
+            for _a in (inv.get("actors") or []):
+                if not isinstance(_a, dict):
+                    continue
+                _m = re.search(r"(\d+)\s*일\s*연속\s*순(매수|매도)", str(_a.get("streakText") or ""))
+                if not _m:
+                    continue
+                _days = int(_m.group(1)) * (1 if _m.group(2) == "매수" else -1)
+                _an = str(_a.get("name") or "")
+                if (not f_stk) and "외국인" in _an:
+                    f_stk = _days
+                elif (not i_stk) and "기관" in _an:
+                    i_stk = _days
         st["foreignStreak"] = f_stk
         st["instStreak"] = i_stk
 
@@ -2638,12 +2652,15 @@ def build_sector_flow_v77(payload: dict) -> dict:
 
     tot_tv = sum(sec_tv.values())
     tot_mc = sum(sec_mc.values())
-    cur_shares = {}
+    cur_shares = {sec: (round((tv / tot_tv) * 100.0, 2) if tot_tv > 0 else 0.0) for sec, tv in sec_tv.items()}
     rows = []
     has_prev = len(base_shares) >= 3
+    # [v77.7_fix] 기준값이 당일 비중과 동일하면(첫 산출일) 전일 대비가 전부 0.00%p로 표시되므로 시총 비중 대비로 전환
+    if has_prev and cur_shares and len(base_shares) == len(cur_shares):
+        if all(abs(float(base_shares.get(k, 0.0)) - v) < 0.005 for k, v in cur_shares.items()):
+            has_prev = False
     for sec, tv in sec_tv.items():
-        sh = round((tv / tot_tv) * 100.0, 2) if tot_tv > 0 else 0.0
-        cur_shares[sec] = sh
+        sh = cur_shares.get(sec, 0.0)
         if has_prev:
             delta = round(sh - float(base_shares.get(sec, 0.0)), 2)
         else:
@@ -2680,7 +2697,8 @@ def fetch_buyback_data_v77(payload: dict) -> list:
         # 기존 유효 기간 내 데이터만 유지
         return [x for x in prev_list if isinstance(x, dict) and str(x.get("endDate") or "") >= TODAY_STR]
 
-    bgn = (NOW_KST - timedelta(days=120)).strftime("%Y%m%d")
+    # [v77.7_fix] DART list API는 검색기간 3개월 제한 → 120일 요청 시 status!=000으로 조용히 0건이 되던 문제 (88일로 축소)
+    bgn = (NOW_KST - timedelta(days=88)).strftime("%Y%m%d")
     end = NOW_KST.strftime("%Y%m%d")
     results = {}
     try:
@@ -2691,6 +2709,9 @@ def fetch_buyback_data_v77(payload: dict) -> list:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=10) as resp:
             j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        _dart_st = str(j.get("status") or "")
+        if _dart_st not in ("", "000"):
+            print(f"[Buyback] DART 응답 상태 {_dart_st} · {j.get('message')}")
         for row in (j.get("list") or []):
             rpt = str(row.get("report_nm") or "")
             if "자기주식" not in rpt or ("취득" not in rpt and "신탁" not in rpt) or "처분" in rpt:
@@ -5956,7 +5977,7 @@ def main():
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now) or not ((st.get("investorDetail") or {}).get("series60D")):
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
                 s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
                 st["oscCurrent"] = s5["osc"]
