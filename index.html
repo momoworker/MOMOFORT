@@ -751,7 +751,7 @@
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
       <!-- [v31 A] 데이터 신뢰성 상태 바 + 30초 MARKET PULSE 대시보드 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 sm:p-3 space-y-2">
         <!-- 데이터 기준일 · 출처 · 정상/지연 상태 바 -->
         
 
@@ -799,7 +799,7 @@
       
 
       <!-- [EDGE #3] 오늘의 주도 업종·테마 자금 히트맵 & 멀티 전략 프리셋 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2.5">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-white">주도 섹터 히트맵</span>
@@ -822,7 +822,7 @@
               <button type="button" id="btn-sort-RS" onclick="setListSortMode('RS')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">RS순</button>
               <button type="button" id="btn-sort-TIMING" onclick="setListSortMode('TIMING')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">타이밍순</button>
             </div>
-            <button id="btn-toggle-scatter-2d" type="button" onclick="toggleScreenerScatter2D()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-indigo-500/40 text-indigo-300 text-[11px] font-bold transition inline-flex items-center gap-1" title="종목 스캔 2D 위치 지도 (이격도 × 종합점수 산점도)">🗺️ 2D 위치 지도</button>
+            <button id="btn-toggle-scatter-2d" type="button" onclick="toggleScreenerScatter2D()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1" title="종목 스캔 2D 위치 지도 (이격도 × 종합점수 산점도)">🗺️ 2D 위치 지도</button>
           </div>
         </div>
         <!-- [v74.0] 진행/이탈 통합 필터 바 (장기 · 경계 통합) -->
@@ -11927,26 +11927,36 @@
         const allL = STOCKS_DATA.filter(s => s.stage === 'longterm').length;
         const allW = STOCKS_DATA.filter(s => s.stage === 'warning').length;
         const cur = state.progressSubFilter || 'ALL';
+        // [v74.1] 장기·경계 종목이 모두 0건이면 불필요한 필터 줄 자동 숨김
+        if (allL === 0 && allW === 0 && cur === 'ALL') {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
         const btn = (k, lbl, cnt) => {
           const act = cur === k;
           const cls = act
-            ? 'px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold border border-blue-500 transition'
-            : 'px-2.5 py-1 rounded-full bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 font-medium transition';
+            ? 'px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold border border-blue-500 transition'
+            : 'px-2.5 py-0.5 rounded-full bg-[#0d1117] text-gray-300 hover:bg-gray-800 border border-gray-700 font-medium transition';
           return `<button type="button" onclick="setProgressSubFilter('${k}')" class="${cls}">${lbl} <span class="font-mono opacity-80">(${cnt})</span></button>`;
         };
-        bar.innerHTML = `<span class="text-gray-500 font-semibold mr-1">구간 필터</span>`
-          + btn('ALL', '전체 진행', allP + allL + allW)
-          + btn('PURE', '일반 진행', allP)
-          + btn('LONG', '장기 주도주', allL)
-          + btn('WARN', '경계 주의', allW);
+        let chips = btn('ALL', '전체 진행', allP + allL + allW) + btn('PURE', '일반 진행', allP);
+        if (allL > 0 || cur === 'LONG') chips += btn('LONG', '장기 주도주', allL);
+        if (allW > 0 || cur === 'WARN') chips += btn('WARN', '경계 주의', allW);
+        bar.innerHTML = `<span class="text-gray-500 font-semibold mr-1">구간</span>` + chips;
         bar.classList.remove('hidden');
       } else if (st === 'exit') {
         const allE = STOCKS_DATA.filter(s => s.stage === 'exit').length;
         const allW = STOCKS_DATA.filter(s => s.stage === 'warning').length;
         const inc = !!state.exitIncludeWarning;
-        bar.innerHTML = `<span class="text-gray-500 font-semibold mr-1">이탈 필터</span>`
-          + `<button type="button" onclick="if(state.exitIncludeWarning) toggleExitIncludeWarning()" class="px-2.5 py-1 rounded-full ${!inc ? 'bg-blue-600 text-white font-bold border border-blue-500' : 'bg-[#0d1117] text-gray-300 border border-gray-700'} transition">이탈만 <span class="font-mono opacity-80">(${allE})</span></button>`
-          + `<button type="button" onclick="if(!state.exitIncludeWarning) toggleExitIncludeWarning()" class="px-2.5 py-1 rounded-full ${inc ? 'bg-amber-600 text-white font-bold border border-amber-500' : 'bg-[#0d1117] text-gray-300 border border-gray-700'} transition">경계 포함 <span class="font-mono opacity-80">(${allE + allW})</span></button>`;
+        if (allW === 0 && !inc) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        bar.innerHTML = `<span class="text-gray-500 font-semibold mr-1">이탈</span>`
+          + `<button type="button" onclick="if(state.exitIncludeWarning) toggleExitIncludeWarning()" class="px-2.5 py-0.5 rounded-full ${!inc ? 'bg-blue-600 text-white font-bold border border-blue-500' : 'bg-[#0d1117] text-gray-300 border border-gray-700'} transition">이탈만 <span class="font-mono opacity-80">(${allE})</span></button>`
+          + `<button type="button" onclick="if(!state.exitIncludeWarning) toggleExitIncludeWarning()" class="px-2.5 py-0.5 rounded-full ${inc ? 'bg-blue-600 text-white font-bold border border-blue-500' : 'bg-[#0d1117] text-gray-300 border border-gray-700'} transition">경계 포함 <span class="font-mono opacity-80">(${allE + allW})</span></button>`;
         bar.classList.remove('hidden');
       } else {
         bar.classList.add('hidden');
@@ -12134,8 +12144,8 @@
       if (btn) {
         btn.classList.toggle('hidden', !showBtn);
         btn.className = (!showBtn ? 'hidden ' : '') + (state.scatterOpen
-          ? 'px-2.5 py-1 rounded-md bg-indigo-600 text-white border border-indigo-400 text-[11px] font-bold shadow transition inline-flex items-center gap-1'
-          : 'px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-indigo-500/40 text-indigo-300 text-[11px] font-bold transition inline-flex items-center gap-1');
+          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white border border-blue-500 text-[11px] font-bold shadow-sm transition inline-flex items-center gap-1'
+          : 'px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1');
       }
       if (!showBtn || !state.scatterOpen) {
         panel.classList.add('hidden');
@@ -12162,49 +12172,101 @@
         return true;
       });
 
-      const W = 720, H = 330, padL = 46, padR = 20, padT = 20, padB = 34;
+      // [v74.1] 컴팩트 와이드 비율 + 종목명 경계 이탈 방지(스마트 좌/우 앵커 + 충돌 회피 + clipPath)
+      const W = 860, H = 268, padL = 44, padR = 24, padT = 20, padB = 34;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const xOf = (d) => padL + ((d - (-10)) / 40) * plotW;
       const yOf = (sc) => padT + ((100 - sc) / 100) * plotH;
 
       const x0 = xOf(0), x10 = xOf(10), y55 = yOf(55);
       const gridStroke = isDay ? '#e2e8f0' : '#1f2937';
-      const axisText = isDay ? '#475569' : '#9ca3af';
+      const axisText = isDay ? '#64748b' : '#9ca3af';
+      const labelColor = isDay ? '#0f172a' : '#e5e7eb';
 
       const zoneColors = {
-        BREAK: '#38bdf8',    // 돌파 임박
-        SETTLE: '#34d399',   // 안착
-        PULLBACK: '#fbbf24', // 눌림목
-        LEAD: '#f43f5e'      // 추세 주도
+        BREAK: '#0ea5e9',    // 돌파 임박
+        SETTLE: '#10b981',   // 안착
+        PULLBACK: '#f59e0b', // 눌림목
+        LEAD: '#ef4444'      // 추세 주도
       };
 
+      const placedBoxes = [];
+      const overlaps = (x1, y1, x2, y2) => placedBoxes.some(b => !(x2 < b.x1 || x1 > b.x2 || y2 < b.y1 || y1 > b.y2));
+
       const dotsSvg = pts.map((p, idx) => {
-        const cx = xOf(p.disp).toFixed(1);
-        const cy = yOf(p.score).toFixed(1);
-        const fill = zoneColors[p.zone] || '#60a5fa';
-        const r = p.s.mttPass ? 6.5 : 5;
-        const lbl = idx < 12 ? `<text x="${(Number(cx) + 7).toFixed(1)}" y="${(Number(cy) + 3).toFixed(1)}" font-size="10" fill="${isDay ? '#0f172a' : '#e5e7eb'}" font-weight="600" style="pointer-events:none">${escapeHtml(p.s.name)}</text>` : '';
+        const cx = xOf(p.disp);
+        const cy = yOf(p.score);
+        const fill = zoneColors[p.zone] || '#3b82f6';
+        const r = p.s.mttPass ? 6 : 4.8;
+
+        let lblSvg = '';
+        if (idx < 18) {
+          const rawName = String(p.s.name || '');
+          const shortName = rawName.length > 9 ? (rawName.slice(0, 8) + '…') : rawName;
+          const estW = Math.max(36, shortName.length * 9.5);
+          const estH = 13;
+          // 우측 경계를 넘어가면 점 왼쪽(text-anchor="end")에 배치
+          const placeLeft = (cx + 8 + estW) > (padL + plotW - 4);
+          const anchor = placeLeft ? 'end' : 'start';
+          let lx = placeLeft ? (cx - 8) : (cx + 8);
+          let ly = cy + 3.5;
+
+          // 상·하단 경계 클램핑
+          if (ly - estH < padT + 2) ly = padT + estH + 2;
+          if (ly > padT + plotH - 4) ly = padT + plotH - 4;
+
+          // 좌·우 경계 최종 클램핑
+          if (!placeLeft && lx + estW > padL + plotW - 2) lx = padL + plotW - estW - 2;
+          if (placeLeft && lx - estW < padL + 2) lx = padL + estW + 2;
+
+          // 기존 라벨과 겹치면 위/아래로 한 번 시프트, 그래도 겹치면 숨김(호버 툴팁으로 확인)
+          const makeBox = (tx, ty) => ({
+            x1: anchor === 'end' ? tx - estW : tx,
+            x2: anchor === 'end' ? tx : tx + estW,
+            y1: ty - estH,
+            y2: ty + 2
+          });
+          let box = makeBox(lx, ly);
+          let ok = !overlaps(box.x1, box.y1, box.x2, box.y2);
+          if (!ok) {
+            for (const dy of [-14, 14, -26, 26]) {
+              const tryY = Math.min(padT + plotH - 4, Math.max(padT + estH + 2, ly + dy));
+              const b2 = makeBox(lx, tryY);
+              if (!overlaps(b2.x1, b2.y1, b2.x2, b2.y2)) {
+                ly = tryY;
+                box = b2;
+                ok = true;
+                break;
+              }
+            }
+          }
+          if (ok) {
+            placedBoxes.push(box);
+            lblSvg = `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="10.5" fill="${labelColor}" font-weight="600" style="pointer-events:none">${escapeHtml(shortName)}</text>`;
+          }
+        }
+
         return `<g class="cursor-pointer" onclick="openStockDetailView('${p.s.id}')" onmouseenter="showScatterTooltip(event, '${p.s.id}', ${p.dispRaw.toFixed(1)}, ${p.score}, '${p.zone}')" onmouseleave="hideScatterTooltip()">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" fill-opacity="0.85" stroke="${isDay ? '#ffffff' : '#0d1117'}" stroke-width="1.5"/>
-          ${lbl}
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${fill}" fill-opacity="0.88" stroke="${isDay ? '#ffffff' : '#0d1117'}" stroke-width="1.5"/>
+          ${lblSvg}
         </g>`;
       }).join('');
 
-      const mBtn = (k, lbl) => `<button type="button" onclick="setScatterMarket('${k}')" class="px-2 py-0.5 rounded text-[11px] font-semibold ${mktF === k ? 'bg-blue-600 text-white' : 'bg-[#0d1117] text-gray-400 hover:text-white border border-gray-800'}">${lbl}</button>`;
-      const zBtn = (k, lbl) => `<button type="button" onclick="setScatterZone('${k}')" class="px-2 py-0.5 rounded text-[11px] font-semibold ${zF === k ? 'bg-indigo-600 text-white' : 'bg-[#0d1117] text-gray-400 hover:text-white border border-gray-800'}">${lbl}</button>`;
+      const activeBtnCls = 'px-2 py-0.5 rounded text-[11px] font-bold bg-blue-600 text-white border border-blue-500 transition';
+      const idleBtnCls = 'px-2 py-0.5 rounded text-[11px] font-medium bg-[#0d1117] text-gray-400 hover:text-white border border-gray-800 transition';
+      const mBtn = (k, lbl) => `<button type="button" onclick="setScatterMarket('${k}')" class="${mktF === k ? activeBtnCls : idleBtnCls}">${lbl}</button>`;
+      const zBtn = (k, lbl) => `<button type="button" onclick="setScatterZone('${k}')" class="${zF === k ? activeBtnCls : idleBtnCls}">${lbl}</button>`;
 
       panel.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs sm:text-sm font-bold text-white">🗺️ 종목 스캔 2D 위치 지도</span>
-            <span class="text-[11px] font-mono text-gray-400">${pts.length}종목 표시 · 점 클릭 시 상세 차트</span>
+            <span class="text-[11px] font-mono text-gray-400">${pts.length}종목 · 점 클릭 시 상세 차트</span>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <div class="inline-flex items-center gap-1 mr-1">
-              <button type="button" onclick="setScatterBaseLine('MA20')" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${bl === 'MA20' ? 'bg-gray-700 text-white' : 'bg-[#0d1117] text-gray-400 border border-gray-800'}">20일선(4주)</button>
-              <button type="button" onclick="setScatterBaseLine('MA60')" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${bl === 'MA60' ? 'bg-gray-700 text-white' : 'bg-[#0d1117] text-gray-400 border border-gray-800'}">60일선(12주)</button>
-            </div>
-            ${state.marketCountry !== 'US' ? (mBtn('ALL', '전체') + mBtn('KOSPI', '코스피') + mBtn('KOSDAQ', '코스닥')) : ''}
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" onclick="setScatterBaseLine('MA20')" class="${bl === 'MA20' ? activeBtnCls : idleBtnCls}">20일선(4주)</button>
+            <button type="button" onclick="setScatterBaseLine('MA60')" class="${bl === 'MA60' ? activeBtnCls : idleBtnCls}">60일선(12주)</button>
+            ${state.marketCountry !== 'US' ? ('<span class="mx-0.5 h-3.5 w-px bg-gray-800"></span>' + mBtn('ALL', '전체') + mBtn('KOSPI', '코스피') + mBtn('KOSDAQ', '코스닥')) : ''}
             <span class="mx-0.5 h-3.5 w-px bg-gray-800"></span>
             ${zBtn('ALL', '전구간')}
             ${zBtn('BREAK', '돌파임박')}
@@ -12215,31 +12277,38 @@
         </div>
         <div class="relative w-full overflow-x-auto">
           <div id="scatter-2d-tooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-[#0d1117]/95 border border-gray-600 shadow-xl text-[11px] font-mono text-white whitespace-nowrap"></div>
-          <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[540px] h-auto select-none">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" class="w-full max-w-[920px] h-[255px] sm:h-[270px] mx-auto block select-none">
+            <defs>
+              <clipPath id="scatter-plot-clip">
+                <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}"/>
+              </clipPath>
+            </defs>
             <!-- 4 Quadrant Backgrounds -->
-            <rect x="${padL}" y="${padT}" width="${x0 - padL}" height="${y55 - padT}" fill="#38bdf8" fill-opacity="0.06"/>
-            <rect x="${x0}" y="${padT}" width="${x10 - x0}" height="${y55 - padT}" fill="#34d399" fill-opacity="0.07"/>
-            <rect x="${x10}" y="${padT}" width="${padL + plotW - x10}" height="${y55 - padT}" fill="#f43f5e" fill-opacity="0.06"/>
-            <rect x="${padL}" y="${y55}" width="${plotW}" height="${padT + plotH - y55}" fill="#fbbf24" fill-opacity="0.04"/>
+            <rect x="${padL}" y="${padT}" width="${x0 - padL}" height="${y55 - padT}" fill="#0ea5e9" fill-opacity="0.06"/>
+            <rect x="${x0}" y="${padT}" width="${x10 - x0}" height="${y55 - padT}" fill="#10b981" fill-opacity="0.07"/>
+            <rect x="${x10}" y="${padT}" width="${padL + plotW - x10}" height="${y55 - padT}" fill="#ef4444" fill-opacity="0.06"/>
+            <rect x="${padL}" y="${y55}" width="${plotW}" height="${padT + plotH - y55}" fill="#f59e0b" fill-opacity="0.04"/>
 
             <!-- Grid lines -->
             ${[-10, 0, 10, 20, 30].map(d => `<line x1="${xOf(d)}" y1="${padT}" x2="${xOf(d)}" y2="${padT + plotH}" stroke="${gridStroke}" stroke-dasharray="${d === 0 || d === 10 ? '4 3' : '2 3'}"/>
-              <text x="${xOf(d)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="${axisText}" font-family="monospace">${d > 0 ? '+' + d : d}%</text>`).join('')}
+              <text x="${xOf(d)}" y="${H - 13}" text-anchor="middle" font-size="10" fill="${axisText}" font-family="monospace">${d > 0 ? '+' + d : d}%</text>`).join('')}
             ${[0, 25, 55, 75, 100].map(sc => `<line x1="${padL}" y1="${yOf(sc)}" x2="${padL + plotW}" y2="${yOf(sc)}" stroke="${gridStroke}" stroke-dasharray="${sc === 55 ? '4 3' : '2 3'}"/>
               <text x="${padL - 8}" y="${yOf(sc) + 3}" text-anchor="end" font-size="10" fill="${axisText}" font-family="monospace">${sc}</text>`).join('')}
 
             <!-- Zone Labels -->
-            <text x="${padL + 6}" y="${padT + 14}" font-size="11" fill="#38bdf8" font-weight="700">① 돌파 임박</text>
-            <text x="${x0 + 6}" y="${padT + 14}" font-size="11" fill="#34d399" font-weight="700">② 안착 구간</text>
-            <text x="${x10 + 6}" y="${padT + 14}" font-size="11" fill="#f43f5e" font-weight="700">④ 추세 주도</text>
-            <text x="${padL + 6}" y="${y55 + 15}" font-size="11" fill="#fbbf24" font-weight="700">③ 눌림목 · 관망</text>
+            <text x="${padL + 6}" y="${padT + 14}" font-size="11" fill="#0ea5e9" font-weight="700">① 돌파 임박</text>
+            <text x="${x0 + 6}" y="${padT + 14}" font-size="11" fill="#10b981" font-weight="700">② 안착 구간</text>
+            <text x="${x10 + 6}" y="${padT + 14}" font-size="11" fill="#ef4444" font-weight="700">④ 추세 주도</text>
+            <text x="${padL + 6}" y="${y55 + 14}" font-size="11" fill="#f59e0b" font-weight="700">③ 눌림목 · 관망</text>
 
             <!-- Axis Titles -->
-            <text x="${padL + plotW / 2}" y="${H - 1}" text-anchor="middle" font-size="10" fill="${axisText}">기준선(${bl === 'MA60' ? '60일선' : '20일선'}) 대비 이격도 (%)</text>
+            <text x="${padL + plotW / 2}" y="${H - 2}" text-anchor="middle" font-size="10" fill="${axisText}">기준선(${bl === 'MA60' ? '60일선' : '20일선'}) 대비 이격도 (%)</text>
             <text x="12" y="${padT + plotH / 2}" text-anchor="middle" font-size="10" fill="${axisText}" transform="rotate(-90 12 ${padT + plotH / 2})">종합 점수 (0~100)</text>
 
-            <!-- Data Points -->
-            ${dotsSvg}
+            <!-- Data Points (clipped strictly inside plot frame) -->
+            <g clip-path="url(#scatter-plot-clip)">
+              ${dotsSvg}
+            </g>
           </svg>
         </div>`;
     }
