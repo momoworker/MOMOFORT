@@ -2357,20 +2357,31 @@
         <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
-          <h3 class="text-sm font-bold text-white">8대 핵심 품목 수출 증감률 (YoY %)</h3>
-          <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
-            <canvas id="exportYoyBarChart"></canvas>
+      <div id="exp-charts-section" class="space-y-3 scroll-mt-24">
+        <!-- [v77.3] 스크롤 이동 없이 바로 전환하는 8대 품목 퀵 선택 바 -->
+        <div id="exp-item-pills" class="flex flex-wrap items-center gap-1.5"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white">8대 핵심 품목 수출 증감률 (YoY %)</h3>
+              <span class="text-[11px] text-gray-400">막대 클릭 시 우측 추이 즉시 전환</span>
+            </div>
+            <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+              <canvas id="exportYoyBarChart"></canvas>
+            </div>
           </div>
-        </div>
-        <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M)</h3>
-            
-          </div>
-          <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
-            <canvas id="exportMonthlyTrendChart"></canvas>
+          <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col justify-between gap-2.5">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M)</h3>
+                <span id="exp-trend-kpi" class="text-xs font-mono font-bold text-gray-300"></span>
+              </div>
+              <div class="relative h-56 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+                <canvas id="exportMonthlyTrendChart"></canvas>
+              </div>
+            </div>
+            <div id="exp-selected-stocks" class="pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-xs"></div>
           </div>
         </div>
       </div>
@@ -8380,9 +8391,13 @@
     }
 
     let _expSelectedId = null;
-    function selectExportItem(id) {
+    function selectExportItem(id, scrollToChart = false) {
       _expSelectedId = id;
       renderExportTab();
+      if (scrollToChart) {
+        const sec = document.getElementById('exp-charts-section');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function renderExport10dBanner(er) {
@@ -8463,7 +8478,25 @@
       const txtCol = isDay ? '#475569' : '#94a3b8';
       const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(51,65,85,0.45)';
 
-      // 1) YoY 비교 가로 바 차트
+      const selItem = liveItems.find(x => x.id === _expSelectedId) || liveItems[0] || items[0];
+
+      // [v77.3] 0) 상단 8대 품목 퀵 선택 알약 버튼 (스크롤 없이 즉시 전환)
+      const pillsEl = document.getElementById('exp-item-pills');
+      if (pillsEl) {
+        pillsEl.innerHTML = items.map(it => {
+          const isSel = selItem && selItem.id === it.id;
+          const hasYoy = it.yoyPct !== null && it.yoyPct !== undefined;
+          const yoySpan = hasYoy
+            ? `<span class="font-mono text-[11px] ${isSel ? 'text-blue-100' : (it.yoyPct >= 0 ? 'text-red-400' : 'text-blue-400')}">${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%</span>`
+            : '';
+          const cls = isSel
+            ? 'bg-blue-600 border-blue-500 text-white shadow-sm'
+            : 'bg-[#161b22] border-gray-800 text-gray-300 hover:border-blue-500/60 hover:text-white';
+          return `<button type="button" onclick="selectExportItem('${it.id}', false)" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${cls}"><span>${it.icon || ''} ${escapeHtml(it.name)}</span>${yoySpan}</button>`;
+        }).join('');
+      }
+
+      // 1) YoY 비교 가로 바 차트 (막대 클릭 시 우측 12개월 추이 즉시 전환)
       const barCtx = document.getElementById('exportYoyBarChart');
       if (barCtx && window.Chart) {
         if (window._expBarChart) { try { window._expBarChart.destroy(); } catch (e) {} }
@@ -8475,7 +8508,14 @@
               datasets: [{
                 label: '전년동기 대비(YoY %)',
                 data: liveItems.map(x => Number(x.yoyPct || 0)),
-                backgroundColor: liveItems.map(x => (Number(x.yoyPct || 0) >= 0) ? 'rgba(239,68,68,0.65)' : 'rgba(59,130,246,0.65)'),
+                backgroundColor: liveItems.map(x => {
+                  const active = selItem && selItem.id === x.id;
+                  const pos = Number(x.yoyPct || 0) >= 0;
+                  if (active) return pos ? 'rgba(239,68,68,0.95)' : 'rgba(59,130,246,0.95)';
+                  return pos ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)';
+                }),
+                borderColor: liveItems.map(x => (selItem && selItem.id === x.id) ? '#f59e0b' : 'transparent'),
+                borderWidth: liveItems.map(x => (selItem && selItem.id === x.id) ? 2 : 0),
                 borderRadius: 4
               }]
             },
@@ -8483,6 +8523,12 @@
               indexAxis: 'y',
               responsive: true,
               maintainAspectRatio: false,
+              onHover: (evt, els) => { if (evt && evt.native && evt.native.target) evt.native.target.style.cursor = els && els.length ? 'pointer' : 'default'; },
+              onClick: (_evt, els) => {
+                if (els && els.length && liveItems[els[0].index]) {
+                  selectExportItem(liveItems[els[0].index].id, false);
+                }
+              },
               plugins: { legend: { display: false } },
               scales: {
                 x: { ticks: { color: txtCol, callback: v => (v >= 0 ? '+' : '') + v + '%' }, grid: { color: gridCol } },
@@ -8493,10 +8539,23 @@
         }
       }
 
-      // 2) 선택 품목 12개월 수출 추이 라인 차트
-      const selItem = liveItems.find(x => x.id === _expSelectedId) || liveItems[0] || items[0];
+      // 2) 선택 품목 12개월 수출 추이 라인 차트 + 인라인 매칭 종목 칩
       const trendTitle = document.getElementById('exp-trend-title');
       if (trendTitle && selItem) trendTitle.textContent = `${selItem.icon || ''} ${selItem.name} (HS ${selItem.hs}) 월별 수출 추이 ($M)`;
+      const trendKpi = document.getElementById('exp-trend-kpi');
+      if (trendKpi && selItem) {
+        const yv = selItem.yoyPct;
+        const yCol = yv != null ? (yv >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-gray-400';
+        const yTxt = yv != null ? `YoY ${yv >= 0 ? '+' : ''}${yv}%` : '';
+        trendKpi.innerHTML = `${selItem.expM != null ? `$${Number(selItem.expM).toLocaleString()}M` : ''} <span class="${yCol} ml-1">${yTxt}</span>`;
+      }
+      const selStocksEl = document.getElementById('exp-selected-stocks');
+      if (selStocksEl && selItem) {
+        const sChips = (selItem.matchedStocks || []).length
+          ? selItem.matchedStocks.map(ms => `<button type="button" onclick="openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-80">${escapeHtml(ms.stage)}</span></button>`).join('')
+          : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
+        selStocksEl.innerHTML = `<span class="text-[11px] text-gray-400 mr-0.5">연동 초입·진행:</span>${sChips}`;
+      }
       const lineCtx = document.getElementById('exportMonthlyTrendChart');
       if (lineCtx && window.Chart) {
         if (window._expLineChart) { try { window._expLineChart.destroy(); } catch (e) {} }
@@ -8544,7 +8603,7 @@
             ? it.matchedStocks.map(ms => `<button type="button" onclick="event.stopPropagation(); openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-80">${escapeHtml(ms.stage)}</span></button>`).join('')
             : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
           return `
-            <div onclick="selectExportItem('${it.id}')" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
+            <div onclick="selectExportItem('${it.id}', true)" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="flex items-center gap-1.5">
@@ -8732,12 +8791,57 @@
       macroTvCharts = {};
       if (!window.LightweightCharts) return;
 
+      // [v77.3] 구버전 주봉 혼합으로 인한 MA52 톱니 방어: 동일 ISO 주차 중복 제거 + MA4/13/26/52 일관 재계산
+      const _cleanMacroWeekly = (rawList, prec) => {
+        if (!Array.isArray(rawList) || !rawList.length) return [];
+        const byWk = new Map();
+        const isoWeekKey = (ds) => {
+          const dt = new Date(ds + 'T00:00:00Z');
+          if (isNaN(dt.getTime())) return ds;
+          const d = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()));
+          const dayNum = d.getUTCDay() || 7;
+          d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+          const yrStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+          const wk = Math.ceil((((d - yrStart) / 86400000) + 1) / 7);
+          return `${d.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
+        };
+        const sorted = [...rawList].filter(p => p && p.t && Number.isFinite(Number(p.v))).sort((a, b) => String(a.t).localeCompare(String(b.t)));
+        for (const p of sorted) {
+          const wk = isoWeekKey(String(p.t));
+          const prev = byWk.get(wk);
+          // 같은 주에 여러 날짜가 섞여 있으면 금요일(day 5) 봉을 최우선, 없으면 최신 날짜 채택
+          const isFri = new Date(String(p.t) + 'T00:00:00Z').getUTCDay() === 5;
+          const prevFri = prev ? (new Date(String(prev.t) + 'T00:00:00Z').getUTCDay() === 5) : false;
+          if (!prev || (isFri && !prevFri) || (isFri === prevFri && String(p.t) >= String(prev.t))) {
+            byWk.set(wk, { t: String(p.t), v: Number(p.v) });
+          }
+        }
+        const pts = Array.from(byWk.values()).sort((a, b) => a.t.localeCompare(b.t));
+        const mult = Math.pow(10, prec);
+        const rnd = (x) => Math.round(x * mult) / mult;
+        const vals = pts.map(p => p.v);
+        const pref = new Array(vals.length + 1).fill(0);
+        for (let i = 0; i < vals.length; i++) pref[i + 1] = pref[i] + vals[i];
+        const maAt = (i, w) => {
+          const s = Math.max(0, i - w + 1);
+          return rnd((pref[i + 1] - pref[s]) / (i - s + 1));
+        };
+        return pts.map((p, i) => ({
+          t: p.t,
+          v: rnd(p.v),
+          m4: maAt(i, 4),
+          m13: maAt(i, 13),
+          m26: maAt(i, 26),
+          m52: maAt(i, 52)
+        }));
+      };
+
       (MACRO_YIELDS || []).forEach(m => {
         const el = document.getElementById('macro-chart-' + m._cardId);
-        const series = m.weeklySeries || [];
+        const prec = m.precision !== undefined ? m.precision : 2;
+        const series = _cleanMacroWeekly(m.weeklySeries || [], prec);
         if (!el || !series.length) return;
 
-        const prec = m.precision !== undefined ? m.precision : 2;
         const minMv = prec === 3 ? 0.001 : (prec === 1 ? 0.1 : 0.01);
 
         const _mDay = state.themeMode === 'day';
