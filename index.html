@@ -838,7 +838,7 @@
             <!-- Search, Sector & Breakout-Imminent Filter Bar -->
       
 
-      <!-- [v78.0 Part 3] 홈 탭 스크롤 다이어트: 1줄 핵심 툴바 + 상세 필터·히트맵·2D 지도 기본 접힘 -->
+      <!-- [v78.1 Part 3] 홈 탭 스크롤 다이어트: 1줄 핵심 툴바 + 상세 필터·히트맵·2D 지도 기본 접힘 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="strategy-preset-bar" class="flex flex-wrap items-center gap-1.5">
@@ -1326,6 +1326,26 @@
 
     <!-- =================================================================== -->
     <!-- 3. SUPPLY OSCILLATOR TAB (수급오실레이터: 검색창 + 2열 종목 그리드) -->
+    <!-- =================================================================== -->
+    <!-- [EDGE #1] 전략 성적표 (가상 포트폴리오 성과 추적) -->
+    
+
+    <div id="view-oscillator" class="hidden space-y-3">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">수급오실레이터 종목 검색</h2>
+            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9</p>
+          </div>
+          <input id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
+        </div>
+        <div id="osc-grid-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2"></div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 4. CREDIT BALANCE TAB (신용잔고: 6개 KPI 카드 + 추이 차트 + 일별 표) -->
+    <!-- =================================================================== -->
     <!-- =================================================================== -->
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
@@ -1933,13 +1953,13 @@
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
 
-      <!-- [v78.0] 매매복기 · 성적표 통합 대시보드 -->
+      <!-- [v78.1] 매매복기 · 성적표 통합 대시보드 -->
       <div id="panel-my-journal" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
           <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
         </div>
-        <!-- [v78.0 Part 1] 매매복기 최상단 1줄 핵심 요약 카드 -->
+        <!-- [v78.1 Part 1] 매매복기 최상단 1줄 핵심 요약 카드 -->
         <div id="journal-top-summary-bar" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-blue-500/30 text-xs font-mono text-gray-300">
           <span>매매 기록 집계 중...</span>
         </div>
@@ -2014,14 +2034,15 @@
         <div id="journal-whipsaw-summary" class="hidden flex flex-wrap items-center gap-2 text-xs font-mono"></div>
         <div id="journal-entries-list" class="space-y-2"></div>
 
-        <!-- [v78.0 Part 1] 기존 전략 성적표 아코디언 (기본 접힘 · 데이터 무손실 통합) -->
+        <!-- [v78.1 Part 1] 기존 전략 성적표 아코디언 (기본 접힘 · 데이터 무손실 통합) -->
         <div id="journal-scorecard-accordion-wrap" class="pt-2 border-t border-gray-800/80">
           <button type="button" id="btn-toggle-scorecard-acc" onclick="toggleJournalScorecardAccordion()" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 flex items-center justify-between text-xs font-semibold text-gray-200 transition">
             <span>📊 상세 성적표 보기 <span class="text-[11px] font-normal text-gray-400 ml-1">(주도주 탐색기 가상 추적 통계)</span></span>
             <span id="scorecard-acc-arrow" class="font-mono text-gray-400">▾ 펼치기</span>
           </button>
           <div id="journal-scorecard-body" class="hidden mt-3 space-y-3">
-            <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">주도주 탐색기 전략 성적표 (가상 추적)</h2>
@@ -2074,59 +2095,7 @@
           </table>
         </div>
       </div>
-    </div>
-
-    <div id="view-oscillator" class="hidden space-y-3">
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">수급오실레이터 종목 검색</h2>
-            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9</p>
-          </div>
-          <input id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
-        </div>
-        <div id="osc-grid-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2"></div>
-      </div>
-    </div>
-
-    <!-- =================================================================== -->
-    <!-- 4. CREDIT BALANCE TAB (신용잔고: 6개 KPI 카드 + 추이 차트 + 일별 표) -->
-    <!-- =================================================================== -->
-    <!-- =================================================================== -->
-    <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
-    <!-- =================================================================== -->
-    <div id="view-calendar" class="hidden space-y-4">
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="cal-view-title" class="text-base sm:text-lg font-bold text-white">일정 · 실적 캘린더</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-            <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="px-2.5 py-1 rounded-md bg-blue-600 text-white">전체</button>
-            <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇺🇸 미국 거시</button>
-            <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇰🇷 한국 거시</button>
-            <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">실적 · 시즌</button>
-          </div>
-        </div>
-        <div id="cal-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono"></div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">주요 거시경제 · 증시 일정 (공식 발표 기준)</h3>
-            <span class="text-[11px] font-mono text-gray-400">Fed · 한국은행 · KRX</span>
-          </div>
-          <div id="cal-macro-list" class="space-y-2"></div>
-        </div>
-
-        <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 id="cal-earn-title" class="text-sm font-bold text-white">보유 · 주도주 실적 및 주요 공시</h3>
-            <span id="cal-earn-badge" class="text-[11px] font-mono text-blue-400">자동 연계</span>
-          </div>
-          <div id="cal-earnings-list" class="space-y-2"></div>
-        </div>
+    
           </div>
         </div>
       </div>
@@ -6783,7 +6752,7 @@
     }
 
     function renderCalendarTab() {
-      // [v78.0 Part 2] 일정 탭 자사주 매입 박스 제거 (종목 상세 배지만 유지)
+      // [v78.1 Part 2] 일정 탭 자사주 매입 박스 제거 (종목 상세 배지만 유지)
       const isUs = state.marketCountry === 'US';
       const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const dayDiff = (dtStr) => Math.round((new Date(dtStr + 'T00:00:00Z') - new Date(todayKst + 'T00:00:00Z')) / 86400000);
@@ -10470,7 +10439,7 @@
           wsSumEl.classList.add('hidden');
         }
       }
-      // [v78.0 Part 1] 매매복기 최상단 1줄 요약 카드 갱신
+      // [v78.1 Part 1] 매매복기 최상단 1줄 요약 카드 갱신
       const topBar = document.getElementById('journal-top-summary-bar');
       if (topBar) {
         const totCnt = (state.journalEntries || []).length;
@@ -14474,7 +14443,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.0</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.1</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
