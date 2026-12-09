@@ -1210,7 +1210,7 @@
             <button type="button" onclick="applyCalcStopPreset('PCT7')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-7% 손절</button>
             <button type="button" onclick="applyCalcStopPreset('PCT10')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-10% 손절</button>
             <button type="button" onclick="saveCalcPlanToHoldings()" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-semibold text-white transition">🛡️ 보유감시에 등록</button>
-            <button id="btn-calc-kiwoom-add" type="button" onclick="addCalcPlanToKiwoomCart()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition" title="계산된 진입가·수량으로 키움 영웅문 예약매수 장바구니에 담기">🛒 예약매수 담기</button>
+            <button id="btn-calc-kiwoom-add" type="button" onclick="addCalcPlanToKiwoomCart()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition" title="계산된 진입가·수량으로 키움 영웅문 예약매수 장바구니에 담기">🛒 매수 담기</button>
           </div>
         </div>
         <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
@@ -1405,7 +1405,6 @@
         <button type="button" id="deriv-sub-put" onclick="setDerivSubTab('put')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">풋옵션</button>
         <button type="button" id="deriv-sub-futures" onclick="setDerivSubTab('futures')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">지수선물</button>
         <button type="button" id="deriv-sub-stockFutures" onclick="setDerivSubTab('stockFutures')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">주식선물</button>
-        <button type="button" id="deriv-sub-mini" onclick="setDerivSubTab('mini')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">미니선물</button>
       </div>
 
       <!-- 컨트롤 바 (전체 | 3시간 | 1시간 + 갱신 변화량 + 다음 업데이트 카운트다운) -->
@@ -9852,10 +9851,16 @@
 
       const _isUsStop = Boolean(stock.country === 'US' || stock.currency === 'USD' || state.marketCountry === 'US');
       const curP = parsePriceNum(stock.lastClose || stock.price);
-      let stopP = parsePriceNum(stock.trailingStopPrice);
-      if (!stopP || stopP >= curP) stopP = _isUsStop ? Number((curP * 0.92).toFixed(2)) : roundKrxTickJs(curP * 0.92);
-      entryEl.value = curP;
+      const bpInit = (stock.stage === 'onset' || stock.stage === 'progress') ? computeOnsetBuyPlan(stock) : null;
+      const defaultEntry = (bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP;
+      let stopP = (bpInit && bpInit.stopP > 0 && bpInit.stopP < defaultEntry) ? bpInit.stopP : parsePriceNum(stock.trailingStopPrice);
+      if (!stopP || stopP >= defaultEntry) stopP = _isUsStop ? Number((defaultEntry * 0.92).toFixed(2)) : roundKrxTickJs(defaultEntry * 0.92);
+      entryEl.value = defaultEntry;
       stopEl.value = stopP;
+      const entLbl2 = document.getElementById('calc-entry-label');
+      if (entLbl2 && !_isUsStop) {
+        entLbl2.textContent = (bpInit && bpInit.isExtended) ? '진입가 (매수밴드 1차 눌림)' : '진입가 (매수밴드 기준)';
+      }
       renderHoldingSellCheckBox(stock);
       const aiBox = document.getElementById('det-ai-briefing-box');
       if (aiBox) {
@@ -10096,10 +10101,9 @@
       { key: 'call', title: '콜옵션', isSpot: false },
       { key: 'put', title: '풋옵션', isSpot: false },
       { key: 'futures', title: '지수선물', isSpot: false },
-      { key: 'stockFutures', title: '주식선물', isSpot: false },
-      { key: 'mini', title: '미니선물', isSpot: false }
+      { key: 'stockFutures', title: '주식선물', isSpot: false }
     ];
-    const ALL_SUB_TABS = ['kospi', 'kosdaq', 'call', 'put', 'futures', 'stockFutures', 'mini'];
+    const ALL_SUB_TABS = ['kospi', 'kosdaq', 'call', 'put', 'futures', 'stockFutures'];
 
     function setDerivSubTab(tab) {
       derivUiState.subTab = tab || 'kospi';

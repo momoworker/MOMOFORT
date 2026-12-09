@@ -27,6 +27,219 @@ export default {
     // - Track 1: 네이버 증권 현행 공개 JSON API (stock.naver.com) 국내 현물 코스피·코스닥 시간별 수급
     // - Track 2: 오라클 KIS 중계 서버(env.DERIV_RELAY_URL) 연동 시 파생 5종(콜·풋·지수선물·주식선물·미니선물) 병합
     // =========================================================================
+
+    // =========================================================================
+    // [v73.3] 종목별 최신 뉴스 1~3줄 (/api/stock-news?code=...&market=KR|US)
+    // =========================================================================
+    if (url.pathname === "/api/stock-news") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+      const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+      const market = String(url.searchParams.get("market") || "KR").trim().toUpperCase();
+      if (!code) {
+        return new Response(JSON.stringify({ ok: false, items: [] }), {
+          status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+      const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+      const todayYmd = `${kstNow.getUTCFullYear()}${String(kstNow.getUTCMonth() + 1).padStart(2, "0")}${String(kstNow.getUTCDate()).padStart(2, "0")}`;
+      const stripHtml = (s) => String(s || "").replace(/<[^>]*>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").trim();
+
+      try {
+        let items = [];
+        if (market === "US" || !/^\d{6}$/.test(code)) {
+          const rssUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(code)}&region=US&lang=en-US`;
+          const r = await fetch(rssUrl, {
+            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+            signal: AbortSignal.timeout(5500)
+          });
+          if (r.ok) {
+            const xml = await r.text();
+            const blocks = xml.match(/<item>([\s\S]*?)<\/item>/g) || [];
+            for (const b of blocks.slice(0, 3)) {
+              const tM = b.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/);
+              const lM = b.match(/<link>([\s\S]*?)<\/link>/);
+              const dM = b.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+              const title = stripHtml(tM ? tM[1] : "");
+              const link = stripHtml(lM ? lM[1] : "");
+              if (!title) continue;
+              let dateStr = "";
+              let isToday = false;
+              if (dM && dM[1]) {
+                const dt = new Date(dM[1].trim());
+                if (!Number.isNaN(dt.getTime())) {
+                  const kd = new Date(dt.getTime() + 9 * 3600 * 1000);
+                  const ymd = `${kd.getUTCFullYear()}${String(kd.getUTCMonth() + 1).padStart(2, "0")}${String(kd.getUTCDate()).padStart(2, "0")}`;
+                  isToday = (ymd === todayYmd);
+                  dateStr = `${String(kd.getUTCMonth() + 1).padStart(2, "0")}/${String(kd.getUTCDate()).padStart(2, "0")} ${String(kd.getUTCHours()).padStart(2, "0")}:${String(kd.getUTCMinutes()).padStart(2, "0")}`;
+                }
+              }
+              items.push({ title, office: "Yahoo Finance", date: dateStr, url: link, isToday });
+            }
+          }
+        } else {
+          const naverUrl = `https://m.stock.naver.com/api/news/stock/${encodeURIComponent(code)}?pageSize=4`;
+          const r = await fetch(naverUrl, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+              "Referer": `https://m.stock.naver.com/domestic/stock/${code}/news`,
+              "Accept": "application/json"
+            },
+            signal: AbortSignal.timeout(5500)
+          });
+          if (r.ok) {
+            const j = await r.json();
+            const groups = Array.isArray(j) ? j : (Array.isArray(j && j.items) ? [{ items: j.items }] : []);
+            const flat = [];
+            for (const g of groups) {
+              if (Array.isArray(g && g.items)) flat.push(...g.items);
+              else if (g && g.title) flat.push(g);
+            }
+            for (const it of flat.slice(0, 3)) {
+              const title = stripHtml(it.title || it.tit || "");
+              if (!title) continue;
+              const dtRaw = String(it.datetime || it.dt || "").replace(/[^0-9]/g, "");
+              const isToday = dtRaw.startsWith(todayYmd);
+              const dateStr = dtRaw.length >= 12
+                ? `${dtRaw.slice(4, 6)}/${dtRaw.slice(6, 8)} ${dtRaw.slice(8, 10)}:${dtRaw.slice(10, 12)}`
+                : (dtRaw.length >= 8 ? `${dtRaw.slice(4, 6)}/${dtRaw.slice(6, 8)}` : "");
+              const oid = it.officeId || it.oid || "";
+              const aid = it.articleId || it.aid || "";
+              const link = (oid && aid)
+                ? `https://n.news.naver.com/mnews/article/${oid}/${aid}`
+                : (it.link || `https://m.stock.naver.com/domestic/stock/${code}/news`);
+              items.push({ title, office: stripHtml(it.officeName || it.ohnm || "뉴스"), date: dateStr, url: link, isToday });
+            }
+          }
+        }
+        return new Response(JSON.stringify({ ok: true, code, market, items }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300" }
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, items: [], error: String(e && e.message ? e.message : e) }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" }
+        });
+      }
+    }
+
+    // =========================================================================
+    // [v73.3] 코스피 단기 바닥 6개 정량 체크리스트 (/api/market-bottom)
+    // =========================================================================
+    if (url.pathname === "/api/market-bottom") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+      const fetchYahooChart = async (sym) => {
+        const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`;
+        const r = await fetch(u, {
+          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!r.ok) return null;
+        const j = await r.json();
+        const res = j && j.chart && Array.isArray(j.chart.result) ? j.chart.result[0] : null;
+        if (!res || !res.indicators || !res.indicators.quote || !res.indicators.quote[0]) return null;
+        const ts = res.timestamp || [];
+        const q = res.indicators.quote[0];
+        const bars = [];
+        for (let i = 0; i < ts.length; i++) {
+          const c = Number(q.close && q.close[i]);
+          if (!Number.isFinite(c) || c <= 0) continue;
+          bars.push({
+            ts: ts[i],
+            o: Number(q.open && q.open[i]) || c,
+            h: Number(q.high && q.high[i]) || c,
+            l: Number(q.low && q.low[i]) || c,
+            c,
+            v: Number(q.volume && q.volume[i]) || 0
+          });
+        }
+        return bars;
+      };
+      try {
+        const [ksBars, vixBars] = await Promise.all([fetchYahooChart("^KS11"), fetchYahooChart("^VIX")]);
+        if (!ksBars || ksBars.length < 22) {
+          return new Response(JSON.stringify({ ok: false, error: "코스피 일봉 부족" }), {
+            status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+          });
+        }
+        const last = ksBars[ksBars.length - 1];
+        const prev = ksBars[ksBars.length - 2];
+        const win20 = ksBars.slice(-20);
+        const closes20 = win20.map(b => b.c);
+        const ma20 = closes20.reduce((a, b) => a + b, 0) / closes20.length;
+        const std20 = Math.sqrt(closes20.reduce((s, x) => s + (x - ma20) ** 2, 0) / closes20.length) || 1;
+        const high20 = Math.max(...win20.map(b => b.h));
+        const zMa20 = (last.c - ma20) / std20;
+        const zHigh20 = (last.c - high20) / std20;
+        const dd20Pct = ((last.c - high20) / high20) * 100;
+
+        // Wilder RSI(14)
+        let gains = 0, losses = 0;
+        const startIdx = Math.max(1, ksBars.length - 14);
+        for (let i = startIdx; i < ksBars.length; i++) {
+          const diff = ksBars[i].c - ksBars[i - 1].c;
+          if (diff >= 0) gains += diff; else losses -= diff;
+        }
+        const rs = losses === 0 ? 100 : (gains / 14) / (losses / 14);
+        const rsi14 = 100 - (100 / (1 + rs));
+
+        // VIX 20일 고점 대비 꺾임
+        let vixClose = null, vixDropPct = 0, vixMet = false;
+        if (vixBars && vixBars.length >= 5) {
+          const vWin = vixBars.slice(-20);
+          vixClose = vWin[vWin.length - 1].c;
+          const vHigh = Math.max(...vWin.map(b => b.h));
+          vixDropPct = vHigh > 0 ? ((vixClose - vHigh) / vHigh) * 100 : 0;
+          vixMet = vixDropPct <= -15;
+        }
+
+        // 투매형 거래량 + 아래꼬리
+        const vols = win20.slice(0, -1).map(b => b.v).filter(v => v > 0);
+        const volMa = vols.length ? vols.reduce((a, b) => a + b, 0) / vols.length : 0;
+        const volRatio = volMa > 0 ? last.v / volMa : 0;
+        const dayRange = Math.max(0.0001, last.h - last.l);
+        const lowerWickRatio = (Math.min(last.o, last.c) - last.l) / dayRange;
+        const capitMet = (volRatio >= 1.25 && lowerWickRatio >= 0.35);
+
+        // 장대 양봉 반등
+        const dayChgPct = prev.c > 0 ? ((last.c - prev.c) / prev.c) * 100 : 0;
+        const bodyRatio = (last.c - last.o) / dayRange;
+        const reboundMet = (last.c > last.o && dayChgPct >= 1.5 && bodyRatio >= 0.5);
+
+        const checks = [
+          { id: "ma20", name: "과매도 (20일선 대비 -1.5σ 이하)", met: zMa20 <= -1.5, detail: `${zMa20 >= 0 ? "+" : ""}${zMa20.toFixed(2)}σ` },
+          { id: "dd20", name: "20일 고점 대비 큰 낙폭 (-3σ 또는 -7%)", met: (zHigh20 <= -3.0 || dd20Pct <= -7.0), detail: `${dd20Pct.toFixed(1)}%` },
+          { id: "rsi", name: "RSI(14) 35 이하 과매도", met: rsi14 <= 35, detail: `RSI ${rsi14.toFixed(1)}` },
+          { id: "vix", name: "VIX 고점 대비 -15% 이상 꺾임", met: vixMet, detail: vixClose ? `VIX ${vixClose.toFixed(1)} (${vixDropPct.toFixed(0)}%)` : "-" },
+          { id: "wick", name: "투매 거래량 + 아래꼬리 방어", met: capitMet, detail: `거래량 ${volRatio.toFixed(1)}배 · 꼬리 ${Math.round(lowerWickRatio * 100)}%` },
+          { id: "candle", name: "장대 양봉 반등 (+1.5%↑)", met: reboundMet, detail: `${dayChgPct >= 0 ? "+" : ""}${dayChgPct.toFixed(2)}%` }
+        ];
+        const metCount = checks.filter(c => c.met).length;
+        const label = metCount >= 4 ? "강한 단기 바닥 구간" : (metCount >= 2 ? "과매도·반등 경계" : "평시·중립 구간");
+        const kstDt = new Date(last.ts * 1000 + 9 * 3600 * 1000);
+        const dateFmt = `${kstDt.getUTCFullYear()}-${String(kstDt.getUTCMonth() + 1).padStart(2, "0")}-${String(kstDt.getUTCDate()).padStart(2, "0")}`;
+
+        return new Response(JSON.stringify({
+          ok: true,
+          date: dateFmt,
+          kospiClose: Number(last.c.toFixed(2)),
+          rsi14: Number(rsi14.toFixed(1)),
+          vixClose: vixClose ? Number(vixClose.toFixed(2)) : null,
+          metCount,
+          total: 6,
+          label,
+          checks
+        }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=600" }
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }), {
+          status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
     if (url.pathname === "/api/derivatives" || url.pathname === "/api/supply") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -166,8 +379,7 @@ export default {
           { key: "futures", iscd: "K2I", iscd2: "F001" },
           { key: "call", iscd: "K2I", iscd2: "OC01" },
           { key: "put", iscd: "K2I", iscd2: "OP01" },
-          { key: "stockFutures", iscd: "999", iscd2: "S001" },
-          { key: "mini", iscd: "K2I", iscd2: "MF01" }
+          { key: "stockFutures", iscd: "999", iscd2: "S001" }
         ];
         const parseKisRow = (row) => {
           if (!row || typeof row !== "object") return null;
