@@ -4719,6 +4719,98 @@ def fetch_catalyst_disclosure_30d(ticker: str) -> dict:
     return {}
 
 
+
+
+# [v77.4] 국내 대표 대형주·시장 주도주 20선 최근 핵심 공시 (삼성전자·SK하이닉스 등)
+MAJOR_LEADER_STOCKS_V77 = [
+    ("005930", "삼성전자"), ("000660", "SK하이닉스"), ("042700", "한미반도체"),
+    ("035420", "NAVER"), ("035720", "카카오"),
+    ("005380", "현대차"), ("000270", "기아"), ("373220", "LG에너지솔루션"), ("006400", "삼성SDI"),
+    ("012450", "한화에어로스페이스"), ("329180", "HD현대중공업"), ("042660", "한화오션"),
+    ("034020", "두산에너빌리티"), ("267260", "HD현대일렉트릭"), ("298040", "효성중공업"),
+    ("207940", "삼성바이오로직스"), ("068270", "셀트리온"), ("196170", "알테오젠"),
+    ("105560", "KB금융"), ("055550", "신한지주"),
+]
+
+MAJOR_DISC_EXTRA_POS = [
+    ("잠정실적", "잠정실적"), ("영업(잠정)실적", "잠정실적"), ("결산실적", "실적발표"),
+    ("현금·현물배당", "배당결정"), ("배당결정", "배당결정"), ("자기주식", "자사주"),
+    ("단일판매", "대형수주"), ("공급계약", "공급계약"), ("신규시설투자", "시설투자"),
+    ("기업가치제고", "밸류업"), ("임상", "임상/허가"), ("품목허가", "임상/허가"),
+    ("기술이전", "기술이전"), ("합병", "지배구조"), ("주식소각", "자사주소각"),
+]
+
+def fetch_major_disclosures_v77(days: int = 30) -> list:
+    """[v77.4] 삼전·하이닉스 등 국내 대표 대형주 20선의 최근 30일 핵심 공시 수집 (DART 캐시 + 네이버 모바일 폴백)"""
+    cutoff = (NOW_KST - timedelta(days=days)).strftime("%Y%m%d")
+
+    def _scan_one(tk: str, nm: str) -> list:
+        raw_items = []
+        if tk in _DART_CACHE_BY_TK:
+            raw_items = list(_DART_CACHE_BY_TK[tk])
+        if not raw_items:
+            try:
+                j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1", timeout=6)
+                rlist = j if isinstance(j, list) else (j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
+                for it in rlist:
+                    if not isinstance(it, dict):
+                        continue
+                    ttl = str(it.get("title") or it.get("subject") or it.get("reportNm") or "").strip()
+                    dt_v = str(it.get("date") or it.get("datetime") or it.get("regDate") or it.get("rceptDt") or "").strip()
+                    url_v = str(it.get("url") or it.get("link") or "").strip()
+                    if ttl:
+                        raw_items.append({"title": ttl, "date": dt_v, "url": url_v})
+            except Exception:
+                pass
+        hits = []
+        seen_t = set()
+        for it in raw_items:
+            dt_clean = re.sub(r"[^0-9]", "", str(it.get("date") or ""))[:8]
+            if dt_clean and dt_clean < cutoff:
+                continue
+            title = str(it.get("title") or "").strip()
+            if not title or title in seen_t:
+                continue
+            compact = re.sub(r"\s+", "", title)
+            dt_fmt = f"{dt_clean[:4]}-{dt_clean[4:6]}-{dt_clean[6:8]}" if len(dt_clean) == 8 else str(it.get("date") or TODAY_STR)
+            matched_type, matched_badge = None, None
+            for kw, lbl in CATALYST_NEG_KEYWORDS:
+                if kw in compact and "철회" not in compact:
+                    matched_type, matched_badge = "NEG", lbl
+                    break
+            if not matched_type:
+                for kw, lbl in (list(CATALYST_POS_KEYWORDS) + MAJOR_DISC_EXTRA_POS):
+                    if kw in compact and "취소" not in compact:
+                        matched_type, matched_badge = "POS", lbl
+                        break
+            if matched_type:
+                seen_t.add(title)
+                hits.append({
+                    "ticker": tk,
+                    "name": nm,
+                    "title": title[:110],
+                    "date": dt_fmt,
+                    "type": matched_type,
+                    "badge": matched_badge,
+                    "url": str(it.get("url") or ""),
+                    "isMajor": True,
+                })
+                if len(hits) >= 2:
+                    break
+        return hits
+
+    all_hits = []
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        futs = [ex.submit(_scan_one, tk, nm) for tk, nm in MAJOR_LEADER_STOCKS_V77]
+        for f in as_completed(futs):
+            try:
+                all_hits.extend(f.result() or [])
+            except Exception:
+                pass
+    all_hits.sort(key=lambda x: (str(x.get("date") or ""), str(x.get("ticker") or "")), reverse=True)
+    return all_hits[:30]
+
+
 # =============================================================================
 # [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
 # =============================================================================
@@ -5873,6 +5965,11 @@ def main():
         print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
     except Exception as _se:
         print(f"[v77.1 SECTOR_FLOW] 경고: {_se}")
+    try:
+        payload["MAJOR_DISCLOSURES"] = fetch_major_disclosures_v77(days=30)
+        print(f"[v77.4 MAJOR_DISCLOSURES] 대형주·시장 주도주 핵심 공시 {len(payload['MAJOR_DISCLOSURES'])}건")
+    except Exception as _me:
+        print(f"[v77.4 MAJOR_DISCLOSURES] 경고: {_me}")
     try:
         payload["BUYBACK_DATA"] = fetch_buyback_data_v77(payload)
         print(f"[v77.1 BUYBACK_DATA] 진행 중 자사주 매입 {len(payload['BUYBACK_DATA'])}건")

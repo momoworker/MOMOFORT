@@ -2605,6 +2605,7 @@
     let FLOW_STREAKS = null;
     let SECTOR_FLOW = null;
     let BUYBACK_DATA = [];
+    let MAJOR_DISCLOSURES = [];
     let FEAR_GREED_DATA = null;
     let SENTIMENT_SUB_INDICATORS = null;
     let MARKET_SIGNAL_LIGHT = null;
@@ -3911,12 +3912,13 @@
 
       if (st === 'onset' || st === 'progress' || st === 'longterm') {
         const sm = state.listSortMode || 'SCORE';
+        const tieBreak = (a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || String(a.ticker || a.id || '').localeCompare(String(b.ticker || b.id || ''));
         if (sm === 'RS') {
-          list.sort((a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || (computeStableScore(b) - computeStableScore(a)));
+          list.sort((a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || (computeStableScore(b) - computeStableScore(a)) || tieBreak(a, b));
         } else if (sm === 'TIMING') {
-          list.sort((a, b) => computeTopPickPriority(b) - computeTopPickPriority(a));
+          list.sort((a, b) => (computeTopPickPriority(b) - computeTopPickPriority(a)) || tieBreak(a, b));
         } else {
-          list.sort((a, b) => computeStableScore(b) - computeStableScore(a));
+          list.sort((a, b) => (computeStableScore(b) - computeStableScore(a)) || tieBreak(a, b));
         }
       }
       const _fsc = document.getElementById('filtered-stock-count'); if (_fsc) _fsc.textContent = list.length;
@@ -6835,41 +6837,106 @@
           }).join('');
         }
       } else {
-        if (eTitle) eTitle.textContent = '🇰🇷 국내 주도주 · 보유주 최근 핵심 공시';
+        if (eTitle) eTitle.textContent = '🇰🇷 국내 주도주 · 대형주 · 보유주 최근 핵심 공시';
         const discRows = [];
+        const seenDisc = new Set();
+        const extractBracketDate = (txt) => {
+          const m = String(txt || '').match(/\[(\d{4})[.-](\d{2})[.-](\d{2})\]/);
+          return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+        };
+        const stripBracketDate = (txt) => String(txt || '').replace(/^\[\d{4}[.-]\d{2}[.-]\d{2}\]\s*/, '').trim();
+        const pushDisc = (row) => {
+          const tk = String(row.ticker || '').padStart(6, '0');
+          const cleanT = stripBracketDate(row.title || '');
+          if (!cleanT) return;
+          const k = `${tk}|${cleanT.slice(0, 32)}`;
+          if (seenDisc.has(k)) return;
+          seenDisc.add(k);
+          discRows.push({ ...row, ticker: tk, title: cleanT });
+        };
+
+        // 1) 주도주(초입·진행) 및 보유주 공시 (catalystTitle / riskDisclosureTitle + disclosureAlerts)
+        const byTkStock = new Map();
         for (const s of (STOCKS_DATA || [])) {
+          const tk = String(s.ticker || '').padStart(6, '0');
+          byTkStock.set(tk, s);
+          const isHold = myHoldTickers.has(tk);
+          const isWatch = myWatchIds.has(s.id);
+          if (s.catalystTitle) {
+            pushDisc({
+              stockId: s.id, ticker: tk, name: s.name,
+              title: s.catalystTitle, date: extractBracketDate(s.catalystTitle),
+              type: 'POS', badge: s.catalystBadge || '호재', url: s.catalystUrl || '',
+              isHold, isWatch, isMajor: false,
+            });
+          }
+          if (s.riskDisclosureTitle) {
+            pushDisc({
+              stockId: s.id, ticker: tk, name: s.name,
+              title: s.riskDisclosureTitle, date: extractBracketDate(s.riskDisclosureTitle),
+              type: 'NEG', badge: s.riskDisclosureBadge || '주의', url: s.riskDisclosureUrl || '',
+              isHold, isWatch, isMajor: false,
+            });
+          }
           const alerts = Array.isArray(s.disclosureAlerts) ? s.disclosureAlerts : [];
           for (const a of alerts.slice(0, 2)) {
-            discRows.push({
-              stockId: s.id,
-              ticker: s.ticker,
-              name: s.name,
-              title: a.title || a.report_nm || '',
-              date: a.date || a.rcept_dt || '',
-              type: a.type || 'POS',
-              isHold: myHoldTickers.has(String(s.ticker)),
-              isWatch: myWatchIds.has(s.id),
+            pushDisc({
+              stockId: s.id, ticker: tk, name: s.name,
+              title: a.title || a.report_nm || '', date: a.date || a.rcept_dt || '',
+              type: a.type || 'POS', badge: a.badge || (a.type === 'NEG' ? '주의' : '호재'), url: a.url || '',
+              isHold, isWatch, isMajor: false,
             });
           }
         }
-        discRows.sort((a, b) => (b.isHold - a.isHold) || String(b.date).localeCompare(String(a.date)));
+
+        // 2) [v77.4] 삼성전자·SK하이닉스 등 시장 주도 대형주 20선 핵심 공시 병합
+        for (const md of (Array.isArray(MAJOR_DISCLOSURES) ? MAJOR_DISCLOSURES : [])) {
+          const tk = String(md.ticker || '').padStart(6, '0');
+          const stObj = byTkStock.get(tk);
+          pushDisc({
+            stockId: stObj ? stObj.id : '',
+            ticker: tk,
+            name: md.name || (stObj && stObj.name) || tk,
+            title: md.title || '',
+            date: md.date || '',
+            type: md.type || 'POS',
+            badge: md.badge || (md.type === 'NEG' ? '주의' : '공시'),
+            url: md.url || '',
+            isHold: myHoldTickers.has(tk),
+            isWatch: stObj ? myWatchIds.has(stObj.id) : false,
+            isMajor: true,
+          });
+        }
+
+        discRows.sort((a, b) => (Number(b.isHold) - Number(a.isHold)) || String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.isMajor) - Number(a.isMajor)));
         if (!discRows.length) {
-          eList.innerHTML = '<div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400 leading-relaxed">현재 주도주·보유 종목 중 최근 7일 내 포착된 주요 공시가 없습니다. (DART 공시 발생 시 자동 표시)</div>';
+          eList.innerHTML = '<div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400 leading-relaxed">현재 주도주·대형주·보유 종목 중 최근 30일 내 포착된 핵심 공시가 없습니다. (다음 update_data 실행 시 자동 반영)</div>';
         } else {
-          eList.innerHTML = discRows.slice(0, 12).map(d => {
+          eList.innerHTML = discRows.slice(0, 15).map(d => {
             const badge = d.type === 'NEG'
-              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">주의</span>'
-              : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">호재</span>';
-            const myTag = d.isHold ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">내 보유</span>' : '';
+              ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '주의')}</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '호재')}</span>`;
+            const myTag = d.isHold ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">내 보유</span>' : '';
+            const majorTag = d.isMajor ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold shrink-0">대형주</span>' : '';
+            const safeNm = String(d.name || '').replace(/'/g, '');
+            const clickAct = d.stockId
+              ? `openStockDetailView('${d.stockId}')`
+              : (d.url ? `window.open('${String(d.url).replace(/'/g, '')}', '_blank', 'noopener')` : `openHoldingStockDetail('${d.ticker}', '${safeNm}', 0, 0, 0, 1)`);
+            const extLink = d.url
+              ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-400 hover:underline shrink-0">원문 ↗</a>`
+              : '';
             return `
-              <div onclick="openStockDetailView('${d.stockId}')" class="cursor-pointer p-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
+              <div onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    ${badge} ${myTag}
+                    ${badge} ${majorTag} ${myTag}
                     <strong class="text-white truncate">${escapeHtml(d.name)}</strong>
                     <span class="font-mono text-[11px] text-gray-500">${escapeHtml(d.ticker)}</span>
                   </div>
-                  <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(d.date)}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${extLink}
+                    <span class="font-mono text-[11px] text-gray-500">${escapeHtml(d.date)}</span>
+                  </div>
                 </div>
                 <div class="text-[11px] text-gray-300 truncate">${escapeHtml(d.title)}</div>
               </div>
@@ -13293,6 +13360,7 @@
       if (d.FLOW_STREAKS) FLOW_STREAKS = d.FLOW_STREAKS;
       if (d.SECTOR_FLOW) SECTOR_FLOW = d.SECTOR_FLOW;
       if (Array.isArray(d.BUYBACK_DATA)) BUYBACK_DATA = d.BUYBACK_DATA;
+      if (Array.isArray(d.MAJOR_DISCLOSURES)) MAJOR_DISCLOSURES = d.MAJOR_DISCLOSURES;
       MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
       DATA_HEALTH = d.DATA_HEALTH || null;
       if (d.MACRO_META) MACRO_META = d.MACRO_META;
