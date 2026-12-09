@@ -12026,6 +12026,10 @@
       return chips.join('');
     }
 
+    function decodeNewsText(s) {
+      return String(s || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    }
+
     function buildLatestNewsRowHtml(stock) {
       const nw = stock && stock.latestNews;
       if (!nw || !nw.title) return '';
@@ -12033,7 +12037,7 @@
       const tm = nw.time ? `<span class="text-[10px] font-mono text-gray-500 shrink-0">${escapeHtml(nw.time)}</span>` : '';
       return `<div class="mt-2 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/80 flex items-center justify-between gap-2 text-xs">
         <a href="${href}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="min-w-0 truncate text-gray-200 hover:text-blue-400 transition">
-          <span class="text-amber-400 font-semibold mr-1.5">뉴스</span>${escapeHtml(nw.title)}
+          <span class="text-amber-400 font-semibold mr-1.5">뉴스</span>${escapeHtml(decodeNewsText(nw.title))}
         </a>
         ${tm}
       </div>`;
@@ -12069,7 +12073,7 @@
           const chg = Number(s.changePct || 0);
           const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
           const nw = s.latestNews && s.latestNews.title
-            ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(s.latestNews.title)}</a>`
+            ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
             : '';
           return `<div onclick="openStockDetailView('${s.id}')" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition">
             <div class="flex items-center justify-between gap-2">

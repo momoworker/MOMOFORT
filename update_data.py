@@ -4236,6 +4236,8 @@ def fetch_naver_latest_news_item(ticker: str) -> dict:
                 continue
             for it in (grp.get("items") or []):
                 title = re.sub(r"\s+", " ", str(it.get("title") or "")).strip()
+                title = (title.replace("&quot;", '"').replace("&#39;", "'")
+                              .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
                 if not title:
                     continue
                 dt = str(it.get("datetime") or "")
