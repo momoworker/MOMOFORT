@@ -1849,7 +1849,7 @@ _FRED_STATE = {"fails": 0, "tripped": False}
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     """미국 연준 FRED 공식 JSON API(1순위, FRED_API_KEY) + 공개 CSV(2순위) → 주봉.
     [v70.24] 공식 api.stlouisfed.org JSON API 최우선 사용 + 8초 타임아웃·서킷브레이커 유지."""
-    start_str = (NOW_KST - timedelta(days=7700)).strftime("%Y-%m-%d")  # [v77.0] 20년 주봉 + MA52 워밍업
+    start_str = (NOW_KST - timedelta(days=7700)).strftime("%Y-%m-%d")  # [v77.1] 20년 주봉 + MA52 워밍업
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
 
@@ -1951,7 +1951,7 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
 
 def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
     """Yahoo Finance에서 최근 2년치 주봉 종가 시계열을 수집합니다."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=max&interval=1wk"  # [v77.0] 20년 주봉 + MA52 워밍업
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=max&interval=1wk"  # [v77.1] 20년 주봉 + MA52 워밍업
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -2044,7 +2044,7 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
             "m52": round(float(ma52.loc[dt_idx]), prec)
         }
     merged = [by_t[k] for k in sorted(by_t.keys())]
-    # [v77.0] 최근 1050주(약 20년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
+    # [v77.1] 최근 1050주(약 20년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
     ws_final = merged[-1050:]
     item["weeklySeries"] = ws_final
     if item.get("periodMeta") and ws_final:
@@ -2088,10 +2088,18 @@ def _extract_gpu_history_points(obj) -> list:
     if isinstance(obj, list):
         raw_list = obj
     elif isinstance(obj, dict):
-        for k in ("history", "data", "points", "series", "values", "observations"):
-            if isinstance(obj.get(k), list) and obj[k]:
-                raw_list = obj[k]
-                break
+        # [v76.2_fix] 실제 응답은 {indexes:[{daily:[{date,close,...}], value, clouds, constituents:[...]}]} 구조
+        _ix = obj.get("indexes")
+        if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
+            for k in ("daily", "history", "data", "points", "series"):
+                if isinstance(_ix[0].get(k), list) and _ix[0][k]:
+                    raw_list = _ix[0][k]
+                    break
+        if not raw_list:
+            for k in ("history", "data", "points", "series", "values", "observations"):
+                if isinstance(obj.get(k), list) and obj[k]:
+                    raw_list = obj[k]
+                    break
         if not raw_list and isinstance(obj.get("index"), dict):
             for k in ("history", "data", "points", "series"):
                 if isinstance(obj["index"].get(k), list) and obj["index"][k]:
@@ -2106,7 +2114,7 @@ def _extract_gpu_history_points(obj) -> list:
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", day):
             continue
         val = None
-        for vk in ("price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
+        for vk in ("close", "price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
             if row.get(vk) is not None:
                 try:
                     fv = float(row[vk])
@@ -2145,11 +2153,22 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
     for slug, label, spec in GPU_INDEX_SPECS:
         series = []
         latest = None
+        entry = None
         try:
             j = json.loads(_http_get_text(f"https://unitedcompute.ai/api/v1/index?index={slug}&history=daily", timeout=10))
+            # [v76.2_fix] {indexes:[{index,value,clouds,constituents,daily}]} 구조 정규화
+            if isinstance(j, dict):
+                _ix = j.get("indexes")
+                if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
+                    entry = _ix[0]
             series = _extract_gpu_history_points(j)
             if series:
                 latest = series[-1]["v"]
+            elif entry and entry.get("value") is not None:
+                try:
+                    latest = round(float(entry["value"]), 3)
+                except Exception:
+                    latest = None
             elif isinstance(j, dict):
                 for vk in ("price", "median", "current", "latest", "value"):
                     if j.get(vk) is not None:
@@ -2169,16 +2188,30 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 break
         cheapest = None
         providers = None
+        # [v76.2_fix] 지수 응답의 constituents(클라우드별 시간당가)/clouds 우선 사용
+        if isinstance(entry, dict):
+            try:
+                if entry.get("clouds") is not None:
+                    providers = int(entry["clouds"])
+            except Exception:
+                pass
+            try:
+                _cons = [c.get("price_per_hour") for c in (entry.get("constituents") or []) if isinstance(c, dict)]
+                _cons = [float(x) for x in _cons if isinstance(x, (int, float)) and float(x) > 0]
+                if _cons:
+                    cheapest = round(min(_cons), 3)
+            except Exception:
+                pass
         if isinstance(meta, dict):
-            for ck in ("cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"):
-                if meta.get(ck) is not None:
+            for ck in ("cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"):
+                if cheapest is None and meta.get(ck) is not None:
                     try:
                         cheapest = round(float(meta[ck]), 3)
                         break
                     except Exception:
                         pass
-            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count"):
-                if meta.get(pk) is not None:
+            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count", "offers_in_stock"):
+                if providers is None and meta.get(pk) is not None:
                     try:
                         providers = int(meta[pk])
                         break
@@ -2200,8 +2233,6 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 chg7 = round((latest / series[-8]["v"] - 1.0) * 100.0, 2)
             if len(series) >= 31 and series[-31]["v"] > 0:
                 chg30 = round((latest / series[-31]["v"] - 1.0) * 100.0, 2)
-            elif len(series) >= 2 and series[0]["v"] > 0:
-                chg30 = round((latest / series[0]["v"] - 1.0) * 100.0, 2)
             models_out.append({
                 "id": slug,
                 "name": label,
@@ -2259,7 +2290,12 @@ def _parse_dramexchange_html(html_text: str) -> list:
                 nums = []
                 for cell in tds[1:]:
                     c_clean = cell.replace(",", "").replace("%", "").replace("$", "").strip()
-                    nums.append(float(c_clean))
+                    # [v76.2_fix] 마지막 'History' 셀은 차트 아이콘(비숫자)이라 float() 예외로
+                    # 행 전체가 버려지던 문제 수정 → 숫자가 아닌 셀은 건너뛰고 숫자만 모음
+                    try:
+                        nums.append(float(c_clean))
+                    except ValueError:
+                        continue
                 if len(nums) >= 6:
                     d_high, d_low, avg, chg = nums[0], nums[1], nums[4], nums[5]
                 elif len(nums) >= 5:
@@ -2338,7 +2374,7 @@ def fetch_memory_spot_data(prev_data: dict = None) -> dict:
     }
 
 def fetch_ai_token_index(prev_data: dict = None) -> dict:
-    """[v77.0] 글로벌 AI 토큰 소비량 지수 수집 (OpenRouter Live Rankings + 365일 롤링 히스토리)"""
+    """[v77.1] 글로벌 AI 토큰 소비량 지수 수집 (OpenRouter Live Rankings + 365일 히스토리)"""
     prev_data = prev_data if isinstance(prev_data, dict) else {}
     history = list(prev_data.get("history") or [])
     top_models = []
@@ -2348,15 +2384,8 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([TBMK])", str(val_str or "").replace(",", ""), re.I)
         if not m:
             return 0.0
-        v = float(m.group(1))
-        u = m.group(2).upper()
-        if u == "T":
-            return v
-        if u == "B":
-            return v / 1000.0
-        if u == "M":
-            return v / 1_000_000.0
-        return v / 1_000_000_000.0
+        v, u = float(m.group(1)), m.group(2).upper()
+        return v if u == "T" else (v / 1000.0 if u == "B" else (v / 1e6 if u == "M" else v / 1e9))
 
     try:
         req = urllib.request.Request("https://openrouter.ai/rankings", headers=HEADERS)
@@ -2364,32 +2393,20 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
             html = resp.read().decode("utf-8", errors="ignore")
         clean = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
         clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
-        plain = re.sub(r"<[^>]+>", " ", clean)
-        plain = re.sub(r"\s+", " ", plain.replace("&nbsp;", " "))
-
+        plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " "))
         seen = set()
         for m in re.finditer(r"([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?", plain, re.I):
             if len(top_models) >= 10:
                 break
             model = re.sub(r"^\d+\.?\s*", "", m.group(1).strip())
-            author = m.group(2).strip()
-            tok_str = m.group(3).strip()
-            chg = (m.group(4) or "").strip()
+            author, tok_str, chg = m.group(2).strip(), m.group(3).strip(), (m.group(4) or "").strip()
             key = f"{model.lower()}|{author.lower()}"
             if not model or key in seen or re.search(r"market share|leaderboard|rankings", model, re.I):
                 continue
             seen.add(key)
             tok_t = round(_to_trillion(tok_str), 3)
             if tok_t > 0:
-                top_models.append({
-                    "rank": len(top_models) + 1,
-                    "model": model,
-                    "author": author,
-                    "tokensText": tok_str,
-                    "tokensT": tok_t,
-                    "change": chg,
-                })
-
+                top_models.append({"rank": len(top_models) + 1, "model": model, "author": author, "tokensText": tok_str, "tokensT": tok_t, "change": chg})
         ms_match = re.search(r"Market\s+Share", plain, re.I)
         if ms_match:
             ms_slice = plain[ms_match.start():ms_match.start() + 1200]
@@ -2399,11 +2416,7 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 prov = mm.group(1).strip()
                 if re.search(r"share|other|rank", prov, re.I):
                     continue
-                market_share.append({
-                    "provider": prov,
-                    "volumeText": mm.group(2),
-                    "sharePct": float(mm.group(3)),
-                })
+                market_share.append({"provider": prov, "volumeText": mm.group(2), "sharePct": float(mm.group(3))})
     except Exception as e:
         print(f"[AI Token Index] OpenRouter 수집 경고: {e}")
 
@@ -2414,18 +2427,10 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
 
     weekly_total_t = round(sum(float(x.get("tokensT") or 0) for x in top_models), 2)
     daily_total_t = round(weekly_total_t / 7.0, 2) if weekly_total_t > 0 else float(prev_data.get("dailyTotalT") or 0)
-
     if weekly_total_t > 0:
         by_d = {str(p.get("t")): p for p in history if isinstance(p, dict) and p.get("t")}
-        by_d[TODAY_STR] = {
-            "t": TODAY_STR,
-            "weeklyT": weekly_total_t,
-            "dailyT": daily_total_t,
-            "leader": top_models[0]["model"] if top_models else "",
-        }
+        by_d[TODAY_STR] = {"t": TODAY_STR, "weeklyT": weekly_total_t, "dailyT": daily_total_t, "leader": top_models[0]["model"] if top_models else ""}
         history = [by_d[d] for d in sorted(by_d.keys())[-365:]]
-
-    print(f"[AI Token Index] TOP {len(top_models)} 모델 주간 {weekly_total_t}T 토큰 · 히스토리 {len(history)}일 갱신")
     return {
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
         "source": "OpenRouter Live Rankings (openrouter.ai/rankings)",
@@ -2435,6 +2440,242 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         "marketShare": market_share,
         "history": history,
     }
+
+
+def build_flow_streaks_v77(payload: dict) -> dict:
+    """[v77.1 Part 1] 외국인·기관 연속 순매수 TOP10 + 사후 수익률 검증(실측 이력 기반, 부족 시 null)"""
+    stocks = [s for s in (payload.get("STOCKS") or []) if isinstance(s, dict)]
+    frgn_rows = []
+    inst_rows = []
+
+    def _parse_eok(val) -> float:
+        if val is None:
+            return 0.0
+        if isinstance(val, (int, float)):
+            return float(val)
+        s = str(val).replace(",", "").strip()
+        m = re.search(r"([+-]?\d+(?:\.\d+)?)", s)
+        return float(m.group(1)) if m else 0.0
+
+    for st in stocks:
+        tk = str(st.get("ticker") or "").zfill(6)
+        nm = str(st.get("name") or tk)
+        mkt = str(st.get("market") or "KRX")
+        price = parse_int_digits(st.get("lastClose"))
+        chg_m = re.search(r"([+-]?\d+(?:\.\d+)?)", str(st.get("changeText") or "0").replace("▲", "+").replace("▼", "-"))
+        chg_rt = float(chg_m.group(1)) if chg_m else 0.0
+        if "▼" in str(st.get("changeText") or "") and chg_rt > 0:
+            chg_rt = -chg_rt
+
+        inv = st.get("investorDetail") if isinstance(st.get("investorDetail"), dict) else {}
+        f_stk = int(st.get("frgnStreak") or inv.get("frgnStreak") or 0)
+        i_stk = int(st.get("instStreak") or inv.get("instStreak") or 0)
+        st["foreignStreak"] = f_stk
+        st["instStreak"] = i_stk
+
+        daily_inv = inv.get("daily") if isinstance(inv.get("daily"), list) else []
+        f_day = _parse_eok(daily_inv[0].get("frgn") if daily_inv else 0)
+        i_day = _parse_eok(daily_inv[0].get("inst") if daily_inv else 0)
+        if f_day == 0 and isinstance(inv.get("actors"), list):
+            for a in inv["actors"]:
+                if "외국인" in str(a.get("name") or ""):
+                    f_day = _parse_eok(a.get("net5d"))
+                elif "기관" in str(a.get("name") or ""):
+                    i_day = _parse_eok(a.get("net5d"))
+
+        if f_stk >= 2:
+            frgn_rows.append({
+                "code": tk, "id": st.get("id") or tk, "name": nm, "price": price,
+                "changeRate": round(chg_rt, 2), "streakDays": f_stk,
+                "netBuyAmt": round(f_day, 1), "market": mkt
+            })
+        if i_stk >= 2:
+            inst_rows.append({
+                "code": tk, "id": st.get("id") or tk, "name": nm, "price": price,
+                "changeRate": round(chg_rt, 2), "streakDays": i_stk,
+                "netBuyAmt": round(i_day, 1), "market": mkt
+            })
+
+    frgn_rows.sort(key=lambda x: (-x["streakDays"], -x["netBuyAmt"]))
+    inst_rows.sort(key=lambda x: (-x["streakDays"], -x["netBuyAmt"]))
+
+    # 사후 수익률 검증: 누적된 일별 신호 스냅샷(history)에서 D+5, D+10, D+20 실측 계산 (허구 금지, 부족 시 null)
+    prev_fs = payload.get("FLOW_STREAKS") if isinstance(payload.get("FLOW_STREAKS"), dict) else {}
+    sig_hist = list(prev_fs.get("signalHistory") or [])
+    price_map = {str(s.get("ticker") or "").zfill(6): parse_int_digits(s.get("lastClose")) for s in stocks if parse_int_digits(s.get("lastClose")) > 0}
+    today_sigs = []
+    for side, rows in (("foreign", frgn_rows[:20]), ("inst", inst_rows[:20])):
+        for r in rows:
+            if r["streakDays"] >= 3 and r["price"] > 0:
+                today_sigs.append({"side": side, "code": r["code"], "streak": r["streakDays"], "p0": r["price"]})
+    by_dt = {str(h.get("date")): h for h in sig_hist if isinstance(h, dict) and h.get("date")}
+    by_dt[TODAY_STR] = {"date": TODAY_STR, "prices": price_map, "signals": today_sigs}
+    sorted_dates = sorted(by_dt.keys())[-90:]
+    sig_hist = [by_dt[d] for d in sorted_dates]
+
+    date_idx = {d: i for i, d in enumerate(sorted_dates)}
+    buckets = {b: {h: [] for h in ("d5", "d10", "d20")} for b in ("3d", "5d", "10d")}
+    for i, entry in enumerate(sig_hist):
+        for sig in (entry.get("signals") or []):
+            p0 = float(sig.get("p0") or 0)
+            if p0 <= 0:
+                continue
+            stk = int(sig.get("streak") or 0)
+            code = str(sig.get("code") or "")
+            for h_key, step in (("d5", 5), ("d10", 10), ("d20", 20)):
+                if i + step < len(sig_hist):
+                    p_fut = float((sig_hist[i + step].get("prices") or {}).get(code) or 0)
+                    if p_fut > 0:
+                        ret = ((p_fut / p0) - 1.0) * 100.0
+                        if stk >= 3:
+                            buckets["3d"][h_key].append(ret)
+                        if stk >= 5:
+                            buckets["5d"][h_key].append(ret)
+                        if stk >= 10:
+                            buckets["10d"][h_key].append(ret)
+
+    backtest = {}
+    for b_key in ("3d", "5d", "10d"):
+        row = {}
+        for h_key in ("d5", "d10", "d20"):
+            vals = buckets[b_key][h_key]
+            if len(vals) >= 3:
+                row[h_key] = {
+                    "avgReturnPct": round(sum(vals) / len(vals), 2),
+                    "winRatePct": round(sum(1 for v in vals if v > 0) / len(vals) * 100.0, 1),
+                    "sampleCount": len(vals),
+                }
+            else:
+                row[h_key] = None
+        backtest[b_key] = row
+
+    return {
+        "asOf": TODAY_STR,
+        "foreignTop10": frgn_rows[:10],
+        "instTop10": inst_rows[:10],
+        "backtest": backtest,
+        "signalHistory": sig_hist,
+    }
+
+
+def build_sector_flow_v77(payload: dict) -> dict:
+    """[v77.1 Part 2] 산업강도 자금 흐름 (%p 순환매: 당일 거래대금 비중 - 직전 거래일 비중)"""
+    ib = payload.get("INDUSTRY_BOARD") if isinstance(payload.get("INDUSTRY_BOARD"), dict) else {}
+    members = ib.get("members") if isinstance(ib.get("members"), list) else []
+    prev_sf = payload.get("SECTOR_FLOW") if isinstance(payload.get("SECTOR_FLOW"), dict) else {}
+    prev_shares = dict(prev_sf.get("prevShares") or {})
+    prev_date = str(prev_sf.get("asOf") or "")
+    # 같은 날 재실행 시 직전 거래일 스냅샷 보존
+    if prev_date == TODAY_STR and isinstance(prev_sf.get("baseShares"), dict):
+        base_shares = dict(prev_sf.get("baseShares") or {})
+    else:
+        base_shares = prev_shares
+
+    sec_tv = {}
+    sec_mc = {}
+    sec_members = {}
+    for m in members:
+        sec = str(m.get("g") or m.get("s") or "").strip()
+        if not sec:
+            continue
+        tv = max(0.0, float(m.get("tv") or 0.0))
+        mc = max(0.0, float(m.get("mc") or 0.0))
+        sec_tv[sec] = sec_tv.get(sec, 0.0) + tv
+        sec_mc[sec] = sec_mc.get(sec, 0.0) + mc
+        sec_members.setdefault(sec, []).append(m)
+
+    tot_tv = sum(sec_tv.values())
+    tot_mc = sum(sec_mc.values())
+    cur_shares = {}
+    rows = []
+    has_prev = len(base_shares) >= 3
+    for sec, tv in sec_tv.items():
+        sh = round((tv / tot_tv) * 100.0, 2) if tot_tv > 0 else 0.0
+        cur_shares[sec] = sh
+        if has_prev:
+            delta = round(sh - float(base_shares.get(sec, 0.0)), 2)
+        else:
+            # 최초 실행 시 시총 비중 대비 당일 거래대금 쏠림(%p)으로 초기값 산출
+            mc_sh = (sec_mc.get(sec, 0.0) / tot_mc) * 100.0 if tot_mc > 0 else 0.0
+            delta = round(sh - mc_sh, 2)
+        top_m = sorted(sec_members.get(sec, []), key=lambda x: (-float(x.get("r1") or 0), -float(x.get("tv") or 0)))[:2]
+        leaders = [{"name": str(x.get("n") or ""), "code": str(x.get("t") or ""), "changeRate": round(float(x.get("r1") or 0), 2)} for x in top_m]
+        rows.append({
+            "sector": sec,
+            "sharePct": sh,
+            "flowDeltaPctp": delta,
+            "turnoverEok": round(tv, 1),
+            "leaders": leaders,
+        })
+
+    rows.sort(key=lambda x: -x["flowDeltaPctp"])
+    return {
+        "asOf": TODAY_STR,
+        "basis": "직전 거래일 대비 거래대금 비중 변화(%p)" if has_prev else "시총 비중 대비 거래대금 쏠림(%p · 내일부터 전일 대비 자동 전환)",
+        "inflowTop3": rows[:3],
+        "outflowTop3": sorted(rows, key=lambda x: x["flowDeltaPctp"])[:3],
+        "allSectors": rows,
+        "prevShares": cur_shares,
+        "baseShares": base_shares if has_prev else cur_shares,
+    }
+
+
+def fetch_buyback_data_v77(payload: dict) -> list:
+    """[v77.1 Part 4] 진행 중인 자사주 매입 공시 추적 (DART OpenAPI 기반, 확인 불가 시 progressPct=None)"""
+    prev_list = payload.get("BUYBACK_DATA") if isinstance(payload.get("BUYBACK_DATA"), list) else []
+    dart_key = os.environ.get("DART_API_KEY", "").strip()
+    if not dart_key:
+        # 기존 유효 기간 내 데이터만 유지
+        return [x for x in prev_list if isinstance(x, dict) and str(x.get("endDate") or "") >= TODAY_STR]
+
+    bgn = (NOW_KST - timedelta(days=120)).strftime("%Y%m%d")
+    end = NOW_KST.strftime("%Y%m%d")
+    results = {}
+    try:
+        url = (
+            f"https://opendart.fss.or.kr/api/list.json?crtfc_key={urllib.parse.quote(dart_key)}"
+            f"&bgn_de={bgn}&end_de={end}&pblntf_ty=B&page_count=100"
+        )
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        for row in (j.get("list") or []):
+            rpt = str(row.get("report_nm") or "")
+            if "자기주식" not in rpt or ("취득" not in rpt and "신탁" not in rpt) or "처분" in rpt:
+                continue
+            code = str(row.get("stock_code") or "").strip().zfill(6)
+            if not re.match(r"^\d{6}$", code):
+                continue
+            nm = str(row.get("corp_name") or code).strip()
+            rcept_dt = str(row.get("rcept_dt") or "")
+            start_s = f"{rcept_dt[:4]}-{rcept_dt[4:6]}-{rcept_dt[6:8]}" if len(rcept_dt) == 8 else TODAY_STR
+            # 통상 자사주 취득 기간은 공시일로부터 3개월(신탁 6개월)
+            is_trust = "신탁" in rpt
+            try:
+                dt0 = datetime.strptime(start_s, "%Y-%m-%d")
+                end_s = (dt0 + timedelta(days=180 if is_trust else 90)).strftime("%Y-%m-%d")
+            except Exception:
+                end_s = (NOW_KST + timedelta(days=60)).strftime("%Y-%m-%d")
+            if end_s < TODAY_STR:
+                continue
+            if code not in results:
+                results[code] = {
+                    "code": code,
+                    "name": nm,
+                    "targetAmt": None,
+                    "acquiredAmt": None,
+                    "progressPct": None,
+                    "startDate": start_s,
+                    "endDate": end_s,
+                    "method": "신탁계약" if is_trust else "직접취득",
+                    "reportName": rpt[:60],
+                }
+    except Exception as e:
+        print(f"[Buyback] DART 조회 경고: {e}")
+
+    if not results and prev_list:
+        return [x for x in prev_list if isinstance(x, dict) and str(x.get("endDate") or "") >= TODAY_STR]
+    return sorted(results.values(), key=lambda x: x["endDate"])[:30]
 
 
 
@@ -4904,9 +5145,12 @@ def main():
             print(f"[GPU Rental] 수집 오류: {_ge}")
         try:
             tmp["MEMORY_PRICES"] = fetch_memory_spot_data(tmp["MEMORY_PRICES"])
-            tmp["AI_TOKEN_INDEX"] = fetch_ai_token_index(tmp.get("AI_TOKEN_INDEX"))
         except Exception as _me:
             print(f"[Memory Spot] 수집 오류: {_me}")
+        try:
+            tmp["AI_TOKEN_INDEX"] = fetch_ai_token_index(payload.get("AI_TOKEN_INDEX"))
+        except Exception as _ae:
+            print(f"[AI Token Index] 수집 오류: {_ae}")
         return tmp
     def _bg_credit_task():
         tmp = {"CREDIT_DATA": dict(payload.get("CREDIT_DATA") or {})}
@@ -5567,6 +5811,21 @@ def main():
     # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
     enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
+    try:
+        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload)
+        print(f"[v77.1 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
+    except Exception as _fe:
+        print(f"[v77.1 FLOW_STREAKS] 경고: {_fe}")
+    try:
+        payload["SECTOR_FLOW"] = build_sector_flow_v77(payload)
+        print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
+    except Exception as _se:
+        print(f"[v77.1 SECTOR_FLOW] 경고: {_se}")
+    try:
+        payload["BUYBACK_DATA"] = fetch_buyback_data_v77(payload)
+        print(f"[v77.1 BUYBACK_DATA] 진행 중 자사주 매입 {len(payload['BUYBACK_DATA'])}건")
+    except Exception as _be:
+        print(f"[v77.1 BUYBACK_DATA] 경고: {_be}")
     active_stocks = rank_and_prune_onset_elite20(active_stocks)
     generate_free_gemini_3line_briefings(active_stocks)
     payload["STOCKS_DATA"] = active_stocks
