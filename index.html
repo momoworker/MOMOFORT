@@ -12174,7 +12174,7 @@
       const j = await fetchKiwoomWatchState(false);
       if (!j) { drawer.innerHTML = '<div class="text-rose-400">감시 상태를 불러오지 못했습니다. 오라클 서버가 v77.0 이상인지 확인해 주세요.</div>'; return; }
       renderKiwoomWatchDrawer(j);
-      if (typeof renderHoldingsList === 'function') renderHoldingsList();
+      if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
       if (window._kiwoomWatchTimer) clearInterval(window._kiwoomWatchTimer);
       window._kiwoomWatchTimer = setInterval(async () => {
         const d = document.getElementById('kiwoom-watch-drawer');
@@ -12241,7 +12241,7 @@
         if (!j.ok) { alert(`처리 실패: ${j.error || '오류'}`); return; }
         const fresh = await fetchKiwoomWatchState(true);
         if (fresh) renderKiwoomWatchDrawer(fresh);
-        if (typeof renderHoldingsList === 'function') renderHoldingsList();
+        if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
       } catch (e) { alert(`통신 오류: ${e.message || e}`); }
     }
 
@@ -12253,7 +12253,7 @@
       ['kiwoom-watch-drawer', 'kiwoom-orders-drawer', 'kiwoom-account-summary-bar'].forEach(id => {
         const el = document.getElementById(id); if (el) el.classList.add('hidden');
       });
-      if (typeof renderHoldingsList === 'function') renderHoldingsList();
+      if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
       alert('🔒 키움 관리자 PIN 세션이 잠금되었습니다. 다시 열려면 PIN 입력이 필요합니다.');
     }
 
@@ -12264,7 +12264,7 @@
         const st = await fetchKiwoomWatchState(false);
         if (!st) return;
       }
-      const h = (state.holdings || []).find(x => String(x.id) === String(holdingId));
+      const h = (state.myHoldings || state.holdings || []).find(x => String(x.id) === String(holdingId));
       if (!h) return;
       const tk6 = String(h.ticker || '').replace(/[^0-9]/g, '').padStart(6, '0');
       const prev = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || {};
@@ -12328,7 +12328,7 @@
         document.getElementById('kiwoom-watch-modal')?.remove();
         const fresh = await fetchKiwoomWatchState(true);
         if (fresh) { const d = document.getElementById('kiwoom-watch-drawer'); if (d) { d.classList.remove('hidden'); renderKiwoomWatchDrawer(fresh); } }
-        if (typeof renderHoldingsList === 'function') renderHoldingsList();
+        if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
       } catch (e) { alert(`통신 오류: ${e.message || e}`); }
     }
 
@@ -14443,7 +14443,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.1</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.2</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
