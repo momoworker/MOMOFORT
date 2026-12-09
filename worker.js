@@ -655,8 +655,16 @@ export default {
       const extractPts = (obj) => {
         let arr = Array.isArray(obj) ? obj : [];
         if (!arr.length && obj && typeof obj === "object") {
-          for (const k of ["history", "data", "points", "series", "values", "observations"]) {
-            if (Array.isArray(obj[k]) && obj[k].length) { arr = obj[k]; break; }
+          // [v76.2_fix] 실제 응답: {indexes:[{daily:[{date,close,...}]}]}
+          if (Array.isArray(obj.indexes) && obj.indexes[0] && typeof obj.indexes[0] === "object") {
+            for (const k of ["daily", "history", "data", "points", "series"]) {
+              if (Array.isArray(obj.indexes[0][k]) && obj.indexes[0][k].length) { arr = obj.indexes[0][k]; break; }
+            }
+          }
+          if (!arr.length) {
+            for (const k of ["history", "data", "points", "series", "values", "observations"]) {
+              if (Array.isArray(obj[k]) && obj[k].length) { arr = obj[k]; break; }
+            }
           }
           if (!arr.length && obj.index && typeof obj.index === "object") {
             for (const k of ["history", "data", "points", "series"]) {
@@ -669,7 +677,7 @@ export default {
           if (!r || typeof r !== "object") continue;
           const d = String(r.date || r.timestamp || r.time || r.t || "").slice(0, 10);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-          for (const vk of ["price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"]) {
+          for (const vk of ["close", "price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"]) {
             const fv = Number(r[vk]);
             if (Number.isFinite(fv) && fv > 0) { byD[d] = Math.round(fv * 1000) / 1000; break; }
           }
@@ -717,8 +725,10 @@ export default {
       const models = [];
       gpuSpecs.forEach(([slug, name, spec], i) => {
         const j = idxResults[i];
+        const entry = (j && Array.isArray(j.indexes) && j.indexes[0] && typeof j.indexes[0] === "object") ? j.indexes[0] : null;
         const series = extractPts(j);
         let latest = series.length ? series[series.length - 1].v : null;
+        if (latest == null && entry && Number(entry.value) > 0) latest = Math.round(Number(entry.value) * 1000) / 1000;
         if (latest == null && j && typeof j === "object") {
           for (const vk of ["price", "median", "current", "latest", "value"]) {
             const fv = Number(j[vk]);
@@ -727,19 +737,28 @@ export default {
         }
         const meta = gList.find(g => g && String(g.id || g.slug || g.name || "").toLowerCase().replace(/[-\s]/g, "").includes(slug.replace(/-/g, "")));
         let cheapest = null, providers = null;
+        if (entry) {
+          const cc = Number(entry.clouds);
+          if (Number.isFinite(cc) && cc > 0) providers = Math.floor(cc);
+          const cons = (Array.isArray(entry.constituents) ? entry.constituents : [])
+            .map(c => Number(c && c.price_per_hour)).filter(v => Number.isFinite(v) && v > 0);
+          if (cons.length) cheapest = Math.round(Math.min(...cons) * 1000) / 1000;
+        }
         if (meta) {
-          for (const ck of ["cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"]) {
+          for (const ck of ["cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"]) {
+            if (cheapest != null) break;
             const fv = Number(meta[ck]); if (Number.isFinite(fv) && fv > 0) { cheapest = Math.round(fv * 1000) / 1000; break; }
           }
-          for (const pk of ["providers", "provider_count", "clouds", "cloud_count", "offer_count"]) {
+          for (const pk of ["providers", "provider_count", "clouds", "cloud_count", "offer_count", "offers_in_stock"]) {
+            if (providers != null) break;
             const iv = Number(meta[pk]); if (Number.isFinite(iv) && iv > 0) { providers = Math.floor(iv); break; }
           }
           if (latest == null && cheapest != null) latest = cheapest;
         }
         if (latest != null) {
           const chg7d = (series.length >= 8 && series[series.length - 8].v > 0) ? Math.round(((latest / series[series.length - 8].v) - 1) * 10000) / 100 : null;
-          const base30 = series.length >= 31 ? series[series.length - 31].v : (series.length >= 2 ? series[0].v : 0);
-          const chg30d = base30 > 0 ? Math.round(((latest / base30) - 1) * 10000) / 100 : null;
+          // [v76.2_fix] 30일 미만 이력이면 30일 변화율을 만들지 않음(— 표시)
+          const chg30d = (series.length >= 31 && series[series.length - 31].v > 0) ? Math.round(((latest / series[series.length - 31].v) - 1) * 10000) / 100 : null;
           models.push({ id: slug, name, spec, price: latest, cheapest, providers, chg7d, chg30d, series });
         }
       });

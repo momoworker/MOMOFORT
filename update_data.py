@@ -2088,10 +2088,18 @@ def _extract_gpu_history_points(obj) -> list:
     if isinstance(obj, list):
         raw_list = obj
     elif isinstance(obj, dict):
-        for k in ("history", "data", "points", "series", "values", "observations"):
-            if isinstance(obj.get(k), list) and obj[k]:
-                raw_list = obj[k]
-                break
+        # [v76.2_fix] 실제 응답은 {indexes:[{daily:[{date,close,...}], value, clouds, constituents:[...]}]} 구조
+        _ix = obj.get("indexes")
+        if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
+            for k in ("daily", "history", "data", "points", "series"):
+                if isinstance(_ix[0].get(k), list) and _ix[0][k]:
+                    raw_list = _ix[0][k]
+                    break
+        if not raw_list:
+            for k in ("history", "data", "points", "series", "values", "observations"):
+                if isinstance(obj.get(k), list) and obj[k]:
+                    raw_list = obj[k]
+                    break
         if not raw_list and isinstance(obj.get("index"), dict):
             for k in ("history", "data", "points", "series"):
                 if isinstance(obj["index"].get(k), list) and obj["index"][k]:
@@ -2106,7 +2114,7 @@ def _extract_gpu_history_points(obj) -> list:
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", day):
             continue
         val = None
-        for vk in ("price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
+        for vk in ("close", "price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
             if row.get(vk) is not None:
                 try:
                     fv = float(row[vk])
@@ -2145,11 +2153,22 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
     for slug, label, spec in GPU_INDEX_SPECS:
         series = []
         latest = None
+        entry = None
         try:
             j = json.loads(_http_get_text(f"https://unitedcompute.ai/api/v1/index?index={slug}&history=daily", timeout=10))
+            # [v76.2_fix] {indexes:[{index,value,clouds,constituents,daily}]} 구조 정규화
+            if isinstance(j, dict):
+                _ix = j.get("indexes")
+                if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
+                    entry = _ix[0]
             series = _extract_gpu_history_points(j)
             if series:
                 latest = series[-1]["v"]
+            elif entry and entry.get("value") is not None:
+                try:
+                    latest = round(float(entry["value"]), 3)
+                except Exception:
+                    latest = None
             elif isinstance(j, dict):
                 for vk in ("price", "median", "current", "latest", "value"):
                     if j.get(vk) is not None:
@@ -2169,16 +2188,30 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 break
         cheapest = None
         providers = None
+        # [v76.2_fix] 지수 응답의 constituents(클라우드별 시간당가)/clouds 우선 사용
+        if isinstance(entry, dict):
+            try:
+                if entry.get("clouds") is not None:
+                    providers = int(entry["clouds"])
+            except Exception:
+                pass
+            try:
+                _cons = [c.get("price_per_hour") for c in (entry.get("constituents") or []) if isinstance(c, dict)]
+                _cons = [float(x) for x in _cons if isinstance(x, (int, float)) and float(x) > 0]
+                if _cons:
+                    cheapest = round(min(_cons), 3)
+            except Exception:
+                pass
         if isinstance(meta, dict):
-            for ck in ("cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"):
-                if meta.get(ck) is not None:
+            for ck in ("cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"):
+                if cheapest is None and meta.get(ck) is not None:
                     try:
                         cheapest = round(float(meta[ck]), 3)
                         break
                     except Exception:
                         pass
-            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count"):
-                if meta.get(pk) is not None:
+            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count", "offers_in_stock"):
+                if providers is None and meta.get(pk) is not None:
                     try:
                         providers = int(meta[pk])
                         break
@@ -2200,8 +2233,6 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 chg7 = round((latest / series[-8]["v"] - 1.0) * 100.0, 2)
             if len(series) >= 31 and series[-31]["v"] > 0:
                 chg30 = round((latest / series[-31]["v"] - 1.0) * 100.0, 2)
-            elif len(series) >= 2 and series[0]["v"] > 0:
-                chg30 = round((latest / series[0]["v"] - 1.0) * 100.0, 2)
             models_out.append({
                 "id": slug,
                 "name": label,
@@ -2259,7 +2290,12 @@ def _parse_dramexchange_html(html_text: str) -> list:
                 nums = []
                 for cell in tds[1:]:
                     c_clean = cell.replace(",", "").replace("%", "").replace("$", "").strip()
-                    nums.append(float(c_clean))
+                    # [v76.2_fix] 마지막 'History' 셀은 차트 아이콘(비숫자)이라 float() 예외로
+                    # 행 전체가 버려지던 문제 수정 → 숫자가 아닌 셀은 건너뛰고 숫자만 모음
+                    try:
+                        nums.append(float(c_clean))
+                    except ValueError:
+                        continue
                 if len(nums) >= 6:
                     d_high, d_low, avg, chg = nums[0], nums[1], nums[4], nums[5]
                 elif len(nums) >= 5:
