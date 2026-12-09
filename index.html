@@ -271,8 +271,14 @@
     html.day-mode #btn-kiwoom-sync-acnt:hover { background-color: #d1fae5 !important; }
     html.day-mode #btn-kiwoom-orders-drawer { background-color: #eef2ff !important; border-color: #c7d2fe !important; color: #3730a3 !important; }
     html.day-mode #btn-kiwoom-orders-drawer:hover { background-color: #e0e7ff !important; }
-    html.day-mode #panel-my-portfolio button[title*="매도"] { background-color: #fff1f2 !important; border-color: #fecdd3 !important; color: #be123c !important; }
-    html.day-mode #panel-my-portfolio button[title*="매도"]:hover { background-color: #ffe4e6 !important; }
+    html.day-mode .btn-kiwoom-sell-half { background-color: #fff1f2 !important; border-color: #f43f5e !important; color: #9f1239 !important; font-weight: 700 !important; }
+    html.day-mode .btn-kiwoom-sell-half:hover { background-color: #ffe4e6 !important; border-color: #e11d48 !important; }
+    html.day-mode .btn-kiwoom-sell-all { background-color: #e11d48 !important; border-color: #be123c !important; color: #ffffff !important; font-weight: 700 !important; }
+    html.day-mode .btn-kiwoom-sell-all:hover { background-color: #be123c !important; }
+    html.day-mode #btn-kiwoom-sell-submit { background-color: #e11d48 !important; color: #ffffff !important; }
+    html.day-mode #btn-kiwoom-sell-submit:hover { background-color: #be123c !important; }
+    html.day-mode .btn-journal-restore { background-color: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; }
+    html.day-mode .btn-journal-restore:hover { background-color: #dbeafe !important; }
     html.day-mode .text-blue-400, html.day-mode .text-blue-300, html.day-mode .text-blue-200 { color: #1b64da !important; }
     html.day-mode .text-emerald-400, html.day-mode .text-emerald-300 { color: #059669 !important; }
     html.day-mode .text-amber-400, html.day-mode .text-amber-300, html.day-mode .text-yellow-400 { color: #d97706 !important; }
@@ -871,7 +877,7 @@
       <!-- Stock Header Card -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <h2 id="det-name" class="text-lg font-bold text-white">펌텍코리아</h2>
               <span id="det-ticker" class="text-sm font-mono text-gray-400">251970</span>
@@ -886,9 +892,9 @@
             </p>
             <div id="det-tags" class="flex flex-wrap gap-1 mt-1.5"></div>
             <div id="det-shields-strip" class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-gray-800/80 text-[13px] font-mono"></div>
-            <div id="det-news-strip" class="hidden mt-2 pt-2 border-t border-gray-800/70 text-xs"></div>
+            <div id="det-news-strip" class="hidden mt-2 pt-2 border-t border-gray-800/70 text-xs min-w-0"></div>
           </div>
-
+          <button id="btn-det-bookmark" type="button" onclick="toggleCurrentStockBookmark()" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-amber-400 transition">★ 관심등록</button>
         </div>
 
         <!-- Score Breakdown Collapsible Box -->
@@ -1426,11 +1432,11 @@
 
       <!-- 컨트롤 바 (전체 | 3시간 | 1시간 + 갱신 변화량 + 다음 업데이트 카운트다운) -->
       <div class="space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <h2 id="deriv-section-heading" class="text-base font-bold text-white">국내 현물 시간별 수급 (억원)</h2>
-          <div class="flex items-center gap-2">
-            <span id="deriv-countdown" class="text-xs font-mono text-gray-400">다음 업데이트 : 15초</span>
-            <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h2 id="deriv-section-heading" class="text-sm sm:text-base font-bold text-white min-w-0">국내 현물 시간별 수급 (억원)</h2>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="deriv-countdown" class="text-[11px] sm:text-xs font-mono text-gray-400 whitespace-nowrap">다음 업데이트 : 15초</span>
+            <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2356,6 +2362,76 @@
 
       <!-- 6대 섹션 · 24개 매크로 주봉 차트 컨테이너 -->
       <div id="macro-sections-container" class="space-y-6"></div>
+      <!-- [v76.0] AI 인프라: GPU 클라우드 임대료 패널 -->
+      <div id="macro-gpu-panel" class="hidden space-y-4">
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">🖥️ AI GPU 클라우드 시간당 임대료 (USD/hr)</h3>
+              <p id="gpu-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">United Compute 59+ 클라우드 실시간 중앙값 · AI 인프라 수요 선행지표</p>
+            </div>
+            <button type="button" id="btn-gpu-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
+          </div>
+          <div id="gpu-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono"></div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="gpu-chart-pills" class="flex flex-wrap items-center gap-1.5"></div>
+              <span id="gpu-chart-caption" class="text-xs font-mono text-gray-400"></span>
+            </div>
+            <div class="relative h-64 w-full">
+              <canvas id="macroGpuPriceChart"></canvas>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs font-mono border-collapse">
+              <thead>
+                <tr class="border-b border-gray-800 text-gray-400 text-left">
+                  <th class="py-2 px-2">GPU 모델</th>
+                  <th class="py-2 px-2">스펙</th>
+                  <th class="py-2 px-2 text-right">중앙값 ($/hr)</th>
+                  <th class="py-2 px-2 text-right">최저가 ($/hr)</th>
+                  <th class="py-2 px-2 text-right">7일 변화</th>
+                  <th class="py-2 px-2 text-right">30일 변화</th>
+                  <th class="py-2 px-2 text-right">공급 클라우드</th>
+                </tr>
+              </thead>
+              <tbody id="gpu-table-body" class="divide-y divide-gray-800/70"></tbody>
+            </table>
+          </div>
+          <div class="text-[11px] text-gray-400 leading-relaxed pt-1 border-t border-gray-800/70">
+            • <strong class="text-gray-300">해석 팁:</strong> H100·H200·B200 시간당 임대료 반등은 AI 데이터센터 GPU 공급 부족(수요 강세) 신호로, NVIDIA·SK하이닉스·전력기기 업황의 선행 힌트로 활용됩니다.
+          </div>
+        </div>
+      </div>
+
+      <!-- [v76.0] 메모리 (DRAM · 서버 모듈 · NAND) 현물가 패널 -->
+      <div id="macro-memory-panel" class="hidden space-y-4">
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">💾 글로벌 메모리 현물가 (DRAM · 모듈 · NAND)</h3>
+              <p id="memory-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">DRAMeXchange(TrendForce) 일간 현물가 · FRED 반도체 생산자물가(PPI)</p>
+            </div>
+            <button type="button" id="btn-mem-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
+          </div>
+          <div id="memory-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+          <div id="memory-chart-wrap" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="memory-chart-pills" class="flex flex-wrap items-center gap-1.5"></div>
+              <span id="memory-chart-caption" class="text-xs font-mono text-gray-400"></span>
+            </div>
+            <div class="relative h-60 w-full">
+              <canvas id="macroMemoryPriceChart"></canvas>
+            </div>
+          </div>
+          <div id="memory-tables-wrap" class="space-y-4"></div>
+          <div class="text-[11px] text-gray-400 leading-relaxed pt-1 border-t border-gray-800/70">
+            • <strong class="text-gray-300">해석 팁:</strong> DRAM 현물가(Spot)는 통상 분기 고정거래가(Contract)에 1~2개월 선행합니다. DDR5 16Gb와 서버용 RDIMM 32GB 강세는 삼성전자·SK하이닉스 실적 모멘텀의 핵심 지표입니다.
+          </div>
+        </div>
+      </div>
+
+
 
       <!-- 하단 4대 교차 신호 요약 카드 (물가 · 할인율 · 위험 · 금리곡선) -->
       <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
@@ -2447,6 +2523,8 @@
     let EXPORT_RADAR = null;
     let THERMOMETER_AXES = [];
     let MACRO_YIELDS = [];
+    let GPU_RENTAL_DATA = null;
+    let MEMORY_PRICES = null;
     let FEAR_GREED_DATA = null;
     let SENTIMENT_SUB_INDICATORS = null;
     let MARKET_SIGNAL_LIGHT = null;
@@ -3831,7 +3909,7 @@
                   ${buildMttBadgeHtml(stock)}
                   ${buildSupplyStreakBadgesHtml(stock)}
                 </div>
-                <div class="text-[13px] font-mono text-gray-400 truncate">${midLine}</div>
+                <div class="text-[13px] font-mono text-gray-400 leading-snug">${midLine}</div>
               </div>
 
               <div class="flex items-center gap-3.5 shrink-0">
@@ -3857,7 +3935,7 @@
                   <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
                   <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
                 </div>
-                <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${bp.statusCls}">${bp.statusBadge}</span>
+                <span class="px-1.5 py-0.5 rounded border text-[11px] font-sans font-bold ${bp.statusCls}">${bp.statusBadge}</span>
               </div>`;
             })() : ''}
             <div class="mt-3 pt-2.5 border-t border-gray-800/60 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-mono text-gray-400">
@@ -5473,6 +5551,9 @@
       if (oscBodyEl) oscBodyEl.classList.add('hidden');
       if (oscCaretEl) oscCaretEl.textContent = '펼치기 ▾';
 
+
+      const bmBtn = document.getElementById('btn-det-bookmark');
+      if (bmBtn) bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '★ 관심등록';
 
       renderTradingViewCharts(stock);
       scheduleDetailCanvasWatchdog(stock);
@@ -8662,8 +8743,11 @@
         const shortTitle = (sec.title || secId).replace(/^\d+\.\s*/, '');
         return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}">${escapeHtml(shortTitle)}</button>`;
       }).join('');
+      const aiHwBtns = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`
+        + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
+        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`;
       const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
-      bar.innerHTML = secBtns + allBtn + sigBtn;
+      bar.innerHTML = secBtns + allBtn + aiHwBtns + sigBtn;
     }
 
     function applyMacroSubTabFilter() {
@@ -8683,6 +8767,12 @@
       if (sigPanel) {
         sigPanel.classList.toggle('hidden', !(cur === 'ALL' || cur === 'SIGNALS'));
       }
+      const gpuPanel = document.getElementById('macro-gpu-panel');
+      if (gpuPanel) gpuPanel.classList.toggle('hidden', cur !== 'GPU');
+      const memPanel = document.getElementById('macro-memory-panel');
+      if (memPanel) memPanel.classList.toggle('hidden', cur !== 'MEMORY');
+      if (cur === 'GPU') renderMacroGpuPanel();
+      if (cur === 'MEMORY') renderMacroMemoryPanel();
       // Refit visible charts cleanly after un-hiding
       requestAnimationFrame(() => {
         Object.values(macroTvCharts || {}).forEach(entry => {
@@ -8698,6 +8788,301 @@
       applyMacroSubTabFilter();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     }
+
+    // =========================================================================
+    // [v76.0] 매크로 AI 인프라: GPU 임대료 & 메모리(DRAM·NAND) 렌더링 + 실시간 조회
+    // =========================================================================
+    let _macroGpuChart = null;
+    let _macroMemChart = null;
+    let _selectedGpuId = 'h100';
+    let _selectedMemKey = 'ppi';
+    let _aiHwFetching = false;
+
+    async function fetchLiveAiHwMacro(forceRefresh = false) {
+      if (_aiHwFetching) return;
+      _aiHwFetching = true;
+      const b1 = document.getElementById('btn-gpu-refresh');
+      const b2 = document.getElementById('btn-mem-refresh');
+      if (b1) { b1.disabled = true; b1.textContent = '🔄 불러오는 중...'; }
+      if (b2) { b2.disabled = true; b2.textContent = '🔄 불러오는 중...'; }
+      try {
+        const apiUrl = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl('/api/macro/ai-hw') : '/api/macro/ai-hw')
+          + (forceRefresh ? '?refresh=1' : '');
+        const r = await fetch(apiUrl);
+        const j = await r.json();
+        if (j && j.ok) {
+          if (j.gpu && Array.isArray(j.gpu.models) && j.gpu.models.length) {
+            GPU_RENTAL_DATA = j.gpu;
+          }
+          if (j.memory && Array.isArray(j.memory.items) && j.memory.items.length) {
+            const prevHist = (MEMORY_PRICES && MEMORY_PRICES.history) ? MEMORY_PRICES.history : {};
+            const prevPpi = (MEMORY_PRICES && MEMORY_PRICES.ppiSeries) ? MEMORY_PRICES.ppiSeries : [];
+            MEMORY_PRICES = { ...j.memory, history: prevHist, ppiSeries: prevPpi };
+          }
+        }
+      } catch (e) {
+        console.warn('[AI HW Macro] live fetch error:', e);
+      } finally {
+        _aiHwFetching = false;
+        if (b1) { b1.disabled = false; b1.textContent = '🔄 실시간 갱신'; }
+        if (b2) { b2.disabled = false; b2.textContent = '🔄 실시간 갱신'; }
+        if (state.macroSubTab === 'GPU') renderMacroGpuPanel(true);
+        if (state.macroSubTab === 'MEMORY') renderMacroMemoryPanel(true);
+      }
+    }
+
+    function selectMacroGpuModel(id) {
+      _selectedGpuId = id;
+      renderMacroGpuPanel(true);
+    }
+
+    function renderMacroGpuPanel(skipAutoFetch = false) {
+      const kpiEl = document.getElementById('gpu-kpi-grid');
+      const pillsEl = document.getElementById('gpu-chart-pills');
+      const tbody = document.getElementById('gpu-table-body');
+      const metaEl = document.getElementById('gpu-panel-meta');
+      const capEl = document.getElementById('gpu-chart-caption');
+      if (!kpiEl || !tbody) return;
+
+      const models = (GPU_RENTAL_DATA && Array.isArray(GPU_RENTAL_DATA.models)) ? GPU_RENTAL_DATA.models : [];
+      if (!models.length) {
+        kpiEl.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-gray-400">실시간 GPU 임대료 데이터를 불러오는 중입니다...</div>';
+        tbody.innerHTML = '';
+        if (!skipAutoFetch) fetchLiveAiHwMacro(false);
+        return;
+      }
+      if (metaEl) {
+        metaEl.textContent = `${GPU_RENTAL_DATA.source || 'United Compute'} · 기준 ${GPU_RENTAL_DATA.updatedAt || ''}`;
+      }
+      if (!models.some(m => m.id === _selectedGpuId)) _selectedGpuId = models[0].id;
+
+      const fmtChg = (v) => {
+        if (v == null || !Number.isFinite(Number(v))) return '<span class="text-gray-500">—</span>';
+        const n = Number(v);
+        const col = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-400');
+        return `<span class="${col} font-bold">${n > 0 ? '+' : ''}${n.toFixed(1)}%</span>`;
+      };
+
+      kpiEl.innerHTML = models.map(m => {
+        const active = m.id === _selectedGpuId;
+        return `
+          <button type="button" onclick="selectMacroGpuModel('${escapeHtml(m.id)}')" class="text-left p-3 rounded-xl bg-[#0d1117] border ${active ? 'border-blue-500 ring-1 ring-blue-500/40' : 'border-gray-800 hover:border-gray-600'} transition">
+            <div class="text-[11px] font-sans font-bold text-gray-300 truncate">${escapeHtml(m.name)}</div>
+            <div class="text-base font-bold text-white mt-0.5">$${Number(m.price).toFixed(2)}<span class="text-[10px] text-gray-400 font-normal">/hr</span></div>
+            <div class="text-[11px] mt-1 flex items-center justify-between">
+              <span class="text-gray-500">30D</span>
+              ${fmtChg(m.chg30d)}
+            </div>
+          </button>`;
+      }).join('');
+
+      if (pillsEl) {
+        pillsEl.innerHTML = models.map(m => {
+          const active = m.id === _selectedGpuId;
+          return `<button type="button" onclick="selectMacroGpuModel('${escapeHtml(m.id)}')" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold transition ${active ? 'bg-blue-600 text-white' : 'bg-[#161b22] text-gray-400 hover:text-white border border-gray-800'}">${escapeHtml(m.name)}</button>`;
+        }).join('');
+      }
+
+      tbody.innerHTML = models.map(m => `
+        <tr onclick="selectMacroGpuModel('${escapeHtml(m.id)}')" class="cursor-pointer hover:bg-[#1c232d] transition">
+          <td class="py-2.5 px-2 font-sans font-bold text-white">${escapeHtml(m.name)}</td>
+          <td class="py-2.5 px-2 font-sans text-gray-400">${escapeHtml(m.spec || '')}</td>
+          <td class="py-2.5 px-2 text-right font-bold text-white">$${Number(m.price).toFixed(2)}</td>
+          <td class="py-2.5 px-2 text-right text-emerald-400">${m.cheapest != null ? '$' + Number(m.cheapest).toFixed(2) : '—'}</td>
+          <td class="py-2.5 px-2 text-right">${fmtChg(m.chg7d)}</td>
+          <td class="py-2.5 px-2 text-right">${fmtChg(m.chg30d)}</td>
+          <td class="py-2.5 px-2 text-right text-gray-400">${m.providers != null ? m.providers + '곳' : '—'}</td>
+        </tr>`).join('');
+
+      const sel = models.find(m => m.id === _selectedGpuId) || models[0];
+      const pts = Array.isArray(sel.series) ? sel.series : [];
+      if (capEl) capEl.textContent = `${sel.name} 일간 중앙값 추이 (${pts.length}일)`;
+
+      const canvas = document.getElementById('macroGpuPriceChart');
+      if (canvas && typeof Chart !== 'undefined') {
+        if (_macroGpuChart) { try { _macroGpuChart.destroy(); } catch (e) {} }
+        const isDay = document.documentElement.classList.contains('day-mode');
+        const gridCol = isDay ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)';
+        const tickCol = isDay ? '#64748b' : '#94a3b8';
+        _macroGpuChart = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: pts.map(p => p.t),
+            datasets: [{
+              label: `${sel.name} ($/hr)`,
+              data: pts.map(p => p.v),
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59,130,246,0.14)',
+              borderWidth: 2,
+              pointRadius: pts.length > 40 ? 0 : 2.5,
+              tension: 0.2,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tickCol, maxTicksLimit: 8, font: { size: 11 } } },
+              y: { grid: { color: gridCol }, ticks: { color: tickCol, callback: v => '$' + Number(v).toFixed(2), font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    function selectMacroMemSeries(key) {
+      _selectedMemKey = key;
+      renderMacroMemoryPanel(true);
+    }
+
+    function renderMacroMemoryPanel(skipAutoFetch = false) {
+      const kpiEl = document.getElementById('memory-kpi-grid');
+      const pillsEl = document.getElementById('memory-chart-pills');
+      const tablesWrap = document.getElementById('memory-tables-wrap');
+      const metaEl = document.getElementById('memory-panel-meta');
+      const capEl = document.getElementById('memory-chart-caption');
+      const chartWrap = document.getElementById('memory-chart-wrap');
+      if (!kpiEl || !tablesWrap) return;
+
+      const items = (MEMORY_PRICES && Array.isArray(MEMORY_PRICES.items)) ? MEMORY_PRICES.items : [];
+      if (!items.length) {
+        kpiEl.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-gray-400">DRAMeXchange 메모리 현물가 데이터를 불러오는 중입니다...</div>';
+        tablesWrap.innerHTML = '';
+        if (!skipAutoFetch) fetchLiveAiHwMacro(false);
+        return;
+      }
+      if (metaEl) {
+        metaEl.textContent = `${MEMORY_PRICES.source || 'DRAMeXchange'} · 기준 ${MEMORY_PRICES.updatedAt || ''}`;
+      }
+
+      const pickHeadline = [
+        items.find(x => x.category === 'DRAM' && /ddr5 16gb/i.test(x.name) && !/ett/i.test(x.name)),
+        items.find(x => x.category === 'DRAM' && /ddr4 16gb/i.test(x.name) && !/ett/i.test(x.name)),
+        items.find(x => x.category === 'DRAM' && /ddr4 8gb/i.test(x.name) && !/ett/i.test(x.name)),
+        items.find(x => x.category === 'MODULE' && /rdimm 32gb/i.test(x.name)) || items.find(x => x.category === 'NAND')
+      ].filter(Boolean);
+
+      const fmtPct = (v) => {
+        const n = Number(v || 0);
+        const col = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-400');
+        return `<span class="${col} font-bold">${n > 0 ? '▲' : (n < 0 ? '▼' : '')}${Math.abs(n).toFixed(2)}%</span>`;
+      };
+
+      kpiEl.innerHTML = pickHeadline.map(it => `
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="text-[11px] font-sans font-bold text-gray-400 truncate" title="${escapeHtml(it.name)}">${escapeHtml(it.name)}</div>
+          <div class="text-base font-bold text-white mt-0.5">$${Number(it.avg).toFixed(2)}</div>
+          <div class="text-[11px] mt-1 flex items-center justify-between">
+            <span class="text-gray-500">일간</span>
+            ${fmtPct(it.changePct)}
+          </div>
+        </div>`).join('');
+
+      const cats = [
+        { key: 'DRAM', title: 'DRAM 칩 현물가 (Spot)' },
+        { key: 'MODULE', title: '서버 · PC DRAM 모듈 현물가' },
+        { key: 'NAND', title: 'NAND Flash 현물가 (Spot)' }
+      ];
+      tablesWrap.innerHTML = cats.map(c => {
+        const rows = items.filter(x => x.category === c.key);
+        if (!rows.length) return '';
+        return `
+          <div class="space-y-1.5">
+            <h4 class="text-xs font-bold text-gray-300">${c.title}</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs font-mono border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-800 text-gray-400 text-left">
+                    <th class="py-2 px-2">품목</th>
+                    <th class="py-2 px-2 text-right">세션 평균 ($)</th>
+                    <th class="py-2 px-2 text-right">일간 변동</th>
+                    <th class="py-2 px-2 text-right">고가 / 저가 ($)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/70">
+                  ${rows.map(r => `
+                    <tr class="hover:bg-[#1c232d] transition">
+                      <td class="py-2 px-2 font-sans font-semibold text-white">${escapeHtml(r.name)}</td>
+                      <td class="py-2 px-2 text-right font-bold text-white">$${Number(r.avg).toFixed(3)}</td>
+                      <td class="py-2 px-2 text-right">${fmtPct(r.changePct)}</td>
+                      <td class="py-2 px-2 text-right text-gray-400">$${Number(r.high).toFixed(2)} / $${Number(r.low).toFixed(2)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }).join('');
+
+      // Chart: FRED 반도체 PPI (5년) + 누적 DRAMeXchange 히스토리
+      const seriesMap = {};
+      if (Array.isArray(MEMORY_PRICES.ppiSeries) && MEMORY_PRICES.ppiSeries.length >= 2) {
+        seriesMap.ppi = { label: '미국 반도체 PPI (5년 주봉 · FRED)', unit: '', pts: MEMORY_PRICES.ppiSeries };
+      }
+      const hist = MEMORY_PRICES.history || {};
+      const histLabels = {
+        ddr5_16gb: 'DDR5 16Gb 현물($)',
+        ddr4_16gb: 'DDR4 16Gb 현물($)',
+        ddr4_8gb: 'DDR4 8Gb 현물($)',
+        ddr5_rdimm32: 'DDR5 RDIMM 32GB($)',
+        nand_tlc: 'NAND TLC 현물($)'
+      };
+      Object.entries(histLabels).forEach(([k, lbl]) => {
+        if (Array.isArray(hist[k]) && hist[k].length >= 2) {
+          seriesMap[k] = { label: lbl, unit: '$', pts: hist[k] };
+        }
+      });
+      const availKeys = Object.keys(seriesMap);
+      if (!availKeys.length) {
+        if (chartWrap) chartWrap.classList.add('hidden');
+        return;
+      }
+      if (chartWrap) chartWrap.classList.remove('hidden');
+      if (!seriesMap[_selectedMemKey]) _selectedMemKey = availKeys[0];
+      const activeS = seriesMap[_selectedMemKey];
+      if (pillsEl) {
+        pillsEl.innerHTML = availKeys.map(k => `
+          <button type="button" onclick="selectMacroMemSeries('${k}')" class="px-2.5 py-1 rounded-md text-xs font-sans font-bold transition ${k === _selectedMemKey ? 'bg-blue-600 text-white' : 'bg-[#161b22] text-gray-400 hover:text-white border border-gray-800'}">${escapeHtml(seriesMap[k].label)}</button>`).join('');
+      }
+      if (capEl) capEl.textContent = `${activeS.label} (${activeS.pts.length}개 구간)`;
+
+      const canvas = document.getElementById('macroMemoryPriceChart');
+      if (canvas && typeof Chart !== 'undefined') {
+        if (_macroMemChart) { try { _macroMemChart.destroy(); } catch (e) {} }
+        const isDay = document.documentElement.classList.contains('day-mode');
+        const gridCol = isDay ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)';
+        const tickCol = isDay ? '#64748b' : '#94a3b8';
+        _macroMemChart = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: activeS.pts.map(p => p.t),
+            datasets: [{
+              label: activeS.label,
+              data: activeS.pts.map(p => p.v),
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16,185,129,0.14)',
+              borderWidth: 2,
+              pointRadius: activeS.pts.length > 40 ? 0 : 2.5,
+              tension: 0.2,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tickCol, maxTicksLimit: 8, font: { size: 11 } } },
+              y: { grid: { color: gridCol }, ticks: { color: tickCol, callback: v => activeS.unit + Number(v).toFixed(1), font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
 
     // =========================================================================
     // [TRADING OS #1] 시장 국면 연동 오늘의 권장 주식·현금 비중 게이지
@@ -9134,6 +9519,60 @@
       renderJournalTab();
     }
 
+    function restoreJournalToHolding(id) {
+      const entry = (state.journalEntries || []).find(x => String(x.id) === String(id));
+      if (!entry) return;
+      const nm = String(entry.name || entry.stock || '').trim();
+      const buyP = Number(entry.buyPrice || 0);
+      const qty = Math.max(1, Math.floor(Number(entry.qty || 1)));
+      if (!confirm(`"${nm}" 매매 기록(${qty.toLocaleString()}주)을 매매 복기에서 빼고 보유 감시판으로 되돌릴까요?`)) return;
+
+      let ticker = String(entry.ticker || '').trim();
+      if (!ticker) {
+        const found = (STOCKS_DATA || []).find(s => s.name === nm || s.ticker === nm);
+        ticker = found ? found.ticker : nm;
+      }
+      const isUs = /^[A-Za-z]/.test(ticker);
+      const mkt = isUs ? 'US' : 'KR';
+      if (!Array.isArray(state.myHoldings)) state.myHoldings = [];
+
+      const exist = state.myHoldings.find(h =>
+        (h.market || (/^[A-Za-z]/.test(String(h.ticker || '')) ? 'US' : 'KR')) === mkt &&
+        (String(h.ticker || '').toUpperCase() === ticker.toUpperCase() || String(h.name || '') === nm)
+      );
+      if (exist) {
+        const prevQ = Math.max(0, Number(exist.qty || 0));
+        const prevAvg = Number(exist.avgPrice || buyP || 0);
+        const newQ = prevQ + qty;
+        if (buyP > 0 && prevAvg > 0 && newQ > 0) {
+          exist.avgPrice = isUs
+            ? Math.round(((prevQ * prevAvg + qty * buyP) / newQ) * 100) / 100
+            : Math.round((prevQ * prevAvg + qty * buyP) / newQ);
+        }
+        exist.qty = newQ;
+      } else {
+        state.myHoldings.unshift({
+          id: Date.now(),
+          market: mkt,
+          ticker,
+          name: nm || ticker,
+          avgPrice: buyP > 0 ? buyP : Number(entry.sellPrice || 0),
+          qty,
+          stopPrice: Number(entry.stopPrice || 0)
+        });
+      }
+
+      state.journalEntries = (state.journalEntries || []).filter(x => String(x.id) !== String(id));
+      const _pc = document.getElementById('portfolio-count-badge'); if (_pc) _pc.textContent = (state.myHoldings || []).length;
+      const _jc = document.getElementById('journal-count-badge'); if (_jc) _jc.textContent = state.journalEntries.length;
+      saveLocalState();
+      if (typeof syncToGoogleDrive === 'function' && getGDriveConfig().url) {
+        syncToGoogleDrive(false);
+      }
+      renderJournalTab();
+      alert(`"${nm}" ${qty.toLocaleString()}주가 보유 감시판으로 복원되었습니다!`);
+    }
+
     function renderJournalTab() {
       // 1) 보유 종목 감시판 렌더링 (🇰🇷 한국 / 🇺🇸 미국 마켓별 분리 + 원화/달러 자동 표기)
       const isUsHold = state.marketCountry === 'US';
@@ -9266,8 +9705,8 @@
                     ${h.id ? `
                       <div class="flex items-center gap-1 shrink-0">
                         ${(!isUsHold && tk6) ? `
-                          <button type="button" title="키움 50% 분할 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 0.5, ${Math.round(curP)})" class="px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-[11px] font-sans font-bold text-rose-300 transition">50% 매도</button>
-                          <button type="button" title="키움 전량 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 1, ${Math.round(curP)})" class="px-2 py-1 rounded-md bg-rose-600/25 hover:bg-rose-600/45 border border-rose-500/50 text-[11px] font-sans font-bold text-rose-200 transition">전량 매도</button>
+                          <button type="button" title="키움 50% 분할 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 0.5, ${Math.round(curP)})" class="btn-kiwoom-sell-half px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/70 text-xs font-sans font-bold text-rose-100 transition">50% 매도</button>
+                          <button type="button" title="키움 전량 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 1, ${Math.round(curP)})" class="btn-kiwoom-sell-all px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-500 text-xs font-sans font-bold text-white transition">전량 매도</button>
                         ` : ''}
                         <button type="button" title="매수 근거 · 매도 4문항 체크 &amp; 복기 이관" onclick="event.stopPropagation(); toggleHoldingChecklist(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition" aria-label="체크리스트">📋</button>
                         <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
@@ -9556,7 +9995,10 @@
               ${retBadge}
               <span class="text-gray-400 ml-2">${item.note}</span>
             </div>
-            <button type="button" onclick="deleteJournalEntry(${item.id})" class="text-gray-500 hover:text-red-400">삭제</button>
+            <div class="flex items-center gap-2 shrink-0 ml-2">
+              <button type="button" onclick="restoreJournalToHolding(${item.id})" title="이 기록을 매매 복기에서 빼고 보유 감시판으로 되돌리기" class="btn-journal-restore px-2 py-1 rounded-md bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 font-semibold text-[11px] transition">↩ 보유감시 복원</button>
+              <button type="button" onclick="deleteJournalEntry(${item.id})" class="px-1.5 py-1 text-gray-500 hover:text-red-400 transition">삭제</button>
+            </div>
           </div>
         `;
       }).join('');
@@ -12127,6 +12569,8 @@
       EXPORT_RADAR = d.EXPORT_RADAR || null;
       THERMOMETER_AXES = d.THERMOMETER_AXES || [];
       MACRO_YIELDS = d.MACRO_YIELDS || [];
+      if (d.GPU_RENTAL_DATA) GPU_RENTAL_DATA = d.GPU_RENTAL_DATA;
+      if (d.MEMORY_PRICES) MEMORY_PRICES = d.MEMORY_PRICES;
       MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
       DATA_HEALTH = d.DATA_HEALTH || null;
       if (d.MACRO_META) MACRO_META = d.MACRO_META;
@@ -12425,6 +12869,10 @@
       return chips.join('');
     }
 
+    function decodeNewsText(s) {
+      return String(s || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    }
+
     function buildLatestNewsRowHtml(stock) {
       const nw = stock && stock.latestNews;
       if (!nw || !nw.title) return '';
@@ -12432,7 +12880,7 @@
       const tm = nw.time ? `<span class="text-[10px] font-mono text-gray-500 shrink-0">${escapeHtml(nw.time)}</span>` : '';
       return `<div class="mt-2 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800/80 flex items-center justify-between gap-2 text-xs">
         <a href="${href}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="min-w-0 truncate text-gray-200 hover:text-blue-400 transition">
-          <span class="text-amber-400 font-semibold mr-1.5">뉴스</span>${escapeHtml(nw.title)}
+          <span class="text-amber-400 font-semibold mr-1.5">뉴스</span>${escapeHtml(decodeNewsText(nw.title))}
         </a>
         ${tm}
       </div>`;
@@ -12468,7 +12916,7 @@
           const chg = Number(s.changePct || 0);
           const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
           const nw = s.latestNews && s.latestNews.title
-            ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(s.latestNews.title)}</a>`
+            ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
             : '';
           return `<div onclick="openStockDetailView('${s.id}')" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition">
             <div class="flex items-center justify-between gap-2">
@@ -12610,7 +13058,7 @@
         if (idx < 18) {
           const rawName = String(p.s.name || '');
           const shortName = rawName.length > 9 ? (rawName.slice(0, 8) + '…') : rawName;
-          const estW = Math.max(36, shortName.length * 9.5);
+          const estW = Math.max(40, shortName.length * 11 + 4);
           const estH = 13;
           // 우측 경계를 넘어가면 점 왼쪽(text-anchor="end")에 배치
           const placeLeft = (cx + 8 + estW) > (padL + plotW - 4);
@@ -13027,7 +13475,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v75.1</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v76.2</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>

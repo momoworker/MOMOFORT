@@ -2055,6 +2055,289 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
         item["periodMeta"] = pm
 
 
+
+
+# =============================================================================
+# [v76.0] AI 인프라 매크로: GPU 클라우드 임대료 (United Compute) & 메모리 현물가 (DRAMeXchange + FRED PPI)
+# =============================================================================
+GPU_INDEX_SPECS = [
+    ("b300", "NVIDIA B300", "288GB HBM3e · Blackwell Ultra"),
+    ("b200", "NVIDIA B200", "192GB HBM3e · Blackwell"),
+    ("h200", "NVIDIA H200", "141GB HBM3e · Hopper"),
+    ("h100", "NVIDIA H100", "80GB HBM3 · Hopper"),
+    ("a100", "NVIDIA A100", "80GB HBM2e · Ampere"),
+    ("rtx-5090", "RTX 5090", "32GB GDDR7 · Blackwell"),
+]
+
+
+def _http_get_text(url: str, timeout: int = 10) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": HEADERS["User-Agent"],
+            "Accept": "application/json,text/html,*/*",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="ignore")
+
+
+def _extract_gpu_history_points(obj) -> list:
+    """United Compute /api/v1/index 응답의 다양한 JSON 구조를 [{t, v}]로 정규화"""
+    raw_list = []
+    if isinstance(obj, list):
+        raw_list = obj
+    elif isinstance(obj, dict):
+        for k in ("history", "data", "points", "series", "values", "observations"):
+            if isinstance(obj.get(k), list) and obj[k]:
+                raw_list = obj[k]
+                break
+        if not raw_list and isinstance(obj.get("index"), dict):
+            for k in ("history", "data", "points", "series"):
+                if isinstance(obj["index"].get(k), list) and obj["index"][k]:
+                    raw_list = obj["index"][k]
+                    break
+    by_day = {}
+    for row in raw_list:
+        if not isinstance(row, dict):
+            continue
+        t_raw = str(row.get("date") or row.get("timestamp") or row.get("time") or row.get("t") or "")
+        day = t_raw[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", day):
+            continue
+        val = None
+        for vk in ("price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
+            if row.get(vk) is not None:
+                try:
+                    fv = float(row[vk])
+                    if fv > 0:
+                        val = round(fv, 3)
+                        break
+                except Exception:
+                    pass
+        if val is not None:
+            by_day[day] = val
+    return [{"t": d, "v": by_day[d]} for d in sorted(by_day.keys())[-365:]]
+
+
+def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
+    """United Compute 공개 API로 주요 AI GPU 시간당 임대료 및 일간 추이 수집"""
+    prev_models = {}
+    if isinstance(prev_data, dict):
+        for m in (prev_data.get("models") or []):
+            if isinstance(m, dict) and m.get("id"):
+                prev_models[m["id"]] = m
+
+    gpus_meta = {}
+    try:
+        j_gpus = json.loads(_http_get_text("https://unitedcompute.ai/api/v1/gpus?vendor=nvidia&min_vram=24", timeout=10))
+        g_list = j_gpus if isinstance(j_gpus, list) else (j_gpus.get("gpus") or j_gpus.get("data") or [])
+        for g in g_list:
+            if not isinstance(g, dict):
+                continue
+            key = str(g.get("id") or g.get("slug") or g.get("name") or "").lower()
+            gpus_meta[key] = g
+    except Exception as e:
+        print(f"[GPU Rental] /gpus 메타 조회 경고: {e}")
+
+    models_out = []
+    ok_cnt = 0
+    for slug, label, spec in GPU_INDEX_SPECS:
+        series = []
+        latest = None
+        try:
+            j = json.loads(_http_get_text(f"https://unitedcompute.ai/api/v1/index?index={slug}&history=daily", timeout=10))
+            series = _extract_gpu_history_points(j)
+            if series:
+                latest = series[-1]["v"]
+            elif isinstance(j, dict):
+                for vk in ("price", "median", "current", "latest", "value"):
+                    if j.get(vk) is not None:
+                        try:
+                            latest = round(float(j[vk]), 3)
+                            break
+                        except Exception:
+                            pass
+        except Exception as e:
+            print(f"[GPU Rental] {slug} 조회 경고: {e}")
+
+        # 메타 매칭 (최저가·클라우드 수)
+        meta = None
+        for k, v in gpus_meta.items():
+            if slug.replace("-", "") in k.replace("-", "").replace(" ", ""):
+                meta = v
+                break
+        cheapest = None
+        providers = None
+        if isinstance(meta, dict):
+            for ck in ("cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"):
+                if meta.get(ck) is not None:
+                    try:
+                        cheapest = round(float(meta[ck]), 3)
+                        break
+                    except Exception:
+                        pass
+            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count"):
+                if meta.get(pk) is not None:
+                    try:
+                        providers = int(meta[pk])
+                        break
+                    except Exception:
+                        pass
+            if latest is None and cheapest is not None:
+                latest = cheapest
+
+        if latest is not None:
+            ok_cnt += 1
+            if not series:
+                prev_s = (prev_models.get(slug) or {}).get("series") or []
+                by_d = {p["t"]: p["v"] for p in prev_s if isinstance(p, dict) and p.get("t")}
+                by_d[TODAY_STR] = latest
+                series = [{"t": d, "v": by_d[d]} for d in sorted(by_d.keys())[-365:]]
+            chg7 = None
+            chg30 = None
+            if len(series) >= 8 and series[-8]["v"] > 0:
+                chg7 = round((latest / series[-8]["v"] - 1.0) * 100.0, 2)
+            if len(series) >= 31 and series[-31]["v"] > 0:
+                chg30 = round((latest / series[-31]["v"] - 1.0) * 100.0, 2)
+            elif len(series) >= 2 and series[0]["v"] > 0:
+                chg30 = round((latest / series[0]["v"] - 1.0) * 100.0, 2)
+            models_out.append({
+                "id": slug,
+                "name": label,
+                "spec": spec,
+                "price": latest,
+                "cheapest": cheapest,
+                "providers": providers,
+                "chg7d": chg7,
+                "chg30d": chg30,
+                "series": series[-180:],
+            })
+        elif slug in prev_models:
+            models_out.append(prev_models[slug])
+
+    if not models_out and isinstance(prev_data, dict):
+        return prev_data
+    print(f"[GPU Rental] AI GPU 임대료 {ok_cnt}/{len(GPU_INDEX_SPECS)}종 갱신 완료")
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "source": "United Compute (59+ Cloud GPU Index)",
+        "models": models_out,
+    }
+
+
+def _parse_dramexchange_html(html_text: str) -> list:
+    """DRAMeXchange 메인 HTML에서 DRAM / Module / Flash 현물가 테이블 파싱"""
+    items = []
+    # 섹션별로 <tr><td> 추출
+    # DRAMeXchange 테이블 행은 Item | Daily High | Daily Low | Session High | Session Low | Session Avg | Session Change 구조
+    cur_cat = "DRAM"
+    # 태그 기준 토큰 분할
+    blocks = re.split(r"(?i)(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price)", html_text)
+    for blk in blocks:
+        low = blk.lower().strip()
+        if low == "dram spot price":
+            cur_cat = "DRAM"
+            continue
+        if low == "module spot price":
+            cur_cat = "MODULE"
+            continue
+        if "flash spot price" in low:
+            cur_cat = "NAND"
+            continue
+        for tr in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", blk):
+            tds = [re.sub(r"(?is)<[^>]+>", " ", td).strip() for td in re.findall(r"(?is)<td[^>]*>(.*?)</td>", tr)]
+            tds = [re.sub(r"\s+", " ", x).strip() for x in tds]
+            if len(tds) < 6:
+                continue
+            name = tds[0]
+            if not re.search(r"(?i)(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB)", name):
+                continue
+            if "item" in name.lower() or "high" in name.lower():
+                continue
+            try:
+                nums = []
+                for cell in tds[1:]:
+                    c_clean = cell.replace(",", "").replace("%", "").replace("$", "").strip()
+                    nums.append(float(c_clean))
+                if len(nums) >= 6:
+                    d_high, d_low, avg, chg = nums[0], nums[1], nums[4], nums[5]
+                elif len(nums) >= 5:
+                    d_high, d_low, avg, chg = nums[0], nums[1], nums[3], nums[4]
+                else:
+                    continue
+                if avg <= 0:
+                    continue
+                items.append({
+                    "category": cur_cat,
+                    "name": name[:60],
+                    "high": round(d_high, 3),
+                    "low": round(d_low, 3),
+                    "avg": round(avg, 3),
+                    "changePct": round(chg, 2),
+                })
+            except Exception:
+                continue
+    # 중복 제거
+    seen = set()
+    uniq = []
+    for it in items:
+        k = (it["category"], it["name"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(it)
+    return uniq
+
+
+def fetch_memory_spot_data(prev_data: dict = None) -> dict:
+    """DRAMeXchange 일간 DRAM·모듈·NAND 현물가 + FRED 반도체 PPI(PCU334413334413) 수집"""
+    prev_data = prev_data if isinstance(prev_data, dict) else {}
+    items = []
+    try:
+        html_txt = _http_get_text("https://www.dramexchange.com/", timeout=12)
+        items = _parse_dramexchange_html(html_txt)
+    except Exception as e:
+        print(f"[Memory Spot] DRAMeXchange 수집 경고: {e}")
+
+    if not items and prev_data.get("items"):
+        items = prev_data["items"]
+
+    # 핵심 벤치마크 일간 히스토리 누적 (최대 365일)
+    history = dict(prev_data.get("history") or {})
+    bench_rules = [
+        ("ddr5_16gb", lambda x: x["category"] == "DRAM" and "ddr5 16gb" in x["name"].lower() and "ett" not in x["name"].lower()),
+        ("ddr4_16gb", lambda x: x["category"] == "DRAM" and "ddr4 16gb" in x["name"].lower() and "ett" not in x["name"].lower()),
+        ("ddr4_8gb", lambda x: x["category"] == "DRAM" and "ddr4 8gb" in x["name"].lower() and "ett" not in x["name"].lower()),
+        ("ddr5_rdimm32", lambda x: x["category"] == "MODULE" and "rdimm 32gb" in x["name"].lower()),
+        ("nand_tlc", lambda x: x["category"] == "NAND" and "tlc" in x["name"].lower()),
+    ]
+    for bkey, pred in bench_rules:
+        hit = next((x for x in items if pred(x)), None)
+        if hit:
+            prev_pts = history.get(bkey) or []
+            by_d = {p["t"]: p["v"] for p in prev_pts if isinstance(p, dict) and p.get("t")}
+            by_d[TODAY_STR] = hit["avg"]
+            history[bkey] = [{"t": d, "v": by_d[d]} for d in sorted(by_d.keys())[-365:]]
+
+    # 장기 5년 반도체 생산자물가지수(FRED PCU334413334413)
+    ppi_series = prev_data.get("ppiSeries") or []
+    try:
+        s_ppi = fetch_fred_weekly_series("PCU334413334413")
+        if s_ppi is not None and len(s_ppi) >= 6:
+            ppi_series = [{"t": dt.strftime("%Y-%m-%d"), "v": round(float(v), 2)} for dt, v in s_ppi.tail(265).items()]
+    except Exception as e:
+        print(f"[Memory Spot] FRED 반도체 PPI 경고: {e}")
+
+    print(f"[Memory Spot] DRAMeXchange 현물가 {len(items)}종 + 반도체 PPI {len(ppi_series)}주 갱신 완료")
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "source": "DRAMeXchange (TrendForce) · FRED PCU334413334413",
+        "items": items,
+        "history": history,
+        "ppiSeries": ppi_series,
+    }
+
+
 def update_macro_indicators(payload: dict):
     """data.json 내 24개 매크로 지표(MACRO_YIELDS)와 4대 시그널(MACRO_META)을 자동 최신화합니다."""
     macro_list = payload.get("MACRO_YIELDS", [])
@@ -4220,26 +4503,33 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
 
 
 def fetch_naver_latest_news_item(ticker: str) -> dict:
-    """[v74.0] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)"""
+    """[v74.5_fix -> v76.2] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
+    기존 finance.naver.com/item/news_news.naver 페이지는 HTTP 410(폐지)이라
+    모바일 네이버 증권 JSON API(m.stock.naver.com)를 사용한다."""
     tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
+    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=3"
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+            "Referer": f"https://m.stock.naver.com/domestic/stock/{tk}/news",
+            "Accept": "application/json",
+        })
         with urllib.request.urlopen(req, timeout=6) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        m_link = re.search(r'<a\s+href="([^"]+)"[^>]*class="tit"[^>]*>([^<]+)</a>', html)
-        if not m_link:
-            m_link = re.search(r'class="tit"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', html)
-        if not m_link:
-            return {}
-        href = m_link.group(1).replace("&amp;", "&").strip()
-        title = re.sub(r"\s+", " ", m_link.group(2)).strip()
-        if not title:
-            return {}
-        full_url = href if href.startswith("http") else f"https://finance.naver.com{href}"
-        m_dt = re.search(r'<td\s+class="date">\s*([^<]+?)\s*</td>', html[m_link.end():m_link.end() + 400])
-        dt_txt = m_dt.group(1).strip() if m_dt else ""
-        return {"title": title[:90], "time": dt_txt, "url": full_url}
+            data = json.loads(resp.read().decode("utf-8"))
+        groups = data if isinstance(data, list) else [data]
+        for grp in groups:
+            if not isinstance(grp, dict):
+                continue
+            for it in (grp.get("items") or []):
+                title = re.sub(r"\s+", " ", str(it.get("title") or "")).strip()
+                title = (title.replace("&quot;", '"').replace("&#39;", "'")
+                              .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+                if not title:
+                    continue
+                dt = str(it.get("datetime") or "")
+                tm = f"{dt[4:6]}/{dt[6:8]} {dt[8:10]}:{dt[10:12]}" if len(dt) >= 12 else ""
+                return {"title": title[:90], "time": tm, "url": str(it.get("mobileNewsUrl") or "")}
+        return {}
     except Exception:
         return {}
 
@@ -4501,8 +4791,21 @@ def main():
 
     # [v70.22] 독립 사이드 모듈 4종(매크로·신용잔고·야간전광판·DART 공시)을 Step 1~3과 완전 병렬 실행
     def _bg_macro_task():
-        tmp = {"MACRO_YIELDS": payload.get("MACRO_YIELDS", []), "MACRO_META": dict(payload.get("MACRO_META") or {})}
+        tmp = {
+            "MACRO_YIELDS": payload.get("MACRO_YIELDS", []),
+            "MACRO_META": dict(payload.get("MACRO_META") or {}),
+            "GPU_RENTAL_DATA": dict(payload.get("GPU_RENTAL_DATA") or {}),
+            "MEMORY_PRICES": dict(payload.get("MEMORY_PRICES") or {}),
+        }
         update_macro_indicators(tmp)
+        try:
+            tmp["GPU_RENTAL_DATA"] = fetch_gpu_rental_data(tmp["GPU_RENTAL_DATA"])
+        except Exception as _ge:
+            print(f"[GPU Rental] 수집 오류: {_ge}")
+        try:
+            tmp["MEMORY_PRICES"] = fetch_memory_spot_data(tmp["MEMORY_PRICES"])
+        except Exception as _me:
+            print(f"[Memory Spot] 수집 오류: {_me}")
         return tmp
     def _bg_credit_task():
         tmp = {"CREDIT_DATA": dict(payload.get("CREDIT_DATA") or {})}

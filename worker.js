@@ -628,6 +628,139 @@ export default {
       }
     }
 
+    // [v76.0] 매크로 AI 인프라 실시간 조회 (/api/macro/ai-hw: United Compute GPU 임대료 + DRAMeXchange 메모리 현물가)
+    if (url.pathname === "/api/macro/ai-hw") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const cacheKey = new Request("https://momofort.com/__cache_ai_hw_v1");
+      const forceRefresh = url.searchParams.get("refresh") === "1";
+      const cfCache = caches.default;
+      if (!forceRefresh) {
+        const hit = await cfCache.match(cacheKey);
+        if (hit) {
+          const cloned = new Response(hit.body, hit);
+          cloned.headers.set("Access-Control-Allow-Origin", "*");
+          return cloned;
+        }
+      }
+      const gpuSpecs = [
+        ["b300", "NVIDIA B300", "288GB HBM3e · Blackwell Ultra"],
+        ["b200", "NVIDIA B200", "192GB HBM3e · Blackwell"],
+        ["h200", "NVIDIA H200", "141GB HBM3e · Hopper"],
+        ["h100", "NVIDIA H100", "80GB HBM3 · Hopper"],
+        ["a100", "NVIDIA A100", "80GB HBM2e · Ampere"],
+        ["rtx-5090", "RTX 5090", "32GB GDDR7 · Blackwell"]
+      ];
+      const extractPts = (obj) => {
+        let arr = Array.isArray(obj) ? obj : [];
+        if (!arr.length && obj && typeof obj === "object") {
+          for (const k of ["history", "data", "points", "series", "values", "observations"]) {
+            if (Array.isArray(obj[k]) && obj[k].length) { arr = obj[k]; break; }
+          }
+          if (!arr.length && obj.index && typeof obj.index === "object") {
+            for (const k of ["history", "data", "points", "series"]) {
+              if (Array.isArray(obj.index[k]) && obj.index[k].length) { arr = obj.index[k]; break; }
+            }
+          }
+        }
+        const byD = {};
+        for (const r of arr) {
+          if (!r || typeof r !== "object") continue;
+          const d = String(r.date || r.timestamp || r.time || r.t || "").slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+          for (const vk of ["price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"]) {
+            const fv = Number(r[vk]);
+            if (Number.isFinite(fv) && fv > 0) { byD[d] = Math.round(fv * 1000) / 1000; break; }
+          }
+        }
+        return Object.keys(byD).sort().slice(-180).map(t => ({ t, v: byD[t] }));
+      };
+      const parseDramHtml = (htmlTxt) => {
+        const items = [];
+        let curCat = "DRAM";
+        const blocks = String(htmlTxt || "").split(/(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price)/i);
+        for (const blk of blocks) {
+          const lw = blk.trim().toLowerCase();
+          if (lw === "dram spot price") { curCat = "DRAM"; continue; }
+          if (lw === "module spot price") { curCat = "MODULE"; continue; }
+          if (lw.includes("flash spot price")) { curCat = "NAND"; continue; }
+          const trs = blk.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
+          for (const tr of trs) {
+            const tdMatches = tr.match(/<td[^>]*>[\s\S]*?<\/td>/gi) || [];
+            const tds = tdMatches.map(td => td.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+            if (tds.length < 6) continue;
+            const nm = tds[0];
+            if (!/(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB)/i.test(nm)) continue;
+            if (/item|high/i.test(nm)) continue;
+            const nums = tds.slice(1).map(c => Number(c.replace(/[,%$]/g, "").trim())).filter(n => Number.isFinite(n));
+            if (nums.length < 5) continue;
+            const [dHigh, dLow, avg, chg] = nums.length >= 6 ? [nums[0], nums[1], nums[4], nums[5]] : [nums[0], nums[1], nums[3], nums[4]];
+            if (!(avg > 0)) continue;
+            items.push({ category: curCat, name: nm.slice(0, 60), high: Math.round(dHigh * 1000) / 1000, low: Math.round(dLow * 1000) / 1000, avg: Math.round(avg * 1000) / 1000, changePct: Math.round(chg * 100) / 100 });
+          }
+        }
+        const seen = new Set();
+        return items.filter(x => { const k = x.category + "|" + x.name; if (seen.has(k)) return false; seen.add(k); return true; });
+      };
+
+      const ua = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json,text/html,*/*" };
+      const [gpusRes, idxResults, dramRes] = await Promise.all([
+        fetch("https://unitedcompute.ai/api/v1/gpus?vendor=nvidia&min_vram=24", { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
+        Promise.all(gpuSpecs.map(([slug]) =>
+          fetch(`https://unitedcompute.ai/api/v1/index?index=${slug}&history=daily`, { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null)
+        )),
+        fetch("https://www.dramexchange.com/", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => "")
+      ]);
+
+      const gList = Array.isArray(gpusRes) ? gpusRes : ((gpusRes && (gpusRes.gpus || gpusRes.data)) || []);
+      const models = [];
+      gpuSpecs.forEach(([slug, name, spec], i) => {
+        const j = idxResults[i];
+        const series = extractPts(j);
+        let latest = series.length ? series[series.length - 1].v : null;
+        if (latest == null && j && typeof j === "object") {
+          for (const vk of ["price", "median", "current", "latest", "value"]) {
+            const fv = Number(j[vk]);
+            if (Number.isFinite(fv) && fv > 0) { latest = Math.round(fv * 1000) / 1000; break; }
+          }
+        }
+        const meta = gList.find(g => g && String(g.id || g.slug || g.name || "").toLowerCase().replace(/[-\s]/g, "").includes(slug.replace(/-/g, "")));
+        let cheapest = null, providers = null;
+        if (meta) {
+          for (const ck of ["cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"]) {
+            const fv = Number(meta[ck]); if (Number.isFinite(fv) && fv > 0) { cheapest = Math.round(fv * 1000) / 1000; break; }
+          }
+          for (const pk of ["providers", "provider_count", "clouds", "cloud_count", "offer_count"]) {
+            const iv = Number(meta[pk]); if (Number.isFinite(iv) && iv > 0) { providers = Math.floor(iv); break; }
+          }
+          if (latest == null && cheapest != null) latest = cheapest;
+        }
+        if (latest != null) {
+          const chg7d = (series.length >= 8 && series[series.length - 8].v > 0) ? Math.round(((latest / series[series.length - 8].v) - 1) * 10000) / 100 : null;
+          const base30 = series.length >= 31 ? series[series.length - 31].v : (series.length >= 2 ? series[0].v : 0);
+          const chg30d = base30 > 0 ? Math.round(((latest / base30) - 1) * 10000) / 100 : null;
+          models.push({ id: slug, name, spec, price: latest, cheapest, providers, chg7d, chg30d, series });
+        }
+      });
+
+      const memItems = parseDramHtml(dramRes);
+      const nowKstStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16) + " KST";
+      const outObj = {
+        ok: true,
+        gpu: { updatedAt: nowKstStr, source: "United Compute (59+ Cloud GPU Index)", models },
+        memory: { updatedAt: nowKstStr, source: "DRAMeXchange (TrendForce)", items: memItems }
+      };
+      const resp = new Response(JSON.stringify(outObj), {
+        status: 200,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=1800" }
+      });
+      if (models.length || memItems.length) {
+        try { await cfCache.put(cacheKey, resp.clone()); } catch (e) {}
+      }
+      return resp;
+    }
+
     if (url.pathname.startsWith("/api/kiwoom/")) {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
