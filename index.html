@@ -13347,7 +13347,14 @@
       STAGE_COUNTS = d.STAGE_COUNTS || STAGE_COUNTS;
       PARTICIPATION = d.PARTICIPATION || PARTICIPATION;
       CREDIT_DATA = d.CREDIT_DATA || CREDIT_DATA;
-      STOCKS_DATA = d.STOCKS_DATA || [];
+      const _etfExcludeRe = /(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))/i;
+      const _rawStocks = Array.isArray(d.STOCKS_DATA) ? d.STOCKS_DATA : [];
+      STOCKS_DATA = _rawStocks.filter(s => s && !_etfExcludeRe.test(String(s.name || '')));
+      if (STOCKS_DATA.length !== _rawStocks.length) {
+        const _rc = { onset: 0, progress: 0, warning: 0, longterm: 0, exit: 0 };
+        STOCKS_DATA.forEach(s => { if (s.stage && _rc[s.stage] !== undefined) _rc[s.stage]++; });
+        STAGE_COUNTS = { ...(STAGE_COUNTS || {}), ..._rc };
+      }
       OSCILLATOR_DATA = d.OSCILLATOR_DATA || [];
       INDUSTRY_DATA = d.INDUSTRY_DATA || [];
       INDUSTRY_BOARD = d.INDUSTRY_BOARD || null;

@@ -886,7 +886,7 @@ def load_naver_market_sum_universe() -> tuple:
                 name = str(r.get("stockName") or r.get("name") or "").strip()
                 if len(tk) != 6 or not tk.isdigit() or not name:
                     continue
-                if re.search(r"스팩|리츠|우$|우B|우C|ETN|ETF|인버스|레버리지", name):
+                if re.search(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", name, re.I):
                     continue
                 # marketValue는 네이버 모바일 API 기준 억원 문자열 (예: "1,850" 또는 "4,523,100")
                 mv_raw = r.get("marketValue") or r.get("marketCap") or r.get("marcap") or 0
@@ -1276,7 +1276,7 @@ def load_full_krx_universe() -> tuple:
                 total_raw = len(krx_df)
                 code_col = "Code" if "Code" in krx_df.columns else ("Symbol" if "Symbol" in krx_df.columns else None)
                 if code_col:
-                    krx_df = krx_df[~krx_df["Name"].astype(str).str.contains("스팩|리츠|우$|우B|우C|ETN|ETF|인버스|레버리지", regex=True, na=False)]
+                    krx_df = krx_df[~krx_df["Name"].astype(str).str.contains(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", case=False, regex=True, na=False)]
                     if "Market" in krx_df.columns:
                         krx_df = krx_df[krx_df["Market"].astype(str).str.contains("KOSPI|KOSDAQ", case=False, na=False)]
                     if "Marcap" in krx_df.columns:
@@ -5312,7 +5312,7 @@ def main():
     print("[Parallel BG] 매크로·신용잔고·야간전광판·DART 공시 백그라운드 병렬 수집 시작...")
 
     # 기존 활성 종목만 유지 (이탈 종목은 매 실행 시 전 종목 기준으로 신선하게 재구축)
-    active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit"]
+    active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit" and not re.search(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", str(st.get("name") or ""), re.I)]
     existing_by_ticker = {str(st.get("ticker", "")).zfill(6): st for st in active_stocks}
 
     _t1 = time.time()
