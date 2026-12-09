@@ -1849,7 +1849,7 @@ _FRED_STATE = {"fails": 0, "tripped": False}
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     """미국 연준 FRED 공식 JSON API(1순위, FRED_API_KEY) + 공개 CSV(2순위) → 주봉.
     [v70.24] 공식 api.stlouisfed.org JSON API 최우선 사용 + 8초 타임아웃·서킷브레이커 유지."""
-    start_str = (NOW_KST - timedelta(days=800)).strftime("%Y-%m-%d")
+    start_str = (NOW_KST - timedelta(days=2250)).strftime("%Y-%m-%d")  # [v75.0] 5년 주봉 + MA52 워밍업
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
 
@@ -1951,7 +1951,7 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
 
 def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
     """Yahoo Finance에서 최근 2년치 주봉 종가 시계열을 수집합니다."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=2y&interval=1wk"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=6y&interval=1wk"  # [v75.0] 5년 주봉 + MA52 워밍업
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -2033,7 +2033,7 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     by_t = {str(p.get("t")): p for p in existing
             if isinstance(p, dict) and p.get("t")
             and str(p.get("t")) <= TODAY_STR and str(p.get("t")) <= _last_new}
-    for dt_idx in w_ser.tail(26).index:
+    for dt_idx in w_ser.tail(265).index:
         t_str = dt_idx.strftime("%Y-%m-%d")
         by_t[t_str] = {
             "t": t_str,
@@ -2044,11 +2044,15 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
             "m52": round(float(ma52.loc[dt_idx]), prec)
         }
     merged = [by_t[k] for k in sorted(by_t.keys())]
-    # 용량 최적화: 최근 160주(약 3년) 유지
-    item["weeklySeries"] = merged[-160:]
-    if item.get("periodMeta") and merged:
-        last_t = merged[-1]["t"]
-        item["periodMeta"] = re.sub(r"~\d{4}-\d{2}-\d{2}", f"~{last_t}", str(item["periodMeta"]))
+    # [v75.0] 최근 265주(약 5년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
+    ws_final = merged[-265:]
+    item["weeklySeries"] = ws_final
+    if item.get("periodMeta") and ws_final:
+        first_t = ws_final[0]["t"]
+        last_t = ws_final[-1]["t"]
+        pm = re.sub(r"\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}", f"{first_t}~{last_t}", str(item["periodMeta"]))
+        pm = re.sub(r"\d+주", f"{len(ws_final)}주", pm)
+        item["periodMeta"] = pm
 
 
 def update_macro_indicators(payload: dict):
@@ -4065,7 +4069,6 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         gd_pin = os.environ.get("GDRIVE_SYNC_PIN", "").strip()
         gd_url = (
             os.environ.get("GDRIVE_SYNC_URL", "").strip()
-            or "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec"
         )
         if gd_pin and gd_url:
             try:
@@ -4217,33 +4220,26 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
 
 
 def fetch_naver_latest_news_item(ticker: str) -> dict:
-    """[v74.5_fix] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
-    기존 finance.naver.com/item/news_news.naver 페이지는 HTTP 410(폐지)이라
-    모바일 네이버 증권 JSON API(m.stock.naver.com)를 사용한다."""
+    """[v74.0] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)"""
     tk = str(ticker).zfill(6)
-    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=3"
+    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
     try:
-        req = urllib.request.Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
-            "Referer": f"https://m.stock.naver.com/domestic/stock/{tk}/news",
-            "Accept": "application/json",
-        })
+        req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        groups = data if isinstance(data, list) else [data]
-        for grp in groups:
-            if not isinstance(grp, dict):
-                continue
-            for it in (grp.get("items") or []):
-                title = re.sub(r"\s+", " ", str(it.get("title") or "")).strip()
-                title = (title.replace("&quot;", '"').replace("&#39;", "'")
-                              .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
-                if not title:
-                    continue
-                dt = str(it.get("datetime") or "")
-                tm = f"{dt[4:6]}/{dt[6:8]} {dt[8:10]}:{dt[10:12]}" if len(dt) >= 12 else ""
-                return {"title": title[:90], "time": tm, "url": str(it.get("mobileNewsUrl") or "")}
-        return {}
+            html = resp.read().decode("euc-kr", errors="ignore")
+        m_link = re.search(r'<a\s+href="([^"]+)"[^>]*class="tit"[^>]*>([^<]+)</a>', html)
+        if not m_link:
+            m_link = re.search(r'class="tit"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', html)
+        if not m_link:
+            return {}
+        href = m_link.group(1).replace("&amp;", "&").strip()
+        title = re.sub(r"\s+", " ", m_link.group(2)).strip()
+        if not title:
+            return {}
+        full_url = href if href.startswith("http") else f"https://finance.naver.com{href}"
+        m_dt = re.search(r'<td\s+class="date">\s*([^<]+?)\s*</td>', html[m_link.end():m_link.end() + 400])
+        dt_txt = m_dt.group(1).strip() if m_dt else ""
+        return {"title": title[:90], "time": dt_txt, "url": full_url}
     except Exception:
         return {}
 
@@ -5441,10 +5437,10 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
     if not pin:
         print("[GDrive Briefing] GDRIVE_SYNC_PIN 시크릿 미설정 -> 드라이브 브리핑 저장 생략")
         return
-    gas_url = (
-        os.environ.get("GDRIVE_SYNC_URL", "").strip()
-        or "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec"
-    )
+    gas_url = os.environ.get("GDRIVE_SYNC_URL", "").strip()
+    if not gas_url:
+        print("[GDrive Briefing] GDRIVE_SYNC_URL 시크릿 미설정 -> 드라이브 브리핑 저장 생략")
+        return
 
     dm = payload.get("meta") or {}
     fg = payload.get("FEAR_GREED_DATA") or {}

@@ -1,5 +1,5 @@
 // MOMOFORT Cloudflare Worker — 행망 우회 구글 드라이브 동기화 프록시 (/api/sync) + 정적 자산 서빙
-const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxWvyXJCxknefMUqHYX6YSgm5eh8kNwQEt6Z3yDGuTonaAx7t-i0NhOxnehZ1VEZ74y/exec";
+// [v75.0 보안 패치] 하드코딩된 GAS URL 제거 — Cloudflare Worker Secret(GAS_SYNC_URL) 전용
 
 const SEC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -628,9 +628,23 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/kiwoom/status" || url.pathname === "/api/kiwoom/reserve-buy") {
+    if (url.pathname.startsWith("/api/kiwoom/")) {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const allowedPaths = [
+        "/api/kiwoom/status",
+        "/api/kiwoom/account",
+        "/api/kiwoom/orders",
+        "/api/kiwoom/reserve-buy",
+        "/api/kiwoom/sell",
+        "/api/kiwoom/cancel",
+      ];
+      if (!allowedPaths.includes(url.pathname)) {
+        return new Response(JSON.stringify({ ok: false, error: "Not Found" }), {
+          status: 404,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
       }
       const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
       const relayUrl = (env && env.KIWOOM_RELAY_URL) ? String(env.KIWOOM_RELAY_URL).trim().replace(/\/+$/, "") : "";
@@ -668,29 +682,76 @@ export default {
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
           return jsonResp({ configured: true, ...j }, r.ok ? 200 : 502);
         }
+        if (url.pathname === "/api/kiwoom/account" || url.pathname === "/api/kiwoom/orders") {
+          const subPath = url.pathname === "/api/kiwoom/account" ? "/account" : "/orders";
+          const refreshQ = url.searchParams.get("refresh") === "1" ? "?refresh=1" : "";
+          const r = await fetch(`${relayUrl}${subPath}${refreshQ}`, {
+            headers: { "X-Relay-Secret": relaySecret },
+            signal: AbortSignal.timeout(18000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
+        }
         if (request.method !== "POST") {
           return jsonResp({ ok: false, error: "POST 요청만 허용됩니다." }, 405);
         }
-        const orders = Array.isArray(reqBody && reqBody.orders) ? reqBody.orders : [];
-        if (!orders.length) {
-          return jsonResp({ ok: false, error: "예약매수할 종목이 비어 있습니다." }, 400);
+        if (url.pathname === "/api/kiwoom/reserve-buy") {
+          const orders = Array.isArray(reqBody && reqBody.orders) ? reqBody.orders : [];
+          if (!orders.length) {
+            return jsonResp({ ok: false, error: "예약매수할 종목이 비어 있습니다." }, 400);
+          }
+          const cleanOrders = orders.slice(0, 15).map(o => ({
+            ticker: String(o.ticker || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            name: String(o.name || o.ticker || "").slice(0, 40),
+            qty: Math.max(0, Math.floor(Number(o.qty) || 0)),
+            price: Math.max(0, Math.round(Number(o.price) || 0)),
+            trdeTp: ["00", "03", "05"].includes(String(o.trdeTp || "00")) ? String(o.trdeTp || "00") : "00",
+            exchange: String(o.exchange || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
+          }));
+          const r = await fetch(`${relayUrl}/reserve-buy`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+            body: JSON.stringify({ orders: cleanOrders }),
+            signal: AbortSignal.timeout(25000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
         }
-        const cleanOrders = orders.slice(0, 15).map(o => ({
-          ticker: String(o.ticker || "").replace(/[^0-9]/g, "").padStart(6, "0"),
-          name: String(o.name || o.ticker || "").slice(0, 40),
-          qty: Math.max(0, Math.floor(Number(o.qty) || 0)),
-          price: Math.max(0, Math.round(Number(o.price) || 0)),
-          trdeTp: ["00", "03", "05"].includes(String(o.trdeTp || "00")) ? String(o.trdeTp || "00") : "00",
-          exchange: String(o.exchange || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
-        }));
-        const r = await fetch(`${relayUrl}/reserve-buy`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
-          body: JSON.stringify({ orders: cleanOrders }),
-          signal: AbortSignal.timeout(25000)
-        });
-        const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
-        return jsonResp(j, r.status);
+        if (url.pathname === "/api/kiwoom/sell") {
+          const cleanSell = {
+            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            name: String((reqBody && reqBody.name) || "").slice(0, 40),
+            qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
+            price: Math.max(0, Math.round(Number((reqBody && reqBody.price) || 0))),
+            trdeTp: ["00", "03", "05"].includes(String((reqBody && reqBody.trdeTp) || "00")) ? String(reqBody.trdeTp || "00") : "00",
+            exchange: String((reqBody && reqBody.exchange) || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
+          };
+          const r = await fetch(`${relayUrl}/sell`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+            body: JSON.stringify(cleanSell),
+            signal: AbortSignal.timeout(15000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
+        }
+        if (url.pathname === "/api/kiwoom/cancel") {
+          const cleanCancel = {
+            origOrdNo: String((reqBody && (reqBody.origOrdNo || reqBody.ordNo)) || "").trim().slice(0, 30),
+            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            name: String((reqBody && reqBody.name) || "").slice(0, 40),
+            qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
+            exchange: String((reqBody && reqBody.exchange) || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
+          };
+          const r = await fetch(`${relayUrl}/cancel`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+            body: JSON.stringify(cleanCancel),
+            signal: AbortSignal.timeout(15000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
+        }
       } catch (err) {
         return jsonResp({ ok: false, error: `오라클 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }, 502);
       }
@@ -700,7 +761,13 @@ export default {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
-      const targetBase = (env && env.GAS_SYNC_URL) ? env.GAS_SYNC_URL : DEFAULT_GAS_URL;
+      const targetBase = (env && env.GAS_SYNC_URL) ? String(env.GAS_SYNC_URL).trim() : "";
+      if (!targetBase) {
+        return new Response(JSON.stringify({ ok: false, error: "Cloudflare Worker Secrets에 GAS_SYNC_URL이 설정되지 않았습니다." }), {
+          status: 503,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
       try {
         let upstreamResp;
         if (request.method === "GET") {
