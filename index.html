@@ -1542,7 +1542,15 @@
     <!-- =================================================================== -->
     <!-- 5. MARKET THERMOMETER TAB (체온: 종합 게이지 + 5개 평가축) -->
     <!-- =================================================================== -->
-    <div id="view-thermometer" class="hidden space-y-3">
+    <div id="view-thermometer" class="hidden space-y-4">
+      <!-- [v74.5] 시장 진단 최상단: 신호등 → 단기 바닥 체크 → 간밤 미장→국장 섹터 연결 → 시장 체온계 -->
+      <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
+      <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
+      <!-- [v73.9] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
+      <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
+      <!-- [v74.0] 간밤 미장 → 오늘 국장 섹터 연결 카드 -->
+      <div id="us-kr-sector-bridge-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3"></div>
+
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-800">
           <div>
@@ -1560,12 +1568,6 @@
     <!-- 5-B. FEAR & GREED INDEX TAB (공포·탐욕 지수: 🇰🇷 국내장 & 🇺🇸 미국장 동시 비교) -->
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
-      <!-- [v71.8] 한·미 시장 신호등 (분배일 · FTD · 권장 주식 비중) -->
-      <div id="market-signal-light-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"></div>
-      <!-- [v73.9] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
-      <div id="market-bottom-check-card" class="bg-[#161b22] rounded-xl border border-gray-800 overflow-hidden"></div>
-      <!-- [v74.0] 간밤 미장 → 오늘 국장 섹터 연결 카드 -->
-      <div id="us-kr-sector-bridge-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
@@ -12470,11 +12472,11 @@
         { label: 'SOX(반도체)', item: nwItems.find(x => x.id === 'sox_index') },
         { label: 'K200 야간(EWY)', item: nwItems.find(x => x.id === 'k200_night') }
       ].map(({ label, item }) => {
-        if (!item) return `<span class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-[11px] font-mono text-gray-400">${label} —</span>`;
+        if (!item) return `<span class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-400">${label} —</span>`;
         const pct = Number(item.changePct ?? item.chgPct ?? 0);
         const cls = pct > 0 ? 'text-red-400' : (pct < 0 ? 'text-blue-400' : 'text-gray-300');
         const txt = item.changeText || `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
-        return `<span class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-[11px] font-mono text-gray-200">${label} <strong class="${cls} ml-1">${escapeHtml(txt)}</strong></span>`;
+        return `<span class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-200">${label} <strong class="${cls} ml-1">${escapeHtml(txt)}</strong></span>`;
       }).join('');
 
       const fmtPct = (v) => v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
@@ -12488,31 +12490,31 @@
         const usAvg = usVals.length ? (usVals.reduce((a, b) => a + b, 0) / usVals.length) : null;
         const krAvg = krVals.length ? (krVals.reduce((a, b) => a + b, 0) / krVals.length) : null;
 
-        return `<div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
+        return `<div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5">
           <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-800/70">
-            <span class="text-xs font-bold text-white">${escapeHtml(row.theme)}</span>
-            <div class="text-[11px] font-mono flex items-center gap-1.5">
+            <span class="text-sm font-bold text-white">${escapeHtml(row.theme)}</span>
+            <div class="text-xs font-mono flex items-center gap-1.5">
               <span class="text-gray-400">🇺🇸 <strong class="${pctCls(usAvg)}">${fmtPct(usAvg)}</strong></span>
               <span class="text-gray-600">→</span>
               <span class="text-gray-400">🇰🇷 <strong class="${pctCls(krAvg)}">${fmtPct(krAvg)}</strong></span>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="grid grid-cols-2 gap-2.5 text-[13px]">
             <div class="space-y-1">
-              <div class="text-[10px] text-gray-500 font-semibold">미국 대표주</div>
+              <div class="text-xs text-gray-400 font-semibold mb-1">미국 대표주</div>
               ${usMatched.map(({ tk, st }) => {
                 const p = st && Number.isFinite(Number(st.changePct)) ? Number(st.changePct) : null;
-                return `<button type="button" onclick="openBridgeStockDetail('${tk}', 'US')" class="w-full flex items-center justify-between px-2 py-1 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800/80 transition text-left">
+                return `<button type="button" onclick="openBridgeStockDetail('${tk}', 'US')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-800/80 transition text-left">
                   <span class="font-mono font-semibold text-gray-200 truncate">${tk}</span>
                   <span class="font-mono font-bold ${pctCls(p)} shrink-0 ml-1">${fmtPct(p)}</span>
                 </button>`;
               }).join('')}
             </div>
             <div class="space-y-1">
-              <div class="text-[10px] text-gray-500 font-semibold">한국 대응주</div>
+              <div class="text-xs text-gray-400 font-semibold mb-1">한국 대응주</div>
               ${krMatched.map(({ nm, st }) => {
                 const p = st && Number.isFinite(Number(st.changePct)) ? Number(st.changePct) : null;
-                return `<button type="button" onclick="openBridgeStockDetail('${escapeHtml(nm)}', 'KR')" class="w-full flex items-center justify-between px-2 py-1 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800/80 transition text-left">
+                return `<button type="button" onclick="openBridgeStockDetail('${escapeHtml(nm)}', 'KR')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-800/80 transition text-left">
                   <span class="text-gray-200 truncate">${escapeHtml(nm)}</span>
                   <span class="font-mono font-bold ${pctCls(p)} shrink-0 ml-1">${fmtPct(p)}</span>
                 </button>`;
