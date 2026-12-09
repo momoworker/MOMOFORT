@@ -33,6 +33,12 @@ KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
+# [v74.3] 단계 분류 규칙 프리셋 (2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+# 원복(스타폴리오 원본) 시: LONGTERM_USE_MID3=False, LONGTERM_MIN_WEEKS=53, WARNING_MDD_PCT=20
+LONGTERM_USE_MID3 = True
+LONGTERM_MIN_WEEKS = 52
+WARNING_MDD_PCT = 12
+
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
@@ -380,6 +386,21 @@ def compute_align_and_prep_weeks(w: pd.DataFrame) -> tuple:
     return align_w, prep_w
 
 
+def compute_mid_align_weeks(w: pd.DataFrame) -> int:
+    """[v74.3] 중기 3선 정배열(MA13 >= MA26 >= MA52) 연속 주수 계산 (0주부터 시작, 비정배열 시 -1)."""
+    if len(w) == 0 or not {"MA13", "MA26", "MA52"}.issubset(w.columns):
+        return -1
+    mid_list = ((w["MA13"] >= w["MA26"]) & (w["MA26"] >= w["MA52"])).tolist()
+    if not mid_list[-1]:
+        return -1
+    run_len = 0
+    idx = len(mid_list) - 1
+    while idx >= 0 and mid_list[idx]:
+        run_len += 1
+        idx -= 1
+    return max(0, run_len - 1)
+
+
 def evaluate_starfolio_exit_signals(w: pd.DataFrame, align_w: int) -> dict:
     """
     [v36 Starfolio 복합 이탈 신호 7종 100% 구현]
@@ -528,8 +549,36 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
             "verdict": f"복합 주의신호(WATCH): {ex['verdict_text']}"
         }
 
-    # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 (Starfolio 규칙 100% 일치)
+    # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 ([v74.3] 2+3 조합: 중기3선 52주 장기 + 경계 MDD 12%)
     if is_aligned:
+        mid_align_w = compute_mid_align_weeks(w)
+        is_lt = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
+        lt_weeks = mid_align_w if LONGTERM_USE_MID3 else align_w
+
+        # 건강도 경계: 정배열 유지 + MDD >= WARNING_MDD_PCT(12%) & HOLD (진행/장기 구간)
+        if (align_w > 10 or mid_align_w > 10) and mdd_abs >= WARNING_MDD_PCT:
+            return {
+                "stage": "warning",
+                "rightBadge": "경계",
+                "rightBadgeType": "WARN",
+                "alignWeeks": align_w,
+                "midAlignWeeks": mid_align_w,
+                "statusLabel": f"건강도 경계 · 고점 {int(round(mdd_pct))}%",
+                "verdict": f"{life_lbl} · 정배열 {align_w}주(중기 {mid_align_w}주) · 건강도 경계(MDD {mdd_abs}% ≥ {WARNING_MDD_PCT}%) — 정배열 유지·이탈신호 없음"
+            }
+
+        # 장기 주도주: 중기 3선(13·26·52주) 52주 이상 + 현재 4선 정배열 & MDD < 12% & HOLD
+        if is_lt:
+            return {
+                "stage": "longterm",
+                "rightBadge": "장기주도",
+                "rightBadgeType": "DIFF",
+                "alignWeeks": align_w,
+                "midAlignWeeks": mid_align_w,
+                "statusLabel": f"장기 {lt_weeks}주 · 고점 {int(round(mdd_pct))}%",
+                "verdict": f"장기 주도({life_lbl}) · 중기정배열 {lt_weeks}주(4선 {align_w}주) · MDD {mdd_abs}% — 이탈 신호 없이 장기 추세 유지"
+            }
+
         # 초입(0~6주) 및 관찰 과도기(7~10주)
         if align_w <= 6:
             return {
@@ -545,28 +594,6 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
                 "rightBadgeType": "WATCH",
                 "alignWeeks": align_w,
                 "statusLabel": f"관찰(7~10주) · 고점 {int(round(mdd_pct))}%"
-            }
-
-        # onset > 10주: MDD >= 20% & HOLD -> 경계(warning)
-        if mdd_abs >= 20:
-            return {
-                "stage": "warning",
-                "rightBadge": "경계",
-                "rightBadgeType": "WARN",
-                "alignWeeks": align_w,
-                "statusLabel": f"건강도 경계 · 고점 {int(round(mdd_pct))}%",
-                "verdict": f"{life_lbl} · 정배열 {align_w}주 · 건강도 경계(MDD {mdd_abs}%) — 정배열 유지·이탈신호 없음(매도신호 아님)"
-            }
-
-        # onset > 52주 & MDD < 20% & HOLD -> 장기 주도(longterm)
-        if align_w > 52:
-            return {
-                "stage": "longterm",
-                "rightBadge": life_lbl,
-                "rightBadgeType": "DIFF",
-                "alignWeeks": align_w,
-                "statusLabel": f"장기 {align_w}주 · 고점 {int(round(mdd_pct))}%",
-                "verdict": f"장기 주도({life_lbl}) · 정배열 {align_w}주 · MDD {mdd_abs}% — 이탈 신호 없이 잔존강세 유지"
             }
 
         # onset 11~52주 & MDD < 20% & HOLD -> 진행(progress)
@@ -1411,24 +1438,34 @@ def scan_single_stock_worker(item: dict) -> dict:
         and not_overheated
         and ma52_rising
     )
-    is_strong_progress = (
+    mid_align_w = compute_mid_align_weeks(w)
+    is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
+    is_strong_warning = (
         is_aligned
         and is_liquid
-        and (11 <= align_w <= 52)
-        and (mdd_abs < 20)
+        and (align_w > 10 or mid_align_w > 10)
+        and (mdd_abs >= WARNING_MDD_PCT)
         and (ex["verdict_code"] == "HOLD")
     )
     is_strong_longterm = (
         is_aligned
         and is_liquid
-        and (align_w > 52)
-        and (mdd_abs < 20)
+        and is_lt_rule
+        and (mdd_abs < WARNING_MDD_PCT)
+        and (ex["verdict_code"] == "HOLD")
+    )
+    is_strong_progress = (
+        is_aligned
+        and is_liquid
+        and (11 <= align_w <= 52)
+        and (not is_lt_rule)
+        and (mdd_abs < WARNING_MDD_PCT)
         and (ex["verdict_code"] == "HOLD")
     )
     had_past_run = int(w.tail(52)["FullAligned52"].sum()) >= 6
     is_exited_leader = (not is_aligned) and had_past_run and (ex["verdict_code"] == "EXIT")
 
-    keep_df = is_new_onset or is_strong_progress or is_strong_longterm or is_exited_leader
+    keep_df = is_new_onset or is_strong_progress or is_strong_longterm or is_strong_warning or is_exited_leader
     return {
         "ticker": tk,
         "name": item["name"],
@@ -1441,6 +1478,8 @@ def scan_single_stock_worker(item: dict) -> dict:
         "is_new_onset": is_new_onset,
         "is_strong_progress": is_strong_progress,
         "is_strong_longterm": is_strong_longterm,
+        "is_strong_warning": is_strong_warning,
+        "mid_align_w": mid_align_w,
         "is_exited_leader": is_exited_leader,
         "not_overheated": not_overheated,
         "vol_recovered": vol_recovered,
@@ -4817,6 +4856,119 @@ def main():
         existing_by_ticker[tk] = obj
         added_progress += 1
 
+    # 3-2. [v74.3] 신규 장기 주도주 편입 (중기 3선 52주+ & 4선 정배열 & MDD < 12%)
+    lt_cands = [
+        r for r in scan_results
+        if r.get("is_strong_longterm")
+        and r["ticker"] not in existing_by_ticker
+    ]
+    lt_cands.sort(key=lambda x: (-x.get("mid_align_w", 0), x.get("mdd_abs", 20), -rs_map.get(x["ticker"], 50)))
+    for cand in lt_cands[:15]:
+        tk = cand["ticker"]
+        w_df = cand["w_df"]
+        if w_df is None or len(w_df) < 30:
+            continue
+        last_c = cand["close_p"]
+        prev_c = cand["prev_c"]
+        chg_pct = round((last_c / prev_c - 1.0) * 100.0, 1) if prev_c > 0 else 0.0
+        sign = "▲" if chg_pct > 0 else ("▼" if chg_pct < 0 else "")
+        lt_w = int(cand.get("mid_align_w") if LONGTERM_USE_MID3 else cand["align_w"])
+        candles = build_candles_with_markers(w_df, "longterm", cand["align_w"], max_bars=105)
+        stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
+        mcap_s = format_mcap_kr(cand["marcap"])
+        obj = {
+            "id": f"KR-{tk}",
+            "country": "KR",
+            "stage": "longterm",
+            "name": cand["name"],
+            "ticker": tk,
+            "exchange": cand["market"],
+            "price": last_c,
+            "lastClose": f"{last_c:,}원",
+            "changePct": chg_pct,
+            "changeText": f"{sign}{abs(chg_pct):.1f}%",
+            "industry": cand["sector"],
+            "subIndustry": f"{cand['sector']} · {cand['market']}",
+            "rightBadge": "장기주도",
+            "rightBadgeType": "DIFF",
+            "alignWeeks": int(cand["align_w"]),
+            "midAlignWeeks": int(cand.get("mid_align_w", cand["align_w"])),
+            "prepWeeks": None,
+            "score": None,
+            "statusLabel": f"장기 {lt_w}주 · 고점 {cand['dist_52w']:.0f}%",
+            "sectorRank": f"RS {rs_map.get(tk, 90)}",
+            "marketCap": mcap_s,
+            "onsetDate": TODAY_STR,
+            "opBadge": "장기 주도",
+            "opPositive": True,
+            "tags": [cand["sector"]],
+            "verdict": f"장기 주도 · 중기정배열 {lt_w}주(4선 {cand['align_w']}주) · RS {rs_map.get(tk, 90)}",
+            "trailingStopPrice": f"{stop_p:,}원",
+            "rsPercentile": rs_map.get(tk, 90),
+            "dist52wHighPct": cand["dist_52w"],
+            "breakoutImminent": cand["dist_52w"] >= -5.0,
+            "weeklyCandles": candles,
+            "dailyOsc": []
+        }
+        active_stocks.append(obj)
+        existing_by_ticker[tk] = obj
+
+    # 3-3. [v74.3] 신규 건강도 경계 편입 (정배열 유지 + MDD >= 12% & HOLD)
+    warn_cands = [
+        r for r in scan_results
+        if r.get("is_strong_warning")
+        and r["ticker"] not in existing_by_ticker
+    ]
+    warn_cands.sort(key=lambda x: (-rs_map.get(x["ticker"], 50), x.get("mdd_abs", 20)))
+    for cand in warn_cands[:10]:
+        tk = cand["ticker"]
+        w_df = cand["w_df"]
+        if w_df is None or len(w_df) < 30:
+            continue
+        last_c = cand["close_p"]
+        prev_c = cand["prev_c"]
+        chg_pct = round((last_c / prev_c - 1.0) * 100.0, 1) if prev_c > 0 else 0.0
+        sign = "▲" if chg_pct > 0 else ("▼" if chg_pct < 0 else "")
+        candles = build_candles_with_markers(w_df, "warning", cand["align_w"], max_bars=105)
+        stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
+        mcap_s = format_mcap_kr(cand["marcap"])
+        obj = {
+            "id": f"KR-{tk}",
+            "country": "KR",
+            "stage": "warning",
+            "name": cand["name"],
+            "ticker": tk,
+            "exchange": cand["market"],
+            "price": last_c,
+            "lastClose": f"{last_c:,}원",
+            "changePct": chg_pct,
+            "changeText": f"{sign}{abs(chg_pct):.1f}%",
+            "industry": cand["sector"],
+            "subIndustry": f"{cand['sector']} · {cand['market']}",
+            "rightBadge": "경계",
+            "rightBadgeType": "WARN",
+            "alignWeeks": int(cand["align_w"]),
+            "midAlignWeeks": int(cand.get("mid_align_w", cand["align_w"])),
+            "prepWeeks": None,
+            "score": None,
+            "statusLabel": f"건강도 경계 · 고점 {cand['dist_52w']:.0f}%",
+            "sectorRank": f"RS {rs_map.get(tk, 85)}",
+            "marketCap": mcap_s,
+            "onsetDate": TODAY_STR,
+            "opBadge": "경계 주의",
+            "opPositive": False,
+            "tags": [cand["sector"]],
+            "verdict": f"건강도 경계(MDD {cand['mdd_abs']}% ≥ {WARNING_MDD_PCT}%) · 정배열 {cand['align_w']}주 유지",
+            "trailingStopPrice": f"{stop_p:,}원",
+            "rsPercentile": rs_map.get(tk, 85),
+            "dist52wHighPct": cand["dist_52w"],
+            "breakoutImminent": False,
+            "weeklyCandles": candles,
+            "dailyOsc": []
+        }
+        active_stocks.append(obj)
+        existing_by_ticker[tk] = obj
+
     # 4. 전체 이탈 종목 편입 (52주 초경량 주봉)
     exited_list = [r for r in scan_results if r["is_exited_leader"] and r["ticker"] not in existing_by_ticker]
     exited_list.sort(key=lambda x: x["mdd_abs"], reverse=True)
@@ -5017,6 +5169,38 @@ def main():
         if stg in stage_counts:
             stage_counts[stg] += 1
     payload["STAGE_COUNTS"] = stage_counts
+
+    # [v74.4] 간밤 미장→오늘 국장 섹터 연결 대표주 22종 등락률 (전 종목 스캔 결과에서 0비용 추출)
+    _BRIDGE_KR_NAMES = [
+        "안랩", "SGA솔루션즈", "삼성에스디에스", "LG씨엔에스", "NAVER", "카카오",
+        "삼성전자", "SK하이닉스", "한미반도체", "현대차", "기아", "현대모비스",
+        "LG에너지솔루션", "삼성SDI", "에코프로비엠", "아모레퍼시픽", "코스맥스", "한국콜마", "에이피알",
+        "HD현대일렉트릭", "LS ELECTRIC", "효성중공업",
+    ]
+    _bridge_norm_set = {nm.replace(" ", "").upper(): nm for nm in _BRIDGE_KR_NAMES}
+    _kr_bridge_quotes = {}
+    for _sr in (scan_results or []):
+        _nm_raw = str(_sr.get("name") or "")
+        _nk = _nm_raw.replace(" ", "").upper()
+        if _nk in _bridge_norm_set:
+            _lc = _sr.get("close_p") or 0
+            _pc = _sr.get("prev_c") or 0
+            _chg = round((_lc / _pc - 1.0) * 100.0, 2) if (_lc and _pc and _pc > 0) else None
+            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
+                "ticker": str(_sr.get("ticker") or ""),
+                "price": _lc,
+                "changePct": _chg,
+            }
+    for _st in (active_stocks or []):
+        _nm_raw = str(_st.get("name") or "")
+        _nk = _nm_raw.replace(" ", "").upper()
+        if _nk in _bridge_norm_set and _bridge_norm_set[_nk] not in _kr_bridge_quotes:
+            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
+                "ticker": str(_st.get("ticker") or ""),
+                "price": _st.get("price"),
+                "changePct": _st.get("changePct"),
+            }
+    payload["BRIDGE_QUOTES"] = _kr_bridge_quotes
 
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)

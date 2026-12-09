@@ -2751,6 +2751,8 @@
       state.detailOpen = false;
       state.sectorFilter = 'ALL';
       state.strategyPreset = 'ALL';
+      state.progressSubFilter = 'ALL';
+      state.exitIncludeWarning = false;
       state.listPageSize = 30;
 
       const btnKr = document.getElementById('btn-mkt-kr');
@@ -12349,32 +12351,45 @@
       { theme: '전력기기·인프라', us: ['ETN', 'VRT', 'PWR'], kr: ['HD현대일렉트릭', 'LS ELECTRIC', '효성중공업'] }
     ];
 
+    const BRIDGE_KR_TICKER_MAP = {
+      '안랩': '053800', 'SGA솔루션즈': '184230', '삼성에스디에스': '018260', 'LG씨엔에스': '064400',
+      'NAVER': '035420', '카카오': '035720', '삼성전자': '005930', 'SK하이닉스': '000660',
+      '한미반도체': '042700', '현대차': '005380', '기아': '000270', '현대모비스': '012330',
+      'LG에너지솔루션': '373220', '삼성SDI': '006400', '에코프로비엠': '247540',
+      '아모레퍼시픽': '090430', '코스맥스': '192820', '한국콜마': '161890', '에이피알': '278470',
+      'HD현대일렉트릭': '267260', 'LS ELECTRIC': '010120', '효성중공업': '298040'
+    };
+
     let _US_BRIDGE_STOCKS_CACHE = null;
     let _KR_BRIDGE_STOCKS_CACHE = null;
+    let _US_BRIDGE_QUOTES_CACHE = null;
+    let _KR_BRIDGE_QUOTES_CACHE = null;
     let _BRIDGE_LOADING = false;
 
     async function ensureBridgeDatasetsLoaded() {
       if (_BRIDGE_LOADING) return;
-      const needUs = !_US_BRIDGE_STOCKS_CACHE;
-      const needKr = !_KR_BRIDGE_STOCKS_CACHE;
+      const needUs = !_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE;
+      const needKr = !_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE;
       if (!needUs && !needKr) return;
       _BRIDGE_LOADING = true;
       try {
-        if (state.marketCountry === 'KR' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length) {
+        if (state.marketCountry === 'KR' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_KR_BRIDGE_STOCKS_CACHE) {
           _KR_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
         }
-        if (state.marketCountry === 'US' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length) {
+        if (state.marketCountry === 'US' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_US_BRIDGE_STOCKS_CACHE) {
           _US_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
         }
         const jobs = [];
-        if (!_US_BRIDGE_STOCKS_CACHE) {
+        if (!_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE) {
           jobs.push(fetch('us_data.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _US_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
+            if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _US_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
         }
-        if (!_KR_BRIDGE_STOCKS_CACHE) {
+        if (!_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE) {
           jobs.push(fetch('data.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _KR_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
+            if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _KR_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
         }
         if (jobs.length) await Promise.all(jobs);
@@ -12388,7 +12403,8 @@
       if ((wantUs && state.marketCountry !== 'US') || (!wantUs && state.marketCountry !== 'KR')) {
         await switchMarketCountry(targetCountry);
       }
-      const qUp = String(query || '').trim().toUpperCase();
+      const qRaw = String(query || '').trim();
+      const qUp = qRaw.toUpperCase();
       const found = (STOCKS_DATA || []).find(s =>
         String(s.ticker || '').toUpperCase() === qUp ||
         String(s.name || '').toUpperCase() === qUp ||
@@ -12398,14 +12414,26 @@
         openStockDetailView(found.id);
         return;
       }
-      if (!wantUs && typeof resolveKrStockQuery === 'function') {
-        const res = await resolveKrStockQuery(query);
-        if (res && res.ticker) {
-          if (typeof openHoldingStockDetail === 'function') openHoldingStockDetail(res.ticker, res.name || query);
+      // [v74.4] 추적 목록에 없는 종목도 alert 없이 실시간 차트·실적 상세로 바로 열기
+      if (wantUs && typeof selectGlobalSearchItem === 'function') {
+        selectGlobalSearchItem(qUp, qUp, 'US');
+        return;
+      }
+      if (!wantUs) {
+        const qInfo = (_KR_BRIDGE_QUOTES_CACHE && _KR_BRIDGE_QUOTES_CACHE[qRaw]) || null;
+        const knownTk = (qInfo && qInfo.ticker) || BRIDGE_KR_TICKER_MAP[qRaw] || '';
+        if (knownTk && typeof selectGlobalSearchItem === 'function') {
+          selectGlobalSearchItem(knownTk, qRaw, 'KR');
           return;
         }
+        if (typeof resolveKrStockQuery === 'function') {
+          const res = await resolveKrStockQuery(qRaw);
+          if (res && res.ticker && typeof selectGlobalSearchItem === 'function') {
+            selectGlobalSearchItem(res.ticker, res.name || qRaw, 'KR');
+            return;
+          }
+        }
       }
-      alert(`'${query}' 종목은 현재 추적 목록에 없어 상단 검색창(Ctrl+K)에서 바로 조회해 주세요.`);
     }
 
     async function renderUsKrSectorBridgeCard() {
@@ -12415,20 +12443,32 @@
 
       const usList = _US_BRIDGE_STOCKS_CACHE || (state.marketCountry === 'US' ? STOCKS_DATA : []) || [];
       const krList = _KR_BRIDGE_STOCKS_CACHE || (state.marketCountry === 'KR' ? STOCKS_DATA : []) || [];
+      const usQuotes = _US_BRIDGE_QUOTES_CACHE || {};
+      const krQuotes = _KR_BRIDGE_QUOTES_CACHE || {};
 
-      const findUs = (tk) => usList.find(s => String(s.ticker || '').toUpperCase() === tk.toUpperCase());
+      const findUs = (tk) => {
+        const up = tk.toUpperCase();
+        const st = usList.find(s => String(s.ticker || '').toUpperCase() === up);
+        if (st && Number.isFinite(Number(st.changePct))) return st;
+        const q = usQuotes[up];
+        if (q && Number.isFinite(Number(q.changePct))) return { ticker: up, changePct: Number(q.changePct), price: q.price };
+        return st || null;
+      };
       const findKr = (nm) => {
         const norm = nm.replace(/\s+/g, '').toUpperCase();
-        return krList.find(s => String(s.name || '').replace(/\s+/g, '').toUpperCase() === norm);
+        const st = krList.find(s => String(s.name || '').replace(/\s+/g, '').toUpperCase() === norm);
+        if (st && Number.isFinite(Number(st.changePct))) return st;
+        const q = krQuotes[nm];
+        if (q && Number.isFinite(Number(q.changePct))) return { name: nm, ticker: q.ticker, changePct: Number(q.changePct), price: q.price };
+        return st || null;
       };
 
-      // 간밤 미장 3대 지수(나스닥 · S&P500 · 필라델피아 반도체 SOX) 추출
+      // [v74.4] 간밤 미장 핵심 지수: 정확한 NIGHT_WATCH ID 매칭 (나스닥100 · SOX 반도체 · K200 야간 EWY)
       const nwItems = (NIGHT_WATCH_DATA && Array.isArray(NIGHT_WATCH_DATA.items)) ? NIGHT_WATCH_DATA.items : [];
-      const pickNw = (re) => nwItems.find(it => re.test(String(it.name || '') + ' ' + String(it.symbol || '') + ' ' + String(it.id || '')));
       const idxChips = [
-        { label: '나스닥', item: pickNw(/나스닥|NASDAQ|IXIC|NQ/i) },
-        { label: 'S&P500', item: pickNw(/S&P|SPX|GSPC|ES/i) },
-        { label: 'SOX(반도체)', item: pickNw(/SOX|필라델피아|반도체/i) }
+        { label: '나스닥100', item: nwItems.find(x => x.id === 'nq_futures') },
+        { label: 'SOX(반도체)', item: nwItems.find(x => x.id === 'sox_index') },
+        { label: 'K200 야간(EWY)', item: nwItems.find(x => x.id === 'k200_night') }
       ].map(({ label, item }) => {
         if (!item) return `<span class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-[11px] font-mono text-gray-400">${label} —</span>`;
         const pct = Number(item.changePct ?? item.chgPct ?? 0);

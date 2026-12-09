@@ -25,6 +25,12 @@ import pandas as pd
 KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
+
+# [v74.3] 단계 분류 규칙 프리셋 (2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+# 원복(스타폴리오 원본) 시: LONGTERM_USE_MID3=False, LONGTERM_MIN_WEEKS=53, WARNING_MDD_PCT=20
+LONGTERM_USE_MID3 = True
+LONGTERM_MIN_WEEKS = 52
+WARNING_MDD_PCT = 12
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     "Accept": "application/json,text/html,*/*",
@@ -427,7 +433,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     aligned = (m4 >= m13) & (m13 >= m26) & (m26 >= m52)
     cur_aligned = bool(aligned.iloc[-1])
 
-    # 정배열 연속 주차
+    # 정배열 연속 주차 (4선 완전정배열 + [v74.3] 중기 3선 정배열)
     align_w = 0
     if cur_aligned:
         for flag in reversed(aligned.tolist()):
@@ -436,6 +442,16 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
             else:
                 break
         align_w = max(0, align_w - 1)  # 0주부터 시작 (Starfolio 기준)
+
+    mid_aligned = (m13 >= m26) & (m26 >= m52)
+    mid_align_w = 0
+    if bool(mid_aligned.iloc[-1]):
+        for flag in reversed(mid_aligned.tolist()):
+            if flag:
+                mid_align_w += 1
+            else:
+                break
+        mid_align_w = max(0, mid_align_w - 1)
 
     # 최근 52주 저점 → 돌파 시점 준비기간(주)
     onset_idx = max(0, len(df) - 1 - align_w)
@@ -497,15 +513,18 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     mtt_base_score = int(mtt_c1) + int(mtt_c2) + int(mtt_c3) + int(mtt_c4) + int(mtt_c5) + int(mtt_c6) + int(mtt_c7)
     avg_turn_m = round((turn_ma4 / 5.0) / 1_000_000.0, 1) if turn_ma4 > 0 else 0.0
 
-    # 단계 판정
+    # 단계 판정 ([v74.3] 2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+    mdd_52w_abs = max(0.0, -dist_52w)
+    eff_mdd = max(mdd_since_onset, mdd_52w_abs)
+    is_lt = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
     stage = None
     if cur_aligned:
-        if align_w <= 6 and prep_w >= 18 and not_overheated and ma52_rising:
-            stage = "onset"
-        elif mdd_since_onset >= 20.0:
+        if (align_w > 6 or mid_align_w > 10) and eff_mdd >= float(WARNING_MDD_PCT):
             stage = "warning"
-        elif align_w > 52:
+        elif is_lt:
             stage = "longterm"
+        elif align_w <= 6 and prep_w >= 18 and not_overheated and ma52_rising:
+            stage = "onset"
         else:
             stage = "progress"
     else:
@@ -614,6 +633,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         "last_c": round(last_c, 2),
         "chg_pct": chg_pct,
         "align_w": align_w,
+        "mid_align_w": mid_align_w,
         "prep_w": prep_w,
         "dist_52w": dist_52w,
         "mdd_since_onset": mdd_since_onset,
@@ -1155,6 +1175,7 @@ def main():
             "rightBadge": grade,
             "rightBadgeType": "BUY" if grade == "B" else "WATCH",
             "alignWeeks": int(r["align_w"]),
+            "midAlignWeeks": int(r.get("mid_align_w", r["align_w"])),
             "prepWeeks": int(r["prep_w"]),
             "score": f"{sc12:.1f}/12",
             "statusLabel": "52주 신고가 근접" if near_52w else f"고점 {r['dist_52w']:.0f}%",
@@ -1466,6 +1487,34 @@ def main():
     except Exception as _us_msl_e:
         print("[US 시장 신호등 경고]", _us_msl_e)
 
+    # [v74.4] 간밤 미장→오늘 국장 섹터 연결 미국 대표주 19종 등락률 (이미 스캔된 results 우선, 미포함 종목만 일봉 조회)
+    _BRIDGE_US_TICKERS = [
+        "PANW", "CRWD", "FTNT", "MSFT", "PLTR", "ORCL",
+        "NVDA", "AMD", "AVGO", "MU", "TSLA", "GM", "F",
+        "ALB", "EL", "ULTA", "ETN", "VRT", "PWR",
+    ]
+    _res_by_tk = {str(r.get("ticker") or "").upper(): r for r in (results or [])}
+    us_bridge_quotes = {}
+    for _btk in _BRIDGE_US_TICKERS:
+        _r = _res_by_tk.get(_btk)
+        if _r and _r.get("changePct") is not None:
+            us_bridge_quotes[_btk] = {
+                "ticker": _btk,
+                "price": _r.get("price"),
+                "changePct": _r.get("changePct"),
+            }
+        else:
+            try:
+                _dq = fetch_us_daily_change(_btk)
+                if _dq and _dq.get("dayChangePct") is not None:
+                    us_bridge_quotes[_btk] = {
+                        "ticker": _btk,
+                        "price": _dq.get("dayClose"),
+                        "changePct": _dq.get("dayChangePct"),
+                    }
+            except Exception:
+                pass
+
     payload = {
         "DATA_META": {
             "market": "US",
@@ -1479,6 +1528,7 @@ def main():
             "thermometerBasis": "3축(20일선 40%·주봉정배열 35%·공탐 25%) · 공탐 중립 50 가정",
         },
         "STAGE_COUNTS": stage_counts,
+        "BRIDGE_QUOTES": us_bridge_quotes,
         "CREDIT_DATA": us_credit_data,
         "PARTICIPATION": us_participation,
         "MARKET_SIGNAL_LIGHT": us_market_signal_light,
