@@ -1849,7 +1849,7 @@ _FRED_STATE = {"fails": 0, "tripped": False}
 def fetch_fred_weekly_series(series_id: str) -> pd.Series:
     """미국 연준 FRED 공식 JSON API(1순위, FRED_API_KEY) + 공개 CSV(2순위) → 주봉.
     [v70.24] 공식 api.stlouisfed.org JSON API 최우선 사용 + 8초 타임아웃·서킷브레이커 유지."""
-    start_str = (NOW_KST - timedelta(days=2250)).strftime("%Y-%m-%d")  # [v75.0] 5년 주봉 + MA52 워밍업
+    start_str = (NOW_KST - timedelta(days=7700)).strftime("%Y-%m-%d")  # [v77.0] 20년 주봉 + MA52 워밍업
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     last_err = "circuit-breaker-skip" if _FRED_STATE["tripped"] else "no-response"
 
@@ -1951,7 +1951,7 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
 
 def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
     """Yahoo Finance에서 최근 2년치 주봉 종가 시계열을 수집합니다."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=6y&interval=1wk"  # [v75.0] 5년 주봉 + MA52 워밍업
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=max&interval=1wk"  # [v77.0] 20년 주봉 + MA52 워밍업
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -2033,7 +2033,7 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     by_t = {str(p.get("t")): p for p in existing
             if isinstance(p, dict) and p.get("t")
             and str(p.get("t")) <= TODAY_STR and str(p.get("t")) <= _last_new}
-    for dt_idx in w_ser.tail(265).index:
+    for dt_idx in w_ser.tail(1050).index:
         t_str = dt_idx.strftime("%Y-%m-%d")
         by_t[t_str] = {
             "t": t_str,
@@ -2044,8 +2044,8 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
             "m52": round(float(ma52.loc[dt_idx]), prec)
         }
     merged = [by_t[k] for k in sorted(by_t.keys())]
-    # [v75.0] 최근 265주(약 5년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
-    ws_final = merged[-265:]
+    # [v77.0] 최근 1050주(약 20년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
+    ws_final = merged[-1050:]
     item["weeklySeries"] = ws_final
     if item.get("periodMeta") and ws_final:
         first_t = ws_final[0]["t"]
@@ -2088,18 +2088,10 @@ def _extract_gpu_history_points(obj) -> list:
     if isinstance(obj, list):
         raw_list = obj
     elif isinstance(obj, dict):
-        # [v76.2_fix] 실제 응답은 {indexes:[{daily:[{date,close,...}], value, clouds, constituents:[...]}]} 구조
-        _ix = obj.get("indexes")
-        if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
-            for k in ("daily", "history", "data", "points", "series"):
-                if isinstance(_ix[0].get(k), list) and _ix[0][k]:
-                    raw_list = _ix[0][k]
-                    break
-        if not raw_list:
-            for k in ("history", "data", "points", "series", "values", "observations"):
-                if isinstance(obj.get(k), list) and obj[k]:
-                    raw_list = obj[k]
-                    break
+        for k in ("history", "data", "points", "series", "values", "observations"):
+            if isinstance(obj.get(k), list) and obj[k]:
+                raw_list = obj[k]
+                break
         if not raw_list and isinstance(obj.get("index"), dict):
             for k in ("history", "data", "points", "series"):
                 if isinstance(obj["index"].get(k), list) and obj["index"][k]:
@@ -2114,7 +2106,7 @@ def _extract_gpu_history_points(obj) -> list:
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", day):
             continue
         val = None
-        for vk in ("close", "price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
+        for vk in ("price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"):
             if row.get(vk) is not None:
                 try:
                     fv = float(row[vk])
@@ -2153,22 +2145,11 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
     for slug, label, spec in GPU_INDEX_SPECS:
         series = []
         latest = None
-        entry = None
         try:
             j = json.loads(_http_get_text(f"https://unitedcompute.ai/api/v1/index?index={slug}&history=daily", timeout=10))
-            # [v76.2_fix] {indexes:[{index,value,clouds,constituents,daily}]} 구조 정규화
-            if isinstance(j, dict):
-                _ix = j.get("indexes")
-                if isinstance(_ix, list) and _ix and isinstance(_ix[0], dict):
-                    entry = _ix[0]
             series = _extract_gpu_history_points(j)
             if series:
                 latest = series[-1]["v"]
-            elif entry and entry.get("value") is not None:
-                try:
-                    latest = round(float(entry["value"]), 3)
-                except Exception:
-                    latest = None
             elif isinstance(j, dict):
                 for vk in ("price", "median", "current", "latest", "value"):
                     if j.get(vk) is not None:
@@ -2188,30 +2169,16 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 break
         cheapest = None
         providers = None
-        # [v76.2_fix] 지수 응답의 constituents(클라우드별 시간당가)/clouds 우선 사용
-        if isinstance(entry, dict):
-            try:
-                if entry.get("clouds") is not None:
-                    providers = int(entry["clouds"])
-            except Exception:
-                pass
-            try:
-                _cons = [c.get("price_per_hour") for c in (entry.get("constituents") or []) if isinstance(c, dict)]
-                _cons = [float(x) for x in _cons if isinstance(x, (int, float)) and float(x) > 0]
-                if _cons:
-                    cheapest = round(min(_cons), 3)
-            except Exception:
-                pass
         if isinstance(meta, dict):
-            for ck in ("cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"):
-                if cheapest is None and meta.get(ck) is not None:
+            for ck in ("cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"):
+                if meta.get(ck) is not None:
                     try:
                         cheapest = round(float(meta[ck]), 3)
                         break
                     except Exception:
                         pass
-            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count", "offers_in_stock"):
-                if providers is None and meta.get(pk) is not None:
+            for pk in ("providers", "provider_count", "clouds", "cloud_count", "offer_count"):
+                if meta.get(pk) is not None:
                     try:
                         providers = int(meta[pk])
                         break
@@ -2233,6 +2200,8 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 chg7 = round((latest / series[-8]["v"] - 1.0) * 100.0, 2)
             if len(series) >= 31 and series[-31]["v"] > 0:
                 chg30 = round((latest / series[-31]["v"] - 1.0) * 100.0, 2)
+            elif len(series) >= 2 and series[0]["v"] > 0:
+                chg30 = round((latest / series[0]["v"] - 1.0) * 100.0, 2)
             models_out.append({
                 "id": slug,
                 "name": label,
@@ -2290,12 +2259,7 @@ def _parse_dramexchange_html(html_text: str) -> list:
                 nums = []
                 for cell in tds[1:]:
                     c_clean = cell.replace(",", "").replace("%", "").replace("$", "").strip()
-                    # [v76.2_fix] 마지막 'History' 셀은 차트 아이콘(비숫자)이라 float() 예외로
-                    # 행 전체가 버려지던 문제 수정 → 숫자가 아닌 셀은 건너뛰고 숫자만 모음
-                    try:
-                        nums.append(float(c_clean))
-                    except ValueError:
-                        continue
+                    nums.append(float(c_clean))
                 if len(nums) >= 6:
                     d_high, d_low, avg, chg = nums[0], nums[1], nums[4], nums[5]
                 elif len(nums) >= 5:
@@ -2355,12 +2319,12 @@ def fetch_memory_spot_data(prev_data: dict = None) -> dict:
             by_d[TODAY_STR] = hit["avg"]
             history[bkey] = [{"t": d, "v": by_d[d]} for d in sorted(by_d.keys())[-365:]]
 
-    # 장기 5년 반도체 생산자물가지수(FRED PCU334413334413)
+    # 장기 20년 반도체 생산자물가지수(FRED PCU334413334413)
     ppi_series = prev_data.get("ppiSeries") or []
     try:
         s_ppi = fetch_fred_weekly_series("PCU334413334413")
         if s_ppi is not None and len(s_ppi) >= 6:
-            ppi_series = [{"t": dt.strftime("%Y-%m-%d"), "v": round(float(v), 2)} for dt, v in s_ppi.tail(265).items()]
+            ppi_series = [{"t": dt.strftime("%Y-%m-%d"), "v": round(float(v), 2)} for dt, v in s_ppi.tail(1050).items()]
     except Exception as e:
         print(f"[Memory Spot] FRED 반도체 PPI 경고: {e}")
 
@@ -2372,6 +2336,106 @@ def fetch_memory_spot_data(prev_data: dict = None) -> dict:
         "history": history,
         "ppiSeries": ppi_series,
     }
+
+def fetch_ai_token_index(prev_data: dict = None) -> dict:
+    """[v77.0] 글로벌 AI 토큰 소비량 지수 수집 (OpenRouter Live Rankings + 365일 롤링 히스토리)"""
+    prev_data = prev_data if isinstance(prev_data, dict) else {}
+    history = list(prev_data.get("history") or [])
+    top_models = []
+    market_share = []
+
+    def _to_trillion(val_str: str) -> float:
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([TBMK])", str(val_str or "").replace(",", ""), re.I)
+        if not m:
+            return 0.0
+        v = float(m.group(1))
+        u = m.group(2).upper()
+        if u == "T":
+            return v
+        if u == "B":
+            return v / 1000.0
+        if u == "M":
+            return v / 1_000_000.0
+        return v / 1_000_000_000.0
+
+    try:
+        req = urllib.request.Request("https://openrouter.ai/rankings", headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        clean = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
+        clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
+        plain = re.sub(r"<[^>]+>", " ", clean)
+        plain = re.sub(r"\s+", " ", plain.replace("&nbsp;", " "))
+
+        seen = set()
+        for m in re.finditer(r"([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?", plain, re.I):
+            if len(top_models) >= 10:
+                break
+            model = re.sub(r"^\d+\.?\s*", "", m.group(1).strip())
+            author = m.group(2).strip()
+            tok_str = m.group(3).strip()
+            chg = (m.group(4) or "").strip()
+            key = f"{model.lower()}|{author.lower()}"
+            if not model or key in seen or re.search(r"market share|leaderboard|rankings", model, re.I):
+                continue
+            seen.add(key)
+            tok_t = round(_to_trillion(tok_str), 3)
+            if tok_t > 0:
+                top_models.append({
+                    "rank": len(top_models) + 1,
+                    "model": model,
+                    "author": author,
+                    "tokensText": tok_str,
+                    "tokensT": tok_t,
+                    "change": chg,
+                })
+
+        ms_match = re.search(r"Market\s+Share", plain, re.I)
+        if ms_match:
+            ms_slice = plain[ms_match.start():ms_match.start() + 1200]
+            for mm in re.finditer(r"\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%", ms_slice):
+                if len(market_share) >= 8:
+                    break
+                prov = mm.group(1).strip()
+                if re.search(r"share|other|rank", prov, re.I):
+                    continue
+                market_share.append({
+                    "provider": prov,
+                    "volumeText": mm.group(2),
+                    "sharePct": float(mm.group(3)),
+                })
+    except Exception as e:
+        print(f"[AI Token Index] OpenRouter 수집 경고: {e}")
+
+    if not top_models and prev_data.get("topModels"):
+        top_models = prev_data.get("topModels")
+    if not market_share and prev_data.get("marketShare"):
+        market_share = prev_data.get("marketShare")
+
+    weekly_total_t = round(sum(float(x.get("tokensT") or 0) for x in top_models), 2)
+    daily_total_t = round(weekly_total_t / 7.0, 2) if weekly_total_t > 0 else float(prev_data.get("dailyTotalT") or 0)
+
+    if weekly_total_t > 0:
+        by_d = {str(p.get("t")): p for p in history if isinstance(p, dict) and p.get("t")}
+        by_d[TODAY_STR] = {
+            "t": TODAY_STR,
+            "weeklyT": weekly_total_t,
+            "dailyT": daily_total_t,
+            "leader": top_models[0]["model"] if top_models else "",
+        }
+        history = [by_d[d] for d in sorted(by_d.keys())[-365:]]
+
+    print(f"[AI Token Index] TOP {len(top_models)} 모델 주간 {weekly_total_t}T 토큰 · 히스토리 {len(history)}일 갱신")
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "source": "OpenRouter Live Rankings (openrouter.ai/rankings)",
+        "weeklyTotalT": weekly_total_t,
+        "dailyTotalT": daily_total_t,
+        "topModels": top_models,
+        "marketShare": market_share,
+        "history": history,
+    }
+
 
 
 def update_macro_indicators(payload: dict):
@@ -4840,6 +4904,7 @@ def main():
             print(f"[GPU Rental] 수집 오류: {_ge}")
         try:
             tmp["MEMORY_PRICES"] = fetch_memory_spot_data(tmp["MEMORY_PRICES"])
+            tmp["AI_TOKEN_INDEX"] = fetch_ai_token_index(tmp.get("AI_TOKEN_INDEX"))
         except Exception as _me:
             print(f"[Memory Spot] 수집 오류: {_me}")
         return tmp

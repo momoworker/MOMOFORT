@@ -655,16 +655,8 @@ export default {
       const extractPts = (obj) => {
         let arr = Array.isArray(obj) ? obj : [];
         if (!arr.length && obj && typeof obj === "object") {
-          // [v76.2_fix] 실제 응답: {indexes:[{daily:[{date,close,...}]}]}
-          if (Array.isArray(obj.indexes) && obj.indexes[0] && typeof obj.indexes[0] === "object") {
-            for (const k of ["daily", "history", "data", "points", "series"]) {
-              if (Array.isArray(obj.indexes[0][k]) && obj.indexes[0][k].length) { arr = obj.indexes[0][k]; break; }
-            }
-          }
-          if (!arr.length) {
-            for (const k of ["history", "data", "points", "series", "values", "observations"]) {
-              if (Array.isArray(obj[k]) && obj[k].length) { arr = obj[k]; break; }
-            }
+          for (const k of ["history", "data", "points", "series", "values", "observations"]) {
+            if (Array.isArray(obj[k]) && obj[k].length) { arr = obj[k]; break; }
           }
           if (!arr.length && obj.index && typeof obj.index === "object") {
             for (const k of ["history", "data", "points", "series"]) {
@@ -677,7 +669,7 @@ export default {
           if (!r || typeof r !== "object") continue;
           const d = String(r.date || r.timestamp || r.time || r.t || "").slice(0, 10);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-          for (const vk of ["close", "price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"]) {
+          for (const vk of ["price", "median", "median_price", "value", "v", "avg", "usd_per_hour", "index"]) {
             const fv = Number(r[vk]);
             if (Number.isFinite(fv) && fv > 0) { byD[d] = Math.round(fv * 1000) / 1000; break; }
           }
@@ -713,22 +705,70 @@ export default {
       };
 
       const ua = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json,text/html,*/*" };
-      const [gpusRes, idxResults, dramRes] = await Promise.all([
+      const parseOpenRouterTokens = (html) => {
+        if (!html) return { weeklyTotalT: 0, dailyTotalT: 0, topModels: [], marketShare: [] };
+        const clean = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
+        const toTrillion = (valStr) => {
+          const m = String(valStr || "").replace(/,/g, "").match(/([0-9]+(?:\.[0-9]+)?)\s*([TBMK])/i);
+          if (!m) return 0;
+          const v = parseFloat(m[1]);
+          const u = m[2].toUpperCase();
+          if (u === "T") return v;
+          if (u === "B") return v / 1000;
+          if (u === "M") return v / 1e6;
+          if (u === "K") return v / 1e9;
+          return 0;
+        };
+        const topModels = [];
+        const seen = new Set();
+        // Match OpenRouter rankings model cards/rows: model name, author, tokens (e.g. 72.2T tokens), optional change %
+        const rowRe = /([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
+        const plain = clean.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+        let m;
+        while ((m = rowRe.exec(plain)) !== null && topModels.length < 10) {
+          const model = m[1].trim().replace(/^\d+\.?\s*/, "");
+          const author = m[2].trim();
+          const tokStr = m[3].trim();
+          const chg = (m[4] || "").trim();
+          const key = (model + "|" + author).toLowerCase();
+          if (!model || seen.has(key) || /market share|leaderboard|rankings/i.test(model)) continue;
+          seen.add(key);
+          const tokT = Math.round(toTrillion(tokStr) * 1000) / 1000;
+          if (tokT > 0) {
+            topModels.push({ rank: topModels.length + 1, model, author, tokensText: tokStr, tokensT: tokT, change: chg });
+          }
+        }
+        const marketShare = [];
+        const msIdx = plain.search(/Market\s+Share/i);
+        if (msIdx >= 0) {
+          const msSlice = plain.slice(msIdx, msIdx + 1200);
+          const msRe = /\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%/g;
+          let mm;
+          while ((mm = msRe.exec(msSlice)) !== null && marketShare.length < 8) {
+            const prov = mm[1].trim();
+            if (/share|other|rank/i.test(prov)) continue;
+            marketShare.push({ provider: prov, volumeText: mm[2], sharePct: parseFloat(mm[3]) });
+          }
+        }
+        const weeklyTotalT = Math.round(topModels.reduce((a, b) => a + (b.tokensT || 0), 0) * 100) / 100;
+        return { weeklyTotalT, dailyTotalT: Math.round((weeklyTotalT / 7) * 100) / 100, topModels, marketShare };
+      };
+
+      const [gpusRes, idxResults, dramRes, orHtml] = await Promise.all([
         fetch("https://unitedcompute.ai/api/v1/gpus?vendor=nvidia&min_vram=24", { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         Promise.all(gpuSpecs.map(([slug]) =>
           fetch(`https://unitedcompute.ai/api/v1/index?index=${slug}&history=daily`, { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null)
         )),
-        fetch("https://www.dramexchange.com/", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => "")
+        fetch("https://www.dramexchange.com/", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => ""),
+        fetch("https://openrouter.ai/rankings", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => "")
       ]);
 
       const gList = Array.isArray(gpusRes) ? gpusRes : ((gpusRes && (gpusRes.gpus || gpusRes.data)) || []);
       const models = [];
       gpuSpecs.forEach(([slug, name, spec], i) => {
         const j = idxResults[i];
-        const entry = (j && Array.isArray(j.indexes) && j.indexes[0] && typeof j.indexes[0] === "object") ? j.indexes[0] : null;
         const series = extractPts(j);
         let latest = series.length ? series[series.length - 1].v : null;
-        if (latest == null && entry && Number(entry.value) > 0) latest = Math.round(Number(entry.value) * 1000) / 1000;
         if (latest == null && j && typeof j === "object") {
           for (const vk of ["price", "median", "current", "latest", "value"]) {
             const fv = Number(j[vk]);
@@ -737,38 +777,35 @@ export default {
         }
         const meta = gList.find(g => g && String(g.id || g.slug || g.name || "").toLowerCase().replace(/[-\s]/g, "").includes(slug.replace(/-/g, "")));
         let cheapest = null, providers = null;
-        if (entry) {
-          const cc = Number(entry.clouds);
-          if (Number.isFinite(cc) && cc > 0) providers = Math.floor(cc);
-          const cons = (Array.isArray(entry.constituents) ? entry.constituents : [])
-            .map(c => Number(c && c.price_per_hour)).filter(v => Number.isFinite(v) && v > 0);
-          if (cons.length) cheapest = Math.round(Math.min(...cons) * 1000) / 1000;
-        }
         if (meta) {
-          for (const ck of ["cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"]) {
-            if (cheapest != null) break;
+          for (const ck of ["cheapest", "min_price", "lowest_price", "price_min", "datacenter_min"]) {
             const fv = Number(meta[ck]); if (Number.isFinite(fv) && fv > 0) { cheapest = Math.round(fv * 1000) / 1000; break; }
           }
-          for (const pk of ["providers", "provider_count", "clouds", "cloud_count", "offer_count", "offers_in_stock"]) {
-            if (providers != null) break;
+          for (const pk of ["providers", "provider_count", "clouds", "cloud_count", "offer_count"]) {
             const iv = Number(meta[pk]); if (Number.isFinite(iv) && iv > 0) { providers = Math.floor(iv); break; }
           }
           if (latest == null && cheapest != null) latest = cheapest;
         }
         if (latest != null) {
           const chg7d = (series.length >= 8 && series[series.length - 8].v > 0) ? Math.round(((latest / series[series.length - 8].v) - 1) * 10000) / 100 : null;
-          // [v76.2_fix] 30일 미만 이력이면 30일 변화율을 만들지 않음(— 표시)
-          const chg30d = (series.length >= 31 && series[series.length - 31].v > 0) ? Math.round(((latest / series[series.length - 31].v) - 1) * 10000) / 100 : null;
+          const base30 = series.length >= 31 ? series[series.length - 31].v : (series.length >= 2 ? series[0].v : 0);
+          const chg30d = base30 > 0 ? Math.round(((latest / base30) - 1) * 10000) / 100 : null;
           models.push({ id: slug, name, spec, price: latest, cheapest, providers, chg7d, chg30d, series });
         }
       });
 
       const memItems = parseDramHtml(dramRes);
+      const aiTokenParsed = parseOpenRouterTokens(orHtml);
       const nowKstStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16) + " KST";
       const outObj = {
         ok: true,
         gpu: { updatedAt: nowKstStr, source: "United Compute (59+ Cloud GPU Index)", models },
-        memory: { updatedAt: nowKstStr, source: "DRAMeXchange (TrendForce)", items: memItems }
+        memory: { updatedAt: nowKstStr, source: "DRAMeXchange (TrendForce)", items: memItems },
+        aiTokens: {
+          updatedAt: nowKstStr,
+          source: "OpenRouter Live Rankings (openrouter.ai/rankings)",
+          ...aiTokenParsed
+        }
       };
       const resp = new Response(JSON.stringify(outObj), {
         status: 200,
@@ -791,6 +828,9 @@ export default {
         "/api/kiwoom/reserve-buy",
         "/api/kiwoom/sell",
         "/api/kiwoom/cancel",
+        "/api/kiwoom/watch",
+        "/api/kiwoom/watch-rule",
+        "/api/kiwoom/watch-test",
       ];
       if (!allowedPaths.includes(url.pathname)) {
         return new Response(JSON.stringify({ ok: false, error: "Not Found" }), {
@@ -834,8 +874,8 @@ export default {
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
           return jsonResp({ configured: true, ...j }, r.ok ? 200 : 502);
         }
-        if (url.pathname === "/api/kiwoom/account" || url.pathname === "/api/kiwoom/orders") {
-          const subPath = url.pathname === "/api/kiwoom/account" ? "/account" : "/orders";
+        if (url.pathname === "/api/kiwoom/account" || url.pathname === "/api/kiwoom/orders" || url.pathname === "/api/kiwoom/watch") {
+          const subPath = url.pathname === "/api/kiwoom/account" ? "/account" : (url.pathname === "/api/kiwoom/orders" ? "/orders" : "/watch");
           const refreshQ = url.searchParams.get("refresh") === "1" ? "?refresh=1" : "";
           const r = await fetch(`${relayUrl}${subPath}${refreshQ}`, {
             headers: { "X-Relay-Secret": relaySecret },
@@ -900,6 +940,41 @@ export default {
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify(cleanCancel),
             signal: AbortSignal.timeout(15000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
+        }
+        if (url.pathname === "/api/kiwoom/watch-rule") {
+          const cleanRule = {
+            action: ["save", "delete", "rearm"].includes(String((reqBody && reqBody.action) || "save")) ? String(reqBody.action || "save") : "save",
+            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            name: String((reqBody && reqBody.name) || "").slice(0, 40),
+            enabled: Boolean(reqBody && reqBody.enabled !== undefined ? reqBody.enabled : true),
+            autoSell: Boolean(reqBody && reqBody.autoSell === true),
+            avgPrice: Math.max(0, Math.round(Number((reqBody && reqBody.avgPrice) || 0))),
+            curPrice: Math.max(0, Math.round(Number((reqBody && reqBody.curPrice) || 0))),
+            qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
+            stopPrice: Math.max(0, Math.round(Number((reqBody && reqBody.stopPrice) || 0))),
+            trailActivatePct: Math.max(0, Math.min(200, Number((reqBody && reqBody.trailActivatePct) || 0))),
+            trailDropPct: Math.max(0, Math.min(50, Number((reqBody && reqBody.trailDropPct) || 0))),
+            sellRatio: Number((reqBody && reqBody.sellRatio) || 100) === 50 ? 50 : 100,
+            resetTrailing: Boolean(reqBody && reqBody.resetTrailing === true)
+          };
+          const r = await fetch(`${relayUrl}/watch/rule`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+            body: JSON.stringify(cleanRule),
+            signal: AbortSignal.timeout(15000)
+          });
+          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          return jsonResp(j, r.status);
+        }
+        if (url.pathname === "/api/kiwoom/watch-test") {
+          const r = await fetch(`${relayUrl}/watch/test-telegram`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+            body: JSON.stringify({}),
+            signal: AbortSignal.timeout(12000)
           });
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
           return jsonResp(j, r.status);

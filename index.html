@@ -271,6 +271,10 @@
     html.day-mode #btn-kiwoom-sync-acnt:hover { background-color: #d1fae5 !important; }
     html.day-mode #btn-kiwoom-orders-drawer { background-color: #eef2ff !important; border-color: #c7d2fe !important; color: #3730a3 !important; }
     html.day-mode #btn-kiwoom-orders-drawer:hover { background-color: #e0e7ff !important; }
+    html.day-mode #btn-kiwoom-watch-drawer { background-color: #fffbeb !important; border-color: #fcd34d !important; color: #b45309 !important; }
+    html.day-mode #btn-kiwoom-watch-drawer:hover { background-color: #fef3c7 !important; }
+    html.day-mode .btn-kiwoom-watch-item { background-color: #fffbeb !important; border-color: #f59e0b !important; color: #b45309 !important; }
+    html.day-mode .btn-kiwoom-cancel-ord { background-color: #e11d48 !important; border-color: #be123c !important; color: #ffffff !important; }
     html.day-mode .btn-kiwoom-sell-half { background-color: #fff1f2 !important; border-color: #f43f5e !important; color: #9f1239 !important; font-weight: 700 !important; }
     html.day-mode .btn-kiwoom-sell-half:hover { background-color: #ffe4e6 !important; border-color: #e11d48 !important; }
     html.day-mode .btn-kiwoom-sell-all { background-color: #e11d48 !important; border-color: #be123c !important; color: #ffffff !important; font-weight: 700 !important; }
@@ -1953,10 +1957,12 @@
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
             <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition">🔄 키움 잔고 불러오기</button>
             <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 font-semibold transition">📋 미체결 · 당일매매</button>
+            <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">🛡️ 24h 자동감시</button>
           </div>
         </div>
         <div id="kiwoom-account-summary-bar" class="hidden rounded-xl bg-[#0d1117] border border-emerald-500/30 p-3 text-xs font-mono space-y-2"></div>
         <div id="kiwoom-orders-drawer" class="hidden rounded-xl bg-[#0d1117] border border-indigo-500/30 p-3 text-xs space-y-3"></div>
+        <div id="kiwoom-watch-drawer" class="hidden rounded-xl bg-[#0d1117] border border-amber-500/40 p-3 text-xs space-y-3"></div>
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
           <input id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
@@ -2433,6 +2439,40 @@
 
 
 
+      <!-- [v77.0] 글로벌 AI 토큰 지수 패널 (OpenRouter 실시간 LLM 토큰 소비량) -->
+      <div id="macro-aitoken-panel" class="hidden space-y-4">
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">⚡ 글로벌 AI 토큰 지수 (실제 LLM 토큰 소비량)</h3>
+              <p id="aitoken-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">OpenRouter Live Rankings · 전 세계 개발자·서비스 실사용 토큰 집계 (1T = 1조 토큰)</p>
+            </div>
+            <button type="button" id="btn-aitoken-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
+          </div>
+          <div id="aitoken-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-200">📈 누적 AI 토큰 소비 추이 (주간 TOP10 합계 · T)</span>
+                <span id="aitoken-hist-caption" class="text-[11px] font-mono text-gray-400"></span>
+              </div>
+              <div class="relative h-56 w-full"><canvas id="macroAiTokenHistChart"></canvas></div>
+            </div>
+            <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-200">🏢 AI 모델 공급사 점유율 (Market Share)</span>
+                <span class="text-[11px] font-mono text-gray-400">OpenRouter 기준</span>
+              </div>
+              <div id="aitoken-share-bars" class="space-y-2 pt-1"></div>
+            </div>
+          </div>
+          <div id="aitoken-models-table" class="overflow-x-auto"></div>
+          <div class="text-[11px] text-gray-400 leading-relaxed pt-1 border-t border-gray-800/70">
+            • <strong class="text-gray-300">해석 팁:</strong> AI 토큰 소비량(Inference Demand)은 단순 기대감이 아니라 실제 유료 API 호출량을 보여줍니다. 토큰 소비 급증은 GPU 임대료·HBM(메모리)·전력기기 실수요의 동행·선행 신호입니다.
+          </div>
+        </div>
+      </div>
+
       <!-- 하단 4대 교차 신호 요약 카드 (물가 · 할인율 · 위험 · 금리곡선) -->
       <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
         <h3 class="text-sm font-bold text-white">매크로 교차 신호 요약</h3>
@@ -2525,6 +2565,7 @@
     let MACRO_YIELDS = [];
     let GPU_RENTAL_DATA = null;
     let MEMORY_PRICES = null;
+    let AI_TOKEN_INDEX = null;
     let FEAR_GREED_DATA = null;
     let SENTIMENT_SUB_INDICATORS = null;
     let MARKET_SIGNAL_LIGHT = null;
@@ -8285,7 +8326,7 @@
       if (mode === 'ALL') {
         entry.chart.timeScale().fitContent();
       } else {
-        const weeksMap = { '1Y': 52, '3Y': 156, '10Y': 520, '20Y': 1040 };
+        const weeksMap = { '1Y': 52, '3Y': 156, '5Y': 260, '10Y': 520, '20Y': 1040 };
         const wBack = weeksMap[mode] || 208;
         const startIdx = Math.max(0, data.length - wBack);
         entry.chart.timeScale().setVisibleRange({
@@ -8574,6 +8615,7 @@
             : `
               <button type="button" data-macro-btn="${m._cardId}" data-range="1Y" onclick="setSingleMacroRange('${m._cardId}','1Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1년</button>
               <button type="button" data-macro-btn="${m._cardId}" data-range="3Y" onclick="setSingleMacroRange('${m._cardId}','3Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">3년</button>
+              <button type="button" data-macro-btn="${m._cardId}" data-range="5Y" onclick="setSingleMacroRange('${m._cardId}','5Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">5년</button>
               <button type="button" data-macro-btn="${m._cardId}" data-range="10Y" onclick="setSingleMacroRange('${m._cardId}','10Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">10년</button>
               <button type="button" data-macro-btn="${m._cardId}" data-range="20Y" onclick="setSingleMacroRange('${m._cardId}','20Y')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">20년</button>
               <button type="button" data-macro-btn="${m._cardId}" data-range="ALL" onclick="setSingleMacroRange('${m._cardId}','ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">전체</button>
@@ -8745,7 +8787,8 @@
       }).join('');
       const aiHwBtns = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`
         + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
-        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`;
+        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
+        + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>⚡ AI 토큰</span></button>`;
       const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
       bar.innerHTML = secBtns + allBtn + aiHwBtns + sigBtn;
     }
@@ -8771,8 +8814,11 @@
       if (gpuPanel) gpuPanel.classList.toggle('hidden', cur !== 'GPU');
       const memPanel = document.getElementById('macro-memory-panel');
       if (memPanel) memPanel.classList.toggle('hidden', cur !== 'MEMORY');
+      const tokPanel = document.getElementById('macro-aitoken-panel');
+      if (tokPanel) tokPanel.classList.toggle('hidden', cur !== 'AI_TOKEN');
       if (cur === 'GPU') renderMacroGpuPanel();
       if (cur === 'MEMORY') renderMacroMemoryPanel();
+      if (cur === 'AI_TOKEN') renderMacroAiTokenPanel();
       // Refit visible charts cleanly after un-hiding
       requestAnimationFrame(() => {
         Object.values(macroTvCharts || {}).forEach(entry => {
@@ -8797,9 +8843,6 @@
     let _selectedGpuId = 'h100';
     let _selectedMemKey = 'ppi';
     let _aiHwFetching = false;
-    // [v76.2_fix] 원천 응답에 GPU 시세가 없을 때 '불러오는 중'에 멈춰 있는 대신 실패를 알린다
-    let _aiHwFailed = false;
-    let _aiHwMetaOk = false;
 
     async function fetchLiveAiHwMacro(forceRefresh = false) {
       if (_aiHwFetching) return;
@@ -8808,7 +8851,6 @@
       const b2 = document.getElementById('btn-mem-refresh');
       if (b1) { b1.disabled = true; b1.textContent = '🔄 불러오는 중...'; }
       if (b2) { b2.disabled = true; b2.textContent = '🔄 불러오는 중...'; }
-      let gotGpu = false;
       try {
         const apiUrl = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl('/api/macro/ai-hw') : '/api/macro/ai-hw')
           + (forceRefresh ? '?refresh=1' : '');
@@ -8817,27 +8859,159 @@
         if (j && j.ok) {
           if (j.gpu && Array.isArray(j.gpu.models) && j.gpu.models.length) {
             GPU_RENTAL_DATA = j.gpu;
-            gotGpu = true;
           }
           if (j.memory && Array.isArray(j.memory.items) && j.memory.items.length) {
             const prevHist = (MEMORY_PRICES && MEMORY_PRICES.history) ? MEMORY_PRICES.history : {};
             const prevPpi = (MEMORY_PRICES && MEMORY_PRICES.ppiSeries) ? MEMORY_PRICES.ppiSeries : [];
             MEMORY_PRICES = { ...j.memory, history: prevHist, ppiSeries: prevPpi };
           }
+          if (j.aiTokens && Array.isArray(j.aiTokens.topModels) && j.aiTokens.topModels.length) {
+            const prevTokHist = (AI_TOKEN_INDEX && Array.isArray(AI_TOKEN_INDEX.history)) ? AI_TOKEN_INDEX.history : [];
+            AI_TOKEN_INDEX = { ...j.aiTokens, history: prevTokHist };
+          }
         }
       } catch (e) {
         console.warn('[AI HW Macro] live fetch error:', e);
-        _aiHwFailed = true;
       } finally {
         _aiHwFetching = false;
-        _aiHwMetaOk = true;
-        _aiHwFailed = !gotGpu;
         if (b1) { b1.disabled = false; b1.textContent = '🔄 실시간 갱신'; }
         if (b2) { b2.disabled = false; b2.textContent = '🔄 실시간 갱신'; }
+        const b3 = document.getElementById('btn-aitoken-refresh');
+        if (b3) { b3.disabled = false; b3.textContent = '🔄 실시간 갱신'; }
         if (state.macroSubTab === 'GPU') renderMacroGpuPanel(true);
         if (state.macroSubTab === 'MEMORY') renderMacroMemoryPanel(true);
+        if (state.macroSubTab === 'AI_TOKEN') renderMacroAiTokenPanel(true);
       }
     }
+
+
+    let _macroAiTokenChart = null;
+    function renderMacroAiTokenPanel(skipAutoFetch = false) {
+      const kpiEl = document.getElementById('aitoken-kpi-grid');
+      const shareEl = document.getElementById('aitoken-share-bars');
+      const tblEl = document.getElementById('aitoken-models-table');
+      const metaEl = document.getElementById('aitoken-panel-meta');
+      const histCap = document.getElementById('aitoken-hist-caption');
+      if (!kpiEl) return;
+
+      const d = AI_TOKEN_INDEX;
+      if (!d || !Array.isArray(d.topModels) || !d.topModels.length) {
+        kpiEl.innerHTML = `<div class="col-span-2 lg:col-span-4 p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400">⏳ 실시간 글로벌 AI 토큰 소비량(OpenRouter)을 불러오는 중입니다...</div>`;
+        if (!skipAutoFetch) fetchLiveAiHwMacro(false);
+        return;
+      }
+      if (metaEl) metaEl.textContent = `${d.source || 'OpenRouter Live Rankings'} · 기준 ${d.updatedAt || '-'}`;
+
+      const top1 = d.topModels[0] || {};
+      const prov1 = (d.marketShare && d.marketShare[0]) || {};
+      kpiEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="text-[11px] text-gray-400 font-sans">주간 TOP10 토큰 소비</div>
+          <div class="text-lg font-bold text-amber-300 mt-0.5">${Number(d.weeklyTotalT || 0).toFixed(1)}T</div>
+          <div class="text-[10px] text-gray-500">1T = 1조 토큰</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="text-[11px] text-gray-400 font-sans">일평균 토큰 소비 (추정)</div>
+          <div class="text-lg font-bold text-sky-300 mt-0.5">${Number(d.dailyTotalT || 0).toFixed(2)}T</div>
+          <div class="text-[10px] text-gray-500">주간 ÷ 7일</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="text-[11px] text-gray-400 font-sans">글로벌 1위 모델</div>
+          <div class="text-sm font-bold text-white mt-1 truncate" title="${escapeHtml(top1.model || '')}">${escapeHtml(top1.model || '-')}</div>
+          <div class="text-[10px] text-emerald-400">${escapeHtml(top1.tokensText || '')} ${escapeHtml(top1.change || '')}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="text-[11px] text-gray-400 font-sans">1위 공급사 점유율</div>
+          <div class="text-sm font-bold text-white mt-1">${escapeHtml(prov1.provider || top1.author || '-')}</div>
+          <div class="text-[10px] text-indigo-300">${prov1.sharePct ? `${prov1.sharePct}%` : 'OpenRouter 기준'}</div>
+        </div>
+      `;
+
+      // Market Share Bars
+      if (shareEl) {
+        const shares = Array.isArray(d.marketShare) && d.marketShare.length ? d.marketShare : [];
+        if (!shares.length) {
+          shareEl.innerHTML = '<div class="text-xs text-gray-500 py-4">공급사 점유율 데이터 집계 중</div>';
+        } else {
+          const colors = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500', 'bg-cyan-500', 'bg-indigo-500', 'bg-gray-500'];
+          shareEl.innerHTML = shares.map((s, idx) => `
+            <div class="space-y-1 text-xs font-mono">
+              <div class="flex items-center justify-between">
+                <span class="text-gray-200 font-sans font-semibold">${escapeHtml(s.provider)}</span>
+                <span class="text-gray-300">${Number(s.sharePct || 0).toFixed(1)}% <span class="text-gray-500 text-[10px]">(${escapeHtml(s.volumeText || '')})</span></span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+                <div class="h-full rounded-full ${colors[idx % colors.length]}" style="width:${Math.min(100, Math.max(2, Number(s.sharePct || 0)))}%"></div>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      // History Chart
+      const canvas = document.getElementById('macroAiTokenHistChart');
+      if (canvas && window.Chart) {
+        const hist = (Array.isArray(d.history) && d.history.length)
+          ? d.history
+          : [{ t: new Date().toISOString().slice(0, 10), weeklyT: d.weeklyTotalT || 0 }];
+        if (histCap) histCap.textContent = hist.length >= 2 ? `${hist[0].t} ~ ${hist[hist.length - 1].t} (${hist.length}일 누적)` : '오늘 기준 첫 스냅샷 누적 시작';
+        if (_macroAiTokenChart) { try { _macroAiTokenChart.destroy(); } catch (e) {} }
+        const isDay = state.themeMode === 'day';
+        _macroAiTokenChart = new Chart(canvas.getContext('2d'), {
+          type: hist.length >= 2 ? 'line' : 'bar',
+          data: {
+            labels: hist.map(p => p.t),
+            datasets: [{
+              label: '주간 TOP10 토큰 소비량 (T)',
+              data: hist.map(p => p.weeklyT),
+              borderColor: '#f59e0b',
+              backgroundColor: 'rgba(245,158,11,0.18)',
+              fill: true,
+              tension: 0.25,
+              pointRadius: hist.length > 30 ? 0 : 3
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: isDay ? '#475569' : '#9ca3af', maxTicksLimit: 6, font: { size: 10 } }, grid: { color: isDay ? '#f1f5f9' : '#1f2937' } },
+              y: { ticks: { color: isDay ? '#475569' : '#9ca3af', font: { size: 10 }, callback: v => v + 'T' }, grid: { color: isDay ? '#f1f5f9' : '#1f2937' } }
+            }
+          }
+        });
+      }
+
+      // Top 10 Models Table
+      if (tblEl) {
+        tblEl.innerHTML = `
+          <table class="w-full text-xs font-mono border-collapse">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400 font-sans text-left">
+                <th class="py-2 px-2">#</th>
+                <th class="py-2 px-2">모델명</th>
+                <th class="py-2 px-2">개발사</th>
+                <th class="py-2 px-2 text-right">주간 토큰</th>
+                <th class="py-2 px-2 text-right">전주 대비</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800/70">
+              ${d.topModels.map(m => {
+                const c = String(m.change || '').startsWith('-') ? 'text-blue-400' : (String(m.change || '').startsWith('+') ? 'text-red-400' : 'text-gray-400');
+                return `
+                  <tr class="hover:bg-[#1c2330]/60">
+                    <td class="py-2 px-2 text-gray-500">${m.rank}</td>
+                    <td class="py-2 px-2 font-sans font-bold text-white">${escapeHtml(m.model)}</td>
+                    <td class="py-2 px-2 text-gray-400">${escapeHtml(m.author)}</td>
+                    <td class="py-2 px-2 text-right font-bold text-amber-300">${escapeHtml(m.tokensText)}</td>
+                    <td class="py-2 px-2 text-right font-bold ${c}">${escapeHtml(m.change || '-')}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+
 
     function selectMacroGpuModel(id) {
       _selectedGpuId = id;
@@ -8854,9 +9028,7 @@
 
       const models = (GPU_RENTAL_DATA && Array.isArray(GPU_RENTAL_DATA.models)) ? GPU_RENTAL_DATA.models : [];
       if (!models.length) {
-        kpiEl.innerHTML = (_aiHwMetaOk && _aiHwFailed)
-          ? '<div class="col-span-full py-5 px-2 text-center text-xs text-amber-300/90 leading-relaxed">GPU 임대료 원천(unitedcompute.ai) 응답에서 시세를 받지 못했습니다.<br><span class="text-gray-400">우측 <b class="text-gray-200">🔄 실시간 갱신</b>으로 재시도할 수 있고, 계속 비어 있으면 원천 지수 공개가 중단된 상태입니다.</span></div>'
-          : '<div class="col-span-full py-6 text-center text-xs text-gray-400">실시간 GPU 임대료 데이터를 불러오는 중입니다...</div>';
+        kpiEl.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-gray-400">실시간 GPU 임대료 데이터를 불러오는 중입니다...</div>';
         tbody.innerHTML = '';
         if (!skipAutoFetch) fetchLiveAiHwMacro(false);
         return;
@@ -8880,7 +9052,8 @@
             <div class="text-[11px] font-sans font-bold text-gray-300 truncate">${escapeHtml(m.name)}</div>
             <div class="text-base font-bold text-white mt-0.5">$${Number(m.price).toFixed(2)}<span class="text-[10px] text-gray-400 font-normal">/hr</span></div>
             <div class="text-[11px] mt-1 flex items-center justify-between">
-              ${m.chg30d == null ? '<span class="text-gray-500">7D</span>' + fmtChg(m.chg7d) : '<span class="text-gray-500">30D</span>' + fmtChg(m.chg30d)}
+              <span class="text-gray-500">30D</span>
+              ${fmtChg(m.chg30d)}
             </div>
           </button>`;
       }).join('');
@@ -9028,7 +9201,7 @@
       // Chart: FRED 반도체 PPI (5년) + 누적 DRAMeXchange 히스토리
       const seriesMap = {};
       if (Array.isArray(MEMORY_PRICES.ppiSeries) && MEMORY_PRICES.ppiSeries.length >= 2) {
-        seriesMap.ppi = { label: '미국 반도체 PPI (5년 주봉 · FRED)', unit: '', pts: MEMORY_PRICES.ppiSeries };
+        seriesMap.ppi = { label: '미국 반도체 PPI (20년 주봉 · FRED)', unit: '', pts: MEMORY_PRICES.ppiSeries };
       }
       const hist = MEMORY_PRICES.history || {};
       const histLabels = {
@@ -9713,10 +9886,17 @@
                     </div>
                     ${h.id ? `
                       <div class="flex items-center gap-1 shrink-0">
-                        ${(!isUsHold && tk6) ? `
+                        ${(!isUsHold && tk6) ? (() => {
+                          const wr = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || null;
+                          const wrLabel = wr && wr.enabled ? (wr.autoSell ? '⚡감시ON' : '🛡️알림ON') : '🛡️ 감시';
+                          const wrCls = wr && wr.enabled
+                            ? (wr.autoSell ? 'bg-amber-600 hover:bg-amber-500 border-amber-400 text-white' : 'btn-kiwoom-watch-item bg-amber-500/25 hover:bg-amber-500/40 border-amber-400/70 text-amber-200')
+                            : 'btn-kiwoom-watch-item bg-amber-500/15 hover:bg-amber-500/30 border-amber-500/45 text-amber-200';
+                          return `
+                          <button type="button" title="24시간 방어선·트레일링 스탑 감시 설정" onclick="event.stopPropagation(); openKiwoomWatchModal('${h.id}', ${Math.round(curP)}, ${Math.round(stopP)})" class="px-2 py-1 rounded-md border text-xs font-sans font-bold transition ${wrCls}">${wrLabel}</button>
                           <button type="button" title="키움 50% 분할 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 0.5, ${Math.round(curP)})" class="btn-kiwoom-sell-half px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/70 text-xs font-sans font-bold text-rose-100 transition">50% 매도</button>
-                          <button type="button" title="키움 전량 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 1, ${Math.round(curP)})" class="btn-kiwoom-sell-all px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-500 text-xs font-sans font-bold text-white transition">전량 매도</button>
-                        ` : ''}
+                          <button type="button" title="키움 전량 매도 주문" onclick="event.stopPropagation(); openKiwoomSellModal('${h.id}', 1, ${Math.round(curP)})" class="btn-kiwoom-sell-all px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-500 text-xs font-sans font-bold text-white transition">전량 매도</button>`;
+                        })() : ''}
                         <button type="button" title="매수 근거 · 매도 4문항 체크 &amp; 복기 이관" onclick="event.stopPropagation(); toggleHoldingChecklist(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition" aria-label="체크리스트">📋</button>
                         <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
                         <button type="button" title="삭제" onclick="event.stopPropagation(); deleteHoldingItem(${h.id})" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제">🗑️</button>
@@ -11277,7 +11457,7 @@
                   <span class="text-gray-300">${Number(u.ordPrice).toLocaleString('ko-KR')}원 × 미체결 ${Number(u.unfilledQty).toLocaleString()}주</span>
                   <span class="text-[10px] text-gray-500">#${escapeHtml(u.ordNo)}</span>
                 </div>
-                <button type="button" onclick="cancelKiwoomUnfilledOrder('${escapeHtml(u.ordNo)}', '${escapeHtml(u.ticker)}', '${safeNm}', ${Number(u.unfilledQty) || 0}, '${escapeHtml(u.exchange || 'KRX')}')" class="px-2.5 py-1 rounded-md bg-rose-600/25 hover:bg-rose-600/45 border border-rose-500/40 text-rose-200 font-sans font-bold text-[11px]">주문 취소</button>
+                <button type="button" onclick="cancelKiwoomUnfilledOrder('${escapeHtml(u.ordNo)}', '${escapeHtml(u.ticker)}', '${safeNm}', ${Number(u.unfilledQty) || 0}, '${escapeHtml(u.exchange || 'KRX')}')" class="btn-kiwoom-cancel-ord px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-500 text-white font-sans font-bold text-[11px]">주문 취소</button>
               </div>`;
           }).join('')}</div>`;
 
@@ -11385,6 +11565,293 @@
       renderJournalTab();
       alert(`키움 당일 매도 ${added}건이 매매 복기에 자동 이관되었습니다!`);
     }
+
+
+    // =========================================================================
+    // [v77.0] 키움 24시간 실시간 감시 · 트레일링 스탑 · 체결 알림 OS
+    // =========================================================================
+    window._kiwoomWatchCache = null;
+    window._kiwoomWatchRulesMap = {};
+    window._kiwoomWatchTimer = null;
+
+    async function fetchKiwoomWatchState(silent = false) {
+      const pin = silent ? (window._kiwoomSessionPin || '') : getOrPromptKiwoomPin();
+      if (!pin) return null;
+      try {
+        const r = await fetch('/api/kiwoom/watch', { headers: { 'X-Admin-Pin': pin } });
+        const j = await r.json();
+        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (!j.ok) {
+          if (!silent) alert(`감시 상태 조회 실패: ${j.error || '오류'}`);
+          return null;
+        }
+        window._kiwoomWatchCache = j;
+        const rmap = {};
+        (j.rules || []).forEach(rule => { if (rule && rule.ticker) rmap[rule.ticker] = rule; });
+        window._kiwoomWatchRulesMap = rmap;
+        const btn = document.getElementById('btn-kiwoom-watch-drawer');
+        if (btn) {
+          const wsDot = j.wsConnected ? '🟢' : '🟡';
+          btn.textContent = j.activeCount > 0
+            ? `🛡️ 24h 자동감시 ${wsDot} ${j.activeCount}종목${j.autoSellCount > 0 ? ` (자동매도 ${j.autoSellCount})` : ''}`
+            : `🛡️ 24h 자동감시 ${wsDot}`;
+        }
+        return j;
+      } catch (e) {
+        if (!silent) alert(`오라클 서버 통신 오류: ${e.message || e}`);
+        return null;
+      }
+    }
+
+    async function toggleKiwoomWatchDrawer(forceOpen = false) {
+      const drawer = document.getElementById('kiwoom-watch-drawer');
+      if (!drawer) return;
+      if (!forceOpen && !drawer.classList.contains('hidden')) {
+        drawer.classList.add('hidden');
+        if (window._kiwoomWatchTimer) { clearInterval(window._kiwoomWatchTimer); window._kiwoomWatchTimer = null; }
+        return;
+      }
+      drawer.classList.remove('hidden');
+      drawer.innerHTML = '<div class="text-amber-300 font-mono">⏳ 오라클 서버 24시간 감시 상태 · 실시간 알림을 불러오는 중...</div>';
+      const j = await fetchKiwoomWatchState(false);
+      if (!j) {
+        drawer.innerHTML = '<div class="text-rose-400">감시 상태를 불러오지 못했습니다. 오라클 서버가 v77.0으로 업데이트되었는지 확인해 주세요.</div>';
+        return;
+      }
+      renderKiwoomWatchDrawer(j);
+      if (typeof renderHoldingsList === 'function') renderHoldingsList();
+      if (window._kiwoomWatchTimer) clearInterval(window._kiwoomWatchTimer);
+      window._kiwoomWatchTimer = setInterval(async () => {
+        const d = document.getElementById('kiwoom-watch-drawer');
+        if (!d || d.classList.contains('hidden')) {
+          clearInterval(window._kiwoomWatchTimer);
+          window._kiwoomWatchTimer = null;
+          return;
+        }
+        const fresh = await fetchKiwoomWatchState(true);
+        if (fresh) renderKiwoomWatchDrawer(fresh);
+      }, 20000);
+    }
+
+    function renderKiwoomWatchDrawer(j) {
+      const drawer = document.getElementById('kiwoom-watch-drawer');
+      if (!drawer) return;
+      const rules = Array.isArray(j.rules) ? j.rules : [];
+      const events = Array.isArray(j.events) ? j.events : [];
+      const wsBadge = j.wsConnected
+        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">🟢 WebSocket 실시간 연결</span>`
+        : `<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold" title="${escapeHtml(j.wsError || '')}">🟡 장외/대기 (장중 폴백 감시 활성)</span>`;
+      const tgBadge = j.telegramConfigured
+        ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 font-semibold">📨 텔레그램 연결됨</span>`
+        : `<span class="px-2 py-0.5 rounded bg-gray-700/60 border border-gray-600 text-gray-300">📨 텔레그램 미설정 (.env)</span>`;
+
+      const rulesHtml = rules.length === 0
+        ? '<div class="text-[11px] text-gray-400 py-2">등록된 24시간 감시 종목이 없습니다. 아래 보유 종목 카드의 <strong class="text-amber-300">🛡️ 감시</strong> 버튼을 눌러 방어선·트레일링 스탑을 설정해 보세요.</div>'
+        : `<div class="space-y-1.5 font-mono">${rules.map(r => {
+            const safeNm = String(r.name || r.ticker).replace(/'/g, '');
+            const modeBadge = r.autoSell
+              ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-sans font-bold text-[10px]">⚡ 자동매도 ${r.sellRatio || 100}%</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-sans font-bold text-[10px]">🔔 알림만</span>`;
+            const trigBadge = r.triggered
+              ? `<span class="px-1.5 py-0.5 rounded bg-purple-600/30 border border-purple-400/50 text-purple-200 font-sans text-[10px]">발동완료</span>`
+              : (r.trailingArmed ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-sans text-[10px]">🎯 트레일링 무장</span>` : '');
+            const trailStopPx = (r.highWaterMark > 0 && r.trailDropPct > 0) ? Math.round(r.highWaterMark * (1 - r.trailDropPct / 100)) : 0;
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#161b22] border border-gray-800">
+                <div class="space-y-0.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <strong class="text-white font-sans">${escapeHtml(r.name)}</strong>
+                    <span class="text-gray-500">${escapeHtml(r.ticker)}</span>
+                    ${modeBadge}
+                    ${trigBadge}
+                  </div>
+                  <div class="text-[11px] text-gray-400">
+                    현재 ${Number(r.lastPrice || 0).toLocaleString()}원 · 고점 ${Number(r.highWaterMark || 0).toLocaleString()}원 · 방어선 <strong class="text-gray-200">${Number(r.stopPrice || 0).toLocaleString()}원</strong>
+                    ${r.trailActivatePct > 0 ? ` · 트레일링 +${r.trailActivatePct}% / -${r.trailDropPct}%${trailStopPx > 0 ? ` (기준 ${trailStopPx.toLocaleString()}원)` : ''}` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 font-sans">
+                  ${r.triggered ? `<button type="button" onclick="mutateKiwoomWatchRule('rearm', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">재무장</button>` : ''}
+                  <button type="button" onclick="mutateKiwoomWatchRule('delete', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-rose-600 text-gray-200 hover:text-white font-bold text-[11px]">해제</button>
+                </div>
+              </div>`;
+          }).join('')}</div>`;
+
+      const eventsHtml = events.length === 0
+        ? '<div class="text-[11px] text-gray-500 py-1.5">아직 수신된 감시·체결 알림 로그가 없습니다.</div>'
+        : `<div class="max-h-48 overflow-y-auto space-y-1 font-mono text-[11px]">${events.slice(0, 20).map(ev => `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#161b22] border border-gray-800/70">
+              <div class="text-gray-200 font-sans">${escapeHtml(ev.message)}${ev.detail ? ` <span class="text-gray-500 font-mono">(${escapeHtml(ev.detail)})</span>` : ''}</div>
+              <span class="text-[10px] text-gray-500 shrink-0">${escapeHtml(ev.at || '')}</span>
+            </div>`).join('')}</div>`;
+
+      drawer.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="text-amber-300">🛡️ 24시간 실시간 감시 · 트레일링 스탑 · 체결 알림</strong>
+            ${wsBadge}
+            ${tgBadge}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="testKiwoomWatchTelegram()" class="px-2 py-1 rounded bg-sky-600/25 hover:bg-sky-600/45 border border-sky-500/40 text-sky-200 text-[11px] font-semibold">📨 텔레그램 테스트</button>
+            <button type="button" onclick="toggleKiwoomWatchDrawer(true)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[11px]">새로고침</button>
+            <button type="button" onclick="toggleKiwoomWatchDrawer(false)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 text-[11px]">닫기</button>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold text-gray-300">📡 감시 중인 종목 (${rules.length}건 · 기본 알림모드, 종목별 자동매도 ON/OFF)</div>
+          ${rulesHtml}
+        </div>
+        <div class="space-y-1.5 pt-2 border-t border-gray-800/80">
+          <div class="text-[11px] font-bold text-gray-300">🔔 실시간 감시 · 체결 알림 로그 (20초 자동갱신)</div>
+          ${eventsHtml}
+        </div>
+      `;
+    }
+
+    async function testKiwoomWatchTelegram() {
+      const pin = getOrPromptKiwoomPin();
+      if (!pin) return;
+      try {
+        const r = await fetch('/api/kiwoom/watch-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
+          body: JSON.stringify({})
+        });
+        const j = await r.json();
+        alert(j.ok ? (j.msg || '텔레그램 테스트 발송 완료!') : `텔레그램 테스트 실패: ${j.error || '오류'}`);
+      } catch (e) {
+        alert(`통신 오류: ${e.message || e}`);
+      }
+    }
+
+    async function mutateKiwoomWatchRule(action, ticker, name) {
+      if (action === 'delete' && !confirm(`${name}(${ticker}) 24시간 감시를 해제할까요?`)) return;
+      const pin = getOrPromptKiwoomPin();
+      if (!pin) return;
+      try {
+        const r = await fetch('/api/kiwoom/watch-rule', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
+          body: JSON.stringify({ action, ticker, name })
+        });
+        const j = await r.json();
+        if (!j.ok) { alert(`처리 실패: ${j.error || '오류'}`); return; }
+        const fresh = await fetchKiwoomWatchState(true);
+        if (fresh) renderKiwoomWatchDrawer(fresh);
+        if (typeof renderHoldingsList === 'function') renderHoldingsList();
+      } catch (e) {
+        alert(`통신 오류: ${e.message || e}`);
+      }
+    }
+
+    function openKiwoomWatchModal(holdingId, curPrice, stopPrice) {
+      const h = (state.holdings || []).find(x => String(x.id) === String(holdingId));
+      if (!h) return;
+      const tk6 = String(h.ticker || '').replace(/[^0-9]/g, '').padStart(6, '0');
+      const prev = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || {};
+      let modal = document.getElementById('kiwoom-watch-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'kiwoom-watch-modal';
+        modal.className = 'fixed inset-0 z-[9998] flex items-center justify-center bg-black/75 p-4';
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.body.appendChild(modal);
+      }
+      const defStop = prev.stopPrice !== undefined ? prev.stopPrice : (Math.round(stopPrice || h.stopPrice || 0));
+      const defAct = prev.trailActivatePct !== undefined ? prev.trailActivatePct : 8;
+      const defDrop = prev.trailDropPct !== undefined ? prev.trailDropPct : 3;
+      const defAuto = prev.autoSell === true;
+      const defRatio = prev.sellRatio === 50 ? 50 : 100;
+
+      modal.innerHTML = `
+        <div class="w-full max-w-md rounded-2xl bg-[#161b22] border border-amber-500/50 p-5 space-y-4 text-xs text-gray-200 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+            <div>
+              <div class="text-sm font-bold text-white">🛡️ 24h 자동감시 · 트레일링 스탑 설정</div>
+              <div class="text-[11px] text-gray-400 font-mono mt-0.5">${escapeHtml(h.name)} (${tk6}) · 평단 ${Number(h.avgPrice || 0).toLocaleString()}원 · ${Number(h.qty || 0).toLocaleString()}주</div>
+            </div>
+            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="text-gray-400 hover:text-white text-base">✕</button>
+          </div>
+          <div class="grid grid-cols-1 gap-3 font-mono">
+            <div>
+              <label class="block text-[11px] text-gray-400 font-sans mb-1">방어선 손절가 (원 · 0이면 손절감시 끔)</label>
+              <input id="kw-watch-stop" type="number" value="${defStop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-gray-400 font-sans mb-1">트레일링 발동 (+%)</label>
+                <input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 font-sans mb-1">고점 대비 하락 (-%)</label>
+                <input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" />
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2 font-sans">
+              <label class="flex items-center justify-between cursor-pointer">
+                <div>
+                  <div class="font-bold text-white">⚡ 조건 도달 시 자동 시장가 매도</div>
+                  <div class="text-[11px] text-gray-400">OFF(기본값)면 텔레그램·화면 알림만 발송합니다.</div>
+                </div>
+                <input id="kw-watch-autosell" type="checkbox" ${defAuto ? 'checked' : ''} onchange="document.getElementById('kw-watch-autosell-warn').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-rose-500" />
+              </label>
+              <div id="kw-watch-autosell-warn" class="${defAuto ? '' : 'hidden'} pt-2 border-t border-rose-500/30 space-y-2">
+                <div class="text-[11px] text-rose-300 font-semibold">⚠️ 정규장(09:00~15:20) 중 조건 도달 시 실전 계좌로 시장가 매도가 자동 전송됩니다 (1회 발동 후 자동 잠금).</div>
+                <div class="flex items-center gap-2 text-[11px]">
+                  <span class="text-gray-400">자동매도 비율:</span>
+                  <select id="kw-watch-ratio" class="px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono">
+                    <option value="100" ${defRatio === 100 ? 'selected' : ''}>전량 (100%)</option>
+                    <option value="50" ${defRatio === 50 ? 'selected' : ''}>절반 (50%)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1 font-sans">
+            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300">취소</button>
+            <button type="button" onclick="saveKiwoomWatchRule('${tk6}', '${String(h.name || tk6).replace(/'/g, '')}', ${Math.round(h.avgPrice || 0)}, ${Math.round(curPrice || 0)}, ${Math.floor(h.qty || 0)})" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold">오라클 서버에 감시 저장</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveKiwoomWatchRule(ticker, name, avgPrice, curPrice, qty) {
+      const pin = getOrPromptKiwoomPin();
+      if (!pin) return;
+      const stopPrice = Math.max(0, Math.round(Number(document.getElementById('kw-watch-stop')?.value || 0)));
+      const trailActivatePct = Math.max(0, Number(document.getElementById('kw-watch-act')?.value || 0));
+      const trailDropPct = Math.max(0, Number(document.getElementById('kw-watch-drop')?.value || 0));
+      const autoSell = Boolean(document.getElementById('kw-watch-autosell')?.checked);
+      const sellRatio = Number(document.getElementById('kw-watch-ratio')?.value || 100) === 50 ? 50 : 100;
+
+      if (autoSell && !confirm(`⚠️ ${name}(${ticker})에 [실전 자동 시장가 매도 ${sellRatio}%]를 활성화할까요?\n정규장 중 방어선(${stopPrice.toLocaleString()}원) 또는 트레일링 스탑 도달 시 즉시 매도 주문이 실행됩니다.`)) {
+        return;
+      }
+      try {
+        const r = await fetch('/api/kiwoom/watch-rule', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
+          body: JSON.stringify({
+            action: 'save', ticker, name, enabled: true, autoSell,
+            avgPrice, curPrice, qty, stopPrice, trailActivatePct, trailDropPct, sellRatio
+          })
+        });
+        const j = await r.json();
+        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (!j.ok) { alert(`감시 저장 실패: ${j.error || '오류'}`); return; }
+        document.getElementById('kiwoom-watch-modal')?.remove();
+        const fresh = await fetchKiwoomWatchState(true);
+        if (fresh) {
+          const drawer = document.getElementById('kiwoom-watch-drawer');
+          if (drawer) { drawer.classList.remove('hidden'); renderKiwoomWatchDrawer(fresh); }
+        }
+        if (typeof renderHoldingsList === 'function') renderHoldingsList();
+      } catch (e) {
+        alert(`통신 오류: ${e.message || e}`);
+      }
+    }
+
 
     function openKiwoomSellModal(holdingId, ratio, curPrice) {
       const h = (state.myHoldings || []).find(x => String(x.id) === String(holdingId));
@@ -12580,6 +13047,7 @@
       MACRO_YIELDS = d.MACRO_YIELDS || [];
       if (d.GPU_RENTAL_DATA) GPU_RENTAL_DATA = d.GPU_RENTAL_DATA;
       if (d.MEMORY_PRICES) MEMORY_PRICES = d.MEMORY_PRICES;
+      if (d.AI_TOKEN_INDEX) AI_TOKEN_INDEX = d.AI_TOKEN_INDEX;
       MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
       DATA_HEALTH = d.DATA_HEALTH || null;
       if (d.MACRO_META) MACRO_META = d.MACRO_META;
@@ -13484,7 +13952,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v76.2_fix</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v76.2</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
