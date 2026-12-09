@@ -362,9 +362,21 @@ export default {
               }
             } catch (e) {}
           }
-          const rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
+          let rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
+          const latestSpotKey = `naver_spot_${marketType.toLowerCase()}_latest`;
           if (kv && rows.length) {
-            try { await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 }); } catch (e) {}
+            try {
+              await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 });
+              await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, rows }), { expirationTtl: 14 * 86400 });
+            } catch (e) {}
+          } else if (kv && !rows.length) {
+            try {
+              const lastSaved = await kv.get(latestSpotKey, "json");
+              if (lastSaved && Array.isArray(lastSaved.rows) && lastSaved.rows.length) {
+                rows = lastSaved.rows;
+                if (!latestBiz && lastSaved.bizdate) latestBiz = String(lastSaved.bizdate);
+              }
+            } catch (e) {}
           }
           return { rows, bizdate: latestBiz };
         } catch (e) {
@@ -394,9 +406,20 @@ export default {
             if (prev && typeof prev === "object") stored = { ...stored, ...prev };
           } catch (e) {}
         }
-        const hasStored = Object.values(stored).some(arr => Array.isArray(arr) && arr.length > 0);
+        const latestDerivKey = "kis_deriv_series_latest";
+        let hasStored = Object.values(stored).some(arr => Array.isArray(arr) && arr.length > 0);
         if (!isDerivLiveWin && hasStored) {
           return { enabled: true, ok: true, unit: "계약", series: stored, error: "", marketClosed: true };
+        }
+        if (!isDerivLiveWin && !hasStored && kv) {
+          try {
+            const lastDeriv = await kv.get(latestDerivKey, "json");
+            if (lastDeriv && lastDeriv.series && Object.values(lastDeriv.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
+              stored = { ...stored, ...lastDeriv.series };
+              hasStored = true;
+              return { enabled: true, ok: true, unit: "계약", series: stored, bizdate: lastDeriv.bizdate || "", error: "", marketClosed: true };
+            }
+          } catch (e) {}
         }
 
         // 1) Access Token (KV 캐시 우선 -> 1분 1회 발급 제한 보호)
@@ -487,8 +510,20 @@ export default {
           stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
         }
 
-        if (gotAny && kv && (isDerivLiveWin || !hasStored)) {
-          try { await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 }); } catch (e) {}
+        if (gotAny && kv) {
+          try {
+            if (isDerivLiveWin || !hasStored) {
+              await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 });
+            }
+            await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, series: stored }), { expirationTtl: 14 * 86400 });
+          } catch (e) {}
+        } else if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && kv) {
+          try {
+            const lastDeriv = await kv.get(latestDerivKey, "json");
+            if (lastDeriv && lastDeriv.series && Object.values(lastDeriv.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
+              stored = { ...stored, ...lastDeriv.series };
+            }
+          } catch (e) {}
         }
 
         return {
@@ -538,7 +573,7 @@ export default {
         const curHmStr = `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`;
         const isSameBizToday = (usedYmd === fmtYmd(kstNow));
         const buildReport = (hhmm, label) => {
-          if (isSameBizToday && (curHmStr < hhmm || (snapTime && snapTime < hhmm))) {
+          if (isSameBizToday && curHmStr < hhmm) {
             return { ready: false, time: hhmm, label };
           }
           const ks = snapAt(kospiRows, hhmm);
