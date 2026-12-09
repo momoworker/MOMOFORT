@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 | 주봉 정배열·수급·신용잔고</title>
-  <link rel="manifest" href="/manifest.webmanifest?v=731" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=731" />
+  <link rel="manifest" href="/manifest.webmanifest?v=7311" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=7311" />
   <meta name="theme-color" id="meta-theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="모모포트" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='800' font-size='36' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=7311" />
   <meta name="description" content="모모포트(MOMOFORT)는 한국(KRX)·미국(S&P500·나스닥100) 주봉 4·13·26·52주 완전정배열 주도주 탐색, 12분기 실적, 외인·기관 수급, 신용잔고, 공포탐욕지수, 매크로 24종을 매일 자동 분석하는 무료 주식 대시보드입니다." />
   <meta name="keywords" content="모모포트, MOMOFORT, 주도주 탐색기, 주봉 정배열, 주식 스크리너, 외인 기관 수급, 신용잔고 추이, 공포탐욕지수, 미국 주도주, 시장 참여도" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
@@ -505,7 +505,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2.5 py-1 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
           <button type="button" onclick="resetToKoreaMain()" class="flex items-center gap-2.5 group">
-            <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] shadow-md ring-1 ring-white/15 shrink-0 object-cover" />
+            <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] shadow-md ring-1 ring-white/15 shrink-0 object-cover" />
             <div class="flex items-baseline gap-1.5 text-left">
               <h1 class="text-[16px] sm:text-[18px] font-black text-white tracking-[-0.03em] group-hover:opacity-85 transition">MOMOFORT</h1>
               <span class="font-semibold text-gray-400 text-[11px] sm:text-xs tracking-tight">주도주 탐색기</span>
@@ -9619,37 +9619,50 @@
       const prevSlice = wc.length >= 5 ? wc.slice(Math.max(0, wc.length - 13), wc.length - 1) : [];
       const basePivot = prevSlice.length ? Math.max(...prevSlice.map(c => Number(c.high || c.close || 0))) : 0;
 
-      // 1차 매수: 현재가 / 2차 눌림(밴드 하단): 4주선 지지선 부근 (현재가 대비 -1.5% ~ -4.5% 이내)
-      const entry1 = rPx(curP);
-      const clampedMa4 = Math.max(curP * 0.955, Math.min(curP * 0.985, ma4));
-      const rawEntry2 = Math.min(curP * 0.985, Math.max(clampedMa4, stopP * 1.015));
-      let entry2 = rPx(Math.min(entry1, rawEntry2));
-      let bandLow = entry2;
-
-      // 밴드 상한(추격 금지선): 최소 2.5% 이상 폭을 보장하여 상·하단 뭉침(52,200~52,200) 원천 차단
-      const overPivot = basePivot > 0 && curP > basePivot * 1.06;
-      let rawHigh = curP * 1.025;
-      if (overPivot) {
-        // 급등 종목은 과도한 폭(20%+)을 막기 위해 현재가 기준 -5% ~ -1.5% 타이트한 눌림 구간으로 제한
-        bandLow = rPx(Math.max(stopP * 1.015, curP * 0.95));
-        entry2 = bandLow;
-        rawHigh = Math.max(bandLow * 1.03, curP * 0.985);
-      }
-      let bandHigh = rPx(Math.max(bandLow * 1.025, rawHigh));
-      if (bandHigh <= bandLow) {
-        bandHigh = rPx(bandLow * 1.03);
-      }
-
-      const stopPct = entry1 > 0 ? ((entry1 - stopP) / entry1) * 100 : 8.0;
-      const riskUnit = Math.max(isUs ? 0.01 : 1, entry1 - stopP);
-      const tp1 = rPx(entry1 + riskUnit * 2);
-      const tp1Pct = entry1 > 0 ? ((tp1 / entry1) - 1) * 100 : 16.0;
-
-      // 상단 타이밍 신호(computeTimingSignal)와 단일 기준으로 동기화하여 배지 충돌 제거
+      // 상단 타이밍 신호(computeTimingSignal) 먼저 평가하여 이격과대 종목 추격 매수 원천 차단
       const sig = (typeof computeTimingSignal === 'function') ? computeTimingSignal(stock) : null;
       const isRedSig = Boolean(sig && sig.level === 'RED');
       const isGreenSig = Boolean(sig && sig.level === 'GREEN');
-      const isExtended = isRedSig || overPivot || (curP > bandHigh) || (stopPct > 13.0);
+      const overPivot = basePivot > 0 && curP > basePivot * 1.06;
+      const rawStopPct = curP > 0 ? ((curP - stopP) / curP) * 100 : 8.0;
+
+      let entry1 = rPx(curP);
+      let entry2 = 0;
+      let bandLow = 0;
+      let bandHigh = 0;
+
+      if (isRedSig || overPivot || rawStopPct > 14.0) {
+        // [v73.11] 이격과대·급등 종목: 현재가 추격 대신 실제 4주선·방어선 기준 눌림 대기 밴드 산출
+        const riskCapHigh = stopP > 0 ? stopP / 0.89 : curP * 0.94; // 진입 시 손절폭 ~11% 이내 상한
+        const ma4Anchor = ma4 > 0 ? ma4 : curP * 0.90;
+        const safeFloor = stopP * 1.02;
+        const rawLow = Math.max(safeFloor, Math.min(ma4Anchor, curP * 0.92));
+        const clampedLow = Math.min(rawLow, curP * 0.95);
+        const rawPullHigh = Math.min(curP * 0.96, Math.max(clampedLow * 1.03, Math.min(ma4Anchor * 1.035, riskCapHigh)));
+        bandLow = rPx(clampedLow);
+        bandHigh = rPx(Math.min(curP * 0.975, Math.max(bandLow * 1.025, rawPullHigh)));
+        if (bandHigh <= bandLow) {
+          bandLow = rPx(Math.max(stopP * 1.01, bandHigh * 0.97));
+        }
+        entry1 = bandHigh; // 1차 눌림 진입가 (현재가 아래)
+        entry2 = bandLow;  // 2차 4주선 지지 진입가
+      } else {
+        // 정상 구간: 1차 현재가 / 2차 4주선 지지선 부근 (-1.5% ~ -4.5%)
+        const clampedMa4 = Math.max(curP * 0.955, Math.min(curP * 0.985, ma4));
+        const rawEntry2 = Math.min(curP * 0.985, Math.max(clampedMa4, stopP * 1.015));
+        entry2 = rPx(Math.min(entry1, rawEntry2));
+        bandLow = entry2;
+        bandHigh = rPx(Math.max(bandLow * 1.025, curP * 1.025));
+        if (bandHigh <= bandLow) {
+          bandHigh = rPx(bandLow * 1.03);
+        }
+      }
+
+      const stopPct = entry1 > 0 ? Math.max(0.5, ((entry1 - stopP) / entry1) * 100) : 8.0;
+      const riskUnit = Math.max(isUs ? 0.01 : 1, entry1 - stopP);
+      const tp1 = rPx(entry1 + riskUnit * 2);
+      const tp1Pct = entry1 > 0 ? ((tp1 / entry1) - 1) * 100 : 16.0;
+      const isExtended = isRedSig || overPivot || (curP > bandHigh) || (rawStopPct > 14.0);
 
       let statusBadge = '🟡 밴드 눌림대기';
       let statusCls = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
@@ -11770,7 +11783,7 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
         <div class="flex items-center gap-2 font-bold text-gray-300">
-          <img src="/icon-192.png?v=731" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
+          <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
           <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.9</span>
         </div>
@@ -11847,7 +11860,7 @@
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
-          <img src="/icon-192.png?v=731" alt="모모포트" class="w-10 h-10 rounded-xl shadow" />
+          <img src="/icon-192.png?v=7311" alt="모모포트" class="w-10 h-10 rounded-xl shadow" />
           <div>
             <div class="text-sm font-bold text-white">모모포트 앱 설치</div>
             <div class="text-[11px] text-gray-400">주소창 없이 전체화면 앱으로 실행</div>

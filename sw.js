@@ -1,6 +1,6 @@
 // MOMOFORT PWA Service Worker (v73.1)
 // Network-First for HTML & JSON data (never serves stale stock quotes); Network-Only for /api/*
-const CACHE_NAME = 'momofort-pwa-v73-1';
+const CACHE_NAME = 'momofort-pwa-v73-11';
 const STATIC_SHELL = [
   '/',
   '/manifest.webmanifest',
