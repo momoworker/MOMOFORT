@@ -2925,7 +2925,7 @@
     let US_EARNINGS_CAL_CACHE = [];
     let US_DATA_LOADED = false;
 
-    // [v78.3] 전역 천단위 콤마 & 대형주 억->조 자동 변환 유틸리티
+    // [v78.6] 전역 천단위 콤마 & 대형주 억->조 자동 변환 유틸리티
     function fmtNumComma(v, maxFrac = 0, minFrac = 0) {
       const n = Number(v);
       if (!Number.isFinite(n)) return '—';
@@ -2980,7 +2980,7 @@
     function fmtStrComma(val) {
       if (val === null || val === undefined) return '';
       const s = String(val);
-      // 날짜(YYYY-MM-DD, YYYY.MM), 연도(20xx년), 6자리 종목코드(005930), HS코드(HS 8542), 버전(v78.3) 보호
+      // 날짜(YYYY-MM-DD, YYYY.MM), 연도(20xx년), 6자리 종목코드(005930), HS코드(HS 8542), 버전(v78.6) 보호
       return s.replace(/(?<![A-Za-z0-9_#.-])([+-]?)(\d{4,})(\.\d+)?(?![0-9_.-])/g, (match, sign, intPart, fracPart, offset, full) => {
         const before = full.slice(Math.max(0, offset - 5), offset);
         const after = full.slice(offset + match.length, offset + match.length + 3);
@@ -4734,9 +4734,20 @@
     // =========================================================================
     // [v71.8] 차트 지지·저항선 (스윙 피봇) & ADX(14) + +DI / -DI 추세강도 패널
     // =========================================================================
-    function computePivotSR(candles) {
-      if (!Array.isArray(candles) || candles.length < 15) return { supports: [], resistances: [] };
-      const L = 4;
+    function roundKrxTick(p) {
+      const v = Number(p);
+      if (!Number.isFinite(v) || v <= 0) return Math.round(v || 0);
+      const tick = v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000;
+      return Math.round(v / tick) * tick;
+    }
+
+    function computePivotSR(candles, opts) {
+      const isIntraday = Boolean(opts && opts.isIntraday);
+      const minLen = isIntraday ? 10 : 15;
+      if (!Array.isArray(candles) || candles.length < minLen) return { supports: [], resistances: [] };
+      const L = isIntraday ? 3 : 4;
+      const clusterTol = isIntraday ? 0.008 : 0.025;
+      const minGap = isIntraday ? 0.002 : 0.005;
       const lastClose = Number(candles[candles.length - 1].close || 0);
       if (!lastClose) return { supports: [], resistances: [] };
       const rawHighs = [], rawLows = [];
@@ -4755,7 +4766,7 @@
       const cluster = (pts) => {
         const groups = [];
         pts.forEach(p => {
-          const hit = groups.find(g => Math.abs(g.price - p.price) / Math.max(1e-6, g.price) <= 0.025);
+          const hit = groups.find(g => Math.abs(g.price - p.price) / Math.max(1e-6, g.price) <= clusterTol);
           if (hit) {
             hit.sum += p.price;
             hit.count += 1;
@@ -4767,14 +4778,20 @@
         });
         return groups.sort((a, b) => (b.count * 2 + b.lastIdx / candles.length) - (a.count * 2 + a.lastIdx / candles.length));
       };
-      const resistances = cluster(rawHighs.filter(p => p.price >= lastClose * 1.005)).slice(0, 3).map(g => g.price).sort((a, b) => a - b);
-      const supports = cluster(rawLows.filter(p => p.price <= lastClose * 0.995)).slice(0, 3).map(g => g.price).sort((a, b) => b - a);
+      const resistances = cluster(rawHighs.filter(p => p.price >= lastClose * (1 + minGap))).slice(0, 3).map(g => g.price).sort((a, b) => a - b);
+      const supports = cluster(rawLows.filter(p => p.price <= lastClose * (1 - minGap))).slice(0, 3).map(g => g.price).sort((a, b) => b - a);
       return { supports, resistances };
     }
 
-    function applySupportResistanceLines(series, candles, isUs) {
-      if (!state.showSupportResistance || !series || !Array.isArray(candles) || candles.length < 15) return;
-      const { supports, resistances } = computePivotSR(candles);
+    function applySupportResistanceLines(series, candles, isUs, opts) {
+      const isIntraday = Boolean(opts && opts.isIntraday);
+      const minLen = isIntraday ? 10 : 15;
+      if (!state.showSupportResistance || !series || !Array.isArray(candles) || candles.length < minLen) return;
+      const raw = computePivotSR(candles, opts);
+      const norm = (p) => isUs ? Number(Number(p).toFixed(2)) : roundKrxTick(p);
+      const dedup = (arr) => Array.from(new Set(arr.map(norm)));
+      const resistances = dedup(raw.resistances);
+      const supports = dedup(raw.supports);
       const fmt = (p) => isUs ? '$' + Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(p).toLocaleString('ko-KR');
       resistances.forEach((p, i) => {
         try {
@@ -4912,6 +4929,10 @@
       if (!stock) return;
       if (state.chartIntradayInterval) {
         clearAdxSubPanel();
+        const wBox = document.getElementById('tv-advanced-widget-box');
+        if (wBox && typeof renderNativeIntradayChart === 'function') {
+          renderNativeIntradayChart(stock, wBox, state.chartIntradayInterval);
+        }
         return;
       }
       if (state.tvWidgetMode && typeof renderNativeDailyChart === 'function') {
@@ -5110,6 +5131,7 @@
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
       applyHoldingPriceLines(cs, stock);
+      applySupportResistanceLines(cs, candles, isUs, { isIntraday: true });
       applySupportResistanceLines(cs, candles, isUsD);
       renderAdxSubPanel(candles, tvDailyChart);
 
@@ -9194,8 +9216,10 @@
       _aiHwFetching = true;
       const b1 = document.getElementById('btn-gpu-refresh');
       const b2 = document.getElementById('btn-mem-refresh');
+      const b3Start = document.getElementById('btn-aitoken-refresh');
       if (b1) { b1.disabled = true; b1.textContent = '🔄 불러오는 중...'; }
       if (b2) { b2.disabled = true; b2.textContent = '🔄 불러오는 중...'; }
+      if (b3Start) { b3Start.disabled = true; b3Start.textContent = '🔄 불러오는 중...'; }
       let gotGpu = false;
       try {
         const apiUrl = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl('/api/macro/ai-hw') : '/api/macro/ai-hw')
@@ -9213,7 +9237,19 @@
             MEMORY_PRICES = { ...j.memory, history: prevHist, ppiSeries: prevPpi };
           }
           if (j.aiTokens && Array.isArray(j.aiTokens.topModels) && j.aiTokens.topModels.length) {
-            const prevTokHist = (AI_TOKEN_INDEX && Array.isArray(AI_TOKEN_INDEX.history)) ? AI_TOKEN_INDEX.history : [];
+            const prevTokHist = (AI_TOKEN_INDEX && Array.isArray(AI_TOKEN_INDEX.history)) ? AI_TOKEN_INDEX.history.map(x => ({ ...x })) : [];
+            const kstToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+            const liveWt = Number(j.aiTokens.weeklyTotalT || 0);
+            if (liveWt > 0 && j.aiTokens.topModels.length >= 5) {
+              const lastH = prevTokHist.length ? prevTokHist[prevTokHist.length - 1] : null;
+              if (lastH && (lastH.t === kstToday || (prevTokHist.length === 1 && Number(lastH.weeklyT || 0) < liveWt * 0.25))) {
+                lastH.weeklyT = liveWt;
+                lastH.dailyT = Number(j.aiTokens.dailyTotalT || (liveWt / 7).toFixed(2));
+                lastH.leader = j.aiTokens.topModels[0].model || '';
+              } else if (!lastH || lastH.t !== kstToday) {
+                prevTokHist.push({ t: kstToday, weeklyT: liveWt, dailyT: Number(j.aiTokens.dailyTotalT || (liveWt / 7).toFixed(2)), leader: j.aiTokens.topModels[0].model || '' });
+              }
+            }
             AI_TOKEN_INDEX = { ...j.aiTokens, history: prevTokHist };
           }
         }
@@ -10011,6 +10047,11 @@
       };
       const pfTitle = document.getElementById('portfolio-panel-title');
       if (pfTitle) pfTitle.textContent = isUsHold ? '🇺🇸 US Portfolio Watch (ATR Stop · 1:2 Target)' : '내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)';
+      (state.myHoldings || []).forEach(h => {
+        if (h && String(h.ticker || '') === '000800' && /조선TOP3플러스레버리지/.test(String(h.name || ''))) {
+          h.ticker = '0080Y0';
+        }
+      });
       const kwBar = document.getElementById('kiwoom-os-toolbar'); if (kwBar) kwBar.classList.toggle('hidden', isUsHold);
       const hTkIn = document.getElementById('hold-ticker-input');
       if (hTkIn) hTkIn.placeholder = isUsHold ? 'Ticker (e.g. NVDA, V, AAPL)' : '종목명 또는 6자리코드';
@@ -11994,7 +12035,7 @@
       }
       if (tblEl) {
         tblEl.innerHTML = `<table class="w-full text-xs font-mono border-collapse"><thead><tr class="border-b border-gray-800 text-gray-400 font-sans text-left"><th class="py-2 px-2">#</th><th class="py-2 px-2">모델명</th><th class="py-2 px-2">개발사</th><th class="py-2 px-2 text-right">주간 토큰</th><th class="py-2 px-2 text-right">전주 대비</th></tr></thead><tbody class="divide-y divide-gray-800/70">${d.topModels.map(m => {
-          const c = String(m.change || '').startsWith('-') ? 'text-blue-400' : (String(m.change || '').startsWith('+') ? 'text-red-400' : 'text-gray-400');
+          const c = /^[-↓]/.test(String(m.change || '')) ? 'text-blue-400' : (/^[+↑]/.test(String(m.change || '')) ? 'text-red-400' : 'text-gray-400');
           return `<tr class="hover:bg-[#1c2330]/60"><td class="py-2 px-2 text-gray-500">${m.rank}</td><td class="py-2 px-2 font-sans font-bold text-white">${escapeHtml(m.model)}</td><td class="py-2 px-2 text-gray-400">${escapeHtml(m.author)}</td><td class="py-2 px-2 text-right font-bold text-amber-300">${escapeHtml(m.tokensText)}</td><td class="py-2 px-2 text-right font-bold ${c}">${escapeHtml(m.change || '-')}</td></tr>`;
         }).join('')}</tbody></table>`;
       }
@@ -12189,7 +12230,7 @@
     function appendDetailBuybackBadgeV77(stock) {
       const tagsEl = document.getElementById('det-tags');
       if (!tagsEl || !stock || !Array.isArray(BUYBACK_DATA)) return;
-      const tk = String(stock.ticker || '').replace(/[^0-9]/g, '').padStart(6, '0');
+      const tk = String(stock.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').replace(/[^0-9A-Z]/g, '').padStart(6, '0');
       const bb = BUYBACK_DATA.find(b => String(b.code || '').padStart(6, '0') === tk);
       if (!bb) return;
       const endMmDd = String(bb.endDate || '').slice(5).replace('-', '/');
@@ -12331,7 +12372,7 @@
       }
       const h = (state.myHoldings || state.holdings || []).find(x => String(x.id) === String(holdingId));
       if (!h) return;
-      const tk6 = String(h.ticker || '').replace(/[^0-9]/g, '').padStart(6, '0');
+      const tk6 = String(h.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').replace(/[^0-9A-Z]/g, '').padStart(6, '0');
       const prev = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || {};
       let modal = document.getElementById('kiwoom-watch-modal');
       if (!modal) {
@@ -14508,7 +14549,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.3</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.6</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
