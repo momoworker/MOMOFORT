@@ -879,14 +879,70 @@ export default {
       if (!adminPin) {
         return jsonResp({ ok: false, error: "Cloudflare Worker에 ADMIN_PIN이 설정되지 않았습니다." }, 503);
       }
+      // [v77.10] 브루트포스(무차별 대입) 방지: IP당 5회 연속 실패 시 30분 자동 차단 + 분산 공격 방어
+      const kvStore = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
+      const clientIp = (request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown").split(",")[0].trim().slice(0, 64);
+      const ipFailKey = `kw_pin_fail:${clientIp}`;
+      const globalFailKey = "kw_pin_fail_global";
+      const nowMs = Date.now();
+      const MAX_IP_FAILS = 5;
+      const LOCK_MS = 30 * 60 * 1000;
+
+      if (kvStore) {
+        try {
+          const [ipRec, glRec] = await Promise.all([
+            kvStore.get(ipFailKey, "json"),
+            kvStore.get(globalFailKey, "json")
+          ]);
+          if (ipRec && ipRec.lockedUntil && nowMs < ipRec.lockedUntil) {
+            const remMin = Math.max(1, Math.ceil((ipRec.lockedUntil - nowMs) / 60000));
+            return jsonResp({ ok: false, error: `보안 잠금: PIN ${MAX_IP_FAILS}회 이상 오입력으로 약 ${remMin}분간 차단되었습니다.` }, 429);
+          }
+          if (glRec && glRec.lockedUntil && nowMs < glRec.lockedUntil) {
+            const remMin = Math.max(1, Math.ceil((glRec.lockedUntil - nowMs) / 60000));
+            return jsonResp({ ok: false, error: `보안 보호 모드: 비정상적인 PIN 시도가 감지되어 약 ${remMin}분간 일시 잠금되었습니다.` }, 429);
+          }
+        } catch (_kve) {}
+      }
+
       let reqBody = null;
       let inputPin = (request.headers.get("X-Admin-Pin") || url.searchParams.get("pin") || "").trim();
       if (request.method === "POST") {
         try { reqBody = await request.json(); } catch (e) { return jsonResp({ ok: false, error: "잘못된 JSON 요청입니다." }, 400); }
         if (!inputPin && reqBody && reqBody.pin) inputPin = String(reqBody.pin).trim();
       }
-      if (!inputPin || inputPin !== adminPin) {
-        return jsonResp({ ok: false, error: "관리자 PIN이 일치하지 않습니다." }, 401);
+      // Constant-time 문자열 비교 (타이밍 공격 방지)
+      const timingSafeEq = (a, b) => {
+        const sa = String(a || ""), sb = String(b || "");
+        const maxLen = Math.max(sa.length, sb.length);
+        let diff = sa.length ^ sb.length;
+        for (let i = 0; i < maxLen; i++) {
+          diff |= (sa.charCodeAt(i) || 0) ^ (sb.charCodeAt(i) || 0);
+        }
+        return diff === 0;
+      };
+      if (!inputPin || !timingSafeEq(inputPin, adminPin)) {
+        let remMsg = "";
+        if (kvStore) {
+          try {
+            const prevIp = (await kvStore.get(ipFailKey, "json")) || { count: 0 };
+            const nextCnt = (prevIp.lastFail && (nowMs - prevIp.lastFail) > LOCK_MS) ? 1 : ((prevIp.count || 0) + 1);
+            const nextLockedUntil = nextCnt >= MAX_IP_FAILS ? (nowMs + LOCK_MS) : 0;
+            await kvStore.put(ipFailKey, JSON.stringify({ count: nextCnt, lastFail: nowMs, lockedUntil: nextLockedUntil }), { expirationTtl: 3600 });
+            const prevGl = (await kvStore.get(globalFailKey, "json")) || { count: 0 };
+            const glCnt = (prevGl.lastFail && (nowMs - prevGl.lastFail) > 3600000) ? 1 : ((prevGl.count || 0) + 1);
+            const glLocked = glCnt >= 30 ? (nowMs + 15 * 60 * 1000) : 0;
+            await kvStore.put(globalFailKey, JSON.stringify({ count: glCnt, lastFail: nowMs, lockedUntil: glLocked }), { expirationTtl: 3600 });
+            if (nextLockedUntil) {
+              return jsonResp({ ok: false, error: `보안 잠금: PIN ${MAX_IP_FAILS}회 연속 오입력으로 30분간 차단되었습니다.` }, 429);
+            }
+            remMsg = ` (남은 시도: ${Math.max(0, MAX_IP_FAILS - nextCnt)}회)`;
+          } catch (_kve) {}
+        }
+        return jsonResp({ ok: false, error: `관리자 PIN이 일치하지 않습니다.${remMsg}` }, 401);
+      }
+      if (kvStore) {
+        try { await kvStore.delete(ipFailKey); } catch (_kve) {}
       }
       if (!relayUrl || !relaySecret) {
         return jsonResp({
