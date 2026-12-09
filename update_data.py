@@ -2716,6 +2716,9 @@ def fetch_buyback_data_v77(payload: dict) -> list:
             rpt = str(row.get("report_nm") or "")
             if "자기주식" not in rpt or ("취득" not in rpt and "신탁" not in rpt) or "처분" in rpt:
                 continue
+            # [v77.7_fix] 신탁계약 해지·취득 결과보고는 '진행 중 매입'이 아님
+            if ("해지" in rpt) or ("취득결과" in rpt) or ("취득완료" in rpt):
+                continue
             code = str(row.get("stock_code") or "").strip().zfill(6)
             if not re.match(r"^\d{6}$", code):
                 continue
