@@ -1670,6 +1670,32 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         "series60D": series_60d,
     }
 
+    # [v74.0] 최근 10거래일 외인·기관 연속 순매수 일수 및 양매수 배지 계산
+    _recent10 = df_s.tail(10)
+    _frgn_streak = 0
+    for _vq in reversed(_recent10["frgn_q"].tolist()):
+        if _vq > 0:
+            _frgn_streak += 1
+        else:
+            break
+    _inst_streak = 0
+    for _vq in reversed(_recent10["inst_q"].tolist()):
+        if _vq > 0:
+            _inst_streak += 1
+        else:
+            break
+    _both_streak = 0
+    for _fq, _iq in reversed(list(zip(_recent10["frgn_q"].tolist(), _recent10["inst_q"].tolist()))):
+        if _fq > 0 and _iq > 0:
+            _both_streak += 1
+        else:
+            break
+    _both_today = bool(len(_recent10) > 0 and _recent10["frgn_q"].iloc[-1] > 0 and _recent10["inst_q"].iloc[-1] > 0)
+    investor_detail_obj["frgnStreak"] = _frgn_streak
+    investor_detail_obj["instStreak"] = _inst_streak
+    investor_detail_obj["bothBuyStreak"] = _both_streak
+    investor_detail_obj["bothBuyToday"] = _both_today
+
     status = "강한 유입" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
     return {
         "ok": latest_osc > 0,
@@ -1680,6 +1706,10 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         "badge": badge,
         "buyerType": btype,
         "supplyScore15": tot_sup,
+        "frgnStreak": _frgn_streak,
+        "instStreak": _inst_streak,
+        "bothBuyStreak": _both_streak,
+        "bothBuyToday": _both_today,
         "investorDetail": investor_detail_obj
     }
 
@@ -3733,10 +3763,92 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         {"name": "모멘텀·브레드스", "weight": "15%", "score": ax_mom, "status": "강세" if ax_mom >= 60 else "압축", "desc": f"초입 {stage_counts.get('onset',0)} · 진행 {stage_counts.get('progress',0)} · 20일선 상회 {ma20_r:.1f}%"},
         {"name": "투기 열기", "weight": "10%", "score": ax_spec, "status": "안정" if ax_spec < 50 else "과열", "desc": f"전 종목 52주 신고가 근접 비율 {h52_r:.1f}%"}
     ]
+    # [v74.0] 체온·공탐 보조 심리 지표 2종 (개미 홀로 매수일 + 레버리지 vs 인버스2X 거래대금 비중)
+    def _compute_sentiment_sub_indicators():
+        out_sub = {
+            "updatedAt": TODAY_STR,
+            "antSoloBuy": {"days": 0, "window": 10, "dates": [], "status": "확인중", "available": False},
+            "levInverse": {"levRatioPct": 50.0, "invRatioPct": 50.0, "levTvEok": 0.0, "invTvEok": 0.0, "status": "확인중", "available": False},
+        }
+        # 1) 개미 홀로 매수일 (최근 10거래일 KOSPI: 개인 > 0 & 외국인 < 0 & 기관 < 0)
+        try:
+            def _signed_num(v):
+                s = re.sub(r"[^0-9\-\.]", "", str(v or ""))
+                try:
+                    return float(s) if s and s not in ("-", ".") else 0.0
+                except Exception:
+                    return 0.0
+            trend_j = _fetch_json_mobile("https://m.stock.naver.com/api/index/KOSPI/trend?pageSize=12&page=1", timeout=8)
+            rows_t = []
+            if isinstance(trend_j, list):
+                rows_t = trend_j
+            elif isinstance(trend_j, dict):
+                rows_t = trend_j.get("dealTrendInfos") or trend_j.get("result") or trend_j.get("datas") or []
+            valid_rows = []
+            for it in rows_t:
+                if not isinstance(it, dict):
+                    continue
+                dt_s = str(it.get("bizdate") or it.get("localTradedAt") or it.get("date") or "").replace(".", "").replace("-", "")[:8]
+                ind_v = _signed_num(it.get("personalValue") or it.get("individualPureBuyQuant") or it.get("personalPureBuyQuant") or it.get("individual") or 0)
+                frg_v = _signed_num(it.get("foreignValue") or it.get("foreignerPureBuyQuant") or it.get("foreign") or 0)
+                ins_v = _signed_num(it.get("institutionalValue") or it.get("organPureBuyQuant") or it.get("institution") or 0)
+                if len(dt_s) == 8 and (ind_v != 0 or frg_v != 0 or ins_v != 0):
+                    valid_rows.append((f"{dt_s[:4]}-{dt_s[4:6]}-{dt_s[6:8]}", ind_v, frg_v, ins_v))
+            if valid_rows:
+                recent10 = valid_rows[:10]
+                solo_dates = [d for (d, ind_v, frg_v, ins_v) in recent10 if ind_v > 0 and frg_v < 0 and ins_v < 0]
+                solo_cnt = len(solo_dates)
+                st_lbl = "개인 쏠림 경계" if solo_cnt >= 5 else ("주의" if solo_cnt >= 3 else "양호")
+                out_sub["antSoloBuy"] = {
+                    "days": solo_cnt,
+                    "window": len(recent10),
+                    "dates": solo_dates,
+                    "status": st_lbl,
+                    "available": True,
+                }
+        except Exception as _e:
+            print(f"[v74 보조심리] 개미 홀로 매수일 경고: {_e}")
+
+        # 2) 레버리지(122630 + 233740) vs 인버스2X(252670) 거래대금 비중
+        try:
+            def _latest_tv_eok(tk_code):
+                df_etf = fetch_ohlcv_fast(tk_code, "KOSPI", count=5, overlay_krx_close=False)
+                if df_etf is None or df_etf.empty:
+                    return 0.0
+                last_row = df_etf.iloc[-1]
+                return round((float(last_row["Close"]) * float(last_row["Volume"])) / 1_0000_0000.0, 1)
+            tv_k200_lev = _latest_tv_eok("122630")
+            tv_kq150_lev = _latest_tv_eok("233740")
+            tv_inv2x = _latest_tv_eok("252670")
+            lev_sum = round(tv_k200_lev + tv_kq150_lev, 1)
+            tot_tv = lev_sum + tv_inv2x
+            if tot_tv > 0:
+                lev_pct = round((lev_sum / tot_tv) * 100.0, 1)
+                inv_pct = round(100.0 - lev_pct, 1)
+                lv_lbl = "강세 과열 쏠림" if lev_pct >= 70.0 else ("상승 베팅 우위" if lev_pct >= 55.0 else ("하락·헷지 쏠림" if lev_pct <= 35.0 else "중립 균형"))
+                out_sub["levInverse"] = {
+                    "levRatioPct": lev_pct,
+                    "invRatioPct": inv_pct,
+                    "levTvEok": lev_sum,
+                    "invTvEok": tv_inv2x,
+                    "k200LevEok": tv_k200_lev,
+                    "kq150LevEok": tv_kq150_lev,
+                    "status": lv_lbl,
+                    "available": True,
+                }
+        except Exception as _e:
+            print(f"[v74 보조심리] 레버리지/인버스2X 비중 경고: {_e}")
+        return out_sub
+
+    _sub_ind = _compute_sentiment_sub_indicators()
+    if isinstance(payload.get("FEAR_GREED_DATA"), dict):
+        payload["FEAR_GREED_DATA"]["subIndicators"] = _sub_ind
+    payload["SENTIMENT_SUB_INDICATORS"] = _sub_ind
+
     if "meta" not in payload:
         payload["meta"] = {}
     payload["meta"]["thermometerScore"] = total_temp
-    print(f"[공탐지수·체온 완료] 韓 {kr_score} (7대평균일치) / 美 {us_score} (7대평균일치) / 시장체온 {total_temp}")
+    print(f"[공탐지수·체온 완료] 韓 {kr_score} (7대평균일치) / 美 {us_score} (7대평균일치) / 시장체온 {total_temp} / 개미홀로 {_sub_ind['antSoloBuy']['days']}일 / 레버리지비중 {_sub_ind['levInverse']['levRatioPct']}%")
 
 
 # =============================================================================
@@ -4063,6 +4175,67 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
         return [re.sub(r"\s+", " ", t).strip() for t in titles[:limit] if t.strip()]
     except Exception:
         return []
+
+
+def fetch_naver_latest_news_item(ticker: str) -> dict:
+    """[v74.0] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)"""
+    tk = str(ticker).zfill(6)
+    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode("euc-kr", errors="ignore")
+        m_link = re.search(r'<a\s+href="([^"]+)"[^>]*class="tit"[^>]*>([^<]+)</a>', html)
+        if not m_link:
+            m_link = re.search(r'class="tit"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', html)
+        if not m_link:
+            return {}
+        href = m_link.group(1).replace("&amp;", "&").strip()
+        title = re.sub(r"\s+", " ", m_link.group(2)).strip()
+        if not title:
+            return {}
+        full_url = href if href.startswith("http") else f"https://finance.naver.com{href}"
+        m_dt = re.search(r'<td\s+class="date">\s*([^<]+?)\s*</td>', html[m_link.end():m_link.end() + 400])
+        dt_txt = m_dt.group(1).strip() if m_dt else ""
+        return {"title": title[:90], "time": dt_txt, "url": full_url}
+    except Exception:
+        return {}
+
+
+def enrich_top_mover_news_and_streaks_v74(active_stocks: list, max_news_stocks: int = 25):
+    """[v74.0] 주목·급등 종목 상위 25개에 최신 뉴스 1줄 + 수급 연속일 배지 보강"""
+    # 1) 이미 investorDetail이 있는 종목에 연속일 필드가 누락된 경우 보강
+    for st in active_stocks:
+        inv = st.get("investorDetail") or {}
+        if "frgnStreak" in inv:
+            st["frgnStreak"] = int(inv.get("frgnStreak") or 0)
+            st["instStreak"] = int(inv.get("instStreak") or 0)
+            st["bothBuyStreak"] = int(inv.get("bothBuyStreak") or 0)
+            st["bothBuyToday"] = bool(inv.get("bothBuyToday"))
+
+    # 2) 초입·진행 종목 중 등락률 절대값 상위 + 핵심 후보 최대 25개에 뉴스 1줄 수집
+    cands = [s for s in active_stocks if s.get("stage") in ("onset", "progress")]
+    cands.sort(key=lambda s: (abs(float(s.get("changePct") or 0.0)), float(s.get("rsPercentile") or 0.0)), reverse=True)
+    targets = cands[:max_news_stocks]
+    if not targets:
+        return
+
+    def _job(st):
+        item = fetch_naver_latest_news_item(st.get("ticker", ""))
+        if item and item.get("title"):
+            st["latestNews"] = item
+            return 1
+        return 0
+
+    hits = 0
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        futs = [ex.submit(_job, st) for st in targets]
+        for f in as_completed(futs):
+            try:
+                hits += f.result()
+            except Exception:
+                pass
+    print(f"[v74 뉴스 1줄 완료] 상위 {len(targets)}종목 중 {hits}건 수집")
 
 
 def build_rule_based_3line_briefing(st: dict, headlines: list) -> dict:
@@ -4790,6 +4963,10 @@ def main():
                 st["supplyLine"] = s5["badge"]
                 st["buyerType"] = s5.get("buyerType", "NONE")
                 st["supplyScore15"] = s5.get("supplyScore15", 0)
+                st["frgnStreak"] = int(s5.get("frgnStreak") or 0)
+                st["instStreak"] = int(s5.get("instStreak") or 0)
+                st["bothBuyStreak"] = int(s5.get("bothBuyStreak") or 0)
+                st["bothBuyToday"] = bool(s5.get("bothBuyToday"))
                 st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
         if st.get("stage") in ("onset", "progress"):
             cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
@@ -4830,6 +5007,7 @@ def main():
 
     # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
+    enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
     active_stocks = rank_and_prune_onset_elite20(active_stocks)
     generate_free_gemini_3line_briefings(active_stocks)
     payload["STOCKS_DATA"] = active_stocks
