@@ -2962,6 +2962,7 @@
         indUiState.selectedGroup = null;
         indUiState.selectedSub = null;
         renderAll();
+      try { window.scrollTo(0, 0); } catch (e) {}
         return;
       }
 
@@ -3086,6 +3087,7 @@
         } catch (e) {}
       }
       renderAll();
+      try { window.scrollTo(0, 0); } catch (e) {}
     }
 
     function handleSearchInput(val) {
@@ -9036,7 +9038,7 @@
     function setMacroSubTab(secId) {
       state.macroSubTab = secId || 'ALL';
       applyMacroSubTabFilter();
-      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+      try { window.scrollTo(0, 0); } catch (e) {}
     }
 
     // =========================================================================
