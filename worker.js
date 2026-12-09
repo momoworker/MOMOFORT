@@ -722,28 +722,69 @@ export default {
           const v = parseFloat(m[1]), u = m[2].toUpperCase();
           return u === "T" ? v : (u === "B" ? v / 1000 : (u === "M" ? v / 1e6 : v / 1e9));
         };
-        const topModels = [], seen = new Set();
-        const plain = clean.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
-        const cleanModelName = (raw) => String(raw || "")
-          .replace(/^.*?(?:Tokens\s+processed|okens\s+processed)\s*(?:Change\s*)?\d*\.?\s*/i, "")
-          .replace(/^.*?\bChange\s+\d+\.?\s*/i, "")
-          .replace(/^\d+\.?\s*/, "")
-          .trim();
-        const rowRe = /(?:^|\s)\d{1,2}\.?\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,42}?)\s+by\s+([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
-        const rowReFallback = /([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
-        const collectRows = (reObj) => {
-          let m;
-          while ((m = reObj.exec(plain)) !== null && topModels.length < 10) {
-            const model = cleanModelName(m[1]), author = m[2].trim(), tokStr = m[3].trim(), chg = (m[4] || "").trim();
-            const key = (model + "|" + author).toLowerCase();
-            if (!model || seen.has(key) || /market share|leaderboard|rankings|tokens processed/i.test(model)) continue;
-            seen.add(key);
-            const tokT = Math.round(toTrillion(tokStr) * 1000) / 1000;
-            if (tokT > 0) topModels.push({ rank: topModels.length + 1, model, author, tokensText: tokStr, tokensT: tokT, change: chg });
-          }
+        const normChange = (rawChg, htmlTail) => {
+          const s = String(rawChg || "").replace(/\s+/g, "").trim();
+          if (!s) return "";
+          if (s.startsWith("↑")) return "+" + s.slice(1);
+          if (s.startsWith("↓")) return "-" + s.slice(1);
+          if (s.startsWith("+") || s.startsWith("-")) return s;
+          const tail = String(htmlTail || "");
+          if (/text-red|text-rose|arrow-down|chevron-down|↓/i.test(tail)) return "-" + s;
+          if (/text-green|text-emerald|arrow-up|chevron-up|↑/i.test(tail)) return "+" + s;
+          return s;
         };
-        collectRows(rowRe);
-        if (!topModels.length) collectRows(rowReFallback);
+        const topModels = [], seen = new Set();
+        const pushRow = (model, author, tokStr, chg) => {
+          const mClean = String(model || "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          const aClean = String(author || "").trim();
+          const key = (mClean + "|" + aClean).toLowerCase();
+          if (!mClean || mClean.length < 2 || !aClean || seen.has(key)) return;
+          if (/market share|leaderboard|rankings|tokens processed|all models|this week|this month|today/i.test(mClean)) return;
+          const tokT = Math.round(toTrillion(tokStr) * 1000) / 1000;
+          if (!(tokT > 0)) return;
+          seen.add(key);
+          topModels.push({ rank: topModels.length + 1, model: mClean, author: aClean, tokensText: tokStr.replace(/\s+/g, ""), tokensT: tokT, change: chg });
+        };
+
+        // Layer 1: HTML anchor-based extraction (preserves full model names like "Nemotron 3 Ultra (free)", "Gemini 4 Neon")
+        const anchorRe = /<a[^>]+href=["']\/([a-z0-9_-]{2,28})\/[a-z0-9._:@-]+["'][^>]*>([^<]{2,72})<\/a>/gi;
+        let am;
+        while ((am = anchorRe.exec(clean)) !== null && topModels.length < 10) {
+          const slugAuth = am[1].trim();
+          const rawName = am[2].trim();
+          if (/^(models|rankings|docs|apps|chat|keys|credits|settings|enterprise|pricing|about|blog)$/i.test(slugAuth)) continue;
+          const slice = clean.slice(am.index + am[0].length, am.index + am[0].length + 900);
+          const tokM = slice.match(/by\s*(?:<[^>]+>\s*)*([a-z0-9_-]{2,28})[\s\S]{0,450}?([0-9]+(?:\.[0-9]+)?\s*[TBM])\s*(?:<[^>]+>\s*)*tokens?(?:[\s\S]{0,220}?([↑↓+-]?\s*[0-9]+%))?/i);
+          if (!tokM) continue;
+          const htmlTail = slice.slice(tokM.index || 0, (tokM.index || 0) + tokM[0].length + 120);
+          const chg = normChange(tokM[3] || "", htmlTail);
+          pushRow(rawName, tokM[1] || slugAuth, tokM[2], chg);
+        }
+
+        const plain = clean.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+        // Layer 2: Backward-bounded plain-text fallback (never chops mid-name digits like "Nemotron 3" or "Gemini 4")
+        if (topModels.length < 5) {
+          topModels.length = 0;
+          seen.clear();
+          const byRe = /\bby\s+([a-z0-9_-]{2,28})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([↑↓+-]?\s*[0-9]+%))?/gi;
+          let prevEnd = 0, bm;
+          while ((bm = byRe.exec(plain)) !== null && topModels.length < 10) {
+            const winStart = Math.max(prevEnd, bm.index - 110);
+            let seg = plain.slice(winStart, bm.index).trim();
+            seg = seg
+              .replace(/^.*(?:Tokens\s+processed|LLM\s+Leaderboard|All\s+models|This\s+Week|This\s+Month|Today|Rankings|Change)\s*/i, "")
+              .replace(/^\d{1,2}\.\s*/, "")
+              .replace(/^\d{1,2}\s+(?=[A-Za-z])/, "")
+              .trim();
+            if (seg.length > 64) {
+              const tailM = seg.match(/(?:^|\s)\d{1,2}\.\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,56})$/);
+              if (tailM) seg = tailM[1].trim();
+            }
+            const chg = normChange(bm[3] || "", "");
+            pushRow(seg, bm[1], bm[2], chg);
+            prevEnd = bm.index + bm[0].length;
+          }
+        }
         const marketShare = [];
         const msIdx = plain.search(/Market\s+Share/i);
         if (msIdx >= 0) {
@@ -841,7 +882,7 @@ export default {
         status: 200,
         headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=1800" }
       });
-      if (models.length || memItems.length) {
+      if (models.length || memItems.length || (aiTokenParsed && aiTokenParsed.topModels && aiTokenParsed.topModels.length)) {
         try { await cfCache.put(cacheKey, resp.clone()); } catch (e) {}
       }
       return resp;
@@ -979,7 +1020,7 @@ export default {
             return jsonResp({ ok: false, error: "예약매수할 종목이 비어 있습니다." }, 400);
           }
           const cleanOrders = orders.slice(0, 15).map(o => ({
-            ticker: String(o.ticker || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            ticker: String(o.ticker || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String(o.name || o.ticker || "").slice(0, 40),
             qty: Math.max(0, Math.floor(Number(o.qty) || 0)),
             price: Math.max(0, Math.round(Number(o.price) || 0)),
@@ -997,7 +1038,7 @@ export default {
         }
         if (url.pathname === "/api/kiwoom/sell") {
           const cleanSell = {
-            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            ticker: String((reqBody && reqBody.ticker) || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String((reqBody && reqBody.name) || "").slice(0, 40),
             qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
             price: Math.max(0, Math.round(Number((reqBody && reqBody.price) || 0))),
@@ -1016,7 +1057,7 @@ export default {
         if (url.pathname === "/api/kiwoom/cancel") {
           const cleanCancel = {
             origOrdNo: String((reqBody && (reqBody.origOrdNo || reqBody.ordNo)) || "").trim().slice(0, 30),
-            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            ticker: String((reqBody && reqBody.ticker) || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String((reqBody && reqBody.name) || "").slice(0, 40),
             qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
             exchange: String((reqBody && reqBody.exchange) || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
@@ -1033,7 +1074,7 @@ export default {
         if (url.pathname === "/api/kiwoom/watch-rule") {
           const cleanRule = {
             action: ["save", "delete", "rearm"].includes(String((reqBody && reqBody.action) || "save")) ? String(reqBody.action || "save") : "save",
-            ticker: String((reqBody && reqBody.ticker) || "").replace(/[^0-9]/g, "").padStart(6, "0"),
+            ticker: String((reqBody && reqBody.ticker) || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String((reqBody && reqBody.name) || "").slice(0, 40),
             enabled: Boolean(reqBody && reqBody.enabled !== undefined ? reqBody.enabled : true),
             autoSell: Boolean(reqBody && reqBody.autoSell === true),
@@ -1136,8 +1177,8 @@ export default {
       const interval = ivRangeMap[rawIv] ? rawIv : "15m";
       const range = ivRangeMap[interval];
       const isUs = rawMkt === "US" || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(rawTk);
-      const tkClean = isUs ? rawTk.toUpperCase() : rawTk.replace(/[^0-9]/g, "").padStart(6, "0");
-      if (!tkClean || (!isUs && !/^\d{6}$/.test(tkClean))) {
+      const tkClean = isUs ? rawTk.toUpperCase() : rawTk.trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
+      if (!tkClean || (!isUs && !/^[0-9A-Z]{6}$/.test(tkClean))) {
         return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", candles: [] }), {
           status: 400,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
@@ -1268,8 +1309,8 @@ export default {
         new Set(
           rawTks
             .split(",")
-            .map(s => s.replace(/[^0-9]/g, "").padStart(6, "0"))
-            .filter(s => /^\d{6}$/.test(s))
+            .map(s => s.trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"))
+            .filter(s => /^[0-9A-Z]{6}$/.test(s))
         )
       ).slice(0, 30);
 
@@ -1301,7 +1342,7 @@ export default {
           const j = await r.json();
           const list = Array.isArray(j?.datas) ? j.datas : (Array.isArray(j) ? j : []);
           for (const d of list) {
-            const code = String(d?.itemCode || d?.stockCode || "").replace(/[^0-9]/g, "").padStart(6, "0");
+            const code = String(d?.itemCode || d?.stockCode || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
             if (!/^\d{6}$/.test(code)) continue;
             const price = toNum(d?.closePriceRaw ?? d?.closePrice);
             if (!Number.isFinite(price) || price <= 0) continue;
@@ -1432,7 +1473,7 @@ export default {
           });
         }
         const isUs = rawMkt === "US" || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(rawTk);
-        const tk = isUs ? rawTk.toUpperCase() : rawTk.replace(/[^0-9]/g, "").padStart(6, "0");
+        const tk = isUs ? rawTk.toUpperCase() : rawTk.trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
 
         const toNum = (v) => {
           if (v === null || v === undefined) return NaN;
@@ -1538,7 +1579,8 @@ export default {
           const atr = sma(trs, i, Math.min(14, i + 1)) || (b.high - b.low);
           let hi6 = closes[i];
           for (let k = Math.max(0, i - 5); k <= i; k++) hi6 = Math.max(hi6, closes[k]);
-          const ts = Math.max(isUs ? 0.01 : 1, hi6 - atr * 2.2);
+          const tsFloor = b.close > 0 ? b.close * 0.72 : (isUs ? 0.01 : 1);
+          const ts = Math.max(tsFloor, hi6 - atr * 2.2);
           const rnd = (val) => val == null ? null : (isUs ? Number(val.toFixed(2)) : Math.round(val));
           return {
             time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
@@ -1850,8 +1892,8 @@ export default {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
-      const tk = String(url.searchParams.get("ticker") || "").trim().replace(/[^0-9]/g, "").padStart(6, "0");
-      if (!/^\d{6}$/.test(tk)) {
+      const tk = String(url.searchParams.get("ticker") || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
+      if (!/^[0-9A-Z]{6}$/.test(tk)) {
         return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", peers: [] }), {
           status: 400,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
@@ -1881,7 +1923,7 @@ export default {
           return (!s || s === "N/A" || s === "-" || s === "null" || s === "undefined") ? "—" : s;
         };
         const basePeers = rawPeers.slice(0, 6).map(p => {
-          const code = String(p.itemCode || p.reutersCode || "").replace(/[^0-9]/g, "").padStart(6, "0");
+          const code = String(p.itemCode || p.reutersCode || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
           const name = String(p.stockName || p.itemName || "").trim();
           const price = toNum(p.closePrice);
           let chgPct = toNum(p.fluctuationsRatio);
@@ -1944,8 +1986,8 @@ export default {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
-      const tk = String(url.searchParams.get("ticker") || "").trim().replace(/[^0-9]/g, "").padStart(6, "0");
-      if (!/^\d{6}$/.test(tk)) {
+      const tk = String(url.searchParams.get("ticker") || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
+      if (!/^[0-9A-Z]{6}$/.test(tk)) {
         return new Response(JSON.stringify({ ok: false, error: "Invalid ticker", etfs: [] }), {
           status: 400,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
