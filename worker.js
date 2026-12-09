@@ -724,20 +724,30 @@ export default {
         };
         const topModels = [], seen = new Set();
         const plain = clean.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
-        const rowRe = /([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
-        let m;
-        while ((m = rowRe.exec(plain)) !== null && topModels.length < 10) {
-          const model = m[1].trim().replace(/^\d+\.?\s*/, ""), author = m[2].trim(), tokStr = m[3].trim(), chg = (m[4] || "").trim();
-          const key = (model + "|" + author).toLowerCase();
-          if (!model || seen.has(key) || /market share|leaderboard|rankings/i.test(model)) continue;
-          seen.add(key);
-          const tokT = Math.round(toTrillion(tokStr) * 1000) / 1000;
-          if (tokT > 0) topModels.push({ rank: topModels.length + 1, model, author, tokensText: tokStr, tokensT: tokT, change: chg });
-        }
+        const cleanModelName = (raw) => String(raw || "")
+          .replace(/^.*?(?:Tokens\s+processed|okens\s+processed)\s*(?:Change\s*)?\d*\.?\s*/i, "")
+          .replace(/^.*?\bChange\s+\d+\.?\s*/i, "")
+          .replace(/^\d+\.?\s*/, "")
+          .trim();
+        const rowRe = /(?:^|\s)\d{1,2}\.?\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,42}?)\s+by\s+([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
+        const rowReFallback = /([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?/gi;
+        const collectRows = (reObj) => {
+          let m;
+          while ((m = reObj.exec(plain)) !== null && topModels.length < 10) {
+            const model = cleanModelName(m[1]), author = m[2].trim(), tokStr = m[3].trim(), chg = (m[4] || "").trim();
+            const key = (model + "|" + author).toLowerCase();
+            if (!model || seen.has(key) || /market share|leaderboard|rankings|tokens processed/i.test(model)) continue;
+            seen.add(key);
+            const tokT = Math.round(toTrillion(tokStr) * 1000) / 1000;
+            if (tokT > 0) topModels.push({ rank: topModels.length + 1, model, author, tokensText: tokStr, tokensT: tokT, change: chg });
+          }
+        };
+        collectRows(rowRe);
+        if (!topModels.length) collectRows(rowReFallback);
         const marketShare = [];
         const msIdx = plain.search(/Market\s+Share/i);
         if (msIdx >= 0) {
-          const msSlice = plain.slice(msIdx, msIdx + 1200);
+          const msSlice = plain.slice(msIdx, msIdx + 2000);
           const msRe = /\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%/g;
           let mm;
           while ((mm = msRe.exec(msSlice)) !== null && marketShare.length < 8) {
@@ -747,6 +757,23 @@ export default {
           }
         }
         const weeklyTotalT = Math.round(topModels.reduce((a, b) => a + (b.tokensT || 0), 0) * 100) / 100;
+        if (!marketShare.length && topModels.length && weeklyTotalT > 0) {
+          const byAuth = {};
+          for (const tm of topModels) {
+            const a = tm.author || "unknown";
+            byAuth[a] = (byAuth[a] || 0) + (tm.tokensT || 0);
+          }
+          Object.entries(byAuth)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .forEach(([prov, volT]) => {
+              marketShare.push({
+                provider: prov,
+                volumeText: (Math.round(volT * 10) / 10) + "T",
+                sharePct: Math.round((volT / weeklyTotalT) * 1000) / 10
+              });
+            });
+        }
         return { weeklyTotalT, dailyTotalT: Math.round((weeklyTotalT / 7) * 100) / 100, topModels, marketShare };
       };
 

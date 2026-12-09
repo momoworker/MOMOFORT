@@ -2025,27 +2025,53 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     except Exception:
         pass
 
-    # 기존 장기 시계열 끝에 최신 주봉 병합 (중복 날짜 덮어쓰기)
+    # [v77.2] 20년(1050주) 풀 시계열 수신 시 기존 구버전 weeklySeries(주중/월요일 봉·구형 MA52)와
+    #         혼합되어 52주선이 톱니처럼 튀는 현상을 막기 위해, 충분한 시계열이 있으면 w_ser로 전면 교체
     existing = item.get("weeklySeries", [])
-    # [v70.20] 이전 실행에서 남은 미래 날짜 봉(예: 2026-12-11)과,
-    #          이번에 받은 시계열의 마지막 날짜보다 뒤처진 잔여 봉을 제거
     _last_new = w_ser.index[-1].strftime("%Y-%m-%d")
-    by_t = {str(p.get("t")): p for p in existing
-            if isinstance(p, dict) and p.get("t")
-            and str(p.get("t")) <= TODAY_STR and str(p.get("t")) <= _last_new}
-    for dt_idx in w_ser.tail(1050).index:
-        t_str = dt_idx.strftime("%Y-%m-%d")
-        by_t[t_str] = {
-            "t": t_str,
-            "v": round(float(w_ser.loc[dt_idx]), prec),
-            "m4": round(float(ma4.loc[dt_idx]), prec),
-            "m13": round(float(ma13.loc[dt_idx]), prec),
-            "m26": round(float(ma26.loc[dt_idx]), prec),
-            "m52": round(float(ma52.loc[dt_idx]), prec)
-        }
-    merged = [by_t[k] for k in sorted(by_t.keys())]
-    # [v77.1] 최근 1050주(약 20년) 유지 + 기간 메타(시작일~종료일·주수) 동기화
-    ws_final = merged[-1050:]
+    if len(w_ser) >= 100 or len(w_ser) >= len(existing):
+        ws_final = [
+            {
+                "t": dt_idx.strftime("%Y-%m-%d"),
+                "v": round(float(w_ser.loc[dt_idx]), prec),
+                "m4": round(float(ma4.loc[dt_idx]), prec),
+                "m13": round(float(ma13.loc[dt_idx]), prec),
+                "m26": round(float(ma26.loc[dt_idx]), prec),
+                "m52": round(float(ma52.loc[dt_idx]), prec),
+            }
+            for dt_idx in w_ser.tail(1050).index
+        ]
+    else:
+        # 부분 업데이트 폴백 시에도 ISO 주차(YYYY-WW) 기준으로 중복 주봉을 제거하고 MA를 전체 재계산
+        by_week = {}
+        for p in existing:
+            if isinstance(p, dict) and p.get("t") and str(p.get("t")) <= TODAY_STR and str(p.get("t")) <= _last_new:
+                try:
+                    dt_p = pd.Timestamp(str(p["t"]))
+                    iso = dt_p.isocalendar()
+                    by_week[(int(iso.year), int(iso.week))] = (str(p["t"]), float(p["v"]))
+                except Exception:
+                    pass
+        for dt_idx in w_ser.tail(1050).index:
+            iso = dt_idx.isocalendar()
+            by_week[(int(iso.year), int(iso.week))] = (dt_idx.strftime("%Y-%m-%d"), float(w_ser.loc[dt_idx]))
+        pairs = sorted(by_week.values(), key=lambda x: x[0])[-1050:]
+        full_s = pd.Series([v for _, v in pairs], index=[t for t, _ in pairs])
+        f_m4 = full_s.rolling(4, min_periods=1).mean()
+        f_m13 = full_s.rolling(13, min_periods=1).mean()
+        f_m26 = full_s.rolling(26, min_periods=1).mean()
+        f_m52 = full_s.rolling(52, min_periods=1).mean()
+        ws_final = [
+            {
+                "t": t,
+                "v": round(float(full_s.loc[t]), prec),
+                "m4": round(float(f_m4.loc[t]), prec),
+                "m13": round(float(f_m13.loc[t]), prec),
+                "m26": round(float(f_m26.loc[t]), prec),
+                "m52": round(float(f_m52.loc[t]), prec),
+            }
+            for t in full_s.index
+        ]
     item["weeklySeries"] = ws_final
     if item.get("periodMeta") and ws_final:
         first_t = ws_final[0]["t"]
@@ -2395,21 +2421,32 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
         plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " "))
         seen = set()
-        for m in re.finditer(r"([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?", plain, re.I):
-            if len(top_models) >= 10:
-                break
-            model = re.sub(r"^\d+\.?\s*", "", m.group(1).strip())
-            author, tok_str, chg = m.group(2).strip(), m.group(3).strip(), (m.group(4) or "").strip()
-            key = f"{model.lower()}|{author.lower()}"
-            if not model or key in seen or re.search(r"market share|leaderboard|rankings", model, re.I):
-                continue
-            seen.add(key)
-            tok_t = round(_to_trillion(tok_str), 3)
-            if tok_t > 0:
-                top_models.append({"rank": len(top_models) + 1, "model": model, "author": author, "tokensText": tok_str, "tokensT": tok_t, "change": chg})
+        def _clean_model_name(raw_s: str) -> str:
+            s = re.sub(r"^.*?(?:Tokens\s+processed|okens\s+processed)\s*(?:Change\s*)?\d*\.?\s*", "", str(raw_s or ""), flags=re.I)
+            s = re.sub(r"^.*?\bChange\s+\d+\.?\s*", "", s, flags=re.I)
+            return re.sub(r"^\d+\.?\s*", "", s).strip()
+
+        def _collect_or_rows(pat: str):
+            for m in re.finditer(pat, plain, re.I):
+                if len(top_models) >= 10:
+                    break
+                model = _clean_model_name(m.group(1))
+                author, tok_str, chg = m.group(2).strip(), m.group(3).strip(), (m.group(4) or "").strip()
+                key = f"{model.lower()}|{author.lower()}"
+                if not model or key in seen or re.search(r"market share|leaderboard|rankings|tokens processed", model, re.I):
+                    continue
+                seen.add(key)
+                tok_t = round(_to_trillion(tok_str), 3)
+                if tok_t > 0:
+                    top_models.append({"rank": len(top_models) + 1, "model": model, "author": author, "tokensText": tok_str, "tokensT": tok_t, "change": chg})
+
+        _collect_or_rows(r"(?:^|\s)\d{1,2}\.?\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,42}?)\s+by\s+([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?")
+        if not top_models:
+            _collect_or_rows(r"([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?")
+
         ms_match = re.search(r"Market\s+Share", plain, re.I)
         if ms_match:
-            ms_slice = plain[ms_match.start():ms_match.start() + 1200]
+            ms_slice = plain[ms_match.start():ms_match.start() + 2000]
             for mm in re.finditer(r"\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%", ms_slice):
                 if len(market_share) >= 8:
                     break
@@ -2417,6 +2454,15 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 if re.search(r"share|other|rank", prov, re.I):
                     continue
                 market_share.append({"provider": prov, "volumeText": mm.group(2), "sharePct": float(mm.group(3))})
+        if not market_share and top_models:
+            tot_t = sum(float(x.get("tokensT") or 0) for x in top_models)
+            if tot_t > 0:
+                by_auth = {}
+                for x in top_models:
+                    a = x.get("author") or "unknown"
+                    by_auth[a] = by_auth.get(a, 0.0) + float(x.get("tokensT") or 0)
+                for prov, vt in sorted(by_auth.items(), key=lambda kv: -kv[1])[:8]:
+                    market_share.append({"provider": prov, "volumeText": f"{round(vt, 1)}T", "sharePct": round((vt / tot_t) * 100.0, 1)})
     except Exception as e:
         print(f"[AI Token Index] OpenRouter 수집 경고: {e}")
 
@@ -2442,9 +2488,10 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
     }
 
 
-def build_flow_streaks_v77(payload: dict) -> dict:
-    """[v77.1 Part 1] 외국인·기관 연속 순매수 TOP10 + 사후 수익률 검증(실측 이력 기반, 부족 시 null)"""
-    stocks = [s for s in (payload.get("STOCKS") or []) if isinstance(s, dict)]
+def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
+    """[v77.2 Part 1] 외국인·기관 연속 순매수 TOP10 + 사후 수익률 검증(실측 이력 기반, 부족 시 null)"""
+    raw_stocks = stocks_list if stocks_list is not None else (payload.get("STOCKS_DATA") or payload.get("STOCKS") or [])
+    stocks = [s for s in raw_stocks if isinstance(s, dict)]
     frgn_rows = []
     inst_rows = []
 
@@ -2455,7 +2502,12 @@ def build_flow_streaks_v77(payload: dict) -> dict:
             return float(val)
         s = str(val).replace(",", "").strip()
         m = re.search(r"([+-]?\d+(?:\.\d+)?)", s)
-        return float(m.group(1)) if m else 0.0
+        if not m:
+            return 0.0
+        v = float(m.group(1))
+        if "조" in s:
+            v *= 10000.0
+        return v
 
     for st in stocks:
         tk = str(st.get("ticker") or "").zfill(6)
@@ -5812,7 +5864,7 @@ def main():
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
     enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
     try:
-        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload)
+        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks)
         print(f"[v77.1 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
     except Exception as _fe:
         print(f"[v77.1 FLOW_STREAKS] 경고: {_fe}")
