@@ -10737,7 +10737,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '가상 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '가상 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -10827,6 +10827,9 @@
           el.innerHTML = `${STAGE_LABELS[t]}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
         }
       });
+      // [v73.21] 가상 성적표는 KRX 기준이므로 미국 모드에서는 숨김
+      const _scTabEl = document.getElementById('tab-scorecard');
+      if (_scTabEl) _scTabEl.classList.toggle('hidden', isUsMode);
 
       const isScreenerStage = ['onset', 'progress', 'warning', 'longterm', 'exit'].includes(state.activeTab);
 
@@ -11633,6 +11636,7 @@
           </button>
           <span id="gdrive-sync-status" class="hidden"></span>
           <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ 동기화 PIN</button>
+          <button type="button" onclick="openHelpModal()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-blue-300 text-[11px] transition" title="모모포트 가이드 · 매수·매도 규칙">📘 가이드</button>
         </div>
       </div>
     </div>

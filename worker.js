@@ -310,22 +310,17 @@ export default {
           "Accept": "application/json, text/plain, */*",
           "Referer": "https://stock.naver.com/"
         };
-        const fetchPage = async (pg) => {
-          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=${pg}&pageSize=100&size=100`;
+        const fetchPage = async () => {
+          // [v73.21] pageSize 상한은 200(초과 시 400 too_big). page 파라미터는 서버가 무시하고
+          //   항상 '최신 200행'만 돌려주므로(2026-12-08 실측) 200행 단일 요청으로 통일 — 오전 구간 누락 방지.
+          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=1&pageSize=200`;
           const r = await fetch(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
           if (!r.ok) return [];
           const j = await r.json();
           return Array.isArray(j && j.content) ? j.content : (Array.isArray(j && j.result) ? j.result : []);
         };
         try {
-          const p1 = await fetchPage(1);
-          let all = p1;
-          if (p1.length >= 20) {
-            const rest = await Promise.all([2, 3, 4, 5, 6].map(pg => fetchPage(pg).catch(() => [])));
-            for (const arr of rest) {
-              if (arr.length) all = all.concat(arr);
-            }
-          }
+          const all = await fetchPage();
           const byTime = new Map();
           let latestBiz = "";
           for (const row of all) {

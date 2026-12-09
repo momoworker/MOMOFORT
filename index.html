@@ -554,6 +554,7 @@
               <span>앱 설치</span>
             </button>
             <button type="button" id="font-size-label" onclick="cycleRootFontSize()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-blue-400 hover:text-white transition leading-none" title="글자 크기 조절 (클릭 시 단계 순환)">가</button>
+            <button type="button" id="btn-help-guide" onclick="openHelpModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition leading-none font-black" title="모모포트 가이드 · 매수·매도 규칙">?</button>
           </div>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="키움 영웅문 예약매수 장바구니 열기">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -566,13 +567,10 @@
         </div>
       </div>
 
-      <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 · 배지 없는 미니멀 1줄 배치) -->
+      <!-- [v73.21] 1단 통합 메인 네비게이션 (방명록·전략 성적표 제거 · 8개 핵심 메뉴) -->
       <nav id="tier1-nav-bar" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1" aria-label="메인 네비게이션">
         <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           주도주·매매
-        </button>
-        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          전략 성적표
         </button>
         <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           일정 · 실적
@@ -596,9 +594,6 @@
           매크로
         </button>
         <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그</button>
-          <button id="tab-research" type="button" onclick="switchTab('research')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          방명록
-        </button>
       </nav>
 
       <!-- 주도주·매매 하위 탭 바 -->
@@ -608,12 +603,6 @@
         </button>
         <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
           진행
-        </button>
-        <button id="tab-warning" type="button" onclick="switchTab('warning')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          경계
-        </button>
-        <button id="tab-longterm" type="button" onclick="switchTab('longterm')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          장기
         </button>
         <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
           이탈
@@ -625,18 +614,19 @@
         <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
           매매 복기
         </button>
-        <button id="tab-rules" type="button" onclick="switchTab('rules')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          매수·매도 규칙
+        <span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>
+        <button id="tab-scorecard" type="button" onclick="switchTab('scorecard')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          가상 성적표
         </button>
       </nav>
 
-      <!-- [v73.9] 시장 진단 3축 하위 탭 바 (시장 잔고 · 시장 심리 · 참여도·신고가) -->
+      <!-- [v73.21] 시장 진단 허브 — 체온·공탐·신호등을 첫 화면으로 묶고 잔고·참여도로 이어지는 3축 -->
       <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
+        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
+          체온·공탐 <span class="text-[11px] opacity-65 ml-0.5">신호등·바닥체크</span>
+        </button>
         <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
-        </button>
-        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
-          시장 심리 <span class="text-[11px] opacity-65 ml-0.5">공포·탐욕</span>
         </button>
         <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           참여도 · 신고가 <span class="text-[11px] opacity-65 ml-0.5">주도주 폭</span>
@@ -2018,231 +2008,7 @@
       </div>
     </div>
 
-    <div id="view-rules" class="hidden space-y-4">
-      <!-- =================================================================== -->
-      <!-- 🇰🇷 한국판: MOMOFORT 오리지널 매수·매도 플레이북 (추세 진입 + Selling Out 매도 규율) -->
-      <!-- =================================================================== -->
-      <div id="rules-content-kr" class="space-y-4">
 
-        <!-- 1. 핵심 철학: 두 엔진의 역할 분리 -->
-        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-3.5 text-xs text-gray-300">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
-            <div>
-              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT PLAYBOOK</span>
-              <h2 class="inline text-base sm:text-lg font-bold text-white">매수·매도 원칙 — 추세 진입과 펀더멘털 매도 규율</h2>
-            </div>
-            <span class="text-xs font-mono text-gray-400">KRX · US 듀얼 마켓 공통 철학</span>
-          </div>
-
-          <p class="text-gray-300 leading-relaxed">
-            MOMOFORT는 <strong class="text-white">가격 추세(스크리너)</strong>로 좋은 진입 구간을 찾되, <strong class="text-white">보유와 매도</strong>는 가격 등락의 심리가 아니라 기업의 실적 근거와 대안 비교로 결정하는 하이브리드 원칙을 따릅니다.
-          </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
-              <div class="font-bold text-blue-400 text-sm">① 주봉 스크리너 = 후보 발굴 &amp; 리스크 경보(Trigger)</div>
-              <p class="text-gray-400 leading-relaxed">
-                주봉 정배열 초입과 상대강도(RS)로 시장 자금이 유입되는 후보를 좁힙니다. 주봉 ATR 방어선이나 정배열 이탈은 <strong class="text-gray-200">"무조건 반사 매도"</strong>가 아니라 <strong class="text-gray-200">"투자 근거가 깨졌는지 즉시 재점검하는 경보"</strong>로 사용합니다.
-              </p>
-            </div>
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
-              <div class="font-bold text-emerald-400 text-sm">② 최종 매도 판단 = 근거 · 대안 · 기회비용 규율</div>
-              <p class="text-gray-400 leading-relaxed">
-                하워드 막스(Howard Marks)의 <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> 원칙에 따라, 단순히 주가가 올라서(이익 확정 욕구) 혹은 떨어져서(손실 공포) 팔지 않고 4가지 체크리스트를 통과할 때만 매도합니다.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. 매도 전 4문항 체크리스트 (Selling Out 규율) -->
-        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3.5 text-xs text-gray-300">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">매도 전 4문항 체크리스트 (Sell Discipline)</h3>
-            <span class="text-[11px] font-mono text-amber-400">매도 버튼 누르기 전 필수 점검</span>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-rose-500/30 space-y-1">
-              <div class="font-bold text-rose-400">01 · 심리 배제 — 가격 때문에 파는가?</div>
-              <p class="text-gray-400 leading-relaxed">
-                "수익을 지키고 싶다(상승)"거나 "더 떨어질까 무섭다(하락)"는 감정, 혹은 단기 조정을 피하려는 마켓 타이밍 목적의 매도는 원칙적으로 금지합니다.
-              </p>
-            </div>
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-amber-500/30 space-y-1">
-              <div class="font-bold text-amber-300">02 · 투자 근거(Thesis) — 본질이 깨졌는가?</div>
-              <p class="text-gray-400 leading-relaxed">
-                매수 당시 기대했던 매출·영업이익·마진·현금흐름(CFO)이나 산업 경쟁력이 실제로 훼손됐을 때 비로소 비중 축소 또는 전량 매도를 결정합니다.
-              </p>
-            </div>
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-blue-500/30 space-y-1">
-              <div class="font-bold text-blue-400">03 · 상대 선택 &amp; 기회비용 — 매도 후 어디로 가는가?</div>
-              <p class="text-gray-400 leading-relaxed">
-                매도는 단독 결정이 아닙니다. 세금·거래비용과 불확실성을 감안하고도 <strong class="text-gray-200">더 높은 위험대비 기대수익을 주는 대안</strong>이 있는지, 현금 보유가 정말 유리한지 비교합니다.
-              </p>
-            </div>
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-emerald-500/30 space-y-1">
-              <div class="font-bold text-emerald-400">04 · 비중 쏠림 &amp; 계좌 구분 — 코어인가 스윙인가?</div>
-              <p class="text-gray-400 leading-relaxed">
-                <strong class="text-gray-200">코어 장기 보유주</strong>는 비중이 과도하게 커졌을 때만 리스크 관리 차원에서 일부 조절하고, <strong class="text-gray-200">단기 스윙 포지션</strong>은 사전 설정한 주봉 ATR 방어선 이탈 시 기계적으로 손절합니다.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. 매수(진입) 기준: 사이클 위치 + 4대 관찰 축 -->
-        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs text-gray-300">
-          <div class="border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">매수 판단 프레임 — 사이클 위치와 4대 관찰 축</h3>
-            <p class="text-gray-400 mt-0.5">구간 길이와 고점은 미리 알 수 없지만, 현재 상승의 초·중·후반 어디쯤인지 가늠해 후반부 추격 매수를 피합니다.</p>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 text-center font-mono">
-            <div class="p-2.5 rounded-lg bg-blue-500/15 border border-blue-500/30">
-              <div class="text-blue-300 font-bold">초반 (첫 1/3)</div>
-              <div class="text-[11px] text-gray-400 mt-0.5">초입 돌파 · 적극 검토</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
-              <div class="text-emerald-300 font-bold">중반 (다음 1/3)</div>
-              <div class="text-[11px] text-gray-400 mt-0.5">실적 확인 · 눌림목 대응</div>
-            </div>
-            <div class="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30">
-              <div class="text-rose-300 font-bold">후반 (마지막 1/3)</div>
-              <div class="text-[11px] text-gray-400 mt-0.5">신규 진입 자제 · 보유 관리</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">01 · 기간</div>
-              <div class="text-gray-400 mt-1">바닥 응축 기간과 정배열 경과 주수, 과거 사이클 대비 위치</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">02 · 실적</div>
-              <div class="text-gray-400 mt-1">매출·영업이익·마진·현금흐름(CFO) 방향과 일회성 여부</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">03 · 차트·수급</div>
-              <div class="text-gray-400 mt-1">주봉 정배열, 거래대금 회복, 악재·호재에 대한 가격 반응</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="font-bold text-white">04 · 시장 심리</div>
-              <div class="text-gray-400 mt-1">공포·탐욕 지수, 신용잔고, 시장 참여도(20일선·신고가)</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4. MOMOFORT 정량 스크리너 12점 기준표 & B/W 등급 -->
-        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
-            <span class="text-xs font-mono text-gray-400">시총 2,000억+ KRX 전 종목 자동 산출</span>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-2">
-              <div class="font-bold text-blue-300 text-sm">초입(Onset) 12점 만점 정량 가중치</div>
-              <table class="w-full text-left font-mono text-[12px]">
-                <thead>
-                  <tr class="border-b border-gray-800 text-gray-400">
-                    <th class="py-1">항목</th>
-                    <th class="py-1">배점</th>
-                    <th class="py-1">기준</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-800/60 text-gray-300">
-                  <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&ge;13&ge;26&ge;52주선 완전정배열 1~6주 확정(3점) · 7~8주(1.5점)</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">② 바닥 응축</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">정배열 직전 비정배열 준비기간 &ge; 15~20주</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">③ 주도 섹터·RS</td><td class="py-1.5 text-blue-400 font-bold">2.0점</td><td class="py-1.5">상위 주도 섹터 또는 개별 상대강도(RS) 백분위 상위</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">④ 변동성 수축</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">최근 5~12주 가격 변동폭 수축(VCP) 확인</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">⑤ 거래대금 회복</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">단기 평균 거래대금이 중기 평균 대비 유의미하게 회복</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">⑥ 과열 방지</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">13주선 이격도 과열 구간 제외 · 단기 과매수 필터</td></tr>
-                  <tr><td class="py-1.5 font-semibold text-white">⑦ 유동성·시총</td><td class="py-1.5 text-emerald-400 font-bold">+1.0점</td><td class="py-1.5">일평균 거래대금 50억+ (+0.5) · 시총 2,000억+ (+0.5)</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-3 text-gray-300 leading-relaxed">
-              <div>
-                <div class="font-bold text-emerald-300 text-sm mb-1">등급 B (매수 검토) vs 등급 W (관찰)</div>
-                <ul class="space-y-1 text-[13px]">
-                  <li>• <strong class="text-blue-400">등급 B</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 완전정배열 <strong class="text-white">1~6주 확정</strong>이면서 실적·변동성 결격 사유가 없는 종목</li>
-                  <li>• <strong class="text-amber-400">등급 W</strong>: 소형 적자주, 단기 급락(-8% 이하), 초입 후반(7~8주), 또는 6.0~7.5점 구간은 관찰 등급으로 분리</li>
-                </ul>
-              </div>
-              <div class="pt-2 border-t border-gray-800">
-                <div class="font-bold text-amber-300 text-sm mb-1">주봉 추세 5단계 상태 구분</div>
-                <ul class="space-y-1 text-[13px]">
-                  <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 1~6주 확정 진입 구간 (신규 검토)</li>
-                  <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
-                  <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 고점 대비 -20% 내외 조정 (근거 재점검)</li>
-                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · ATR 방어선 하회 (경보 발동)</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- =================================================================== -->
-      <!-- 🇺🇸 미국판: MOMOFORT US Investment Playbook (Aligned with Selling Out) -->
-      <!-- =================================================================== -->
-      <div id="rules-content-us" class="hidden space-y-4">
-        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
-            <div>
-              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT US PLAYBOOK</span>
-              <h2 class="inline text-base sm:text-lg font-bold text-white">Buy &amp; Sell Discipline (S&amp;P 500 · Nasdaq 100)</h2>
-            </div>
-            <span class="text-xs font-mono text-gray-400">Weekly Trend Discovery + Fundamental Sell Rules</span>
-          </div>
-
-          <p class="text-xs text-gray-300 leading-relaxed">
-            MOMOFORT US pairs a <strong class="text-white">weekly moving-average screener</strong> (to spot early institutional leadership) with a <strong class="text-white">fundamental sell discipline</strong> inspired by Howard Marks&rsquo; <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> &mdash; ensuring exits are driven by business outlook and opportunity cost rather than short-term price emotion.
-          </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-              <div class="font-bold text-blue-400">1. Entry Criteria &mdash; Early Leadership (12-Point Model)</div>
-              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
-                <li><strong>Weekly Alignment</strong>: MA4 &ge; MA13 &ge; MA26 &ge; MA52 within 0&ndash;6 weeks of onset and rising/flat MA52 slope.</li>
-                <li><strong>Base Maturity &amp; VCP</strong>: At least 18&ndash;20 weeks of base building with 12-week volatility contraction and volume recovery.</li>
-                <li><strong>Anti-Overheat &amp; Cycle Position</strong>: Avoid late-cycle chasing (Close &le; MA13 &times; 1.35); scale via Buy Band Tier 1 / Tier 2.</li>
-                <li><strong>Fundamentals Check</strong>: Verify quarterly revenue, operating income, margins, and Wall St consensus before committing capital.</li>
-              </ul>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
-              <div class="font-bold text-emerald-400">2. Sell Discipline &mdash; 4-Question Checklist (Selling Out)</div>
-              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
-                <li><strong>Not Price Alone</strong>: Never sell merely because a stock is up (fear of losing gains) or down (panic), nor try to time temporary dips.</li>
-                <li><strong>Thesis Integrity</strong>: Reduce or exit when the core business thesis (growth, margins, cash flow, moat) genuinely deteriorates.</li>
-                <li><strong>Relative Selection &amp; Opportunity Cost</strong>: Ask where proceeds will go &mdash; switch only into a clearly superior risk-adjusted alternative, net of taxes and friction.</li>
-                <li><strong>Risk Alerts vs. Core Sizing</strong>: Treat Weekly ATR Stop (2.2&times;ATR) &amp; alignment breaks as <em>mandatory review triggers</em> (strict stop for tactical swings; thesis &amp; concentration review for core compounders).</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono pt-1">
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Onset Window</div>
-              <div class="text-white font-bold mt-0.5">0&ndash;6 Weeks</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Min Base Prep</div>
-              <div class="text-white font-bold mt-0.5">18&ndash;20+ Weeks</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Swing Risk Cap</div>
-              <div class="text-blue-400 font-bold mt-0.5">1% &ndash; 2% / Trade</div>
-            </div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-gray-400">Exit Principle</div>
-              <div class="text-emerald-400 font-bold mt-0.5">Thesis &amp; Relative Value</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
     <div id="view-export" class="hidden space-y-4">
       <!-- [v52] 관세청 10일 단위 수출 속보 (1·11·21일 발표 · 데이터 수신 시 자동 표시) -->
@@ -2380,60 +2146,7 @@
       </article>
     </div>
 
-    <div id="view-research" class="hidden space-y-4">
-      <section class="max-w-3xl mx-auto bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800/80">
-          <div>
-            <h2 class="text-base font-bold text-white">💬 자유게시판</h2>
-            <p class="text-xs text-gray-400 mt-0.5">관심 종목, 시황 의견, 질문을 자유롭게 남겨주세요. 글별 비밀번호로 수정·삭제할 수 있습니다.</p>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span id="guestbook-count-badge" class="px-2.5 py-0.5 rounded-full bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300">0건</span>
-            <button type="button" onclick="loadGuestbook(true)" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 transition">
-              ↻ 새로고침
-            </button>
-          </div>
-        </div>
 
-        <div id="guestbook-kv-notice" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 leading-relaxed">
-          <strong>⚙️ 자유게시판 활성화 안내:</strong> Cloudflare Workers → <strong>Settings → Bindings</strong>에서 무료 KV 네임스페이스를 변수명 <code class="px-1 py-0.5 rounded bg-black/40 text-amber-300">GUESTBOOK_KV</code>로 연결하면 모든 방문자가 실시간으로 글을 공유합니다.
-        </div>
-
-        <form id="guestbook-form" onsubmit="submitGuestbookPost(event)" class="space-y-2 bg-[#0d1117] rounded-xl border border-gray-800 p-3">
-          <input id="gb-hp" type="text" autocomplete="off" tabindex="-1" class="hidden" aria-hidden="true" />
-          <div class="grid grid-cols-12 gap-1.5">
-            <select id="gb-tag" class="col-span-4 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200">
-              <option value="자유">자유</option>
-              <option value="종목의견">종목의견</option>
-              <option value="질문">질문</option>
-              <option value="피드백">피드백</option>
-            </select>
-            <input id="gb-nickname" type="text" maxlength="20" placeholder="닉네임 (선택)" class="col-span-4 sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500" />
-            <input id="gb-password" type="password" maxlength="20" placeholder="비밀번호 (수정·삭제용)" class="col-span-4 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500" required />
-          </div>
-          <input id="gb-title" type="text" maxlength="80" placeholder="제목 (선택)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white placeholder-gray-500" />
-          <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-end">
-            <textarea id="gb-content" rows="2" maxlength="2000" placeholder="자유롭게 글이나 종목 의견을 남겨보세요..." class="flex-1 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-gray-500 resize-y" required></textarea>
-            <button id="gb-submit-btn" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs sm:text-sm font-bold text-white transition shrink-0">
-              글 등록
-            </button>
-          </div>
-          <div id="gb-form-msg" class="hidden text-[11px] font-mono"></div>
-        </form>
-
-        <div id="gb-filter-bar" class="flex flex-wrap items-center gap-1.5 text-xs">
-          <button type="button" onclick="setGuestbookFilter('ALL')" data-gbf="ALL" class="gb-filter-btn px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold">전체</button>
-          <button type="button" onclick="setGuestbookFilter('자유')" data-gbf="자유" class="gb-filter-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white">자유</button>
-          <button type="button" onclick="setGuestbookFilter('종목의견')" data-gbf="종목의견" class="gb-filter-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white">종목의견</button>
-          <button type="button" onclick="setGuestbookFilter('질문')" data-gbf="질문" class="gb-filter-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white">질문</button>
-          <button type="button" onclick="setGuestbookFilter('피드백')" data-gbf="피드백" class="gb-filter-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white">피드백</button>
-        </div>
-
-        <div id="guestbook-posts-container" class="space-y-2">
-          <div class="py-10 text-center text-xs text-gray-400">게시글을 불러오는 중...</div>
-        </div>
-      </section>
-    </div>
 
   </main>
 
@@ -2863,8 +2576,11 @@
       renderAll();
     }
 
-    const HUB_SUB_TABS = ['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules'];
-    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유감시', journal: '매매복기', rules: '매매규칙' };
+    // [v73.21] 방명록·경계·장기·매매규칙을 상시 탭에서 제거. 경계·장기는 '진행' 목록에 합치고,
+    //          전략 성적표(가상 추적)는 주도주·매매 허브의 보조 탭으로 이동.
+    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'portfolio', 'journal', 'scorecard'];
+    const HUB_LABELS = { onset: '초입', progress: '진행', exit: '이탈', portfolio: '보유감시', journal: '매매복기', scorecard: '가상성적표' };
+    const SCREENER_STAGE_GROUPS = { onset: ['onset'], progress: ['progress', 'warning', 'longterm'], warning: ['warning'], longterm: ['longterm'], exit: ['exit'] };
     const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
@@ -2876,8 +2592,8 @@
 
     function openMarketHubMenu() {
       const target = MARKET_SUB_TABS.includes(state.activeTab) && !state.detailOpen
-        ? 'credit'
-        : (state.lastMarketTab || 'credit');
+        ? 'feargreed'
+        : (state.lastMarketTab || 'feargreed');
       switchTab(target);
     }
 
@@ -3674,7 +3390,9 @@
       renderExposureGauge();
       renderSectorHeatmap();
       const st = state.activeTab;
-      const stageAll = STOCKS_DATA.filter(s => s.stage === st);
+      // [v73.21] '진행' 탭이 경계·장기 단계를 함께 흡수 (0건이어도 미래에 자동 포함)
+      const stageKeys = SCREENER_STAGE_GROUPS[st] || [st];
+      const stageAll = STOCKS_DATA.filter(s => stageKeys.includes(s.stage));
       const immCount = stageAll.filter(s => s.breakoutImminent).length;
       const immCntEl = document.getElementById('cnt-breakout-imminent');
       if (immCntEl) immCntEl.textContent = immCount;
@@ -10984,6 +10702,29 @@
       }
     }
 
+    // [v73.21] 매수·매도 규칙 도움말 모달 (기존 상시 탭에서 이동)
+    function openHelpModal() {
+      const m = document.getElementById('help-modal');
+      if (!m) return;
+      const isUs = (state.marketCountry === 'US');
+      const kr = document.getElementById('rules-content-kr');
+      const us = document.getElementById('rules-content-us');
+      if (kr) kr.classList.toggle('hidden', isUs);
+      if (us) us.classList.toggle('hidden', !isUs);
+      m.classList.remove('hidden');
+      const body = m.querySelector('.overflow-y-auto');
+      if (body) body.scrollTop = 0;
+    }
+
+    function closeHelpModal() {
+      const m = document.getElementById('help-modal');
+      if (m) m.classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeHelpModal();
+    });
+
     function renderAll() {
       const isHubActive = HUB_SUB_TABS.includes(state.activeTab);
       const isMarketHubActive = MARKET_SUB_TABS.includes(state.activeTab);
@@ -10996,7 +10737,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '가상 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -11043,7 +10784,7 @@
           ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]';
       }
-      const t1Tabs = ['scorecard', 'calendar', 'etf', 'derivatives', 'industry', 'export', 'macro', 'blog', 'research'];
+      const t1Tabs = ['calendar', 'etf', 'derivatives', 'industry', 'export', 'macro', 'blog'];
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
@@ -11078,12 +10819,17 @@
           ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-0.5 bg-blue-600/15 text-blue-400 border border-blue-500/40'
           : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-0.5 text-gray-400 hover:text-gray-200 border border-transparent';
         if (STAGE_LABELS[t]) {
-          const cnt = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[t] != null)
-            ? STAGE_COUNTS[t]
-            : (STOCKS_DATA || []).filter(s => s.stage === t).length;
+          const cnt = (t === 'progress')
+            ? (STOCKS_DATA || []).filter(s => ['progress', 'warning', 'longterm'].includes(s.stage)).length
+            : ((typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[t] != null)
+              ? STAGE_COUNTS[t]
+              : (STOCKS_DATA || []).filter(s => s.stage === t).length);
           el.innerHTML = `${STAGE_LABELS[t]}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
         }
       });
+      // [v73.21] 가상 성적표는 KRX 기준이므로 미국 모드에서는 숨김
+      const _scTabEl = document.getElementById('tab-scorecard');
+      if (_scTabEl) _scTabEl.classList.toggle('hidden', isUsMode);
 
       const isScreenerStage = ['onset', 'progress', 'warning', 'longterm', 'exit'].includes(state.activeTab);
 
@@ -11106,15 +10852,9 @@
       const pJour = document.getElementById('panel-my-journal');
       if (pPort) pPort.classList.toggle('hidden', state.activeTab !== 'portfolio');
       if (pJour) pJour.classList.toggle('hidden', state.activeTab !== 'journal');
-      document.getElementById('view-rules').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'rules');
-      const _rKr = document.getElementById('rules-content-kr');
-      const _rUs = document.getElementById('rules-content-us');
-      if (_rKr) _rKr.classList.toggle('hidden', isUsMode);
-      if (_rUs) _rUs.classList.toggle('hidden', !isUsMode);
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
       const vBlog = document.getElementById('view-blog'); if (vBlog) vBlog.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'blog');
-      document.getElementById('view-research').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'research');
 
       if (state.detailOpen) {
         renderStockDetailView();
@@ -11145,8 +10885,6 @@
         renderMacroTab();
       } else if (state.activeTab === 'blog') {
         renderBlogTab();
-      } else if (state.activeTab === 'research') {
-        renderResearchTab();
       }
 
       // [v70.20] 시장(한국↔미국) 전환·탭 이동 뒤에도 상단 Market Pulse 타일이 현재 시장 값으로 갱신되도록 강제 동기화
@@ -11830,13 +11568,19 @@
         }
 
         state.detailOpen = false;
-        const rawTab = hashStr.replace(/^#\/?/, '') || pathSeg;
+        let rawTab = hashStr.replace(/^#\/?/, '') || pathSeg;
+        // [v73.21] 제거된 탭의 기존 링크 호환: 경계·장기→진행, 방명록→초입, 매매규칙→가이드 모달
+        if (rawTab === 'warning' || rawTab === 'longterm') rawTab = 'progress';
+        if (rawTab === 'research') rawTab = 'onset';
+        const wantsHelp = (rawTab === 'rules');
+        if (wantsHelp) rawTab = 'onset';
         if (rawTab && VALID_ROUTE_TABS.includes(rawTab)) {
           state.activeTab = rawTab;
           if (HUB_SUB_TABS.includes(rawTab)) state.lastHubTab = rawTab;
         } else if (!rawTab) {
           state.activeTab = 'onset';
         }
+        if (wantsHelp) setTimeout(openHelpModal, 80);
       }
       syncFromUrl();
       try {
@@ -11880,7 +11624,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v73.9</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]" title="v73.21 정리·통합판">v73.21</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -11892,6 +11636,7 @@
           </button>
           <span id="gdrive-sync-status" class="hidden"></span>
           <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ 동기화 PIN</button>
+          <button type="button" onclick="openHelpModal()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-blue-300 text-[11px] transition" title="모모포트 가이드 · 매수·매도 규칙">📘 가이드</button>
         </div>
       </div>
     </div>
@@ -11914,6 +11659,246 @@
   </footer>
 
   <!-- [v71.11] 키움 영웅문 원클릭 예약매수 장바구니 모달 (kt03311) -->
+  <!-- [v73.21] 도움말·가이드 모달 — 기존 '매수·매도 규칙' 탭을 이리로 이동 -->
+  <div id="help-modal" class="hidden fixed inset-0 z-[115] bg-black/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-4" onclick="if(event.target===this) closeHelpModal()">
+    <div class="w-full max-w-4xl mx-auto my-2 sm:my-6 rounded-2xl bg-[#0d1117] border border-gray-700/80 shadow-2xl flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)] overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-gray-800 bg-[#11161f] shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-600 text-white shrink-0">GUIDE</span>
+          <h2 class="text-sm sm:text-base font-bold text-white truncate">모모포트 가이드 · 매수·매도 규칙</h2>
+        </div>
+        <button type="button" onclick="closeHelpModal()" class="px-3 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs font-bold text-gray-200 shrink-0">✕ 닫기</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+    <div id="view-rules" class="space-y-4">
+      <!-- =================================================================== -->
+      <!-- 🇰🇷 한국판: MOMOFORT 오리지널 매수·매도 플레이북 (추세 진입 + Selling Out 매도 규율) -->
+      <!-- =================================================================== -->
+      <div id="rules-content-kr" class="space-y-4">
+
+        <!-- 1. 핵심 철학: 두 엔진의 역할 분리 -->
+        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-3.5 text-xs text-gray-300">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT PLAYBOOK</span>
+              <h2 class="inline text-base sm:text-lg font-bold text-white">매수·매도 원칙 — 추세 진입과 펀더멘털 매도 규율</h2>
+            </div>
+            <span class="text-xs font-mono text-gray-400">KRX · US 듀얼 마켓 공통 철학</span>
+          </div>
+
+          <p class="text-gray-300 leading-relaxed">
+            MOMOFORT는 <strong class="text-white">가격 추세(스크리너)</strong>로 좋은 진입 구간을 찾되, <strong class="text-white">보유와 매도</strong>는 가격 등락의 심리가 아니라 기업의 실적 근거와 대안 비교로 결정하는 하이브리드 원칙을 따릅니다.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+              <div class="font-bold text-blue-400 text-sm">① 주봉 스크리너 = 후보 발굴 &amp; 리스크 경보(Trigger)</div>
+              <p class="text-gray-400 leading-relaxed">
+                주봉 정배열 초입과 상대강도(RS)로 시장 자금이 유입되는 후보를 좁힙니다. 주봉 ATR 방어선이나 정배열 이탈은 <strong class="text-gray-200">"무조건 반사 매도"</strong>가 아니라 <strong class="text-gray-200">"투자 근거가 깨졌는지 즉시 재점검하는 경보"</strong>로 사용합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+              <div class="font-bold text-emerald-400 text-sm">② 최종 매도 판단 = 근거 · 대안 · 기회비용 규율</div>
+              <p class="text-gray-400 leading-relaxed">
+                하워드 막스(Howard Marks)의 <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> 원칙에 따라, 단순히 주가가 올라서(이익 확정 욕구) 혹은 떨어져서(손실 공포) 팔지 않고 4가지 체크리스트를 통과할 때만 매도합니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 매도 전 4문항 체크리스트 (Selling Out 규율) -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3.5 text-xs text-gray-300">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">매도 전 4문항 체크리스트 (Sell Discipline)</h3>
+            <span class="text-[11px] font-mono text-amber-400">매도 버튼 누르기 전 필수 점검</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-rose-500/30 space-y-1">
+              <div class="font-bold text-rose-400">01 · 심리 배제 — 가격 때문에 파는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                "수익을 지키고 싶다(상승)"거나 "더 떨어질까 무섭다(하락)"는 감정, 혹은 단기 조정을 피하려는 마켓 타이밍 목적의 매도는 원칙적으로 금지합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-amber-500/30 space-y-1">
+              <div class="font-bold text-amber-300">02 · 투자 근거(Thesis) — 본질이 깨졌는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                매수 당시 기대했던 매출·영업이익·마진·현금흐름(CFO)이나 산업 경쟁력이 실제로 훼손됐을 때 비로소 비중 축소 또는 전량 매도를 결정합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-blue-500/30 space-y-1">
+              <div class="font-bold text-blue-400">03 · 상대 선택 &amp; 기회비용 — 매도 후 어디로 가는가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                매도는 단독 결정이 아닙니다. 세금·거래비용과 불확실성을 감안하고도 <strong class="text-gray-200">더 높은 위험대비 기대수익을 주는 대안</strong>이 있는지, 현금 보유가 정말 유리한지 비교합니다.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-emerald-500/30 space-y-1">
+              <div class="font-bold text-emerald-400">04 · 비중 쏠림 &amp; 계좌 구분 — 코어인가 스윙인가?</div>
+              <p class="text-gray-400 leading-relaxed">
+                <strong class="text-gray-200">코어 장기 보유주</strong>는 비중이 과도하게 커졌을 때만 리스크 관리 차원에서 일부 조절하고, <strong class="text-gray-200">단기 스윙 포지션</strong>은 사전 설정한 주봉 ATR 방어선 이탈 시 기계적으로 손절합니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 매수(진입) 기준: 사이클 위치 + 4대 관찰 축 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs text-gray-300">
+          <div class="border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">매수 판단 프레임 — 사이클 위치와 4대 관찰 축</h3>
+            <p class="text-gray-400 mt-0.5">구간 길이와 고점은 미리 알 수 없지만, 현재 상승의 초·중·후반 어디쯤인지 가늠해 후반부 추격 매수를 피합니다.</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center font-mono">
+            <div class="p-2.5 rounded-lg bg-blue-500/15 border border-blue-500/30">
+              <div class="text-blue-300 font-bold">초반 (첫 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">초입 돌파 · 적극 검토</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
+              <div class="text-emerald-300 font-bold">중반 (다음 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">실적 확인 · 눌림목 대응</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30">
+              <div class="text-rose-300 font-bold">후반 (마지막 1/3)</div>
+              <div class="text-[11px] text-gray-400 mt-0.5">신규 진입 자제 · 보유 관리</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="font-bold text-white">01 · 기간</div>
+              <div class="text-gray-400 mt-1">바닥 응축 기간과 정배열 경과 주수, 과거 사이클 대비 위치</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="font-bold text-white">02 · 실적</div>
+              <div class="text-gray-400 mt-1">매출·영업이익·마진·현금흐름(CFO) 방향과 일회성 여부</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="font-bold text-white">03 · 차트·수급</div>
+              <div class="text-gray-400 mt-1">주봉 정배열, 거래대금 회복, 악재·호재에 대한 가격 반응</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="font-bold text-white">04 · 시장 심리</div>
+              <div class="text-gray-400 mt-1">공포·탐욕 지수, 신용잔고, 시장 참여도(20일선·신고가)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. MOMOFORT 정량 스크리너 12점 기준표 & B/W 등급 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
+            <h3 class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
+            <span class="text-xs font-mono text-gray-400">시총 2,000억+ KRX 전 종목 자동 산출</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-2">
+              <div class="font-bold text-blue-300 text-sm">초입(Onset) 12점 만점 정량 가중치</div>
+              <table class="w-full text-left font-mono text-[12px]">
+                <thead>
+                  <tr class="border-b border-gray-800 text-gray-400">
+                    <th class="py-1">항목</th>
+                    <th class="py-1">배점</th>
+                    <th class="py-1">기준</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60 text-gray-300">
+                  <tr><td class="py-1.5 font-semibold text-white">① 정배열 초입</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">주봉 4&ge;13&ge;26&ge;52주선 완전정배열 1~6주 확정(3점) · 7~8주(1.5점)</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">② 바닥 응축</td><td class="py-1.5 text-blue-400 font-bold">3.0점</td><td class="py-1.5">정배열 직전 비정배열 준비기간 &ge; 15~20주</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">③ 주도 섹터·RS</td><td class="py-1.5 text-blue-400 font-bold">2.0점</td><td class="py-1.5">상위 주도 섹터 또는 개별 상대강도(RS) 백분위 상위</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">④ 변동성 수축</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">최근 5~12주 가격 변동폭 수축(VCP) 확인</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑤ 거래대금 회복</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">단기 평균 거래대금이 중기 평균 대비 유의미하게 회복</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑥ 과열 방지</td><td class="py-1.5 text-blue-400 font-bold">1.0점</td><td class="py-1.5">13주선 이격도 과열 구간 제외 · 단기 과매수 필터</td></tr>
+                  <tr><td class="py-1.5 font-semibold text-white">⑦ 유동성·시총</td><td class="py-1.5 text-emerald-400 font-bold">+1.0점</td><td class="py-1.5">일평균 거래대금 50억+ (+0.5) · 시총 2,000억+ (+0.5)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bg-[#0d1117] rounded-lg border border-gray-800 p-3.5 space-y-3 text-gray-300 leading-relaxed">
+              <div>
+                <div class="font-bold text-emerald-300 text-sm mb-1">등급 B (매수 검토) vs 등급 W (관찰)</div>
+                <ul class="space-y-1 text-[13px]">
+                  <li>• <strong class="text-blue-400">등급 B</strong>: 총점 <strong class="text-white">8.0점 이상</strong> &amp; 완전정배열 <strong class="text-white">1~6주 확정</strong>이면서 실적·변동성 결격 사유가 없는 종목</li>
+                  <li>• <strong class="text-amber-400">등급 W</strong>: 소형 적자주, 단기 급락(-8% 이하), 초입 후반(7~8주), 또는 6.0~7.5점 구간은 관찰 등급으로 분리</li>
+                </ul>
+              </div>
+              <div class="pt-2 border-t border-gray-800">
+                <div class="font-bold text-amber-300 text-sm mb-1">주봉 추세 5단계 상태 구분</div>
+                <ul class="space-y-1 text-[13px]">
+                  <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 1~6주 확정 진입 구간 (신규 검토)</li>
+                  <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
+                  <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 고점 대비 -20% 내외 조정 (근거 재점검)</li>
+                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · ATR 방어선 하회 (경보 발동)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- 🇺🇸 미국판: MOMOFORT US Investment Playbook (Aligned with Selling Out) -->
+      <!-- =================================================================== -->
+      <div id="rules-content-us" class="hidden space-y-4">
+        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT US PLAYBOOK</span>
+              <h2 class="inline text-base sm:text-lg font-bold text-white">Buy &amp; Sell Discipline (S&amp;P 500 · Nasdaq 100)</h2>
+            </div>
+            <span class="text-xs font-mono text-gray-400">Weekly Trend Discovery + Fundamental Sell Rules</span>
+          </div>
+
+          <p class="text-xs text-gray-300 leading-relaxed">
+            MOMOFORT US pairs a <strong class="text-white">weekly moving-average screener</strong> (to spot early institutional leadership) with a <strong class="text-white">fundamental sell discipline</strong> inspired by Howard Marks&rsquo; <a href="https://www.oaktreecapital.com/insights/memo/selling-out" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline font-semibold">Selling Out</a> &mdash; ensuring exits are driven by business outlook and opportunity cost rather than short-term price emotion.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
+              <div class="font-bold text-blue-400">1. Entry Criteria &mdash; Early Leadership (12-Point Model)</div>
+              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Weekly Alignment</strong>: MA4 &ge; MA13 &ge; MA26 &ge; MA52 within 0&ndash;6 weeks of onset and rising/flat MA52 slope.</li>
+                <li><strong>Base Maturity &amp; VCP</strong>: At least 18&ndash;20 weeks of base building with 12-week volatility contraction and volume recovery.</li>
+                <li><strong>Anti-Overheat &amp; Cycle Position</strong>: Avoid late-cycle chasing (Close &le; MA13 &times; 1.35); scale via Buy Band Tier 1 / Tier 2.</li>
+                <li><strong>Fundamentals Check</strong>: Verify quarterly revenue, operating income, margins, and Wall St consensus before committing capital.</li>
+              </ul>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2">
+              <div class="font-bold text-emerald-400">2. Sell Discipline &mdash; 4-Question Checklist (Selling Out)</div>
+              <ul class="space-y-1.5 text-gray-300 leading-relaxed list-disc pl-4">
+                <li><strong>Not Price Alone</strong>: Never sell merely because a stock is up (fear of losing gains) or down (panic), nor try to time temporary dips.</li>
+                <li><strong>Thesis Integrity</strong>: Reduce or exit when the core business thesis (growth, margins, cash flow, moat) genuinely deteriorates.</li>
+                <li><strong>Relative Selection &amp; Opportunity Cost</strong>: Ask where proceeds will go &mdash; switch only into a clearly superior risk-adjusted alternative, net of taxes and friction.</li>
+                <li><strong>Risk Alerts vs. Core Sizing</strong>: Treat Weekly ATR Stop (2.2&times;ATR) &amp; alignment breaks as <em>mandatory review triggers</em> (strict stop for tactical swings; thesis &amp; concentration review for core compounders).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono pt-1">
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Onset Window</div>
+              <div class="text-white font-bold mt-0.5">0&ndash;6 Weeks</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Min Base Prep</div>
+              <div class="text-white font-bold mt-0.5">18&ndash;20+ Weeks</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Swing Risk Cap</div>
+              <div class="text-blue-400 font-bold mt-0.5">1% &ndash; 2% / Trade</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
+              <div class="text-gray-400">Exit Principle</div>
+              <div class="text-emerald-400 font-bold mt-0.5">Thesis &amp; Relative Value</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+      </div>
+    </div>
+  </div>
+
   <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
