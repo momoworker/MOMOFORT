@@ -8995,6 +8995,7 @@
       });
       if (isPartial) {
         h.qty = remainQty;
+        if (thesis) h.thesis = thesis;
       } else {
         state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
         _checkHoldingId = null;
@@ -9265,8 +9266,7 @@
                 ${h.id && _checkHoldingId === h.id ? `
                   <div onclick="event.stopPropagation()" class="px-3.5 pb-3.5 pt-3 border-t border-gray-800/80 bg-[#0b1017] space-y-2.5 text-xs font-sans">
                     <div class="flex flex-wrap items-center gap-2">
-                      <input id="hold-thesis-${h.id}" type="text" maxlength="140" value="${escapeHtml(h.thesis || '')}" placeholder="매수 근거 1줄 메모 (예: AI 전력 수주 급증 + 주봉 초입 돌파)" class="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white placeholder-gray-500" />
-                      <button type="button" onclick="saveHoldingThesisAndChecks(${h.id})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shrink-0">메모 저장</button>
+                      <input id="hold-thesis-${h.id}" type="text" maxlength="140" value="${escapeHtml(h.thesis || '')}" onchange="saveHoldingThesisAndChecks(${h.id})" placeholder="매수·매도 근거 1줄 메모 (입력 후 자동 저장 · 이관 시 함께 기록)" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white placeholder-gray-500" />
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-gray-300">
                       ${[
@@ -12099,7 +12099,8 @@
       const seq = ++_stockNewsReqSeq;
       el.classList.add('hidden');
       try {
-        const r = await fetch(`/api/stock-news?code=${encodeURIComponent(code)}&market=${mkt}`);
+        const stName = String(stock && stock.name ? stock.name : '').trim();
+        const r = await fetch(`/api/stock-news?code=${encodeURIComponent(code)}&market=${mkt}&name=${encodeURIComponent(stName)}`);
         if (!r.ok || seq !== _stockNewsReqSeq) return;
         const j = await r.json();
         const items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];

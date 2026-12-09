@@ -35,6 +35,7 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
       const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
       const market = String(url.searchParams.get("market") || "KR").trim().toUpperCase();
+      const stockName = String(url.searchParams.get("name") || "").trim();
       if (!code) {
         return new Response(JSON.stringify({ ok: false, items: [] }), {
           status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
@@ -108,6 +109,42 @@ export default {
                 ? `https://n.news.naver.com/mnews/article/${oid}/${aid}`
                 : (it.link || `https://m.stock.naver.com/domestic/stock/${code}/news`);
               items.push({ title, office: stripHtml(it.officeName || it.ohnm || "뉴스"), date: dateStr, url: link, isToday });
+            }
+          }
+          // [v73.20] 네이버 모바일 뉴스 미응답/빈 배열 시 Google News RSS 자동 폴백
+          if (!items.length) {
+            const qTerm = stockName ? `"${stockName}" 주식` : `${code} 주식`;
+            const gRssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qTerm)}&hl=ko&gl=KR&ceid=KR:ko`;
+            const gr = await fetch(gRssUrl, {
+              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+              signal: AbortSignal.timeout(5500)
+            }).catch(() => null);
+            if (gr && gr.ok) {
+              const xml = await gr.text();
+              const blocks = xml.match(/<item>([\s\S]*?)<\/item>/g) || [];
+              for (const b of blocks.slice(0, 3)) {
+                const tM = b.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/);
+                const lM = b.match(/<link>([\s\S]*?)<\/link>/);
+                const dM = b.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+                const sM = b.match(/<source[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/source>/);
+                let title = stripHtml(tM ? tM[1] : "");
+                const office = stripHtml(sM ? sM[1] : "뉴스");
+                if (office && title.endsWith(` - ${office}`)) title = title.slice(0, -(office.length + 3)).trim();
+                const link = stripHtml(lM ? lM[1] : "");
+                if (!title) continue;
+                let dateStr = "";
+                let isToday = false;
+                if (dM && dM[1]) {
+                  const dt = new Date(dM[1].trim());
+                  if (!Number.isNaN(dt.getTime())) {
+                    const kd = new Date(dt.getTime() + 9 * 3600 * 1000);
+                    const ymd = `${kd.getUTCFullYear()}${String(kd.getUTCMonth() + 1).padStart(2, "0")}${String(kd.getUTCDate()).padStart(2, "0")}`;
+                    isToday = (ymd === todayYmd);
+                    dateStr = `${String(kd.getUTCMonth() + 1).padStart(2, "0")}/${String(kd.getUTCDate()).padStart(2, "0")} ${String(kd.getUTCHours()).padStart(2, "0")}:${String(kd.getUTCMinutes()).padStart(2, "0")}`;
+                  }
+                }
+                items.push({ title, office, date: dateStr, url: link || `https://m.stock.naver.com/domestic/stock/${code}/news`, isToday });
+              }
             }
           }
         }
@@ -274,17 +311,17 @@ export default {
           "Referer": "https://stock.naver.com/"
         };
         const fetchPage = async (pg) => {
-          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=${pg}&pageSize=100`;
+          const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=${pg}&pageSize=100&size=100`;
           const r = await fetch(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
           if (!r.ok) return [];
           const j = await r.json();
-          return Array.isArray(j && j.content) ? j.content : [];
+          return Array.isArray(j && j.content) ? j.content : (Array.isArray(j && j.result) ? j.result : []);
         };
         try {
           const p1 = await fetchPage(1);
           let all = p1;
-          if (p1.length >= 100) {
-            const rest = await Promise.all([2, 3, 4, 5].map(pg => fetchPage(pg).catch(() => [])));
+          if (p1.length >= 20) {
+            const rest = await Promise.all([2, 3, 4, 5, 6].map(pg => fetchPage(pg).catch(() => [])));
             for (const arr of rest) {
               if (arr.length) all = all.concat(arr);
             }
@@ -311,7 +348,24 @@ export default {
               byTime.set(hhmm, { t: hhmm, ind: toEok(indW), frg: toEok(frgW), ins: toEok(insW), etc: toEok(etcW) });
             }
           }
+          // [v73.20] 당일 KV 누적 병합으로 오전(09:00~12:44) 구간 누락 원천 방지
+          const spotBiz = latestBiz || todayYmd;
+          const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
+          const spotKvKey = `naver_spot_${marketType.toLowerCase()}_${spotBiz}`;
+          if (kv) {
+            try {
+              const prevSpot = await kv.get(spotKvKey, "json");
+              if (Array.isArray(prevSpot)) {
+                for (const pr of prevSpot) {
+                  if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
+                }
+              }
+            } catch (e) {}
+          }
           const rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
+          if (kv && rows.length) {
+            try { await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 }); } catch (e) {}
+          }
           return { rows, bizdate: latestBiz };
         } catch (e) {
           return { rows: [], bizdate: "" };
@@ -481,7 +535,12 @@ export default {
           for (const r of arr) { if (r.t <= hhmm) best = r; }
           return best;
         };
+        const curHmStr = `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`;
+        const isSameBizToday = (usedYmd === fmtYmd(kstNow));
         const buildReport = (hhmm, label) => {
+          if (isSameBizToday && curHmStr < hhmm) {
+            return { ready: false, time: hhmm, label };
+          }
           const ks = snapAt(kospiRows, hhmm);
           const kq = snapAt(kosdaqRows, hhmm);
           const ft = snapAt(futRows, hhmm);
