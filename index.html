@@ -6915,7 +6915,9 @@
           eList.innerHTML = discRows.slice(0, 15).map(d => {
             const badge = d.type === 'NEG'
               ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '주의')}</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '호재')}</span>`;
+              : (d.type === 'INFO'
+                ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '공시')}</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '호재')}</span>`);
             const myTag = d.isHold ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">내 보유</span>' : '';
             const majorTag = d.isMajor ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold shrink-0">대형주</span>' : '';
             const safeNm = String(d.name || '').replace(/'/g, '');

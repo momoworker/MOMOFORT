@@ -4740,9 +4740,38 @@ MAJOR_DISC_EXTRA_POS = [
     ("기술이전", "기술이전"), ("합병", "지배구조"), ("주식소각", "자사주소각"),
 ]
 
-def fetch_major_disclosures_v77(days: int = 30) -> list:
-    """[v77.4] 삼전·하이닉스 등 국내 대표 대형주 20선의 최근 30일 핵심 공시 수집 (DART 캐시 + 네이버 모바일 폴백)"""
+def _parse_naver_notice_html_v77(html_text: str) -> list:
+    """finance.naver.com/item/news_notice.naver HTML 테이블에서 (title, date, url) 추출"""
+    out = []
+    if not html_text:
+        return out
+    for tr in re.findall(r"<tr[^>]*>([\s\S]*?)</tr>", html_text, re.I):
+        a_m = re.search(r'<td[^>]*class=["\']title["\'][^>]*>[\s\S]*?<a[^>]*href=["\']([^"\']+)["\'][^>]*>([\s\S]*?)</a>', tr, re.I)
+        d_m = re.search(r'<td[^>]*class=["\']date["\'][^>]*>\s*([0-9./-]+)\s*</td>', tr, re.I)
+        if not a_m:
+            continue
+        href = a_m.group(1).strip()
+        if href.startswith("/"):
+            href = "https://finance.naver.com" + href
+        ttl = re.sub(r"<[^>]+>", "", a_m.group(2)).strip()
+        ttl = ttl.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'")
+        dt_s = d_m.group(1).strip() if d_m else ""
+        if ttl:
+            out.append({"title": ttl, "date": dt_s, "url": href})
+    return out
+
+
+def fetch_major_disclosures_v77(days: int = 45) -> list:
+    """[v77.6] 삼전·하이닉스 등 국내 대표 대형주 20선의 최근 45일 핵심 공시 수집
+    1순위: OpenDART 캐시 / 2순위: 네이버 금융 공시(news_notice.naver) / 3순위: 네이버 모바일 JSON"""
     cutoff = (NOW_KST - timedelta(days=days)).strftime("%Y%m%d")
+    info_kws = [
+        ("기업설명회", "IR·설명회"), ("공정공시", "공정공시"), ("장래사업", "경영계획"),
+        ("주요경영사항", "주요경영"), ("추가상장", "추가상장"), ("대량보유", "지분변동"),
+        ("소유상황", "지분공시"), ("투자판단", "주요경영"), ("분기보고서", "정기공시"),
+        ("반기보고서", "정기공시"), ("사업보고서", "정기공시"),
+    ]
+    noise_kws = ("채무증권", "의결권대리", "일괄신고", "소액공모", "단기차입금")
 
     def _scan_one(tk: str, nm: str) -> list:
         raw_items = []
@@ -4750,19 +4779,37 @@ def fetch_major_disclosures_v77(days: int = 30) -> list:
             raw_items = list(_DART_CACHE_BY_TK[tk])
         if not raw_items:
             try:
-                j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1", timeout=6)
-                rlist = j if isinstance(j, list) else (j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
-                for it in rlist:
-                    if not isinstance(it, dict):
-                        continue
-                    ttl = str(it.get("title") or it.get("subject") or it.get("reportNm") or "").strip()
-                    dt_v = str(it.get("date") or it.get("datetime") or it.get("regDate") or it.get("rceptDt") or "").strip()
-                    url_v = str(it.get("url") or it.get("link") or "").strip()
-                    if ttl:
-                        raw_items.append({"title": ttl, "date": dt_v, "url": url_v})
+                url_n = f"https://finance.naver.com/item/news_notice.naver?code={tk}&page=1"
+                req = urllib.request.Request(url_n, headers={"User-Agent": HEADERS["User-Agent"], "Referer": f"https://finance.naver.com/item/news.naver?code={tk}"})
+                with urllib.request.urlopen(req, timeout=7) as resp:
+                    raw_bytes = resp.read()
+                try:
+                    html_txt = raw_bytes.decode("euc-kr")
+                except Exception:
+                    html_txt = raw_bytes.decode("utf-8", errors="ignore")
+                raw_items = _parse_naver_notice_html_v77(html_txt)
             except Exception:
                 pass
+        if not raw_items:
+            for ep in (f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=20&page=1", f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1"):
+                try:
+                    j = _fetch_json_mobile(ep, timeout=6)
+                    rlist = j if isinstance(j, list) else (j.get("disclosures") or j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
+                    for it in rlist:
+                        if not isinstance(it, dict):
+                            continue
+                        ttl = str(it.get("title") or it.get("subject") or it.get("reportNm") or "").strip()
+                        dt_v = str(it.get("date") or it.get("datetime") or it.get("regDate") or it.get("rceptDt") or "").strip()
+                        url_v = str(it.get("url") or it.get("link") or "").strip()
+                        if ttl:
+                            raw_items.append({"title": ttl, "date": dt_v, "url": url_v})
+                    if raw_items:
+                        break
+                except Exception:
+                    pass
+
         hits = []
+        fallback_hit = None
         seen_t = set()
         for it in raw_items:
             dt_clean = re.sub(r"[^0-9]", "", str(it.get("date") or ""))[:8]
@@ -4783,20 +4830,28 @@ def fetch_major_disclosures_v77(days: int = 30) -> list:
                     if kw in compact and "취소" not in compact:
                         matched_type, matched_badge = "POS", lbl
                         break
+            if not matched_type:
+                for kw, lbl in info_kws:
+                    if kw in compact:
+                        matched_type, matched_badge = "INFO", lbl
+                        break
             if matched_type:
                 seen_t.add(title)
                 hits.append({
-                    "ticker": tk,
-                    "name": nm,
-                    "title": title[:110],
-                    "date": dt_fmt,
-                    "type": matched_type,
-                    "badge": matched_badge,
-                    "url": str(it.get("url") or ""),
-                    "isMajor": True,
+                    "ticker": tk, "name": nm, "title": title[:110],
+                    "date": dt_fmt, "type": matched_type, "badge": matched_badge,
+                    "url": str(it.get("url") or ""), "isMajor": True,
                 })
                 if len(hits) >= 2:
                     break
+            elif fallback_hit is None and not any(nk in compact for nk in noise_kws):
+                fallback_hit = {
+                    "ticker": tk, "name": nm, "title": title[:110],
+                    "date": dt_fmt, "type": "INFO", "badge": "주요공시",
+                    "url": str(it.get("url") or ""), "isMajor": True,
+                }
+        if not hits and fallback_hit:
+            hits.append(fallback_hit)
         return hits
 
     all_hits = []
@@ -4809,7 +4864,6 @@ def fetch_major_disclosures_v77(days: int = 30) -> list:
                 pass
     all_hits.sort(key=lambda x: (str(x.get("date") or ""), str(x.get("ticker") or "")), reverse=True)
     return all_hits[:30]
-
 
 # =============================================================================
 # [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
@@ -5966,7 +6020,7 @@ def main():
     except Exception as _se:
         print(f"[v77.1 SECTOR_FLOW] 경고: {_se}")
     try:
-        payload["MAJOR_DISCLOSURES"] = fetch_major_disclosures_v77(days=30)
+        payload["MAJOR_DISCLOSURES"] = fetch_major_disclosures_v77(days=45)
         print(f"[v77.4 MAJOR_DISCLOSURES] 대형주·시장 주도주 핵심 공시 {len(payload['MAJOR_DISCLOSURES'])}건")
     except Exception as _me:
         print(f"[v77.4 MAJOR_DISCLOSURES] 경고: {_me}")
