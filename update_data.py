@@ -4217,26 +4217,31 @@ def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
 
 
 def fetch_naver_latest_news_item(ticker: str) -> dict:
-    """[v74.0] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)"""
+    """[v74.5_fix] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
+    기존 finance.naver.com/item/news_news.naver 페이지는 HTTP 410(폐지)이라
+    모바일 네이버 증권 JSON API(m.stock.naver.com)를 사용한다."""
     tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
+    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=3"
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+            "Referer": f"https://m.stock.naver.com/domestic/stock/{tk}/news",
+            "Accept": "application/json",
+        })
         with urllib.request.urlopen(req, timeout=6) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        m_link = re.search(r'<a\s+href="([^"]+)"[^>]*class="tit"[^>]*>([^<]+)</a>', html)
-        if not m_link:
-            m_link = re.search(r'class="tit"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', html)
-        if not m_link:
-            return {}
-        href = m_link.group(1).replace("&amp;", "&").strip()
-        title = re.sub(r"\s+", " ", m_link.group(2)).strip()
-        if not title:
-            return {}
-        full_url = href if href.startswith("http") else f"https://finance.naver.com{href}"
-        m_dt = re.search(r'<td\s+class="date">\s*([^<]+?)\s*</td>', html[m_link.end():m_link.end() + 400])
-        dt_txt = m_dt.group(1).strip() if m_dt else ""
-        return {"title": title[:90], "time": dt_txt, "url": full_url}
+            data = json.loads(resp.read().decode("utf-8"))
+        groups = data if isinstance(data, list) else [data]
+        for grp in groups:
+            if not isinstance(grp, dict):
+                continue
+            for it in (grp.get("items") or []):
+                title = re.sub(r"\s+", " ", str(it.get("title") or "")).strip()
+                if not title:
+                    continue
+                dt = str(it.get("datetime") or "")
+                tm = f"{dt[4:6]}/{dt[6:8]} {dt[8:10]}:{dt[10:12]}" if len(dt) >= 12 else ""
+                return {"title": title[:90], "time": tm, "url": str(it.get("mobileNewsUrl") or "")}
+        return {}
     except Exception:
         return {}
 
