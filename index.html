@@ -553,15 +553,11 @@
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
               <span>앱 설치</span>
             </button>
-            <div class="hdr-seg bg-[#161b22] border border-gray-800" title="글자 크기 조절">
-              <button type="button" onclick="adjustRootFontSize(-1)" class="hover:bg-gray-800 text-gray-400 hover:text-white">가-</button>
-              <button type="button" onclick="adjustRootFontSize(0)" id="font-size-label" class="text-blue-400">기본</button>
-              <button type="button" onclick="adjustRootFontSize(1)" class="hover:bg-gray-800 text-gray-300 hover:text-white">가+</button>
-            </div>
+            <button type="button" id="font-size-label" onclick="cycleRootFontSize()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-blue-400 hover:text-white transition" title="클릭할 때마다 글자 크기 순환 (가 → 가+1 → 가+2 → 가+3 → 가-1)">가</button>
           </div>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="키움 영웅문 예약매수 장바구니 열기">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            <span>예약매수</span>
+            <span>매수</span>
             <span id="kiwoom-cart-badge" class="font-bold text-white">0</span>
           </button>
           <button id="btn-mobile-tools-toggle" type="button" onclick="toggleMobileHeaderTools()" class="sm:hidden h-8 w-8 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition inline-flex items-center justify-center" title="화면 설정 열기/접기" aria-label="화면 설정">
@@ -3335,10 +3331,20 @@
       document.documentElement.style.fontSize = basePx + 'px';
       const lbl = document.getElementById('font-size-label');
       if (lbl) {
-        if (state.rootFontStep === 0) lbl.textContent = '기본(+1pt)';
-        else if (state.rootFontStep > 0) lbl.textContent = `확대(+${state.rootFontStep + 1}pt)`;
-        else lbl.textContent = '축소(0pt)';
+        const stp = state.rootFontStep || 0;
+        if (stp === 0) lbl.textContent = '가';
+        else if (stp > 0) lbl.textContent = `가+${stp}`;
+        else lbl.textContent = `가${stp}`;
       }
+    }
+
+    function cycleRootFontSize() {
+      const seq = [0, 1, 2, 3, -1];
+      const cur = state.rootFontStep || 0;
+      const idx = seq.indexOf(cur);
+      state.rootFontStep = seq[(idx + 1) % seq.length];
+      applyRootFontStep();
+      try { localStorage.setItem('sf_font_step', String(state.rootFontStep)); } catch (e) {}
     }
 
     function adjustRootFontSize(delta) {
