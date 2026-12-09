@@ -1020,8 +1020,14 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="det-sell-price-input" type="number" step="any" placeholder="매도가" class="w-28 bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs" />
-            <input id="det-sell-memo-input" type="text" placeholder="매도 사유 한 줄 메모 (예: 실적 피크아웃 확인 · 대안 교체)" class="flex-1 min-w-[180px] bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-xs" />
-            <button type="button" onclick="completeSellToJournal()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">청산 완료 · 매매 복기에 자동 기록</button>
+            <div class="flex items-center gap-1">
+              <input id="det-sell-qty-input" type="number" min="1" step="1" placeholder="매도수량" class="w-20 bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs text-right" />
+              <span class="text-[11px] text-gray-400">주</span>
+              <button type="button" onclick="setDetSellQtyRatio(0.5)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">50%</button>
+              <button type="button" onclick="setDetSellQtyRatio(1)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">전량</button>
+            </div>
+            <input id="det-sell-memo-input" type="text" placeholder="매도 사유 한 줄 메모 (예: 1차 익절 분할매도 · 비중 조절)" class="flex-1 min-w-[160px] bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-xs" />
+            <button type="button" onclick="completeSellToJournal()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">매도 기록 → 매매 복기</button>
           </div>
         </div>
       </div>
@@ -4207,11 +4213,25 @@
       }
       const spInp = document.getElementById('det-sell-price-input');
       if (spInp && curP > 0) spInp.value = curP;
+      const sqInp = document.getElementById('det-sell-qty-input');
+      if (sqInp) { sqInp.value = qty; sqInp.max = qty; }
       const bodyEl = document.getElementById('det-sellcheck-body');
       if (bodyEl) bodyEl.classList.add('hidden');
       document.querySelectorAll('.det-sell-chk').forEach(c => { c.checked = false; });
       const memoEl = document.getElementById('det-sell-memo-input');
       if (memoEl) memoEl.value = '';
+    }
+
+    function setDetSellQtyRatio(ratio) {
+      const stock = (STOCKS_DATA || []).find(s => s.id === state.selectedStockId);
+      if (!stock) return;
+      const tk = String(stock.ticker || '').toUpperCase();
+      const hold = (state.myHoldings || []).find(h => String(h.ticker || '').toUpperCase() === tk);
+      if (!hold) return;
+      const heldQty = Math.max(1, Number(hold.qty || 1));
+      const nextQ = ratio >= 1 ? heldQty : Math.max(1, Math.min(heldQty, Math.floor(heldQty * ratio) || 1));
+      const el = document.getElementById('det-sell-qty-input');
+      if (el) el.value = nextQ;
     }
 
     function completeSellToJournal() {
@@ -4221,38 +4241,61 @@
       const holdIdx = (state.myHoldings || []).findIndex(h => String(h.ticker || '').toUpperCase() === tk);
       if (holdIdx < 0) return;
       const hold = state.myHoldings[holdIdx];
+      const heldQty = Math.max(1, Number(hold.qty || 1));
       const sellP = Number(document.getElementById('det-sell-price-input')?.value || 0) || parsePriceNum(stock.lastClose || stock.price);
+      const rawQty = Number(document.getElementById('det-sell-qty-input')?.value || heldQty);
+      if (!Number.isFinite(rawQty) || rawQty <= 0 || rawQty > heldQty) {
+        alert(`매도 수량은 1 ~ ${heldQty.toLocaleString()}주 사이로 입력해 주세요.`);
+        return;
+      }
+      const sellQty = Math.floor(rawQty);
+      const remainQty = Math.max(0, heldQty - sellQty);
+      const isPartial = remainQty > 0;
       const buyP = Number(hold.avgPrice || 0);
       const checks = Array.from(document.querySelectorAll('.det-sell-chk:checked')).map(c => c.value);
       const memo = (document.getElementById('det-sell-memo-input')?.value || '').trim();
       const roi = (buyP > 0 && sellP > 0) ? ((sellP / buyP) - 1) * 100 : 0;
+      const actionTxt = isPartial ? `${sellQty.toLocaleString()}주 분할매도 (잔여 ${remainQty.toLocaleString()}주 유지)` : `전량(${sellQty.toLocaleString()}주) 청산`;
 
-      if (!confirm(`${stock.name}(${tk}) 보유 종목을 청산하고 매매 복기에 기록할까요?\n(매수가 ${buyP.toLocaleString()} → 매도가 ${sellP.toLocaleString()} / ${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%)`)) {
+      if (!confirm(`${stock.name}(${tk}) ${actionTxt} 내역을 매매 복기에 기록할까요?\n(매수가 ${buyP.toLocaleString()} → 매도가 ${sellP.toLocaleString()} / ${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%)`)) {
         return;
       }
 
+      const splitTag = isPartial ? `[분할매도 ${sellQty.toLocaleString()}주 · 잔여 ${remainQty.toLocaleString()}주] ` : `[전량청산 ${sellQty.toLocaleString()}주] `;
       const reasonTag = checks.length ? `[점검: ${checks.join('·')}] ` : '';
-      const noteText = `${reasonTag}${memo || '보유 종목 청산 기록'}`;
+      const noteText = `${splitTag}${reasonTag}${memo || (isPartial ? '분할매도 기록' : '보유 종목 청산 기록')}`;
       const sec = (typeof resolveJournalSector === 'function') ? resolveJournalSector({ stock: stock.name }) : (stock.industry || '기타 업종');
       const todayStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
+      if (!Array.isArray(state.journalEntries)) state.journalEntries = [];
       state.journalEntries.unshift({
         id: Date.now(),
         date: todayStr,
+        ticker: tk,
+        name: stock.name,
         stock: stock.name,
         sector: sec,
-        stage: roi >= 0 ? '익절' : '손절',
+        stage: isPartial ? (roi >= 0 ? '분할익절' : '분할손절') : (roi >= 0 ? '익절' : '손절'),
+        partial: isPartial,
+        qty: sellQty,
         buyPrice: buyP,
         sellPrice: sellP,
+        stopPrice: Number(hold.stopPrice || 0),
         note: noteText
       });
-      state.myHoldings.splice(holdIdx, 1);
+      if (isPartial) {
+        state.myHoldings[holdIdx].qty = remainQty;
+      } else {
+        state.myHoldings.splice(holdIdx, 1);
+      }
       saveLocalState();
       if (typeof syncToGoogleDrive === 'function' && getGDriveConfig().url) {
         syncToGoogleDrive(false);
       }
       renderHoldingSellCheckBox(stock);
-      alert(`${stock.name} 청산 내역이 매매 복기에 자동 기록되었습니다.`);
+      alert(isPartial
+        ? `${stock.name} ${sellQty.toLocaleString()}주 분할매도가 매매 복기에 기록되었습니다. (잔여 ${remainQty.toLocaleString()}주 유지)`
+        : `${stock.name} 청산 내역이 매매 복기에 자동 기록되었습니다.`);
     }
 
     function openHoldingStockDetail(ticker, name, curP, stopP, avgPrice, qty) {
@@ -8899,19 +8942,39 @@
       renderJournalTab();
     }
 
+    function setHoldSellQtyRatio(id, ratio) {
+      const h = (state.myHoldings || []).find(x => x.id === id);
+      if (!h) return;
+      const heldQty = Math.max(1, Number(h.qty || 1));
+      const nextQ = ratio >= 1 ? heldQty : Math.max(1, Math.min(heldQty, Math.floor(heldQty * ratio) || 1));
+      const el = document.getElementById(`hold-sellqty-${id}`);
+      if (el) el.value = nextQ;
+    }
+
     function closeHoldingToJournal(id, defaultSellPrice) {
       const h = (state.myHoldings || []).find(x => x.id === id);
       if (!h) return;
+      const heldQty = Math.max(1, Number(h.qty || 1));
       const sellIn = document.getElementById(`hold-sellpx-${id}`);
+      const qtyIn = document.getElementById(`hold-sellqty-${id}`);
       const sellP = parseFloat(sellIn ? sellIn.value : defaultSellPrice);
+      const rawQty = parseFloat(qtyIn ? qtyIn.value : heldQty);
       if (!Number.isFinite(sellP) || sellP <= 0) {
         alert('매도 체결가를 올바르게 입력해 주세요.');
         return;
       }
+      if (!Number.isFinite(rawQty) || rawQty <= 0 || rawQty > heldQty) {
+        alert(`매도 수량은 1 ~ ${heldQty.toLocaleString()}주 사이로 입력해 주세요.`);
+        return;
+      }
+      const sellQty = Math.floor(rawQty);
+      const remainQty = Math.max(0, heldQty - sellQty);
+      const isPartial = remainQty > 0;
+      const roi = Number(h.avgPrice) > 0 ? ((sellP / Number(h.avgPrice)) - 1) * 100 : 0;
       const thesis = String(document.getElementById(`hold-thesis-${id}`)?.value || h.thesis || '').trim();
       const checks = [0, 1, 2, 3].map(i => Boolean(document.getElementById(`hold-chk-${id}-${i}`)?.checked));
       const chkCnt = checks.filter(Boolean).length;
-      const noteParts = [];
+      const noteParts = [isPartial ? `[분할매도 ${sellQty.toLocaleString()}주 · 잔여 ${remainQty.toLocaleString()}주]` : `[전량청산 ${sellQty.toLocaleString()}주]`];
       if (thesis) noteParts.push(`근거: ${thesis}`);
       noteParts.push(`매도4문항 ${chkCnt}/4 체크`);
       const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -8921,17 +8984,29 @@
         date: todayKst,
         ticker: h.ticker,
         name: h.name,
+        stock: h.name,
+        stage: isPartial ? (roi >= 0 ? '분할익절' : '분할손절') : (roi >= 0 ? '익절' : '손절'),
+        partial: isPartial,
         buyPrice: Number(h.avgPrice),
         sellPrice: sellP,
-        qty: Number(h.qty || 1),
+        qty: sellQty,
         stopPrice: Number(h.stopPrice || 0),
         note: noteParts.join(' · ')
       });
-      state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
-      _checkHoldingId = null;
+      if (isPartial) {
+        h.qty = remainQty;
+      } else {
+        state.myHoldings = (state.myHoldings || []).filter(x => x.id !== id);
+        _checkHoldingId = null;
+      }
       saveLocalState();
+      if (typeof syncToGoogleDrive === 'function' && getGDriveConfig().url) {
+        syncToGoogleDrive(false);
+      }
       renderJournalTab();
-      alert(`${h.name} 청산 기록이 '매매 복기' 탭으로 자동 이관되었습니다!`);
+      alert(isPartial
+        ? `${h.name} ${sellQty.toLocaleString()}주 분할매도가 매매 복기에 기록되었습니다! (보유 잔여 ${remainQty.toLocaleString()}주 유지)`
+        : `${h.name} 전량 청산 기록이 '매매 복기' 탭으로 자동 이관되었습니다!`);
     }
 
     function startEditHoldingItem(id) {
@@ -9207,11 +9282,21 @@
                       `).join('')}
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/70">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-[11px] text-gray-400">매도 체결가:</span>
-                        <input id="hold-sellpx-${h.id}" type="number" step="any" value="${Math.round(curP)}" class="w-28 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs" />
+                      <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-[11px] text-gray-400">매도가:</span>
+                          <input id="hold-sellpx-${h.id}" type="number" step="any" value="${Math.round(curP)}" class="w-24 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
+                        </div>
+                        <div class="flex items-center gap-1">
+                          <span class="text-[11px] text-gray-400">수량:</span>
+                          <input id="hold-sellqty-${h.id}" type="number" min="1" max="${Math.max(1, Number(h.qty || 1))}" step="1" value="${Math.max(1, Number(h.qty || 1))}" class="w-16 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
+                          <span class="text-[11px] text-gray-500">/ ${Number(h.qty || 1).toLocaleString()}주</span>
+                          <button type="button" onclick="setHoldSellQtyRatio(${h.id}, 0.25)" class="px-1.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">25%</button>
+                          <button type="button" onclick="setHoldSellQtyRatio(${h.id}, 0.5)" class="px-1.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">50%</button>
+                          <button type="button" onclick="setHoldSellQtyRatio(${h.id}, 1)" class="px-1.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">전량</button>
+                        </div>
                       </div>
-                      <button type="button" onclick="closeHoldingToJournal(${h.id}, ${Number(curP) || 0})" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">매도 완료 → 매매 복기 이관</button>
+                      <button type="button" onclick="closeHoldingToJournal(${h.id}, ${Number(curP) || 0})" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">매도 기록 → 매매 복기</button>
                     </div>
                   </div>
                 ` : ''}
