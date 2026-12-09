@@ -11914,6 +11914,8 @@
             </div>
           </button>`;
       };
+      const basisFull = String(sf.basis || '%p 변화');
+      const basisShort = /직전/.test(basisFull) ? '전일 대비 %p' : (/시총/.test(basisFull) ? '시총 비중 대비 %p' : '%p 변화');
       el.innerHTML = `
         <div class="v77-card bg-[#161b22] rounded-xl border border-red-500/30 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
@@ -11925,7 +11927,7 @@
         <div class="v77-card bg-[#161b22] rounded-xl border border-blue-500/30 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
             <strong class="text-xs font-bold text-blue-400">💧 돈이 빠진 곳 ▼ (자금 유출 TOP3)</strong>
-            <span class="text-[10px] text-gray-500 truncate max-w-[180px]" title="${escapeHtml(sf.basis || '')}">${escapeHtml(sf.basis || '%p 변화')}</span>
+            <span class="text-[10px] text-gray-500 truncate max-w-[180px]" title="${escapeHtml(basisFull)}">${escapeHtml(basisShort)}</span>
           </div>
           <div class="space-y-1.5">${(sf.outflowTop3 || []).map(x => mkRow(x, false)).join('')}</div>
         </div>`;
