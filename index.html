@@ -2027,8 +2027,8 @@
         <!-- 실전 매매 시각화 차트 2종 (누적 수익 곡선 + 월별 수익률 막대) -->
         <div id="journal-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
           <div class="lg:col-span-7 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-bold text-white">누적 수익 곡선 (청산 기준 %)</h3>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <h3 class="text-xs font-bold text-white">누적 수익 곡선 <span class="text-gray-400 font-normal">(% · 천원)</span></h3>
               <span id="rev-curve-meta" class="text-[11px] font-mono text-gray-400"></span>
             </div>
             <div class="relative h-52 w-full">
@@ -2036,9 +2036,15 @@
             </div>
           </div>
           <div class="lg:col-span-5 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-bold text-white">월별 수익률 (%)</h3>
-              <span id="rev-monthly-meta" class="text-[11px] font-mono text-gray-400"></span>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <h3 id="rev-monthly-title" class="text-xs font-bold text-white">월별 수익률 · 수익금</h3>
+              <div class="flex items-center gap-1.5">
+                <span id="rev-monthly-meta" class="text-[11px] font-mono text-gray-400"></span>
+                <div class="inline-flex rounded-md bg-[#161b22] border border-gray-700 p-0.5 text-[10px] font-mono">
+                  <button type="button" id="btn-mo-mode-pct" onclick="setJournalMonthlyMode('pct')" class="px-1.5 py-0.5 rounded bg-blue-600 text-white font-bold transition">%</button>
+                  <button type="button" id="btn-mo-mode-krw" onclick="setJournalMonthlyMode('krw')" class="px-1.5 py-0.5 rounded text-gray-400 hover:text-white transition">천원</button>
+                </div>
+              </div>
             </div>
             <div class="relative h-52 w-full">
               <canvas id="journalMonthlyBarChart"></canvas>
@@ -9898,6 +9904,11 @@
     let _editingHoldingId = null;
     let _checkHoldingId = null;
     let _editingJournalId = null;
+    let _journalMonthlyMode = 'pct';
+    function setJournalMonthlyMode(mode) {
+      _journalMonthlyMode = (mode === 'krw') ? 'krw' : 'pct';
+      renderJournalTab();
+    }
     const SELL_REASON_PRESETS = ['목표가 도달', '트레일링 스탑', '손절선 이탈', '비중 조절', '추세 꺾임', '종목 교체'];
     const PENDING_SELL_REASON_KEY = 'momofort_pending_sell_reasons_v1';
 
@@ -10506,16 +10517,29 @@
       const rMultiple = (avgWin > 0 && avgLoss > 0) ? (avgWin / avgLoss) : null;
       const expectancy = closed.length ? ((winRate * avgWin) - ((1 - winRate) * avgLoss)) : null;
 
-      // 누적 복리 수익률 계산
+      // [v80.10] 누적 복리 수익률(%) + 누적 실현수익금(천원) 동시 계산
       let equityMult = 1.0;
+      let cumPnlWon = 0;
+      let hasQtyPnl = false;
       const eqLabels = [];
       const eqValues = [];
+      const eqPnlKValues = [];
       const eqStocks = [];
+      const fmtKrwK = (won) => {
+        const k = Math.round(Number(won || 0) / 1000);
+        return `${k > 0 ? '+' : ''}${k.toLocaleString('ko-KR')}천원`;
+      };
       closedChrono.forEach((tr, idx) => {
         equityMult *= (1 + tr.ret / 100);
+        const q = Number(tr.qty || 0);
+        const trPnlWon = q > 0 ? (Number(tr.sellPrice) - Number(tr.buyPrice)) * q : 0;
+        if (q > 0) hasQtyPnl = true;
+        cumPnlWon += trPnlWon;
         eqLabels.push(String(tr.date || `#${idx + 1}`).slice(5));
         eqValues.push(Number(((equityMult - 1) * 100).toFixed(2)));
-        eqStocks.push(`${tr.stock} (${tr.ret >= 0 ? '+' : ''}${tr.ret.toFixed(1)}%)`);
+        eqPnlKValues.push(Math.round(cumPnlWon / 1000));
+        const pnlPart = q > 0 ? ` · ${fmtKrwK(trPnlWon)}` : '';
+        eqStocks.push(`${tr.stock} (${tr.ret >= 0 ? '+' : ''}${tr.ret.toFixed(1)}%${pnlPart})`);
       });
       const cumRetPct = (equityMult - 1) * 100;
 
@@ -10549,59 +10573,124 @@
       const tickColJ = isDayJ ? '#475569' : '#9ca3af';
 
       const curveMeta = document.getElementById('rev-curve-meta');
-      if (curveMeta) curveMeta.textContent = closedChrono.length ? `총 ${closedChrono.length}건 청산` : '청산 기록 입력 시 표시';
+      if (curveMeta) {
+        if (closedChrono.length) {
+          const pnlClsC = cumPnlWon >= 0 ? 'text-red-400' : 'text-blue-400';
+          curveMeta.innerHTML = hasQtyPnl
+            ? `총 ${closedChrono.length}건 청산 · <strong class="${pnlClsC}">누적 ${fmtKrwK(cumPnlWon)}</strong>`
+            : `총 ${closedChrono.length}건 청산`;
+        } else {
+          curveMeta.textContent = '청산 기록 입력 시 표시';
+        }
+      }
       const eqCanvas = document.getElementById('journalEquityCurveChart');
       if (eqCanvas && window.Chart) {
         if (window._journalEqChart) { try { window._journalEqChart.destroy(); } catch (e) {} }
         if (eqValues.length) {
           const isPosEq = cumRetPct >= 0;
+          const eqDatasets = [{
+            label: '누적 수익률 (%)',
+            data: eqValues,
+            yAxisID: 'y',
+            borderColor: isPosEq ? '#ef4444' : '#3b82f6',
+            backgroundColor: isPosEq ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.12)',
+            borderWidth: 2.2,
+            pointRadius: eqValues.length <= 20 ? 3.5 : 2,
+            tension: 0.25,
+            fill: true
+          }];
+          if (hasQtyPnl) {
+            eqDatasets.push({
+              label: '누적 수익금 (천원)',
+              data: eqPnlKValues,
+              yAxisID: 'y1',
+              borderColor: '#f59e0b',
+              backgroundColor: 'transparent',
+              borderWidth: 1.8,
+              borderDash: [4, 3],
+              pointRadius: eqPnlKValues.length <= 20 ? 3 : 1.5,
+              tension: 0.25,
+              fill: false
+            });
+          }
+          const eqScales = {
+            x: { grid: { display: false }, ticks: { color: tickColJ, font: { size: 10 } } },
+            y: { position: 'left', grid: { color: gridColJ }, ticks: { color: tickColJ, font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${v}%` } }
+          };
+          if (hasQtyPnl) {
+            eqScales.y1 = {
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#f59e0b', font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${Number(v).toLocaleString('ko-KR')}천` }
+            };
+          }
           window._journalEqChart = new Chart(eqCanvas.getContext('2d'), {
             type: 'line',
-            data: {
-              labels: eqLabels,
-              datasets: [{
-                label: '누적 수익률 (%)',
-                data: eqValues,
-                borderColor: isPosEq ? '#ef4444' : '#3b82f6',
-                backgroundColor: isPosEq ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-                borderWidth: 2.2,
-                pointRadius: eqValues.length <= 20 ? 3.5 : 2,
-                tension: 0.25,
-                fill: true
-              }]
-            },
+            data: { labels: eqLabels, datasets: eqDatasets },
             options: {
               responsive: true,
               maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
               plugins: {
-                legend: { display: false },
+                legend: {
+                  display: hasQtyPnl,
+                  labels: { color: tickColJ, boxWidth: 12, font: { size: 10 }, padding: 8 }
+                },
                 tooltip: {
                   callbacks: {
-                    afterLabel: ctx => eqStocks[ctx.dataIndex] || ''
+                    label: ctx => {
+                      const v = ctx.parsed.y;
+                      if (ctx.dataset.yAxisID === 'y1') {
+                        return `누적 수익금: ${v > 0 ? '+' : ''}${Number(v).toLocaleString('ko-KR')}천원`;
+                      }
+                      return `누적 수익률: ${v > 0 ? '+' : ''}${v}%`;
+                    },
+                    afterBody: items => {
+                      const idx = items && items[0] ? items[0].dataIndex : -1;
+                      return idx >= 0 && eqStocks[idx] ? eqStocks[idx] : '';
+                    }
                   }
                 }
               },
-              scales: {
-                x: { grid: { display: false }, ticks: { color: tickColJ, font: { size: 10 } } },
-                y: { grid: { color: gridColJ }, ticks: { color: tickColJ, font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${v}%` } }
-              }
+              scales: eqScales
             }
           });
         }
       }
 
-      // 월별 수익률 집계 & 막대 차트
+      // 월별 수익률(%) · 수익금(천원) 집계 & 막대 차트
       const monthlyMap = {};
       closedChrono.forEach(tr => {
         const ym = String(tr.date || '').slice(0, 7) || '기타';
-        if (!monthlyMap[ym]) monthlyMap[ym] = { mult: 1.0, count: 0 };
+        if (!monthlyMap[ym]) monthlyMap[ym] = { mult: 1.0, count: 0, pnlWon: 0 };
         monthlyMap[ym].mult *= (1 + tr.ret / 100);
         monthlyMap[ym].count += 1;
+        const q = Number(tr.qty || 0);
+        if (q > 0) monthlyMap[ym].pnlWon += (Number(tr.sellPrice) - Number(tr.buyPrice)) * q;
       });
       const mKeys = Object.keys(monthlyMap).sort();
-      const mVals = mKeys.map(k => Number(((monthlyMap[k].mult - 1) * 100).toFixed(1)));
+      const mValsPct = mKeys.map(k => Number(((monthlyMap[k].mult - 1) * 100).toFixed(1)));
+      const mValsKrwK = mKeys.map(k => Math.round(monthlyMap[k].pnlWon / 1000));
+      const isKrwMo = _journalMonthlyMode === 'krw';
+      const mVals = isKrwMo ? mValsKrwK : mValsPct;
+
+      const btnMoPct = document.getElementById('btn-mo-mode-pct');
+      const btnMoKrw = document.getElementById('btn-mo-mode-krw');
+      if (btnMoPct && btnMoKrw) {
+        btnMoPct.className = !isKrwMo ? 'px-1.5 py-0.5 rounded bg-blue-600 text-white font-bold transition' : 'px-1.5 py-0.5 rounded text-gray-400 hover:text-white transition';
+        btnMoKrw.className = isKrwMo ? 'px-1.5 py-0.5 rounded bg-blue-600 text-white font-bold transition' : 'px-1.5 py-0.5 rounded text-gray-400 hover:text-white transition';
+      }
       const mMeta = document.getElementById('rev-monthly-meta');
-      if (mMeta) mMeta.textContent = mKeys.length ? `${mKeys.length}개월 집계` : '';
+      if (mMeta) {
+        if (mKeys.length) {
+          const pnlClsM = cumPnlWon >= 0 ? 'text-red-400' : 'text-blue-400';
+          mMeta.innerHTML = hasQtyPnl
+            ? `${mKeys.length}개월 · <strong class="${pnlClsM}">${fmtKrwK(cumPnlWon)}</strong>`
+            : `${mKeys.length}개월 집계`;
+        } else {
+          mMeta.textContent = '';
+        }
+      }
       const mCanvas = document.getElementById('journalMonthlyBarChart');
       if (mCanvas && window.Chart) {
         if (window._journalMoChart) { try { window._journalMoChart.destroy(); } catch (e) {} }
@@ -10611,7 +10700,7 @@
             data: {
               labels: mKeys.map(k => k.slice(2)),
               datasets: [{
-                label: '월별 수익률 (%)',
+                label: isKrwMo ? '월별 수익금 (천원)' : '월별 수익률 (%)',
                 data: mVals,
                 backgroundColor: mVals.map(v => v >= 0 ? 'rgba(239, 68, 68, 0.78)' : 'rgba(59, 130, 246, 0.78)'),
                 borderRadius: 5
@@ -10625,16 +10714,26 @@
                 tooltip: {
                   callbacks: {
                     label: ctx => {
-                      const k = mKeys[ctx.dataIndex];
-                      const v = ctx.parsed.y;
-                      return `${v >= 0 ? '+' : ''}${v}% (${monthlyMap[k].count}건)`;
+                      const idx = ctx.dataIndex;
+                      const k = mKeys[idx];
+                      const pctV = mValsPct[idx];
+                      const krwV = mValsKrwK[idx];
+                      const pnlTxt = hasQtyPnl ? ` · ${krwV > 0 ? '+' : ''}${krwV.toLocaleString('ko-KR')}천원` : '';
+                      return `${pctV >= 0 ? '+' : ''}${pctV}%${pnlTxt} (${monthlyMap[k].count}건)`;
                     }
                   }
                 }
               },
               scales: {
                 x: { grid: { display: false }, ticks: { color: tickColJ, font: { size: 10 } } },
-                y: { grid: { color: gridColJ }, ticks: { color: tickColJ, font: { size: 10 }, callback: v => `${v > 0 ? '+' : ''}${v}%` } }
+                y: {
+                  grid: { color: gridColJ },
+                  ticks: {
+                    color: tickColJ,
+                    font: { size: 10 },
+                    callback: v => isKrwMo ? `${v > 0 ? '+' : ''}${Number(v).toLocaleString('ko-KR')}천` : `${v > 0 ? '+' : ''}${v}%`
+                  }
+                }
               }
             }
           });
@@ -15175,7 +15274,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.9</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.10</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
