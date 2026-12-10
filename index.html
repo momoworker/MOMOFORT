@@ -13665,11 +13665,21 @@
     let _blogActivePostId = null;
     const _blogFullBodyCache = {};
 
-    function renderBlogParagraphsHtml(paragraphs, fallbackText) {
-      if (Array.isArray(paragraphs) && paragraphs.length) {
-        return paragraphs.map(p => {
-          if (!p) return '<div class="h-2"></div>';
-          return `<p class="leading-8 whitespace-pre-line">${escapeHtml(p)}</p>`;
+    function renderBlogParagraphsHtml(content, fallbackText) {
+      if (Array.isArray(content) && content.length) {
+        return content.map(item => {
+          if (item && typeof item === 'object') {
+            if (item.type === 'image' && item.src) {
+              const imgUrl = String(item.src).startsWith('/') ? getCommunityApiBase(item.src) : item.src;
+              const altTxt = item.alt || '블로그 첨부 사진';
+              return `<figure class="my-4"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(altTxt)}" loading="lazy" onerror="const fg=this.closest('figure');if(fg)fg.style.display='none';" class="w-full max-w-2xl mx-auto rounded-xl border border-gray-800 bg-[#0d1117] object-contain" /></figure>`;
+            }
+            if (item.type === 'spacer') return '<div class="h-2"></div>';
+            if (item.type === 'text' && item.text) return `<p class="leading-8 whitespace-pre-line">${escapeHtml(item.text)}</p>`;
+            return '';
+          }
+          if (!item) return '<div class="h-2"></div>';
+          return `<p class="leading-8 whitespace-pre-line">${escapeHtml(item)}</p>`;
         }).join('');
       }
       const clean = String(fallbackText || '').replace(/\s+(\d+\.\s)/g, '\n\n$1');
@@ -13762,10 +13772,12 @@
             fetch(getCommunityApiBase('/api/blog-post?id=' + encodeURIComponent(post.id)))
               .then(r => r.json())
               .then(j => {
-                const paras = (j && j.ok && Array.isArray(j.paragraphs) && j.paragraphs.length) ? j.paragraphs : null;
-                if (paras) _blogFullBodyCache[post.id] = paras;
+                const content = (j && j.ok && Array.isArray(j.blocks) && j.blocks.length)
+                  ? j.blocks
+                  : ((j && j.ok && Array.isArray(j.paragraphs) && j.paragraphs.length) ? j.paragraphs : null);
+                if (content) _blogFullBodyCache[post.id] = content;
                 if (_blogActivePostId === post.id) {
-                  bodyEl.innerHTML = renderBlogParagraphsHtml(paras, post.body || post.excerpt || '');
+                  bodyEl.innerHTML = renderBlogParagraphsHtml(content, post.body || post.excerpt || '');
                 }
               })
               .catch(() => {
@@ -15129,7 +15141,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.6</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.7</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">

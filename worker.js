@@ -2818,7 +2818,51 @@ export default {
       }
     }
 
-    // [v70.17] 블로그 개별 글 전문 조회 API (/api/blog-post?id=<logNo>) — 원본 문단·줄바꿈 보존, 외부 주소 비노출
+    // [v80.7] 네이버 블로그 본문 이미지 안전 프록시 (/api/blog-img?u=...) — 핫링크 Referer 우회 + 24시간 엣지 캐시
+    if (url.pathname === "/api/blog-img") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== "GET") {
+        return new Response("Method Not Allowed", { status: 405, headers: CORS_HEADERS });
+      }
+      const rawU = (url.searchParams.get("u") || "").trim();
+      let parsedU;
+      try { parsedU = new URL(rawU); } catch { parsedU = null; }
+      const allowedHost = parsedU && parsedU.protocol === "https:" && /^(?:postfiles|mblogthumb-phinf|blogfiles|blogpfthumb-phinf|dthumb-phinf)\.pstatic\.net$/i.test(parsedU.hostname);
+      if (!allowedHost) {
+        return new Response("Forbidden image host", { status: 400, headers: CORS_HEADERS });
+      }
+      try {
+        const imgResp = await fetch(parsedU.toString(), {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+            "Referer": "https://m.blog.naver.com/",
+            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+          },
+          cf: { cacheTtl: 86400, cacheEverything: true }
+        });
+        if (!imgResp.ok) {
+          return new Response("Upstream image error", { status: 502, headers: CORS_HEADERS });
+        }
+        const ct = imgResp.headers.get("content-type") || "image/jpeg";
+        if (!/^image\//i.test(ct)) {
+          return new Response("Not an image", { status: 415, headers: CORS_HEADERS });
+        }
+        return new Response(imgResp.body, {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": ct,
+            "Cache-Control": "public, max-age=86400"
+          }
+        });
+      } catch {
+        return new Response("Image proxy fetch failed", { status: 502, headers: CORS_HEADERS });
+      }
+    }
+
+    // [v80.7] 블로그 개별 글 전문 조회 API (/api/blog-post?id=<logNo>) — 원본 문단·줄바꿈·본문 사진 순서 보존, 외부 주소 비노출
     if (url.pathname === "/api/blog-post") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -2871,10 +2915,48 @@ export default {
         }
         const html = await resp.text();
         const paragraphs = [];
+        const blocks = [];
 
-        // 1) SmartEditor ONE: <ol><li> 번호·<ul><li> 글머리 기호 복원 후 <p class="se-text-paragraph ..."> 추출
+        const normalizeNaverImgUrl = (raw) => {
+          let u = decodeHtml(String(raw || "")).trim();
+          if (!u || /^data:/i.test(u)) return "";
+          if (u.startsWith("//")) u = "https:" + u;
+          u = u.replace(/^http:\/\//i, "https://");
+          // 저화질 블러 프리뷰(?type=w80_blur 등)를 본문 해상도(w800)로 승격
+          u = u.replace(/([?&]type=)w\d+(?:_blur)?\b/i, "$1w800");
+          try {
+            const p = new URL(u);
+            if (p.protocol !== "https:") return "";
+            if (!/^(?:postfiles|mblogthumb-phinf|blogfiles|blogpfthumb-phinf|dthumb-phinf)\.pstatic\.net$/i.test(p.hostname)) return "";
+            return p.toString();
+          } catch {
+            return "";
+          }
+        };
+
+        const extractImgFromTag = (tag) => {
+          const lazyM = tag.match(/\bdata-lazy-src=["']([^"']+)["']/i);
+          const srcM = tag.match(/\bsrc=["']([^"']+)["']/i);
+          const altM = tag.match(/\balt=["']([^"']*)["']/i);
+          const imgUrl = normalizeNaverImgUrl((lazyM && lazyM[1]) || (srcM && srcM[1]) || "");
+          if (!imgUrl) return null;
+          return {
+            src: `/api/blog-img?u=${encodeURIComponent(imgUrl)}`,
+            alt: decodeHtml((altM && altM[1]) || "").trim().slice(0, 120)
+          };
+        };
+
+        // 1) SmartEditor ONE: 본문 컨테이너 영역만 슬라이싱 (하단 관련글/프로필 이미지 혼입 방지)
         const seContainerIdx = html.indexOf("se-main-container");
         let scopeHtml = seContainerIdx >= 0 ? html.slice(seContainerIdx) : html;
+        const endMarkers = ['class="post_tag', 'id="post_tag', 'class="section_t1', 'class="post_btn', 'class="area_sympathy', 'id="comment_area'];
+        let cutIdx = scopeHtml.length;
+        for (const mk of endMarkers) {
+          const pos = scopeHtml.indexOf(mk, 100);
+          if (pos > 0 && pos < cutIdx) cutIdx = pos;
+        }
+        scopeHtml = scopeHtml.slice(0, cutIdx);
+
         scopeHtml = scopeHtml.replace(/<ol\b[^>]*>([\s\S]*?)<\/ol>/gi, (olFull, olInner) => {
           let num = 0;
           return olInner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (liFull, liInner) => {
@@ -2894,47 +2976,77 @@ export default {
             return `<p class="se-text-paragraph">• ${liInner}</p>`;
           });
         });
-        const pRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>/gi;
+
+        // 문단(<p class="se-text-paragraph">)과 본문 사진(<img class="se-image-resource">)을 문서 순서대로 추출
+        const tokenRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>|<img\b[^>]*class="[^"]*se-image-resource[^"]*"[^>]*>/gi;
         let m;
-        while ((m = pRegex.exec(scopeHtml)) !== null) {
-          const inner = m[1]
-            .replace(/<br\s*\/?>/gi, "\n")
-            .replace(/<[^>]*>/g, "");
-          const cleaned = decodeHtml(inner)
-            .split("\n")
-            .map(l => l.replace(/\s+/g, " ").trim())
-            .join("\n")
-            .trim();
-          if (cleaned) {
-            paragraphs.push(cleaned);
-          } else if (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] !== "") {
-            paragraphs.push("");
+        let lastImgSrc = "";
+        while ((m = tokenRegex.exec(scopeHtml)) !== null) {
+          if (m[1] !== undefined) {
+            const inner = m[1]
+              .replace(/<br\s*\/?>/gi, "\n")
+              .replace(/<[^>]*>/g, "");
+            const cleaned = decodeHtml(inner)
+              .split("\n")
+              .map(l => l.replace(/\s+/g, " ").trim())
+              .join("\n")
+              .trim();
+            if (cleaned) {
+              paragraphs.push(cleaned);
+              blocks.push({ type: "text", text: cleaned });
+              lastImgSrc = "";
+            } else if (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] !== "") {
+              paragraphs.push("");
+              if (blocks.length > 0 && blocks[blocks.length - 1].type === "text") {
+                blocks.push({ type: "spacer" });
+              }
+            }
+          } else {
+            const imgObj = extractImgFromTag(m[0]);
+            if (imgObj && imgObj.src !== lastImgSrc) {
+              blocks.push({ type: "image", src: imgObj.src, alt: imgObj.alt });
+              lastImgSrc = imgObj.src;
+            }
           }
         }
 
         // 2) Fallback for older SmartEditor 2.0 posts (postViewArea / post_ct)
-        if (!paragraphs.length) {
+        if (!blocks.length) {
           const fbM = html.match(/<div\b[^>]*(?:id="postViewArea"|class="[^"]*post_ct[^"]*")[^>]*>([\s\S]*?)<\/div>\s*(?:<div\b[^>]*class="[^"]*(?:post_tag|section_t1|post_btn)|<!--)/i);
           if (fbM) {
-            const txt = decodeHtml(
-              fbM[1]
-                .replace(/<script[\s\S]*?<\/script>/gi, "")
-                .replace(/<style[\s\S]*?<\/style>/gi, "")
-                .replace(/<br\s*\/?>/gi, "\n")
-                .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, "\n\n")
-                .replace(/<[^>]*>/g, "")
-            );
-            txt.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(line => paragraphs.push(line));
+            const cleanedArea = fbM[1]
+              .replace(/<script[\s\S]*?<\/script>/gi, "")
+              .replace(/<style[\s\S]*?<\/style>/gi, "");
+            const parts = cleanedArea.split(/(<img\b[^>]*>)/gi);
+            for (const part of parts) {
+              if (/^<img\b/i.test(part)) {
+                const imgObj = extractImgFromTag(part);
+                if (imgObj) blocks.push({ type: "image", src: imgObj.src, alt: imgObj.alt });
+              } else {
+                const txt = decodeHtml(
+                  part
+                    .replace(/<br\s*\/?>/gi, "\n")
+                    .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, "\n\n")
+                    .replace(/<[^>]*>/g, "")
+                );
+                txt.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(line => {
+                  paragraphs.push(line);
+                  blocks.push({ type: "text", text: line });
+                });
+              }
+            }
           }
         }
 
         // Trim trailing blank spacers
         while (paragraphs.length && paragraphs[paragraphs.length - 1] === "") paragraphs.pop();
+        while (blocks.length && blocks[blocks.length - 1].type === "spacer") blocks.pop();
 
         return new Response(JSON.stringify({
           ok: true,
           id: logNo,
           paragraphs,
+          blocks,
           body: paragraphs.join("\n")
         }), {
           status: 200,
