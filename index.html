@@ -570,7 +570,7 @@
       color: #1d4ed8 !important;
     }
 
-    /* [v80.30] 다크모드 저대비 text-gray-500 WCAG AA 보정 (placeholder/아이콘 제외) */
+    /* [v80.31] 다크모드 저대비 text-gray-500 WCAG AA 보정 (placeholder/아이콘 제외) */
     html:not(.day-mode) .text-gray-500 {
       color: #9ca3af;
     }
@@ -587,6 +587,16 @@
     .text-\[11px\] {
       font-size: 12px !important;
       line-height: 1.4 !important;
+    }
+    /* [v80.31] 본문 내 기준일·출처·동기화 메타 문구는 하단 '정상 (4/4)' 현황판으로 통합 */
+    #etf-updated-badge,
+    #fg-updated-badge,
+    #det-ai-date,
+    #gpu-panel-meta,
+    #memory-panel-meta,
+    #aitoken-panel-meta,
+    #deriv-countdown {
+      display: none !important;
     }
     #kiwoom-cart-modal input:not([type="checkbox"]),
     #kiwoom-cart-modal select,
@@ -2626,7 +2636,7 @@
             <div class="v77-subbox bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-gray-200">🏢 AI 모델 공급사 점유율 (Market Share)</span>
-                <span class="text-[11px] font-mono text-gray-400">OpenRouter 기준</span>
+                <span class="hidden text-[11px] font-mono text-gray-400">OpenRouter 기준</span>
               </div>
               <div id="aitoken-share-bars" class="space-y-2 pt-1"></div>
             </div>
@@ -2860,9 +2870,37 @@
     }
 
     let _gdriveSyncOk = false;
+    function refreshSystemHealthExtraMeta() {
+      const box = document.getElementById('dh-extra-meta');
+      if (!box) return;
+      const items = [];
+      const addIf = (label, elId) => {
+        const txt = (document.getElementById(elId)?.textContent || '').trim();
+        if (txt && txt !== '-' && !txt.includes('불러오는 중')) items.push(`${label}: ${txt}`);
+      };
+      addIf('ETF', 'etf-updated-badge');
+      addIf('공포·탐욕', 'fg-updated-badge');
+      addIf('AI토큰', 'aitoken-panel-meta');
+      addIf('GPU', 'gpu-panel-meta');
+      addIf('메모리', 'memory-panel-meta');
+      addIf('수급갱신', 'deriv-countdown');
+      const syncTxt = (document.getElementById('dh-sync-log')?.textContent || '').trim();
+      if (syncTxt) items.push(syncTxt);
+      if (!items.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = items.map(t => `<span class="px-2 py-0.5 rounded bg-[#0d1117] border border-gray-800/80 text-gray-400">${escapeHtml(t)}</span>`).join('');
+    }
+
     function toggleSystemHealthDetail() {
       const bar = document.getElementById('system-health-detail-bar');
-      if (bar) bar.classList.toggle('hidden');
+      if (bar) {
+        bar.classList.toggle('hidden');
+        if (!bar.classList.contains('hidden')) refreshSystemHealthExtraMeta();
+      }
     }
 
     function updateSystemHealthLight() {
@@ -12620,7 +12658,7 @@
           if (typeof syncHoldingsLiveMetadata === 'function') syncHoldingsLiveMetadata();
           if (bar) {
             const rmTxt = removedCnt > 0 ? ` · 전량청산 ${removedCnt}종목 정리` : '';
-            bar.insertAdjacentHTML('beforeend', `<div class="text-[11px] text-emerald-300/90 font-sans">✅ 보유 감시판 동기화 완료 (신규 ${addedCnt}종목 · 갱신 ${updatedCnt}종목${rmTxt} · 기존 손절가/메모 유지)</div>`);
+            { const _sl = document.getElementById('dh-sync-log'); if (_sl) _sl.textContent = `보유 감시판 동기화 완료 (신규 ${addedCnt} · 갱신 ${updatedCnt}${rmTxt})`; if (typeof refreshSystemHealthExtraMeta === 'function') refreshSystemHealthExtraMeta(); }
           }
         } else if (Array.isArray(state.myHoldings)) {
           // 전량 매도로 보유 종목이 0개가 된 경우에도 kiwoomSynced 국내 종목 정리
@@ -14017,7 +14055,7 @@
 
       // [v70.20] 시장(한국↔미국) 전환·탭 이동 뒤에도 상단 Market Pulse 타일이 현재 시장 값으로 갱신되도록 강제 동기화
       try { renderExposureGauge(); } catch (e) { console.warn('[exposure]', e); }
-      // [v80.30] 모바일 하위 탭 활성 항목 중앙 자동 스크롤
+      // [v80.31] 모바일 하위 탭 활성 항목 중앙 자동 스크롤
       setTimeout(() => {
         centerActiveSubTab('hub-sub-nav-bar');
         centerActiveSubTab('market-sub-nav-bar');
@@ -15552,7 +15590,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.30</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.31</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
@@ -15576,16 +15614,20 @@
         </div>
       </div>
     </div>
-    <div id="system-health-detail-bar" class="hidden pt-2 border-t border-gray-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-400">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">⚠️ 24시간 이상 미갱신</span>
-        <span id="dh-krx">KRX종가 확인중</span>
-        <span id="dh-supply">수급 확인중</span>
-        <span id="dh-credit">신용잔고 확인중</span>
-        <span id="dh-macro">매크로 확인중</span>
-        <span id="dh-gdrive">드라이브 미연결</span>
+    <div id="system-health-detail-bar" class="hidden pt-2 border-t border-gray-800/70 space-y-1.5 text-[11px] font-mono text-gray-400">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">⚠️ 24시간 이상 미갱신</span>
+          <span id="dh-krx">KRX종가 확인중</span>
+          <span id="dh-supply">수급 확인중</span>
+          <span id="dh-credit">신용잔고 확인중</span>
+          <span id="dh-macro">매크로 확인중</span>
+          <span id="dh-gdrive">드라이브 미연결</span>
+        </div>
+        <span id="dh-updated-at" class="text-gray-500"></span>
       </div>
-      <span id="dh-updated-at" class="text-gray-500"></span>
+      <span id="dh-sync-log" class="hidden"></span>
+      <div id="dh-extra-meta" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-[10px]"></div>
     </div>
     <div id="gdrive-config-box" class="hidden pt-2 border-t border-gray-800/70 grid grid-cols-1 sm:grid-cols-12 gap-2 font-mono">
       <input id="gdrive-url-input" type="text" aria-label="구글 드라이브 동기화 서버 주소" placeholder="기본값: /api/sync (행망 우회 자동 중계 · 비워두면 자동 연결)" class="sm:col-span-7 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
