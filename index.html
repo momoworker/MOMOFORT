@@ -4308,10 +4308,75 @@
       globalSearchActiveIdx = -1;
     }
 
+    const RECENT_SEARCHES_KEY = 'momofort_recent_searches_v1';
+    function loadRecentSearches() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+        return Array.isArray(arr) ? arr.filter(x => x && x.t && x.n) : [];
+      } catch (_) { return []; }
+    }
+    function saveRecentSearchItem(item) {
+      if (!item || !item.t) return;
+      const tk = String(item.t).trim();
+      const nm = String(item.n || tk).trim();
+      const mk = String(item.m || (state.marketCountry === 'US' ? 'US' : 'KOSPI')).trim();
+      const prev = loadRecentSearches().filter(x => String(x.t).toUpperCase() !== tk.toUpperCase());
+      prev.unshift({ t: tk, n: nm, m: mk, ts: Date.now() });
+      try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(prev.slice(0, 8))); } catch (_) {}
+    }
+    function removeRecentSearchItem(ticker, ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const up = String(ticker || '').toUpperCase();
+      const next = loadRecentSearches().filter(x => String(x.t).toUpperCase() !== up);
+      try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch (_) {}
+      renderRecentSearchesDropdown();
+    }
+    function clearRecentSearches(ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
+      hideGlobalSearchDropdown();
+    }
+    function renderRecentSearchesDropdown() {
+      const dd = document.getElementById('global-stock-search-dropdown');
+      if (!dd) return;
+      const list = loadRecentSearches();
+      if (!list.length) { hideGlobalSearchDropdown(); return; }
+      globalSearchResults = list;
+      globalSearchActiveIdx = -1;
+      const header = `
+        <div class="px-3.5 py-1.5 bg-[#0d1117]/80 flex items-center justify-between text-[11px] text-gray-400">
+          <span>🕘 최근 검색</span>
+          <button type="button" onclick="clearRecentSearches(event)" class="text-gray-500 hover:text-gray-200 transition">전체 삭제</button>
+        </div>`;
+      const rows = list.map((it, idx) => {
+        const safeTk = String(it.t).replace(/'/g, '');
+        const safeNm = String(it.n).replace(/'/g, '');
+        const safeMk = String(it.m || 'KOSPI').replace(/'/g, '');
+        const isUsItem = safeMk === 'US';
+        const badgeCls = isUsItem ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300' : 'bg-[#0d1117] border-gray-800 text-gray-400';
+        return `
+          <div class="flex items-center justify-between hover:bg-[#0d1117] transition">
+            <button type="button" data-gidx="${idx}" onclick="selectGlobalSearchItem('${safeTk}', '${safeNm}', '${safeMk}')"
+              class="flex-1 min-w-0 px-3.5 py-2 text-left flex items-center gap-2 text-xs">
+              <span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded border text-[10px] ${badgeCls}">${escapeHtml(safeMk)}</span>
+              <strong class="text-white truncate">${escapeHtml(it.n)}</strong>
+              <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(it.t)}</span>
+            </button>
+            <button type="button" onclick="removeRecentSearchItem('${safeTk}', event)" aria-label="최근 검색 삭제" class="px-3 py-2 text-gray-500 hover:text-rose-400 text-xs shrink-0 transition">✕</button>
+          </div>`;
+      }).join('');
+      dd.innerHTML = header + rows;
+      dd.classList.remove('hidden');
+    }
+
     function onGlobalSearchFocus() {
       if (state.marketCountry !== 'US') ensureKrxIndexLoaded();
       const inp = document.getElementById('global-stock-search-input');
-      if (inp && inp.value.trim()) onGlobalSearchInput(inp.value);
+      if (inp && inp.value.trim()) {
+        onGlobalSearchInput(inp.value);
+      } else {
+        renderRecentSearchesDropdown();
+      }
     }
 
     function renderGlobalSearchDropdown(items, query, loadingRemote = false) {
@@ -4363,7 +4428,12 @@
 
     function onGlobalSearchInput(rawVal) {
       const q = String(rawVal || '').trim();
-      if (!q) { hideGlobalSearchDropdown(); return; }
+      if (!q) {
+        const inp = document.getElementById('global-stock-search-input');
+        if (inp && document.activeElement === inp) renderRecentSearchesDropdown();
+        else hideGlobalSearchDropdown();
+        return;
+      }
       const qLow = q.toLowerCase();
       const isUs = state.marketCountry === 'US';
 
@@ -4451,6 +4521,7 @@
     }
 
     async function selectGlobalSearchItem(ticker, name, market) {
+      saveRecentSearchItem({ t: ticker, n: name, m: market });
       hideGlobalSearchDropdown();
       const inp = document.getElementById('global-stock-search-input');
       if (inp) inp.value = '';
@@ -15274,7 +15345,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.12</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.13</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">

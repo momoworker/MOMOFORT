@@ -4022,20 +4022,20 @@ def update_credit_balance(payload: dict):
                         raw_bd = re.sub(r"[^0-9]", "", str(it0.get("basDt") or ""))[:8]
                         if len(raw_bd) == 8:
                             dep_dt = f"{raw_bd[:4]}-{raw_bd[4:6]}-{raw_bd[6:8]}"
-                        # [v80.4_fix] 예탁금은 항상 수십조원대 → 후보 단위(원=1e8, 백만원=100, 억원=1)를 모두 대입해
-                        #   결과가 1조~1,000조원(1e4~1e7 억원)에 들어가는 단위를 채택.
-                        #   (기존 임계값 방식은 억원 단위 응답을 백만원으로 오판해 예탁금 1.0조원·신용비율 2460% 같은
-                        #    잘못된 값이 표시될 수 있었음)
+                        # 예탁금 스케일로 동일 행 단위(원=1e8, 백만원=100, 억원=1) 확정
                         eok_div = None
                         for dk in ("invrDpsgAmt", "dpsgAmt", "custDpsgAmt"):
                             if it0.get(dk) is not None:
                                 dv = abs(float(re.sub(r"[^0-9.\-]", "", str(it0.get(dk))) or 0))
-                                for cand in (1e8, 100.0, 1.0):
-                                    eok_v = dv / cand if cand else 0
-                                    if 1e4 <= eok_v <= 1e7:
-                                        dep_tr = round(eok_v / 1e4, 1)
-                                        eok_div = cand
-                                        break
+                                if dv > 1e11:
+                                    dep_tr = round(dv / 1e12, 1)
+                                    eok_div = 1e8
+                                elif dv > 1e5:
+                                    dep_tr = round(dv / 1e6, 1)
+                                    eok_div = 100.0
+                                elif dv > 1e3:
+                                    dep_tr = round(dv / 1e4, 1)
+                                    eok_div = 1.0
                                 break
                         # 실제 반대매매 금액(위탁매매 미수금 대비) — KOFIA 공식 필드명: brkTrdUcolMnyVsOppsTrdAmt
                         for fk in ("brkTrdUcolMnyVsOppsTrdAmt", "oppsTrdAmt", "rcvbOppsTrdAmt", "unclPrcOppsTrdAmt", "cntTrdAmt"):
@@ -5383,9 +5383,9 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             isinstance(prev_ai, dict)
             and prev_ai.get("updatedAt") == TODAY_STR
             and prev_ai.get("refClose") == cur_close_sig
-            and prev_ai.get("promptVer") == "v78.8"
+            and prev_ai.get("promptVer") == "v80.13"
             and prev_ai.get("strategy")
-            and len(str(prev_ai.get("catalyst", ""))) >= 60
+            and len(str(prev_ai.get("catalyst", ""))) >= 20
         ):
             return "cached"
 
@@ -5405,50 +5405,86 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
         disc_parts.extend(naver_discs[:4])
         disc_txt = "; ".join(disc_parts)
 
+        # [v80.13] 최근 6~8분기 실적 추이 + 향후 2분기 컨센서스 시계열 직렬화
+        q_hist_list = (ed.get("history12Q") or [])[-8:]
+        q_fut_list = (ed.get("future4Q") or [])[:2]
+        def _fmt_q_row(q):
+            lbl = str(q.get("label") or "").strip()
+            rv = q.get("rev")
+            ov = q.get("op")
+            opm = round((float(ov) / float(rv)) * 100.0, 1) if (rv and float(rv) > 0 and ov is not None) else None
+            opm_s = f", OPM {opm:.1f}%" if opm is not None else ""
+            return f"{lbl}: 매출 {int(round(float(rv or 0))):,}억/영익 {int(round(float(ov or 0))):,}억{opm_s}"
+        q_series_txt = " → ".join(_fmt_q_row(q) for q in q_hist_list if q.get("label")) or "분기 시계열 없음"
+        q_fut_txt = " / ".join(_fmt_q_row(q) for q in q_fut_list if q.get("label")) or "추정치 없음"
+
         prompt = (
-            f"너는 한국 주식 시장을 분석하는 시니어 펀더멘털·수급 애널리스트야. 아래 최신 뉴스·증권사 리포트·공시·실적 데이터를 바탕으로 "
-            f"'{st.get('name')}({tk})'의 실전 투자자용 심층 브리핑을 JSON으로만 작성해줘.\n"
-            f"- 업종/시총/가격: {st.get('industry')}({st.get('sectorRank','')}) | 시총 {st.get('marketCap')} | 현재가 {st.get('lastClose')}({st.get('changeText')}) | 주봉 ATR 방어선 {st.get('trailingStopPrice','—')}\n"
-            f"- 실적/컨센서스: 최근분기({ed.get('periodLabel','')}) 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({st.get('opBadge','')}, {st.get('opmBadge','')}) | 목표가 {cd.get('targetPrice','없음')}({cd.get('upsideText','')}, PER {cd.get('fwdPer','—')})\n"
+            f"너는 한국 주식 시장을 분석하는 시니어 펀더멘털·수급 애널리스트야. 아래 데이터와 구글 웹검색 결과를 바탕으로 "
+            f"'{st.get('name')}({tk})'의 실전 투자자용 심층 브리핑을 순수 JSON 객체로만 작성해줘.\n"
+            f"- 기준일: {TODAY_STR} | 업종/시총/가격: {st.get('industry')}({st.get('sectorRank','')}) | 시총 {st.get('marketCap')} | 현재가 {st.get('lastClose')}({st.get('changeText')}) | 주봉 ATR 방어선 {st.get('trailingStopPrice','—')}\n"
+            f"- 최근분기({ed.get('periodLabel','')}) 요약: 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({st.get('opBadge','')}, {st.get('opmBadge','')}) | 목표가 {cd.get('targetPrice','없음')}({cd.get('upsideText','')}, PER {cd.get('fwdPer','—')})\n"
+            f"- 최근 분기 실적 시계열(6~8Q): {q_series_txt}\n"
+            f"- 향후 분기 컨센서스: {q_fut_txt}\n"
             f"- 수급 현황: {st.get('supplyLine','')} | {actors_txt or '세부 수급 집계 중'}\n"
             f"- 최근 증권사 리포트: {'; '.join(reports) if reports else '최근 리포트 없음'}\n"
             f"- 최근 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
             f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
             f"작성 규칙 (엄수):\n"
-            f"1) 화면 상단에 이미 표시된 단순 차트 지표(주봉 정배열 몇 주, 준비기간 몇 주, RS 몇 점, 52주 고점 대비 %)를 기계적으로 나열하지 말 것. 대신 뉴스·리포트·공시에 드러난 실제 사업·수주·업황·신제품·배당/자사주·실적 성장 동력을 중심으로 서술할 것.\n"
-            f"2) 주어진 데이터·뉴스·리포트·공시에 근거한 구체적 사실과 수치만 사용하고, 없는 사실을 지어내지 말 것.\n"
-            f"3) 각 항목은 2~3문장(한국어 120~200자 분량)으로 밀도 있게 작성하고, 천단위 콤마와 억/조 단위를 정확히 표기할 것.\n"
-            f"4) 반드시 아래 4개 키의 순수 JSON 객체만 출력할 것:\n"
-            f'{{"catalyst":"최근 뉴스·리포트·공시 기반 핵심 상승 재료와 사업·업황 모멘텀(단순 차트 설명 금지, 2~3문장)","earnings":"실적 성장의 질(매출·영업이익률 변화), 목표주가 괴리·밸류에이션, 외인·기관 수급 주체 해석(2~3문장)","risk":"실적 둔화·마진 압박·업황/공시 리스크 등 구체적 반증 시나리오와 방어선 이탈 시 점검 기준(2~3문장)","strategy":"매수밴드 분할 진입 관점과 보유 중 반드시 추적해야 할 핵심 펀더멘털 체크포인트(2문장)"}}'
+            f"1) 최근 뉴스·리포트·공시와 구글 검색(최근 30일 기준)으로 확인되는 실제 수주·고객사·법인별 실적·제품·배당/자사주·컨센서스 변화 등 검증된 팩트와 수치만 작성할 것.\n"
+            f"2) 금지 표현(절대 사용 금지): '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '안정적인 사업 모멘텀', '성장 동력을 확보' 같은 공허한 회사 소개·상투적 수식어.\n"
+            f"3) 최근 30일간 검색·뉴스·공시·리포트 모두에서 구체적 재료가 정말 없으면 억지로 문장을 늘리지 말고, catalyst는 '최근 30일 신규 공시·리포트 없음 — 수급·실적 추세 추적 구간'처럼 1문장으로 간결히 끊을 것.\n"
+            f"4) earnings는 위 6~8분기 매출·OPM 추세와 향후 컨센서스·외인/기관 5일·20일 수급의 방향성을 구체적 수치로 해석할 것.\n"
+            f"5) 반드시 아래 4개 키의 순수 JSON 객체(마크다운/코드블록 제외)만 출력할 것:\n"
+            f'{{"catalyst":"구체적 신규 재료·수주·리포트 요지 (없으면 1줄 컷, 최대 2문장)","earnings":"6~8분기 실적/OPM 추이·컨센서스·수급 주체 해석(2문장)","risk":"마진 압박·실적 둔화·밸류 부담·방어선 이탈 등 구체적 리스크(1~2문장)","strategy":"매수밴드 분할 접근 및 다음 분기 핵심 체크포인트(1~2문장)"}}'
         )
-        body = json.dumps({
+
+        def _extract_json_obj(raw_txt: str):
+            s = re.sub(r"^```(?:json)?\s*|\s*```$", "", str(raw_txt or "").strip(), flags=re.I)
+            try:
+                return json.loads(s)
+            except Exception:
+                m_obj = re.search(r"\{[\s\S]*\}", s)
+                if m_obj:
+                    return json.loads(m_obj.group(0))
+                raise
+
+        payload_grounded = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"temperature": 0.2}
+        }).encode("utf-8")
+        payload_plain = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
         }).encode("utf-8")
 
         for model_name in models[:2]:
             api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-            try:
-                req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
-                txt = res_json["candidates"][0]["content"]["parts"][0]["text"].strip()
-                txt = re.sub(r"^```json\s*|\s*```$", "", txt)
-                parsed = json.loads(txt)
-                st["aiBriefing"] = {
-                    "catalyst": str(parsed.get("catalyst", "")).strip()[:320],
-                    "earnings": str(parsed.get("earnings", "")).strip()[:320],
-                    "risk": str(parsed.get("risk", "")).strip()[:320],
-                    "strategy": str(parsed.get("strategy", "")).strip()[:320],
-                    "refClose": cur_close_sig,
-                    "promptVer": "v78.8",
-                    "updatedAt": TODAY_STR
-                }
-                time.sleep(0.35)
-                return "ai"
-            except Exception as e:
-                print(f"[AI Briefing Warn - {st.get('name')} / {model_name}]", e)
-                time.sleep(0.4)
+            for mode_lbl, req_body in (("search", payload_grounded), ("json", payload_plain)):
+                try:
+                    req = urllib.request.Request(api_url, data=req_body, headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    parts = (((res_json.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                    txt = "".join(str(p.get("text") or "") for p in parts).strip()
+                    parsed = _extract_json_obj(txt)
+                    if not isinstance(parsed, dict) or not parsed.get("catalyst"):
+                        raise ValueError("missing catalyst key")
+                    st["aiBriefing"] = {
+                        "catalyst": str(parsed.get("catalyst", "")).strip()[:320],
+                        "earnings": str(parsed.get("earnings", "")).strip()[:320],
+                        "risk": str(parsed.get("risk", "")).strip()[:320],
+                        "strategy": str(parsed.get("strategy", "")).strip()[:320],
+                        "refClose": cur_close_sig,
+                        "promptVer": "v80.13",
+                        "grounded": (mode_lbl == "search"),
+                        "updatedAt": TODAY_STR
+                    }
+                    time.sleep(0.35)
+                    return "ai"
+                except Exception as e:
+                    print(f"[AI Briefing Warn - {st.get('name')} / {model_name} / {mode_lbl}]", e)
+                    time.sleep(0.3)
         st["aiBriefing"] = build_rule_based_3line_briefing(st, headlines)
         return "fb"
 
