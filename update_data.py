@@ -2419,30 +2419,78 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
             html = resp.read().decode("utf-8", errors="ignore")
         clean = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
         clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
-        plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " "))
+        plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " ").replace("&amp;", "&"))
         seen = set()
-        def _clean_model_name(raw_s: str) -> str:
-            s = re.sub(r"^.*?(?:Tokens\s+processed|okens\s+processed)\s*(?:Change\s*)?\d*\.?\s*", "", str(raw_s or ""), flags=re.I)
-            s = re.sub(r"^.*?\bChange\s+\d+\.?\s*", "", s, flags=re.I)
-            return re.sub(r"^\d+\.?\s*", "", s).strip()
 
-        def _collect_or_rows(pat: str):
-            for m in re.finditer(pat, plain, re.I):
+        def _norm_chg(raw_chg: str, html_tail: str = "") -> str:
+            s = re.sub(r"\s+", "", str(raw_chg or "")).strip()
+            if not s:
+                return ""
+            if s.startswith("↑"):
+                return "+" + s[1:]
+            if s.startswith("↓"):
+                return "-" + s[1:]
+            if s.startswith(("+", "-")):
+                return s
+            if re.search(r"text-red|text-rose|arrow-down|chevron-down|↓", html_tail, re.I):
+                return "-" + s
+            if re.search(r"text-green|text-emerald|arrow-up|chevron-up|↑", html_tail, re.I):
+                return "+" + s
+            return s
+
+        def _push_row(model: str, author: str, tok_str: str, chg: str):
+            m_clean = re.sub(r"\s+", " ", str(model or "").replace("&amp;", "&").replace("&nbsp;", " ")).strip()
+            a_clean = str(author or "").strip()
+            key = f"{m_clean.lower()}|{a_clean.lower()}"
+            if not m_clean or len(m_clean) < 2 or not a_clean or key in seen:
+                return
+            if re.search(r"market share|leaderboard|rankings|tokens processed|all models|this week|this month|today", m_clean, re.I):
+                return
+            tok_t = round(_to_trillion(tok_str), 3)
+            if tok_t > 0:
+                seen.add(key)
+                top_models.append({
+                    "rank": len(top_models) + 1,
+                    "model": m_clean,
+                    "author": a_clean,
+                    "tokensText": re.sub(r"\s+", "", tok_str),
+                    "tokensT": tok_t,
+                    "change": chg,
+                })
+
+        # Layer 1: HTML anchor-based extraction (preserves full model names)
+        for am in re.finditer(r'<a[^>]+href=["\x27]/([a-z0-9_-]{2,28})/[a-z0-9._:@-]+["\x27][^>]*>([^<]{2,72})</a>', clean, re.I):
+            if len(top_models) >= 10:
+                break
+            slug_auth, raw_name = am.group(1).strip(), am.group(2).strip()
+            if re.match(r"^(models|rankings|docs|apps|chat|keys|credits|settings|enterprise|pricing|about|blog)$", slug_auth, re.I):
+                continue
+            sl = clean[am.end():am.end() + 900]
+            tm = re.search(r"by\s*(?:<[^>]+>\s*)*([a-z0-9_-]{2,28})[\s\S]{0,450}?([0-9]+(?:\.[0-9]+)?\s*[TBM])\s*(?:<[^>]+>\s*)*tokens?(?:[\s\S]{0,220}?([↑↓+-]?\s*[0-9]+%))?", sl, re.I)
+            if not tm:
+                continue
+            tail = sl[tm.start():tm.end() + 120]
+            _push_row(raw_name, tm.group(1) or slug_auth, tm.group(2), _norm_chg(tm.group(3) or "", tail))
+
+        # Layer 2: Backward-bounded plain-text fallback
+        if len(top_models) < 5:
+            top_models.clear()
+            seen.clear()
+            prev_end = 0
+            for bm in re.finditer(r"\bby\s+([a-z0-9_-]{2,28})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([↑↓+-]?\s*[0-9]+%))?", plain, re.I):
                 if len(top_models) >= 10:
                     break
-                model = _clean_model_name(m.group(1))
-                author, tok_str, chg = m.group(2).strip(), m.group(3).strip(), (m.group(4) or "").strip()
-                key = f"{model.lower()}|{author.lower()}"
-                if not model or key in seen or re.search(r"market share|leaderboard|rankings|tokens processed", model, re.I):
-                    continue
-                seen.add(key)
-                tok_t = round(_to_trillion(tok_str), 3)
-                if tok_t > 0:
-                    top_models.append({"rank": len(top_models) + 1, "model": model, "author": author, "tokensText": tok_str, "tokensT": tok_t, "change": chg})
-
-        _collect_or_rows(r"(?:^|\s)\d{1,2}\.?\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,42}?)\s+by\s+([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?")
-        if not top_models:
-            _collect_or_rows(r"([A-Za-z0-9][A-Za-z0-9 ._:/()-]{2,48})\s+(?:by\s+)?([a-z0-9_-]{2,24})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([+-]?[0-9]+%))?")
+                win_start = max(prev_end, bm.start() - 110)
+                seg = plain[win_start:bm.start()].strip()
+                seg = re.sub(r"^.*(?:Tokens\s+processed|LLM\s+Leaderboard|All\s+models|This\s+Week|This\s+Month|Today|Rankings|Change)\s*", "", seg, flags=re.I)
+                seg = re.sub(r"^\d{1,2}\.\s*", "", seg)
+                seg = re.sub(r"^\d{1,2}\s+(?=[A-Za-z])", "", seg).strip()
+                if len(seg) > 64:
+                    tm2 = re.search(r"(?:^|\s)\d{1,2}\.\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,56})$", seg)
+                    if tm2:
+                        seg = tm2.group(1).strip()
+                _push_row(seg, bm.group(1), bm.group(2), _norm_chg(bm.group(3) or ""))
+                prev_end = bm.end()
 
         ms_match = re.search(r"Market\s+Share", plain, re.I)
         if ms_match:
