@@ -6,17 +6,93 @@ const SEC_HEADERS = {
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
-const CORS_HEADERS = {
-  ...SEC_HEADERS,
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+
+const HTML_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://s3.tradingview.com https://static.cloudflareinsights.com",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://cloudflareinsights.com",
+  "frame-src 'self' https://s.tradingview.com https://s3.tradingview.com https://www.tradingview.com https://kr.tradingview.com https://www.tradingview-widget.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const ALLOWED_ORIGINS = new Set([
+  "https://momofort.com",
+  "https://www.momofort.com",
+]);
+
+function buildCorsHeaders(origin) {
+  const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
+  const allowOrigin = (ALLOWED_ORIGINS.has(origin) || isLocal) ? origin : "https://momofort.com";
+  return {
+    ...SEC_HEADERS,
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Vary": "Origin",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const CORS_HEADERS = buildCorsHeaders(request.headers.get("Origin") || "");
+
+    // [v79.0] 검색엔진 크롤링 표준 파일 (/robots.txt, /sitemap.xml)
+    if (url.pathname === "/robots.txt") {
+      const robotsTxt = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "",
+        "Sitemap: https://momofort.com/sitemap.xml",
+        "",
+      ].join("\n");
+      return new Response(robotsTxt, {
+        status: 200,
+        headers: {
+          ...SEC_HEADERS,
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=86400",
+        },
+      });
+    }
+
+    if (url.pathname === "/sitemap.xml") {
+      const todayIso = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const routes = [
+        { path: "/", priority: "1.0", freq: "daily" },
+        { path: "/calendar", priority: "0.8", freq: "daily" },
+        { path: "/etf", priority: "0.8", freq: "daily" },
+        { path: "/supply", priority: "0.8", freq: "daily" },
+        { path: "/market", priority: "0.8", freq: "daily" },
+        { path: "/industry", priority: "0.8", freq: "daily" },
+        { path: "/export", priority: "0.7", freq: "weekly" },
+        { path: "/macro", priority: "0.9", freq: "daily" },
+        { path: "/blog", priority: "0.7", freq: "weekly" },
+      ];
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...routes.map(r => `  <url><loc>https://momofort.com${r.path}</loc><lastmod>${todayIso}</lastmod><changefreq>${r.freq}</changefreq><priority>${r.priority}</priority></url>`),
+        "</urlset>",
+      ].join("\n");
+      return new Response(xml, {
+        status: 200,
+        headers: {
+          ...SEC_HEADERS,
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+        },
+      });
+    }
 
     // =========================================================================
     // [v71.11] 키움 REST API 예약매수 중계 프록시 (/api/kiwoom/status, /api/kiwoom/reserve-buy)
@@ -47,7 +123,7 @@ export default {
 
       try {
         let items = [];
-        if (market === "US" || !/^\d{6}$/.test(code)) {
+        if (market === "US" || !/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(code)) {
           const rssUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(code)}&region=US&lang=en-US`;
           const r = await fetch(rssUrl, {
             headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
@@ -640,7 +716,8 @@ export default {
         const hit = await cfCache.match(cacheKey);
         if (hit) {
           const cloned = new Response(hit.body, hit);
-          cloned.headers.set("Access-Control-Allow-Origin", "*");
+          cloned.headers.set("Access-Control-Allow-Origin", CORS_HEADERS["Access-Control-Allow-Origin"]);
+          cloned.headers.set("Vary", "Origin");
           return cloned;
         }
       }
@@ -3075,6 +3152,10 @@ export default {
         : assetResp;
       const hdrs = new Headers(finalResp.headers);
       Object.entries(SEC_HEADERS).forEach(([k, v]) => { if (!hdrs.has(k)) hdrs.set(k, v); });
+      const ct = (hdrs.get("Content-Type") || "").toLowerCase();
+      if (ct.includes("text/html") && !hdrs.has("Content-Security-Policy")) {
+        hdrs.set("Content-Security-Policy", HTML_CSP);
+      }
       if (url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest") {
         hdrs.set("Cache-Control", "no-cache, no-store, must-revalidate");
       }
