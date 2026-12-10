@@ -365,10 +365,44 @@ export default {
       const reqDate = (url.searchParams.get("date") || "").replace(/[^0-9]/g, "");
       const todayYmd = /^\d{8}$/.test(reqDate) ? reqDate : fmtYmd(kstNow);
 
-      const jsonOut = (obj, maxAge) => new Response(JSON.stringify(obj), {
-        status: 200,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` }
-      });
+      // [v80.4] Cloudflare 무료 무제한 Edge Cache (caches.default, 15초) — 폴링 부하·KV PUT 절감
+      const derivEdgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+      const derivCacheKey = new Request(`https://momofort.com/api/derivatives?date=${todayYmd}`, { method: "GET" });
+      if (derivEdgeCache) {
+        const cachedResp = await derivEdgeCache.match(derivCacheKey).catch(() => null);
+        if (cachedResp) {
+          const hitHdrs = new Headers(cachedResp.headers);
+          for (const [k, v] of Object.entries(CORS_HEADERS)) hitHdrs.set(k, v);
+          hitHdrs.set("X-Deriv-Cache", "HIT");
+          return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHdrs });
+        }
+      }
+
+      // [v80.4] KV 일일 1,000회 PUT 한도 보호용 5분 쓰로틀러 (실시간 응답은 Edge Cache가 담당, KV는 5분 간격 누적)
+      if (!globalThis.__mfKvWriteTs) globalThis.__mfKvWriteTs = new Map();
+      const canWriteKv = (key, minIntervalMs = 300000) => {
+        const last = globalThis.__mfKvWriteTs.get(key) || 0;
+        if (Date.now() - last < minIntervalMs) return false;
+        globalThis.__mfKvWriteTs.set(key, Date.now());
+        return true;
+      };
+
+      const jsonOut = (obj, maxAge) => {
+        const resp = new Response(JSON.stringify(obj), {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": `public, max-age=${maxAge}, s-maxage=${maxAge}`,
+            "X-Deriv-Cache": "MISS",
+          }
+        });
+        if (derivEdgeCache && obj && obj.ok && maxAge > 0) {
+          const putTask = derivEdgeCache.put(derivCacheKey, resp.clone()).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putTask);
+        }
+        return resp;
+      };
 
       const INST_CODES = new Set(["1000", "2000", "3000", "3100", "4000", "5000", "6000"]);
       const FRG_CODES = new Set(["9000", "9001"]);
@@ -430,10 +464,13 @@ export default {
           const spotBiz = latestBiz || todayYmd;
           const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
           const spotKvKey = `naver_spot_${marketType.toLowerCase()}_${spotBiz}`;
+          let prevSpotSig = "";
           if (kv) {
             try {
               const prevSpot = await kv.get(spotKvKey, "json");
               if (Array.isArray(prevSpot)) {
+                const lastP = prevSpot[prevSpot.length - 1];
+                prevSpotSig = `${prevSpot.length}:${lastP ? `${lastP.t}:${lastP.frg}:${lastP.ins}` : ""}`;
                 for (const pr of prevSpot) {
                   if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
                 }
@@ -443,10 +480,16 @@ export default {
           let rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
           const latestSpotKey = `naver_spot_${marketType.toLowerCase()}_latest`;
           if (kv && rows.length) {
-            try {
-              await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 });
-              await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, rows }), { expirationTtl: 14 * 86400 });
-            } catch (e) {}
+            const lastR = rows[rows.length - 1];
+            const nextSpotSig = `${rows.length}:${lastR ? `${lastR.t}:${lastR.frg}:${lastR.ins}` : ""}`;
+            if (nextSpotSig !== prevSpotSig && canWriteKv(spotKvKey, 300000)) {
+              try {
+                await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 });
+                if (canWriteKv(latestSpotKey, 1800000)) {
+                  await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, rows }), { expirationTtl: 14 * 86400 });
+                }
+              } catch (e) {}
+            }
           } else if (kv && !rows.length) {
             try {
               const lastSaved = await kv.get(latestSpotKey, "json");
@@ -581,7 +624,13 @@ export default {
           }
         }));
 
-        // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합, 7일 보관)
+        // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합, 7일 보관 · [v80.4] 변경 감지 + 5분 쓰로틀)
+        const _derivSig = (sObj) => Object.keys(sObj || {}).sort().map(k => {
+          const arr = Array.isArray(sObj[k]) ? sObj[k] : [];
+          const lp = arr[arr.length - 1];
+          return `${k}:${arr.length}:${lp ? `${lp.t}:${lp.frg}:${lp.ins}` : ""}`;
+        }).join("|");
+        const prevDerivSig = _derivSig(stored);
         let gotAny = false;
         let firstErr = "";
         for (const item of fetched) {
@@ -595,12 +644,17 @@ export default {
         }
 
         if (gotAny && kv) {
-          try {
-            if (isDerivLiveWin || !hasStored) {
-              await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 });
-            }
-            await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, series: stored }), { expirationTtl: 14 * 86400 });
-          } catch (e) {}
+          const nextDerivSig = _derivSig(stored);
+          if ((nextDerivSig !== prevDerivSig || !hasStored) && canWriteKv(kvKey, 300000)) {
+            try {
+              if (isDerivLiveWin || !hasStored) {
+                await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 });
+              }
+              if (canWriteKv(latestDerivKey, 1800000)) {
+                await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, series: stored }), { expirationTtl: 14 * 86400 });
+              }
+            } catch (e) {}
+          }
         } else if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && kv) {
           try {
             const lastDeriv = await kv.get(latestDerivKey, "json");
@@ -973,10 +1027,16 @@ export default {
       return resp;
     }
 
-    // [v80.0] 키움 실시간 종목 인텔리전스 프록시 (읽기 전용 · 10호가/체결강도/프로그램/거래원 · 8초 캐시)
+    // [v80.3] 키움 실시간 종목 인텔리전스 프록시 (읽기 전용 · 5호가/체결강도/프로그램/거래원 · 8초 Cloudflare Edge 공유 캐시)
     if (url.pathname === "/api/kiwoom/intel") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "Method Not Allowed" }), {
+          status: 405,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
       }
       const ticker = String(url.searchParams.get("ticker") || "").trim().toUpperCase();
       if (!/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(ticker)) {
@@ -994,6 +1054,17 @@ export default {
         });
       }
       const force = url.searchParams.get("refresh") === "1" ? "&refresh=1" : "";
+      const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+      const cacheKey = new Request(`https://momofort.com/api/kiwoom/intel?ticker=${encodeURIComponent(ticker)}`, { method: "GET" });
+      if (edgeCache && !force) {
+        const hit = await edgeCache.match(cacheKey).catch(() => null);
+        if (hit) {
+          const hitHeaders = new Headers(hit.headers);
+          for (const [k, v] of Object.entries(CORS_HEADERS)) hitHeaders.set(k, v);
+          hitHeaders.set("X-Intel-Cache", "HIT");
+          return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+        }
+      }
       try {
         const r = await fetch(`${relayUrl}/intel?ticker=${encodeURIComponent(ticker)}${force}`, {
           method: "GET",
@@ -1001,11 +1072,21 @@ export default {
           signal: AbortSignal.timeout(9000)
         });
         const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
-        const maxAge = (r.ok && j && j.ok && !force) ? "public, max-age=8" : "no-store";
-        return new Response(JSON.stringify(j), {
+        const cacheable = Boolean(r.ok && j && j.ok && !force);
+        const resp = new Response(JSON.stringify(j), {
           status: r.status,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge }
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": cacheable ? "public, max-age=8, s-maxage=8" : "no-store",
+            "X-Intel-Cache": "MISS",
+          }
         });
+        if (edgeCache && cacheable) {
+          const putTask = edgeCache.put(cacheKey, resp.clone()).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putTask);
+        }
+        return resp;
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: `키움 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }), {
           status: 502,
@@ -3209,7 +3290,8 @@ export default {
           : (/Windows/i.test(ua) ? "Windows" : (isBot ? "Bot" : "Other")))));
         const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " ");
         console.log(`[VISIT] ${nowKst} | ${ip} | ${loc} | ${url.pathname} | ${device}`);
-        if (env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
+        // [v80.4] 봇/크롤러는 KV PUT 제외 + 동일 IP 15분(900초) 중복 제외로 KV 일일 쓰기 한도 보호
+        if (!isBot && env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
           ctx.waitUntil((async () => {
             try {
               const VISIT_KEY = "momofort_visits_v1";
@@ -3217,9 +3299,9 @@ export default {
               const list = raw ? JSON.parse(raw) : [];
               const arr = Array.isArray(list) ? list : [];
               const nowMs = Date.now();
-              const recentSame = arr.find(x => x.ip === ip && x.path === url.pathname && (nowMs - (x.ts || 0)) < 180000);
+              const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 900000);
               if (recentSame) return;
-              const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot }, ...arr].slice(0, 100);
+              const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 100);
               await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
             } catch (e) {}
           })());

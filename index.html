@@ -7322,12 +7322,27 @@
         ...(c.depositTrillion ? [{ label: `투자자예탁금 (신용비율 ${c.creditToDepositPct || '—'})`, val: c.depositTrillion }] : []),
         ...(c.forcedSellEok ? [{ label: '위탁매매 반대매매', val: c.forcedSellEok }] : [])
       ];
-      document.getElementById('credit-kpi-grid').innerHTML = kpis.map(k => `
+      const creditGridEl = document.getElementById('credit-kpi-grid');
+      if (creditGridEl) {
+        creditGridEl.className = kpis.length >= 8
+          ? 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
+          : 'grid grid-cols-2 sm:grid-cols-3 gap-2.5';
+        const depRatioNum = parseFloat(String(c.creditToDepositPct || '').replace(/[^0-9.\-]/g, ''));
+        const forcedNum = parseFloat(String(c.forcedSellEok || '').replace(/[^0-9.\-]/g, ''));
+        creditGridEl.innerHTML = kpis.map(k => {
+          let valCls = 'text-white';
+          if (k.label.includes('투자자예탁금') && !isNaN(depRatioNum)) {
+            valCls = depRatioNum >= 40 ? 'text-rose-400' : (depRatioNum >= 35 ? 'text-amber-300' : 'text-emerald-300');
+          } else if (k.label.includes('반대매매') && !isNaN(forcedNum)) {
+            valCls = forcedNum >= 300 ? 'text-rose-400' : (forcedNum >= 150 ? 'text-amber-300' : 'text-white');
+          }
+          return `
         <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-          <div class="text-[13px] text-gray-400">${k.label}</div>
-          <div class="text-base font-bold font-mono text-white mt-0.5">${fmtStrComma(k.val)}</div>
-        </div>
-      `).join('');
+          <div class="text-[12.5px] text-gray-400 truncate" title="${escapeHtml(k.label)}">${k.label}</div>
+          <div class="text-base font-bold font-mono ${valCls} mt-0.5">${fmtStrComma(k.val)}</div>
+        </div>`;
+        }).join('');
+      }
 
       document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
         const isNeg = String(r.diff || '').trim().startsWith('-');
@@ -11081,11 +11096,11 @@
       return Math.round(p / 1000) * 1000;
     }
 
-    // [v80.2] 키움 실시간 종목 인텔리전스 (기본 접힘 1줄 요약 바 + 클릭 펼침)
-    //   - v80.1 호가 클릭 → 진입가 자동입력이 없는 id(calc-entry-input)·없는 함수(recalcPositionSizing)를
-    //     실제 DOM id(calc-entry)·실제 계산 함수(recalcPositionSizer)로 교정
+    // [v80.3] 키움 실시간 종목 인텔리전스 (기본 접힘 1줄 요약 바 + 클릭 펼침 · AbortController 레이스 방지)
     let _activeKiwoomIntelStock = null;
     let _kiwoomIntelExpanded = false;
+    let _kiwoomIntelReqSeq = 0;
+    let _kiwoomIntelAbortCtrl = null;
 
     function toggleKiwoomIntelDetail() {
       _kiwoomIntelExpanded = !_kiwoomIntelExpanded;
@@ -11104,6 +11119,18 @@
         if (typeof recalcPositionSizer === 'function') recalcPositionSizer();
         entryEl.classList.add('ring-2', 'ring-blue-500');
         setTimeout(() => entryEl.classList.remove('ring-2', 'ring-blue-500'), 700);
+        const upd = document.getElementById('kiwoom-intel-updated');
+        if (upd) {
+          const prevTxt = upd.dataset.prevTs || upd.textContent;
+          upd.dataset.prevTs = prevTxt;
+          upd.textContent = `✓ 진입가 ${p.toLocaleString('ko-KR')}원 반영`;
+          upd.classList.add('text-emerald-400');
+          clearTimeout(upd._fbTimer);
+          upd._fbTimer = setTimeout(() => {
+            upd.textContent = upd.dataset.prevTs || '';
+            upd.classList.remove('text-emerald-400');
+          }, 1800);
+        }
       }
     }
 
@@ -11117,14 +11144,21 @@
       const body = document.getElementById('det-kiwoom-intel-body');
       const upd = document.getElementById('kiwoom-intel-updated');
       const btn = document.getElementById('btn-kiwoom-intel-toggle');
+      const refBtn = document.getElementById('btn-kiwoom-intel-refresh');
       if (!card || !body) return;
       const isUs = Boolean(stock && (stock.country === 'US' || stock.currency === 'USD'));
       const tk = stock && stock.ticker ? String(stock.ticker).trim().toUpperCase() : '';
+      if (_kiwoomIntelAbortCtrl) {
+        try { _kiwoomIntelAbortCtrl.abort(); } catch (_) {}
+        _kiwoomIntelAbortCtrl = null;
+      }
       if (isUs || !/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(tk)) {
         card.classList.add('hidden');
         _activeKiwoomIntelStock = null;
         return;
       }
+      const reqSeq = ++_kiwoomIntelReqSeq;
+      _kiwoomIntelAbortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       if (!force) {
         _kiwoomIntelExpanded = false;
         body.classList.add('hidden');
@@ -11133,15 +11167,22 @@
       _activeKiwoomIntelStock = stock;
       card.classList.remove('hidden');
       if (sumEl) sumEl.textContent = '호가 · 체결강도 · 프로그램 조회 중...';
+      if (refBtn) { refBtn.disabled = true; refBtn.classList.add('opacity-50'); }
       try {
-        const res = await fetch(`/api/kiwoom/intel?ticker=${encodeURIComponent(tk)}${force ? '&refresh=1' : ''}`, { cache: force ? 'no-store' : 'default' });
+        const res = await fetch(`/api/kiwoom/intel?ticker=${encodeURIComponent(tk)}${force ? '&refresh=1' : ''}`, {
+          cache: force ? 'no-store' : 'default',
+          signal: _kiwoomIntelAbortCtrl ? _kiwoomIntelAbortCtrl.signal : undefined,
+        });
+        if (reqSeq !== _kiwoomIntelReqSeq) return;
         const j = await res.json().catch(() => null);
+        if (reqSeq !== _kiwoomIntelReqSeq) return;
         if (!res.ok || !j || !j.ok) {
           const msg = (j && j.error) ? escapeHtml(String(j.error)) : `HTTP ${res.status}`;
-          if (sumEl) sumEl.textContent = res.status === 404 ? 'OCI 중계 서버 v80 업데이트 대기 중' : `조회 대기 (${msg})`;
+          if (sumEl) sumEl.textContent = res.status === 404 ? 'OCI 중계 서버 업데이트 대기 중' : `조회 대기 (${msg})`;
           body.innerHTML = `<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400 text-[11px]">키움 실시간 조회 대기 중: ${msg}</div>`;
           return;
         }
+        if (upd) { upd.dataset.prevTs = j.updatedAt || ''; upd.classList.remove('text-emerald-400'); }
         if (upd) upd.textContent = j.updatedAt ? `${j.updatedAt}` : '';
         const ob = j.orderbook || {};
         const st = j.strength || {};
@@ -11234,7 +11275,15 @@
             </div>
           </div>`;
       } catch (e) {
-        body.innerHTML = '<div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">키움 실시간 인텔리전스 연결에 실패했습니다.</div>';
+        if (e && e.name === 'AbortError') return;
+        if (reqSeq !== _kiwoomIntelReqSeq) return;
+        if (sumEl) sumEl.textContent = '키움 실시간 연결 대기 중 (↻ 재시도)';
+        body.innerHTML = '<div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400 text-[11px]">키움 실시간 인텔리전스 연결에 실패했습니다. 잠시 후 ↻ 버튼으로 다시 시도해 주세요.</div>';
+      } finally {
+        if (reqSeq === _kiwoomIntelReqSeq && refBtn) {
+          refBtn.disabled = false;
+          refBtn.classList.remove('opacity-50');
+        }
       }
     }
 
@@ -14855,7 +14904,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.2</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.4_fix</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
