@@ -64,7 +64,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -797,7 +797,7 @@
       <div id="comments-drawer" class="hidden mt-2 pt-2 border-t border-gray-800 space-y-2">
         <div id="comments-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
         <form onsubmit="submitTabComment(event)" class="flex gap-2">
-          <input id="comment-input" type="text" placeholder="의견이나 종목 메모를 남겨보세요..." class="flex-1 bg-[#0d1117] border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500" />
+          <input aria-label="의견이나 종목 메모를 남겨보세요..." id="comment-input" type="text" placeholder="의견이나 종목 메모를 남겨보세요..." class="flex-1 bg-[#0d1117] border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500" />
           <button type="submit" class="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">등록</button>
         </form>
       </div>
@@ -1082,14 +1082,14 @@
             </label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input id="det-sell-price-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가" class="w-28 bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs" />
+            <input aria-label="매도가" id="det-sell-price-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가" class="w-28 bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs" />
             <div class="flex items-center gap-1">
-              <input id="det-sell-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" placeholder="매도수량" class="w-20 bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs text-right" />
+              <input aria-label="매도수량" id="det-sell-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" placeholder="매도수량" class="w-20 bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs text-right" />
               <span class="text-[11px] text-gray-400">주</span>
               <button type="button" onclick="setDetSellQtyRatio(0.5)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">50%</button>
               <button type="button" onclick="setDetSellQtyRatio(1)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">전량</button>
             </div>
-            <input id="det-sell-memo-input" type="text" placeholder="매도 사유 한 줄 메모 (예: 1차 익절 분할매도 · 비중 조절)" class="flex-1 min-w-[160px] bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-xs" />
+            <input aria-label="매도 사유 한 줄 메모 (예: 1차 익절 분할매도 · 비중 조절)" id="det-sell-memo-input" type="text" placeholder="매도 사유 한 줄 메모 (예: 1차 익절 분할매도 · 비중 조절)" class="flex-1 min-w-[160px] bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-xs" />
             <button type="button" onclick="completeSellToJournal()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">매도 기록 → 매매 복기</button>
           </div>
         </div>
@@ -1358,7 +1358,7 @@
             <h2 class="text-base font-bold text-white">수급오실레이터 종목 검색</h2>
             <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9</p>
           </div>
-          <input id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
+          <input aria-label="종목명 또는 6자리 코드 입력..." id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
         </div>
         <div id="osc-grid-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2"></div>
       </div>
@@ -1879,7 +1879,7 @@
             <span id="ind-members-count" class="text-xs font-mono text-gray-400">0종목</span>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <input id="ind-member-search" type="text" oninput="renderIndustryMembers()" placeholder="종목명·코드 검색" class="bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1 text-white text-xs w-40" />
+            <input aria-label="종목명·코드 검색" id="ind-member-search" type="text" oninput="renderIndustryMembers()" placeholder="종목명·코드 검색" class="bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1 text-white text-xs w-40" />
             <label class="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer select-none">
               <input id="ind-member-today-high" type="checkbox" onchange="renderIndustryMembers()" class="rounded border-gray-600 bg-[#0d1117]" />
               <span>오늘 신고가만</span>
@@ -1961,10 +1961,10 @@
         <div id="kiwoom-watch-drawer" class="hidden rounded-xl bg-[#0d1117] border border-amber-500/40 p-3 text-xs space-y-3"></div>
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
-          <input id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-avg-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-stop-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="종목명 또는 6자리코드" id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="매수 평단가(원)" id="hold-avg-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="보유 수량(주)" id="hold-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="손절가(비우면 ATR자동)" id="hold-stop-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-semibold">보유 추가</button>
         </form>
 
@@ -2040,16 +2040,16 @@
         </div>
 
         <form onsubmit="addJournalEntry(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
-          <input id="journal-stock-input" list="hold-stock-datalist" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="종목명 (예: 펌텍코리아)" id="journal-stock-input" list="hold-stock-datalist" type="text" required placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <select id="journal-stage-input" class="sm:col-span-1 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200">
             <option value="초입">초입</option>
             <option value="진행">진행</option>
             <option value="경계">경계</option>
           </select>
           <input id="journal-date-input" type="date" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200" title="청산/기록일" />
-          <input id="journal-buy-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="journal-sell-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="journal-note-input" type="text" placeholder="복기 메모(선택)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="매수가(원)" id="journal-buy-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="매도가(청산시)" id="journal-sell-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input aria-label="복기 메모(선택)" id="journal-note-input" type="text" placeholder="복기 메모(선택)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2 py-1.5 font-semibold">저장</button>
         </form>
         <div id="journal-whipsaw-summary" class="hidden flex flex-wrap items-center gap-2 text-xs font-mono"></div>
@@ -2587,7 +2587,7 @@
             <button type="button" data-blog-cat="ALL" onclick="setBlogCatFilter('ALL')" class="blog-cat-btn px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold">전체</button>
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto">
-            <input id="blog-search-input" type="text" oninput="renderBlogPostsList()" placeholder="제목·내용 검색..." class="w-full sm:w-52 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-blue-500" />
+            <input aria-label="제목·내용 검색..." id="blog-search-input" type="text" oninput="renderBlogPostsList()" placeholder="제목·내용 검색..." class="w-full sm:w-52 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-blue-500" />
           </div>
         </div>
 
@@ -2753,8 +2753,16 @@
     function getGDriveConfig() {
       try {
         const raw = localStorage.getItem('momofort_gdrive_cfg_v1');
-        if (!raw) return { url: '', pin: '' };
+        const sessPin = sessionStorage.getItem('momofort_gdrive_pin_v1') || '';
+        if (!raw) return { url: '', pin: sessPin };
         const cfg = JSON.parse(raw);
+        if (cfg.pin) {
+          try {
+            sessionStorage.setItem('momofort_gdrive_pin_v1', cfg.pin);
+            localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url: cfg.url || '' }));
+          } catch (e) {}
+        }
+        cfg.pin = cfg.pin || sessPin;
         // 행망에서 직접 접속이 막히는 script.google.com URL이 저장돼 있으면 자동으로 Cloudflare 중계(/api/sync)로 전환
         if (cfg.url && cfg.url.includes('script.google.com')) {
           cfg.url = getDefaultSyncUrl();
@@ -2831,7 +2839,8 @@
         alert('비밀 PIN을 입력해 주세요. (URL은 비워두시면 행망 우회 중계로 자동 연결됩니다)');
         return;
       }
-      localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url, pin }));
+      localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url }));
+      try { sessionStorage.setItem('momofort_gdrive_pin_v1', pin); } catch (e) {}
       document.getElementById('gdrive-config-box')?.classList.add('hidden');
       // 클라우드에 기존 데이터가 있으면 먼저 불러오고, 비어있으면 현재 로컬 기록을 업로드
       const loaded = await syncFromGoogleDrive(false);
@@ -2888,8 +2897,10 @@
       }
       setGDriveStatus('☁️ 드라이브 동기화 중...', null);
       try {
-        const sep = cfg.url.includes('?') ? '&' : '?';
-        const res = await fetch(`${cfg.url}${sep}pin=${encodeURIComponent(cfg.pin)}`, { cache: 'no-store' });
+        const isSameOriginSync = cfg.url.startsWith('/') || cfg.url.startsWith(location.origin);
+        const res = isSameOriginSync
+          ? await fetch(cfg.url, { cache: 'no-store', headers: { 'X-Sync-Pin': cfg.pin } })
+          : await fetch(`${cfg.url}${cfg.url.includes('?') ? '&' : '?'}pin=${encodeURIComponent(cfg.pin)}`, { cache: 'no-store' });
         const j = await res.json();
         if (j && j.ok && j.data) {
           const d = j.data;
@@ -3107,7 +3118,7 @@
         const box = document.getElementById('stock-cards-container');
         if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-gray-400">🇺🇸 미국 S&amp;P 500 · 나스닥 100 주도주 데이터를 불러오는 중...</div>';
         try {
-          const resp = await fetch('us_data.json?v=' + Date.now(), { cache: 'no-store' });
+          const resp = await fetch('us_data.json', { cache: 'default' });
           if (resp.ok) {
             const j = await resp.json();
             US_STOCKS_CACHE = Array.isArray(j.STOCKS_DATA) ? j.STOCKS_DATA : [];
@@ -6387,8 +6398,8 @@
             </div>
             <div class="text-xs text-gray-400 font-mono">${ac.role}</div>
             <div class="pt-1.5 border-t border-gray-800/80 flex items-center justify-between text-xs font-mono">
-              <span>5일 합산 <strong class="${vCol5}">${ac.net5d}</strong></span>
-              <span>20일 누적 <strong class="${vCol20}">${ac.net20d}</strong></span>
+              <span>5일 합산 <strong class="${vCol5}">${String(ac.net5d || '').replace(/억$/, '억원')}</strong></span>
+              <span>20일 누적 <strong class="${vCol20}">${String(ac.net20d || '').replace(/억$/, '억원')}</strong></span>
             </div>
           </div>
         `;
@@ -6436,7 +6447,7 @@
         priceScaleId: 'right',
         priceLineVisible: false,
         lastValueVisible: false,
-        priceFormat: { type: 'custom', minMove: 0.1, formatter: v => (stock && (stock.country === 'US' || stock.currency === 'USD')) ? ('$' + Math.round(v).toLocaleString('en-US') + 'M') : (Math.round(v).toLocaleString('ko-KR') + '억') }
+        priceFormat: { type: 'custom', minMove: 0.1, formatter: v => (stock && (stock.country === 'US' || stock.currency === 'USD')) ? ('$' + Math.round(v).toLocaleString('en-US') + 'M') : (Math.round(v).toLocaleString('ko-KR') + '억원') }
       });
 
       const instCumLine = tvSupply60DChart.addLineSeries({
@@ -6445,7 +6456,7 @@
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: true,
-        priceFormat: { type: 'custom', minMove: 1, formatter: v => Math.round(v).toLocaleString('ko-KR') + '억' }
+        priceFormat: { type: 'custom', minMove: 1, formatter: v => Math.round(v).toLocaleString('ko-KR') + '억원' }
       });
 
       const byTime = {};
@@ -11341,10 +11352,10 @@
       { key: 'kosdaq', title: '코스닥 현물 수급', unit: '억원', isSpot: true }
     ];
     const DERIV_META = [
-      { key: 'call', title: '콜옵션', isSpot: false },
-      { key: 'put', title: '풋옵션', isSpot: false },
-      { key: 'futures', title: '지수선물', isSpot: false },
-      { key: 'stockFutures', title: '주식선물', isSpot: false }
+      { key: 'call', title: '콜옵션', unit: '억원', isSpot: false },
+      { key: 'put', title: '풋옵션', unit: '억원', isSpot: false },
+      { key: 'futures', title: '지수선물', unit: '억원', isSpot: false },
+      { key: 'stockFutures', title: '주식선물', unit: '억원', isSpot: false }
     ];
     const ALL_SUB_TABS = ['kospi', 'kosdaq', 'call', 'put', 'futures', 'stockFutures'];
 
@@ -11361,7 +11372,7 @@
       const hEl = document.getElementById('deriv-section-heading');
       if (hEl) {
         const isSpotTab = ['spot', 'kospi', 'kosdaq'].includes(derivUiState.subTab);
-        hEl.textContent = isSpotTab ? '국내 현물 시간별 수급 (억원)' : '파생 수급 (선물 · 옵션)';
+        hEl.textContent = isSpotTab ? '국내 현물 시간별 수급 (억원)' : '파생 수급 · 선물 · 옵션 (억원)';
       }
       renderDerivativesCards();
       _syncDerivCountdownLabel();
@@ -11384,14 +11395,15 @@
       renderDerivativesCards();
     }
 
-    function _fmtSupplyEok(v) {
+    function _fmtSupplyEok(v, withUnit = false) {
       const n = Number(v) || 0;
       const absStr = Math.abs(n) >= 100
         ? Math.round(n).toLocaleString('ko-KR')
-        : n.toFixed(1);
+        : n.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       const sign = n > 0 ? '+' : '';
       const cls = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-300');
-      return `<strong class="${cls} font-mono">${sign}${absStr}</strong>`;
+      const suf = withUnit ? '억원' : '';
+      return `<strong class="${cls} font-mono">${sign}${absStr}${suf}</strong>`;
     }
 
     async function fetchDerivativesData(force = false) {
@@ -11554,7 +11566,7 @@
       box.innerHTML = list.map(meta => {
         const raw = d.series[meta.key] || [];
         const pts = _sliceDerivSeries(raw);
-        const unit = meta.isSpot ? (d.unit || '억원') : (d.derivUnit || '계약');
+        const unit = meta.isSpot ? (d.unit || '억원') : (d.derivUnit || '억원');
         if (!pts.length) {
           return `
             <div class="rounded-2xl bg-[#161b22] border border-gray-800 p-4 space-y-2">
@@ -11610,9 +11622,9 @@
               <canvas id="deriv-canvas-${meta.key}" class="w-full h-full block"></canvas>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
-              <span class="inline-flex items-center gap-1"><span class="text-purple-400">•</span><span class="text-gray-300">외인</span> ${_fmtSupplyEok(last.frg)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-emerald-400">•</span><span class="text-gray-300">기관</span> ${_fmtSupplyEok(last.ins)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-gray-100">•</span><span class="text-gray-300">개인</span> ${_fmtSupplyEok(last.ind)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-purple-400">•</span><span class="text-gray-300">외인</span> ${_fmtSupplyEok(last.frg, true)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-emerald-400">•</span><span class="text-gray-300">기관</span> ${_fmtSupplyEok(last.ins, true)}</span>
+              <span class="inline-flex items-center gap-1"><span class="text-gray-100">•</span><span class="text-gray-300">개인</span> ${_fmtSupplyEok(last.ind, true)}</span>
             </div>
             ${tableHtml}
           </div>`;
@@ -11661,7 +11673,7 @@
       _syncDerivCountdownLabel();
       if (!derivUiState.timerId) {
         derivUiState.timerId = setInterval(() => {
-          if (state.activeTab !== 'derivatives' || state.detailOpen) return;
+          if (document.hidden || state.activeTab !== 'derivatives' || state.detailOpen) return;
           const cd = document.getElementById('deriv-countdown');
           const ms = _getSupplyMarketState(derivUiState.subTab);
           if (!ms.live) {
@@ -12193,7 +12205,7 @@
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
                   <span class="font-bold ${c}">${Number(r.changeRate) >= 0 ? '+' : ''}${Number(r.changeRate).toFixed(1)}%</span>
-                  <span class="text-gray-300">${Number(r.netBuyAmt || 0) >= 0 ? '+' : ''}${Number(r.netBuyAmt || 0).toLocaleString()}억</span>
+                  <span class="text-gray-300">${Number(r.netBuyAmt || 0) >= 0 ? '+' : ''}${Number(r.netBuyAmt || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원</span>
                 </div>
               </div>`;
           }).join('')}</div>`;
@@ -12387,6 +12399,7 @@
       if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
       if (window._kiwoomWatchTimer) clearInterval(window._kiwoomWatchTimer);
       window._kiwoomWatchTimer = setInterval(async () => {
+        if (document.hidden) return;
         const d = document.getElementById('kiwoom-watch-drawer');
         if (!d || d.classList.contains('hidden')) { clearInterval(window._kiwoomWatchTimer); window._kiwoomWatchTimer = null; return; }
         const fresh = await fetchKiwoomWatchState(true);
@@ -13017,7 +13030,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', derivatives: '수급', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -13029,11 +13042,16 @@
             ? '모모포트(MOMOFORT) · 미국 주도주 탐색기 | S&P500·나스닥100 정배열'
             : '모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 | 주봉 정배열·수급·신용잔고';
         }
+        const cPath = curStSeo && curStSeo.ticker ? '/' + curStSeo.ticker : (state.activeTab === 'onset' ? '/' : '/' + state.activeTab);
+        const fullUrl = 'https://momofort.com' + cPath;
         const canonEl = document.getElementById('seo-canonical');
-        if (canonEl) {
-          const cPath = curStSeo && curStSeo.ticker ? '/' + curStSeo.ticker : (state.activeTab === 'onset' ? '/' : '/' + state.activeTab);
-          canonEl.setAttribute('href', 'https://momofort.com' + cPath);
-        }
+        if (canonEl) canonEl.setAttribute('href', fullUrl);
+        const ogUrl = document.querySelector('meta[property="og:url"]');
+        if (ogUrl) ogUrl.setAttribute('content', fullUrl);
+        const ogTitle = document.querySelector('meta[property="og:title"]');
+        if (ogTitle) ogTitle.setAttribute('content', document.title);
+        const twTitle = document.querySelector('meta[name="twitter:title"]');
+        if (twTitle) twTitle.setAttribute('content', document.title);
       } catch (e) {}
       const fbLabel = document.getElementById('feedback-tab-label');
       if (fbLabel) fbLabel.textContent = (tabNamesMap[state.activeTab] || '현재') + ' 탭 메모·의견';
@@ -13801,7 +13819,7 @@
       } catch (e) {}
       setTimeout(() => { if (getGDriveConfig().url) syncFromGoogleDrive(false); }, 600);
       try {
-        const res = await fetch('./data.json?v=v16_' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('./data.json', { cache: 'default' });
         if (res.ok) {
           const d = await res.json();
           applyPayloadToGlobals(d);
@@ -13827,7 +13845,7 @@
       renderNightWatchStrip();
       fetchAllLiveNightWatchQuotes(false);
       setInterval(() => {
-        if (state.nwVisible) fetchAllLiveNightWatchQuotes(false);
+        if (!document.hidden && state.nwVisible) fetchAllLiveNightWatchQuotes(false);
       }, 25000);
 
       const _pdEl = document.getElementById('price-date-badge'); if (_pdEl) _pdEl.textContent = '가격 ' + (DATA_META.priceDate || '2026-11-17') + (DATA_META.priceSession === 'INTRADAY' ? ' · 장중' : (DATA_META.priceSession === 'PREV' ? ' · 직전 거래일' : ''));
@@ -14411,13 +14429,13 @@
         }
         const jobs = [];
         if (!_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('us_data.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(d => {
+          jobs.push(fetch('us_data.json', { cache: 'default' }).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _US_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
             if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _US_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
         }
         if (!_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('data.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(d => {
+          jobs.push(fetch('data.json', { cache: 'default' }).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _KR_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
             if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _KR_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
@@ -14653,7 +14671,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v79.0</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v79.2</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">

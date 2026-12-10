@@ -36,7 +36,7 @@ function buildCorsHeaders(origin) {
     "Access-Control-Allow-Origin": allowOrigin,
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-Sync-Pin",
   };
 }
 
@@ -71,8 +71,8 @@ export default {
         { path: "/", priority: "1.0", freq: "daily" },
         { path: "/calendar", priority: "0.8", freq: "daily" },
         { path: "/etf", priority: "0.8", freq: "daily" },
-        { path: "/supply", priority: "0.8", freq: "daily" },
-        { path: "/market", priority: "0.8", freq: "daily" },
+        { path: "/derivatives", priority: "0.8", freq: "daily" },
+        { path: "/thermometer", priority: "0.8", freq: "daily" },
         { path: "/industry", priority: "0.8", freq: "daily" },
         { path: "/export", priority: "0.7", freq: "weekly" },
         { path: "/macro", priority: "0.9", freq: "daily" },
@@ -474,7 +474,7 @@ export default {
         const kstDay = kstNow.getUTCDay();
         const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
         const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550);
-        const kvKey = `kis_deriv_series_${todayYmd}`;
+        const kvKey = `kis_deriv_eok_series_${todayYmd}`;
         let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
         if (kv) {
           try {
@@ -482,10 +482,10 @@ export default {
             if (prev && typeof prev === "object") stored = { ...stored, ...prev };
           } catch (e) {}
         }
-        const latestDerivKey = "kis_deriv_series_latest";
+        const latestDerivKey = "kis_deriv_eok_series_latest";
         let hasStored = Object.values(stored).some(arr => Array.isArray(arr) && arr.length > 0);
         if (!isDerivLiveWin && hasStored) {
-          return { enabled: true, ok: true, unit: "계약", series: stored, error: "", marketClosed: true };
+          return { enabled: true, ok: true, unit: "억원", series: stored, error: "", marketClosed: true };
         }
         if (!isDerivLiveWin && !hasStored && kv) {
           try {
@@ -493,7 +493,7 @@ export default {
             if (lastDeriv && lastDeriv.series && Object.values(lastDeriv.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
               stored = { ...stored, ...lastDeriv.series };
               hasStored = true;
-              return { enabled: true, ok: true, unit: "계약", series: stored, bizdate: lastDeriv.bizdate || "", error: "", marketClosed: true };
+              return { enabled: true, ok: true, unit: "억원", series: stored, bizdate: lastDeriv.bizdate || "", error: "", marketClosed: true };
             }
           } catch (e) {}
         }
@@ -536,15 +536,21 @@ export default {
         ];
         const parseKisRow = (row) => {
           if (!row || typeof row !== "object") return null;
-          const frg = Number(row.frgn_ntby_qty ?? row.frgn_ntby_tr_pbmn ?? 0);
-          const ins = Number(row.orgn_ntby_qty ?? row.orgn_ntby_tr_pbmn ?? 0);
-          const ind = Number(row.prsn_ntby_qty ?? row.prsn_ntby_tr_pbmn ?? 0);
-          if (!Number.isFinite(frg) && !Number.isFinite(ins) && !Number.isFinite(ind)) return null;
+          // [v79.1] KIS FHPTJ04030000 순매수 거래대금(백만원) -> 억원(/100) 통일
+          const toEokFromMil = (v) => {
+            if (v === undefined || v === null || v === "") return null;
+            const n = Number(v);
+            return Number.isFinite(n) ? Math.round((n / 100) * 10) / 10 : null;
+          };
+          const frg = toEokFromMil(row.frgn_ntby_tr_pbmn);
+          const ins = toEokFromMil(row.orgn_ntby_tr_pbmn);
+          const ind = toEokFromMil(row.prsn_ntby_tr_pbmn);
+          if (frg === null && ins === null && ind === null) return null;
           const rawT = String(row.stck_cntg_hour || row.bsop_hour || "").replace(/[^0-9]/g, "");
           const hhmm = rawT.length >= 4
             ? `${rawT.slice(0, 2)}:${rawT.slice(2, 4)}`
             : (kstHm > 1545 ? "15:45" : `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}`);
-          return { t: hhmm, frg: Math.round(frg || 0), ins: Math.round(ins || 0), ind: Math.round(ind || 0) };
+          return { t: hhmm, frg: frg ?? 0, ins: ins ?? 0, ind: ind ?? 0 };
         };
 
         const fetched = await Promise.all(targets.map(async (tg) => {
@@ -605,7 +611,7 @@ export default {
         return {
           enabled: true,
           ok: gotAny || Object.values(stored).some(arr => arr.length > 0),
-          unit: "계약",
+          unit: "억원",
           series: stored,
           error: gotAny ? "" : firstErr
         };
@@ -673,7 +679,7 @@ export default {
           derivAvailable,
           source: derivAvailable ? "naver+kis" : (spotAvailable ? "naver_spot" : "none"),
           unit: "억원",
-          derivUnit: (derivRes && derivRes.unit) ? derivRes.unit : "계약",
+          derivUnit: (derivRes && derivRes.unit) ? derivRes.unit : "억원",
           bizdate: bizFmt,
           updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
           notice: spotAvailable ? "" : "현물 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -1202,7 +1208,7 @@ export default {
       try {
         let upstreamResp;
         if (request.method === "GET") {
-          const pin = url.searchParams.get("pin") || "";
+          const pin = request.headers.get("X-Sync-Pin") || url.searchParams.get("pin") || "";
           const targetUrl = `${targetBase}?pin=${encodeURIComponent(pin)}`;
           upstreamResp = await fetch(targetUrl, {
             method: "GET",
@@ -3111,14 +3117,21 @@ export default {
     if (env && env.ASSETS) {
       // [v70.2] 유효 SPA 경로 화이트리스트 — /lander/... 등 해외 스캐너 봇 경로는 즉시 404 반환 및 방문 로그 제외
       const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "");
-      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "thermometer", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
-      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^\d{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
+      // [v79.2] 정적 호스팅 내부/비공개 소스 파일 노출 원천 차단
+      if (/\.(py|toml|env|yml|yaml|sh|bak|zip|md|sql|log|key|pem|ini)$/i.test(url.pathname) || /^\/(worker\.js|wrangler\.jsonc?|\.git\/|\.github\/)/i.test(url.pathname)) {
+        return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
+      }
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
+      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
       // [v70.1] 페이지 접속 비동기 방문자 로그 (유효 SPA 경로만 기록, 동일 IP·경로 3분 중복 제외)
       if (request.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.includes(".") && isValidSpaRoute) {
-        const ip = request.headers.get("CF-Connecting-IP") || "-";
+        const _rawIp = request.headers.get("CF-Connecting-IP") || "-";
+        const ip = _rawIp.includes(".")
+          ? _rawIp.replace(/\.\d+$/, ".x")
+          : (_rawIp.includes(":") ? _rawIp.split(":").slice(0, 3).join(":") + "::x" : _rawIp);
         const ua = request.headers.get("User-Agent") || "";
         const cf = request.cf || {};
         const loc = [cf.country || "", cf.city || ""].filter(Boolean).join(" · ") || "-";
@@ -3158,6 +3171,8 @@ export default {
       }
       if (url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest") {
         hdrs.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      } else if (/\/(data|us_data)\.json$/i.test(url.pathname)) {
+        hdrs.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       }
       return new Response(finalResp.body, { status: finalResp.status, statusText: finalResp.statusText, headers: hdrs });
     }
