@@ -558,6 +558,58 @@
       border-color: rgba(37, 99, 235, 0.25) !important;
       color: #1d4ed8 !important;
     }
+
+    /* [v80.22] 전역 타이포그래피·모달·입력창 통일 레이어 */
+    body {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+    .text-\[9px\],
+    .text-\[10px\] {
+      font-size: 11px !important;
+      line-height: 1.35 !important;
+    }
+    .text-\[11px\] {
+      font-size: 12px !important;
+      line-height: 1.4 !important;
+    }
+    #kiwoom-cart-modal input:not([type="checkbox"]),
+    #kiwoom-cart-modal select,
+    #kiwoom-sell-modal input:not([type="checkbox"]),
+    #kiwoom-sell-modal select,
+    #kiwoom-watch-modal input:not([type="checkbox"]),
+    #kiwoom-watch-modal select {
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #kiwoom-cart-modal input:not([type="checkbox"]):focus,
+    #kiwoom-cart-modal select:focus,
+    #kiwoom-sell-modal input:not([type="checkbox"]):focus,
+    #kiwoom-sell-modal select:focus,
+    #kiwoom-watch-modal input:not([type="checkbox"]):focus,
+    #kiwoom-watch-modal select:focus {
+      outline: none;
+      border-color: #3b82f6 !important;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+    }
+    html.day-mode #kiwoom-cart-modal > div,
+    html.day-mode #kiwoom-sell-modal > div,
+    html.day-mode #kiwoom-watch-modal > div,
+    html.day-mode #policy-info-modal > div {
+      background-color: #ffffff !important;
+      border-color: rgba(15, 23, 42, 0.12) !important;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+    }
+    html.day-mode #kiwoom-cart-modal input:not([type="checkbox"]),
+    html.day-mode #kiwoom-cart-modal select,
+    html.day-mode #kiwoom-sell-modal input:not([type="checkbox"]),
+    html.day-mode #kiwoom-sell-modal select,
+    html.day-mode #kiwoom-watch-modal input:not([type="checkbox"]),
+    html.day-mode #kiwoom-watch-modal select {
+      background-color: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -13226,31 +13278,31 @@
       const defAuto = prev.autoSell === true;
       const defRatio = prev.sellRatio === 50 ? 50 : 100;
       modal.innerHTML = `
-        <div class="v77-card w-full max-w-md rounded-2xl bg-[#161b22] border border-amber-500/50 p-5 space-y-4 text-xs text-gray-200 shadow-2xl">
-          <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
-            <div><div class="text-sm font-bold text-white">🛡️ 24h 자동감시 · 트레일링 스탑 설정</div><div class="text-[11px] text-gray-400 font-mono mt-0.5">${escapeHtml(h.name)} (${tk6}) · 평단 ${Number(h.avgPrice || 0).toLocaleString()}원 · ${Number(h.qty || 0).toLocaleString()}주</div></div>
-            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="text-gray-400 hover:text-white text-base">✕</button>
+        <div class="v77-card w-full max-w-md rounded-2xl bg-[#161b22] border border-amber-500/50 p-5 space-y-4 text-sm text-gray-200 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+            <div><div class="text-base font-bold text-white">🛡️ 24h 자동감시 · 트레일링 스탑 설정</div><div class="text-xs text-gray-400 font-mono mt-1">${escapeHtml(h.name)} (${tk6}) · 평단 ${Number(h.avgPrice || 0).toLocaleString()}원 · ${Number(h.qty || 0).toLocaleString()}주</div></div>
+            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" aria-label="자동감시 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
           </div>
           <div class="grid grid-cols-1 gap-3 font-mono">
-            <div><label class="block text-[11px] text-gray-400 font-sans mb-1">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(defStop, false)}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
+            <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(defStop, false)}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
             <div class="grid grid-cols-2 gap-2.5">
-              <div><label class="block text-[11px] text-gray-400 font-sans mb-1">트레일링 발동 (+%)</label><input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
-              <div><label class="block text-[11px] text-gray-400 font-sans mb-1">고점 대비 하락 (-%)</label><input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
+              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">트레일링 발동 (+%)</label><input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
+              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">고점 대비 하락 (-%)</label><input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
             </div>
-            <div class="v77-subbox p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2 font-sans">
-              <label class="flex items-center justify-between cursor-pointer">
-                <div><div class="font-bold text-white">⚡ 조건 도달 시 자동 시장가 매도</div><div class="text-[11px] text-gray-400">OFF(기본값)면 텔레그램·화면 알림만 발송합니다.</div></div>
-                <input id="kw-watch-autosell" type="checkbox" ${defAuto ? 'checked' : ''} onchange="document.getElementById('kw-watch-autosell-warn').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-rose-500" />
+            <div class="v77-subbox p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5 font-sans">
+              <label class="flex items-center justify-between gap-2 cursor-pointer">
+                <div><div class="text-sm font-bold text-white">⚡ 조건 도달 시 자동 시장가 매도</div><div class="text-xs text-gray-400 mt-0.5">OFF(기본값)면 텔레그램·화면 알림만 발송합니다.</div></div>
+                <input id="kw-watch-autosell" type="checkbox" ${defAuto ? 'checked' : ''} onchange="document.getElementById('kw-watch-autosell-warn').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-rose-500 shrink-0" />
               </label>
-              <div id="kw-watch-autosell-warn" class="${defAuto ? '' : 'hidden'} pt-2 border-t border-rose-500/30 space-y-2">
-                <div class="text-[11px] text-rose-300 font-semibold">⚠️ 정규장(09:00~15:20) 중 조건 도달 시 실전 계좌로 시장가 매도가 자동 전송됩니다 (1회 발동 후 자동 잠금).</div>
-                <div class="flex items-center gap-2 text-[11px]"><span class="text-gray-400">자동매도 비율:</span><select id="kw-watch-ratio" class="px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono"><option value="100" ${defRatio === 100 ? 'selected' : ''}>전량 (100%)</option><option value="50" ${defRatio === 50 ? 'selected' : ''}>절반 (50%)</option></select></div>
+              <div id="kw-watch-autosell-warn" class="${defAuto ? '' : 'hidden'} pt-2.5 border-t border-rose-500/30 space-y-2">
+                <div class="text-xs text-rose-300 font-semibold leading-relaxed">⚠️ 정규장(09:00~15:20) 중 조건 도달 시 실전 계좌로 시장가 매도가 자동 전송됩니다 (1회 발동 후 자동 잠금).</div>
+                <div class="flex items-center gap-2 text-xs"><span class="text-gray-400">자동매도 비율:</span><select id="kw-watch-ratio" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-xs text-white font-mono"><option value="100" ${defRatio === 100 ? 'selected' : ''}>전량 (100%)</option><option value="50" ${defRatio === 50 ? 'selected' : ''}>절반 (50%)</option></select></div>
               </div>
             </div>
           </div>
           <div class="flex items-center justify-end gap-2 pt-1 font-sans">
-            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300">취소</button>
-            <button type="button" onclick="saveKiwoomWatchRule('${tk6}', '${String(h.name || tk6).replace(/'/g, '')}', ${Math.round(h.avgPrice || 0)}, ${Math.round(curPrice || 0)}, ${Math.floor(h.qty || 0)})" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold">오라클 서버에 감시 저장</button>
+            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="px-3.5 py-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-sm font-semibold text-gray-300">취소</button>
+            <button type="button" onclick="saveKiwoomWatchRule('${tk6}', '${String(h.name || tk6).replace(/'/g, '')}', ${Math.round(h.avgPrice || 0)}, ${Math.round(curPrice || 0)}, ${Math.floor(h.qty || 0)})" class="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm text-white font-bold">오라클 서버에 감시 저장</button>
           </div>
         </div>`;
     }
@@ -13435,60 +13487,60 @@
         const sp = Number(it.splits) || 1;
         const gap = Number(it.splitGapPct) || 2;
         const ladderHtml = (sp > 1 && it.trdeTp !== '03')
-          ? `<div class="mt-2 pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-blue-300">
-              <span class="text-gray-400">분할 주문:</span>
-              ${legs.map(lg => `<span class="px-1.5 py-0.5 rounded bg-blue-500/10 border border-blue-500/25">${lg.tranche}차 ${lg.price.toLocaleString('ko-KR')}원 × ${lg.qty.toLocaleString('ko-KR')}주</span>`).join('')}
+          ? `<div class="mt-2 pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-xs font-mono text-blue-300">
+              <span class="text-gray-400 font-sans">분할 주문:</span>
+              ${legs.map(lg => `<span class="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/25">${lg.tranche}차 ${lg.price.toLocaleString('ko-KR')}원 × ${lg.qty.toLocaleString('ko-KR')}주</span>`).join('')}
             </div>`
           : '';
         return `
-          <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2 text-xs font-mono">
+          <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5 text-sm font-mono">
             <div class="grid grid-cols-12 gap-2 items-center">
               <div class="col-span-11 sm:col-span-4 min-w-0">
-                <div class="font-sans font-bold text-white truncate">${escapeHtml(it.name)}</div>
-                <div class="text-[11px] text-gray-400">${escapeHtml(it.ticker)} · 예상 ${amt.toLocaleString('ko-KR')}원</div>
+                <div class="text-sm font-sans font-bold text-white truncate">${escapeHtml(it.name)}</div>
+                <div class="text-xs text-gray-400 mt-0.5">${escapeHtml(it.ticker)} · 예상 ${amt.toLocaleString('ko-KR')}원</div>
               </div>
               <div class="col-span-1 sm:hidden text-right">
-                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 font-bold">✕</button>
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold">✕</button>
               </div>
               <div class="col-span-4 sm:col-span-2">
-                <select onchange="updateKiwoomCartItem(${idx},'trdeTp',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-1.5 py-1 text-[11px] text-white">
+                <select onchange="updateKiwoomCartItem(${idx},'trdeTp',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-sans text-white">
                   <option value="00" ${it.trdeTp === '00' ? 'selected' : ''}>지정가</option>
                   <option value="03" ${it.trdeTp === '03' ? 'selected' : ''}>시장가</option>
                 </select>
               </div>
               <div class="col-span-4 sm:col-span-3">
-                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.price)}" ${it.trdeTp === '03' ? 'disabled' : ''} onchange="updateKiwoomCartItem(${idx},'price',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white disabled:opacity-40" placeholder="단가(원)" title="주문단가(원)" />
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.price)}" ${it.trdeTp === '03' ? 'disabled' : ''} onchange="updateKiwoomCartItem(${idx},'price',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm text-right text-white disabled:opacity-40" placeholder="단가(원)" title="주문단가(원)" />
               </div>
               <div class="col-span-4 sm:col-span-2">
-                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.qty)}" onchange="updateKiwoomCartItem(${idx},'qty',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded px-2 py-1 text-right text-white" placeholder="수량(주)" title="총 주문수량(주)" />
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.qty)}" onchange="updateKiwoomCartItem(${idx},'qty',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm text-right text-white" placeholder="수량(주)" title="총 주문수량(주)" />
               </div>
               <div class="hidden sm:block sm:col-span-1 text-right">
-                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 font-bold">✕</button>
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold">✕</button>
               </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/70 text-[11px]">
-              <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-gray-800/70 text-xs">
+              <div class="flex items-center gap-2">
                 <span class="text-gray-400 font-sans">분할</span>
-                <select onchange="updateKiwoomCartItem(${idx},'splits',this.value)" ${it.trdeTp === '03' ? 'disabled' : ''} class="bg-[#161b22] border border-gray-700 rounded px-1.5 py-0.5 text-white disabled:opacity-40">
+                <select onchange="updateKiwoomCartItem(${idx},'splits',this.value)" ${it.trdeTp === '03' ? 'disabled' : ''} class="bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1 text-xs font-sans text-white disabled:opacity-40">
                   <option value="1" ${sp === 1 ? 'selected' : ''}>1회 일괄</option>
                   <option value="2" ${sp === 2 ? 'selected' : ''}>2분할</option>
                   <option value="3" ${sp === 3 ? 'selected' : ''}>3분할</option>
                 </select>
                 ${sp > 1 && it.trdeTp !== '03' ? `
-                <select onchange="updateKiwoomCartItem(${idx},'splitGapPct',this.value)" class="bg-[#161b22] border border-gray-700 rounded px-1.5 py-0.5 text-white" title="분할 호가 간격">
+                <select onchange="updateKiwoomCartItem(${idx},'splitGapPct',this.value)" class="bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1 text-xs font-sans text-white" title="분할 호가 간격">
                   <option value="1" ${gap === 1 ? 'selected' : ''}>-1% 간격</option>
                   <option value="2" ${gap === 2 ? 'selected' : ''}>-2% 간격</option>
                   <option value="3" ${gap === 3 ? 'selected' : ''}>-3% 간격</option>
                   <option value="5" ${gap === 5 ? 'selected' : ''}>-5% 간격</option>
                 </select>` : ''}
               </div>
-              <div class="flex items-center gap-1.5">
-                <label class="inline-flex items-center gap-1 cursor-pointer text-gray-300 font-sans">
-                  <input type="checkbox" ${it.autoTrailStop ? 'checked' : ''} onchange="updateKiwoomCartItem(${idx},'autoTrailStop',this.checked)" class="rounded accent-blue-500" />
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-300 font-sans">
+                  <input type="checkbox" ${it.autoTrailStop ? 'checked' : ''} onchange="updateKiwoomCartItem(${idx},'autoTrailStop',this.checked)" class="w-4 h-4 rounded accent-blue-500" />
                   <span>트레일링 스탑 감시</span>
                 </label>
                 ${it.autoTrailStop ? `
-                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.stopPrice)}" onchange="updateKiwoomCartItem(${idx},'stopPrice',this.value)" class="w-24 bg-[#161b22] border border-gray-700 rounded px-2 py-0.5 text-right text-amber-300" placeholder="스탑가(원)" title="ATR 트레일링 스탑 감시가(원)" />` : ''}
+                <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.stopPrice)}" onchange="updateKiwoomCartItem(${idx},'stopPrice',this.value)" class="w-28 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1 text-xs text-right text-amber-300" placeholder="스탑가(원)" title="ATR 트레일링 스탑 감시가(원)" />` : ''}
               </div>
             </div>
             ${ladderHtml}
@@ -15491,84 +15543,84 @@
   <!-- [v71.11] 키움 영웅문 원클릭 예약매수 장바구니 모달 (kt03311) -->
   <div id="kiwoom-sell-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) closeKiwoomSellModal()">
   <div class="w-full max-w-md rounded-2xl bg-[#161b22] border border-rose-500/40 shadow-2xl overflow-hidden">
-    <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between bg-[#0d1117]">
+    <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between bg-[#0d1117]">
       <div>
-        <h3 class="text-sm font-bold text-white">💸 키움 원클릭 매도 주문</h3>
-        <div id="kiwoom-sell-subtitle" class="text-[11px] font-mono text-gray-400 mt-0.5">—</div>
+        <h3 class="text-base font-bold text-white">💸 키움 원클릭 매도 주문</h3>
+        <div id="kiwoom-sell-subtitle" class="text-xs font-mono text-gray-400 mt-1">—</div>
       </div>
       <button type="button" onclick="closeKiwoomSellModal()" aria-label="매도 주문 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
     </div>
-    <div class="p-4 space-y-3 text-xs">
-      <div class="grid grid-cols-2 gap-2 font-mono">
+    <div class="p-5 space-y-3.5 text-sm">
+      <div class="grid grid-cols-2 gap-2.5 font-mono">
         <div>
-          <label class="block text-[11px] text-gray-400 font-sans mb-1">매도 수량 (주)</label>
-          <input id="kiwoom-sell-qty" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right" />
+          <label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">매도 수량 (주)</label>
+          <input id="kiwoom-sell-qty" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white text-right" />
         </div>
         <div>
-          <label class="block text-[11px] text-gray-400 font-sans mb-1">주문 유형</label>
-          <select id="kiwoom-sell-trde" onchange="toggleKiwoomSellPriceField(); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-sans">
+          <label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">주문 유형</label>
+          <select id="kiwoom-sell-trde" onchange="toggleKiwoomSellPriceField(); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-2 text-sm text-white font-sans">
             <option value="00">지정가</option>
             <option value="03">시장가 (즉시체결)</option>
           </select>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 font-mono">
-        <span class="text-[11px] text-gray-400 font-sans">빠른 비중:</span>
-        <button type="button" onclick="setKiwoomSellModalRatio(0.25)" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300">25%</button>
-        <button type="button" onclick="setKiwoomSellModalRatio(0.5)" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300">50%</button>
-        <button type="button" onclick="setKiwoomSellModalRatio(1)" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300">전량</button>
+      <div class="flex items-center gap-1.5 font-mono text-xs">
+        <span class="text-xs text-gray-400 font-sans">빠른 비중:</span>
+        <button type="button" onclick="setKiwoomSellModalRatio(0.25)" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">25%</button>
+        <button type="button" onclick="setKiwoomSellModalRatio(0.5)" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">50%</button>
+        <button type="button" onclick="setKiwoomSellModalRatio(1)" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">전량</button>
       </div>
       <div class="font-mono">
-        <label class="block text-[11px] text-gray-400 font-sans mb-1">매도 단가 (원 · 시장가 선택 시 자동 비활성)</label>
-        <input id="kiwoom-sell-price" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right disabled:opacity-40" />
+        <label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">매도 단가 (원 · 시장가 선택 시 자동 비활성)</label>
+        <input id="kiwoom-sell-price" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white text-right disabled:opacity-40" />
       </div>
-      <div class="space-y-1.5">
-        <label for="kiwoom-sell-reason" class="block text-[11px] text-gray-400 font-sans">매도 사유 (선택 · 체결 시 매매복기에 자동 기록)</label>
-        <div class="flex flex-wrap items-center gap-1">
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '목표가 도달')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">목표가 도달</button>
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '트레일링 스탑')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">트레일링 스탑</button>
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '손절선 이탈')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">손절선 이탈</button>
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '비중 조절')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">비중 조절</button>
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '추세 꺾임')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">추세 꺾임</button>
-          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '종목 교체')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">종목 교체</button>
+      <div class="space-y-2">
+        <label for="kiwoom-sell-reason" class="block text-xs font-medium text-gray-400 font-sans">매도 사유 (선택 · 체결 시 매매복기에 자동 기록)</label>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '목표가 도달')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">목표가 도달</button>
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '트레일링 스탑')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">트레일링 스탑</button>
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '손절선 이탈')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">손절선 이탈</button>
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '비중 조절')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">비중 조절</button>
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '추세 꺾임')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">추세 꺾임</button>
+          <button type="button" onclick="appendSellReasonChip('kiwoom-sell-reason', '종목 교체')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">종목 교체</button>
         </div>
-        <input id="kiwoom-sell-reason" type="text" maxlength="140" placeholder="예: 1차 목표가 도달 50% 분할익절" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white placeholder-gray-500 text-xs font-sans" />
+        <input id="kiwoom-sell-reason" type="text" maxlength="140" placeholder="예: 1차 목표가 도달 50% 분할익절" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 font-sans" />
       </div>
-      <div class="p-2.5 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
-        <span class="text-gray-400 font-sans">예상 매도금액</span>
-        <strong id="kiwoom-sell-est" class="text-sm text-rose-300">0원</strong>
+      <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
+        <span class="text-xs text-gray-400 font-sans">예상 매도금액</span>
+        <strong id="kiwoom-sell-est" class="text-base text-rose-300">0원</strong>
       </div>
-      <div id="kiwoom-sell-result" class="hidden p-2.5 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono"></div>
+      <div id="kiwoom-sell-result" class="hidden p-3 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono"></div>
       <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" onclick="closeKiwoomSellModal()" class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold">닫기</button>
-        <button type="button" id="btn-kiwoom-sell-submit" onclick="submitKiwoomSellOrder()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">키움 매도 전송</button>
+        <button type="button" onclick="closeKiwoomSellModal()" class="px-3.5 py-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-sm text-gray-300 font-semibold">닫기</button>
+        <button type="button" id="btn-kiwoom-sell-submit" onclick="submitKiwoomSellOrder()" class="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm text-white font-bold transition">키움 매도 전송</button>
       </div>
     </div>
   </div>
 </div>
 <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-4 sm:p-5 space-y-4">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
-        <h3 class="text-base font-bold text-white">키움 매수 장바구니</h3>
-        <button type="button" onclick="closeKiwoomCartModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 ✕</button>
+        <h3 class="text-base font-bold text-white">🛒 키움 매수 장바구니</h3>
+        <button type="button" onclick="closeKiwoomCartModal()" aria-label="매수 장바구니 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
       </div>
 
-      <div id="kiwoom-relay-status-bar" class="px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
+      <div id="kiwoom-relay-status-bar" class="px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
         <span>중계 서버 상태: 관리자 PIN 입력 후 [연결 확인]을 눌러주세요.</span>
-        <button type="button" onclick="checkKiwoomRelayStatus()" class="px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-[11px]">연결 확인</button>
+        <button type="button" onclick="checkKiwoomRelayStatus()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-xs">연결 확인</button>
       </div>
 
-      <div id="kiwoom-cart-list" class="space-y-2"></div>
+      <div id="kiwoom-cart-list" class="space-y-2.5"></div>
 
-      <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5">
+      <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-          <span class="text-gray-400">총 매수 합계</span>
-          <strong id="kiwoom-cart-total" class="text-sm text-white">0종목 · 0원</strong>
+          <span class="text-gray-400 font-sans">총 매수 합계</span>
+          <strong id="kiwoom-cart-total" class="text-base text-white">0종목 · 0원</strong>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input id="kiwoom-admin-pin" type="password" aria-label="키움 매수 관리자 PIN" placeholder="관리자 PIN" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white" />
-          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">매수 일괄 전송</button>
-          <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs text-gray-400 hover:text-white transition">비우기</button>
+          <input id="kiwoom-admin-pin" type="password" aria-label="키움 매수 관리자 PIN" placeholder="관리자 PIN" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2.5 text-sm font-mono text-white" />
+          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition">매수 일괄 전송</button>
+          <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-3 py-2.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-sm font-semibold text-gray-400 hover:text-white transition">비우기</button>
         </div>
       </div>
 
