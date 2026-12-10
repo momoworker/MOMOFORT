@@ -636,7 +636,9 @@
         <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           주도주·매매
         </button>
-
+        <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          시장 진단
+        </button>
         <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           일정 · 실적
         </button>
@@ -645,9 +647,6 @@
         </button>
         <button id="tab-derivatives" type="button" onclick="switchTab('derivatives')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수급
-        </button>
-        <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          시장 진단
         </button>
         <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           산업 강도
@@ -1269,19 +1268,19 @@
 
       <!-- [EDGE #2] 원클릭 실전 매매 · 포지션 및 손절/익절 계산기 -->
       <!-- [v80.1] 키움 실시간 종목 인텔리전스 (기본 접힘 1줄 요약 바 -> 클릭 시 5호가·거래원 펼침) -->
-      <div id="det-kiwoom-intel-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 px-3.5 py-2.5 space-y-2.5">
+      <div id="det-kiwoom-intel-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 px-3.5 sm:px-4 py-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="toggleKiwoomIntelDetail()" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-left min-w-0 flex-1 group">
-            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-mono font-bold shrink-0">KIWOOM LIVE</span>
-            <span id="kiwoom-intel-summary" class="text-[11px] font-mono text-gray-300 group-hover:text-white transition truncate">호가 · 체결강도 · 프로그램 조회 중...</span>
-            <span id="kiwoom-intel-updated" class="text-[10px] font-mono text-gray-500 shrink-0"></span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-mono font-bold shrink-0">KIWOOM LIVE</span>
+            <span id="kiwoom-intel-summary" class="text-xs sm:text-[13px] font-mono text-gray-300 group-hover:text-white transition truncate">호가 · 체결강도 · 프로그램 조회 중...</span>
+            <span id="kiwoom-intel-updated" class="text-xs font-mono text-gray-500 shrink-0"></span>
           </button>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-kiwoom-intel-refresh" onclick="refreshActiveKiwoomIntel()" aria-label="키움 실시간 수급 갱신" class="px-2 py-0.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 transition">↻</button>
-            <button type="button" id="btn-kiwoom-intel-toggle" onclick="toggleKiwoomIntelDetail()" class="px-2.5 py-0.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-semibold text-gray-200 transition">호가·창구 ▾</button>
+            <button type="button" id="btn-kiwoom-intel-refresh" onclick="refreshActiveKiwoomIntel()" aria-label="키움 실시간 수급 갱신" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 transition">↻</button>
+            <button type="button" id="btn-kiwoom-intel-toggle" onclick="toggleKiwoomIntelDetail()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-gray-200 transition">호가·창구 ▾</button>
           </div>
         </div>
-        <div id="det-kiwoom-intel-body" class="hidden pt-2 border-t border-gray-800/80 text-xs text-gray-400"></div>
+        <div id="det-kiwoom-intel-body" class="hidden pt-2.5 border-t border-gray-800/80 text-xs text-gray-400"></div>
       </div>
 
       <div id="det-pos-calc-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 space-y-3">
@@ -11554,7 +11553,7 @@
         const maxQty = Math.max(1, ...asks.map(x => Number(x.qty || 0)), ...bids.map(x => Number(x.qty || 0)));
 
         const obRowsHtml = (asks.length || bids.length) ? `
-          <div class="space-y-0.5 font-mono text-[11px]">
+          <div class="space-y-0.5 font-mono text-xs">
             ${asks.map(a => {
               const pct = Math.min(100, Math.round((Number(a.qty || 0) / maxQty) * 100));
               return `<button type="button" onclick="applyOrderbookPriceToCalc(${a.price})" class="w-full relative overflow-hidden flex items-center justify-between px-2 py-1 rounded bg-[#0d1117] hover:bg-blue-950/50 border border-gray-800/70 transition text-left">
@@ -11572,7 +11571,7 @@
                 <span class="relative text-gray-300">${Number(b.qty || 0).toLocaleString('ko-KR')}주</span>
               </button>`;
             }).join('')}
-            <div class="pt-1 flex items-center justify-between text-[10px] text-gray-400">
+            <div class="pt-1 flex items-center justify-between text-xs text-gray-400">
               <span>총매도 ${Number(ob.totalAskQty || 0).toLocaleString('ko-KR')}주</span>
               <span>총매수 ${Number(ob.totalBidQty || 0).toLocaleString('ko-KR')}주</span>
             </div>
@@ -11581,13 +11580,13 @@
         const buyers = Array.isArray(br.buyers) ? br.buyers : [];
         const sellers = Array.isArray(br.sellers) ? br.sellers : [];
         const brokerHtml = (buyers.length || sellers.length) ? `
-          <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="space-y-1">
-              <div class="text-[10px] font-bold text-red-400">매수 상위 창구</div>
+              <div class="text-xs font-bold text-red-400">매수 상위 창구</div>
               ${buyers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '🌐 ' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
             </div>
             <div class="space-y-1">
-              <div class="text-[10px] font-bold text-blue-400">매도 상위 창구</div>
+              <div class="text-xs font-bold text-blue-400">매도 상위 창구</div>
               ${sellers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '🌐 ' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
             </div>
           </div>` : '<div class="py-4 text-center text-gray-500 text-[11px]">거래원 데이터가 없습니다.</div>';
@@ -11595,29 +11594,29 @@
         body.innerHTML = `
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-[10px] text-gray-400 font-sans">체결강도</div>
+              <div class="text-xs text-gray-400 font-sans">체결강도</div>
               <div class="text-sm font-bold ${strCls} mt-0.5">${curStr > 0 ? curStr.toFixed(1) + '%' : '—'}</div>
             </div>
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-[10px] text-gray-400 font-sans">프로그램 순매수</div>
+              <div class="text-xs text-gray-400 font-sans">프로그램 순매수</div>
               <div class="text-sm font-bold ${pgCls} mt-0.5">${pgSign}${Math.abs(pgNet) >= 100 ? Math.round(pgNet).toLocaleString('ko-KR') : pgNet.toFixed(1)}억원</div>
             </div>
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-[10px] text-gray-400 font-sans">호가 잔량비 (매수/매도)</div>
+              <div class="text-xs text-gray-400 font-sans">호가 잔량비 (매수/매도)</div>
               <div class="text-sm font-bold ${ratioCls} mt-0.5">${ratio > 0 ? ratio.toFixed(0) + '%' : '—'}</div>
             </div>
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800">
-              <div class="text-[10px] text-gray-400 font-sans">외국계 창구 순매수</div>
+              <div class="text-xs text-gray-400 font-sans">외국계 창구 순매수</div>
               <div class="text-sm font-bold ${fCls} mt-0.5">${fNet > 0 ? '+' : ''}${fNet.toLocaleString('ko-KR')}주</div>
             </div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
             <div class="space-y-1.5">
-              <div class="text-[11px] font-bold text-gray-300">실시간 5호가 매물벽 <span class="text-[10px] font-normal text-gray-500">(클릭 시 진입가 반영)</span></div>
+              <div class="text-xs font-bold text-gray-300">실시간 5호가 매물벽 <span class="text-[11px] font-normal text-gray-500">(클릭 시 진입가 반영)</span></div>
               ${obRowsHtml}
             </div>
             <div class="space-y-1.5">
-              <div class="text-[11px] font-bold text-gray-300">당일 주요 거래원 TOP 5 <span class="text-[10px] font-normal text-purple-300">(🌐 외국계 창구)</span></div>
+              <div class="text-xs font-bold text-gray-300">당일 주요 거래원 TOP 5 <span class="text-[11px] font-normal text-purple-300">(🌐 외국계 창구)</span></div>
               ${brokerHtml}
             </div>
           </div>`;
