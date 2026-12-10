@@ -16,6 +16,7 @@ import os
 import re
 import json
 import time
+import threading
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -5495,6 +5496,312 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
     print(f"[AI Briefing 완료] Gemini 심층 브리핑 {ai_done}종목 + 자동요약 폴백 {fb_done}종목 완료")
 
 
+
+
+def generate_top200_briefings(universe: list, scan_results: list, active_stocks: list):
+    """
+    [v80.15] 시총 상위 200위 종목 AI 핵심 요약 (briefings_top200.json 별도 저장)
+    - data.json 비대화를 막기 위해 별도 JSON으로 분리 저장 (클라이언트 온디맨드 로드)
+    - 2단계 캐시:
+      1) active_stocks(초입/진행 상위 30종목)에서 오늘 생성된 AI 브리핑은 API 재호출 없이 즉시 동기화
+      2) 나머지 시총 200위 종목은 6일 캐시 유지 + 1회 실행당 신규 Gemini 호출 상한(기본 45종목)으로
+         무료 티어 RPM/RPD 한도를 안전하게 보호 (초기 4~5일 내 200종목 전체 완충 후 매일 ~30종목 순환 갱신)
+    """
+    out_file = "briefings_top200.json"
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    cache_days = 6
+    try:
+        max_fresh = int(os.environ.get("TOP200_MAX_FRESH", "45"))
+    except Exception:
+        max_fresh = 45
+
+    # 1) 기존 briefings_top200.json 로드
+    existing_items = {}
+    if os.path.exists(out_file):
+        try:
+            with open(out_file, "r", encoding="utf-8") as f:
+                old_obj = json.load(f)
+            if isinstance(old_obj, dict) and isinstance(old_obj.get("items"), dict):
+                existing_items = old_obj["items"]
+        except Exception as e:
+            print(f"[Top200 Briefing] 기존 캐시 로드 경고: {e}")
+
+    # 2) 시총 상위 200종목 추출 (scan_results 우선, 부족 시 universe 보완)
+    by_tk = {}
+    for sr in (scan_results or []):
+        tk = str(sr.get("ticker") or "").strip().zfill(6)
+        if not re.match(r"^\d{6}$", tk):
+            continue
+        mc = float(sr.get("marcap") or 0.0)
+        if mc <= 0:
+            continue
+        by_tk[tk] = {
+            "ticker": tk,
+            "name": str(sr.get("name") or "").strip(),
+            "exchange": str(sr.get("exchange") or "KOSPI"),
+            "marcap": mc,
+            "close_p": sr.get("close_p") or 0,
+            "prev_c": sr.get("prev_c") or 0,
+            "sector": str(sr.get("sector") or ""),
+        }
+    for u in (universe or []):
+        tk = str(u.get("ticker") or "").strip().zfill(6)
+        if not re.match(r"^\d{6}$", tk) or tk in by_tk:
+            continue
+        mc = float(u.get("marcap") or 0.0)
+        if mc <= 0:
+            continue
+        by_tk[tk] = {
+            "ticker": tk,
+            "name": str(u.get("name") or "").strip(),
+            "exchange": str(u.get("exchange") or "KOSPI"),
+            "marcap": mc,
+            "close_p": u.get("close") or 0,
+            "prev_c": 0,
+            "sector": str(u.get("sector") or ""),
+        }
+
+    top200 = sorted(by_tk.values(), key=lambda x: x["marcap"], reverse=True)[:200]
+    if not top200:
+        print("[Top200 Briefing] 시총 상위 200종목 추출 불가 -> 생략")
+        return
+
+    # 3) active_stocks의 최신 AI 브리핑 맵 구성 (재호출 절약)
+    active_ai_map = {}
+    for st in (active_stocks or []):
+        tk = str(st.get("ticker") or "").strip().zfill(6)
+        ab = st.get("aiBriefing")
+        if tk and isinstance(ab, dict) and ab.get("catalyst") and "(자동요약)" not in str(ab.get("updatedAt", "")):
+            active_ai_map[tk] = dict(ab)
+
+    def _age_days(date_str: str) -> int:
+        try:
+            d0 = datetime.strptime(str(date_str or "")[:10], "%Y-%m-%d").date()
+            d1 = datetime.strptime(TODAY_STR[:10], "%Y-%m-%d").date()
+            return max(0, (d1 - d0).days)
+        except Exception:
+            return 999
+
+    new_items = {}
+    need_refresh = []
+    synced_active = 0
+    kept_cached = 0
+
+    for rank_idx, item in enumerate(top200, 1):
+        tk = item["ticker"]
+        if tk in active_ai_map:
+            rec = dict(active_ai_map[tk])
+            rec["rank"] = rank_idx
+            new_items[tk] = rec
+            synced_active += 1
+            continue
+        prev = existing_items.get(tk)
+        if (
+            isinstance(prev, dict)
+            and prev.get("catalyst")
+            and len(str(prev.get("catalyst", ""))) >= 15
+            and prev.get("promptVer") in ("v80.13", "v80.15")
+            and _age_days(prev.get("updatedAt", "")) < cache_days
+        ):
+            rec = dict(prev)
+            rec["rank"] = rank_idx
+            new_items[tk] = rec
+            kept_cached += 1
+            continue
+        # 만료되었거나 신규인 종목은 우선 기존 캐시를 보존해 두고 갱신 대기열에 추가
+        if isinstance(prev, dict) and prev.get("catalyst"):
+            rec = dict(prev)
+            rec["rank"] = rank_idx
+            new_items[tk] = rec
+        item["rank"] = rank_idx
+        need_refresh.append(item)
+
+    if not api_key:
+        print(f"[Top200 Briefing] GEMINI_API_KEY 미설정 -> active 동기화 {synced_active} + 기존 캐시 {kept_cached} 유지 저장")
+        with open(out_file, "w", encoding="utf-8") as f:
+            json.dump({"updatedAt": TODAY_STR, "count": len(new_items), "items": new_items}, f, ensure_ascii=False, separators=(",", ":"))
+        return
+
+    batch = need_refresh[:max(0, max_fresh)]
+    print(f"[Top200 Briefing] 시총 200위 중 active동기화 {synced_active} / 캐시유지 {kept_cached} / 금일 신규·갱신 대상 {len(batch)}종목 (잔여 대기 {max(0, len(need_refresh) - len(batch))}종목)")
+
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+    quota_lock = threading.Lock()
+    quota_state = {"consecutive_429": 0, "aborted": False}
+
+    def _extract_json_obj(raw_txt: str):
+        s = re.sub(r"^```(?:json)?\s*|\s*```$", "", str(raw_txt or "").strip(), flags=re.I)
+        try:
+            return json.loads(s)
+        except Exception:
+            m_obj = re.search(r"\{[\s\S]*\}", s)
+            if m_obj:
+                return json.loads(m_obj.group(0))
+            raise
+
+    def _fmt_q_row(q):
+        lbl = str(q.get("label") or "").strip()
+        rv = q.get("rev")
+        ov = q.get("op")
+        opm = round((float(ov) / float(rv)) * 100.0, 1) if (rv and float(rv) > 0 and ov is not None) else None
+        opm_s = f", OPM {opm:.1f}%" if opm is not None else ""
+        return f"{lbl}: 매출 {int(round(float(rv or 0))):,}억/영익 {int(round(float(ov or 0))):,}억{opm_s}"
+
+    def _run_top200_one(item):
+        with quota_lock:
+            if quota_state["aborted"]:
+                return (item["ticker"], None, "aborted")
+
+        tk = item["ticker"]
+        nm = item["name"]
+        mc = item["marcap"]
+        mcap_s = format_mcap_kr(mc)
+        lc = item.get("close_p") or 0
+        pc = item.get("prev_c") or 0
+        chg_pct = round((lc / pc - 1.0) * 100.0, 2) if (lc and pc and pc > 0) else None
+        price_txt = f"{int(round(lc)):,}원" if lc else "—"
+        chg_txt = f"{chg_pct:+.2f}%" if chg_pct is not None else ""
+
+        f_info = {}
+        try:
+            f_info = fetch_naver_yoy_fundamentals(tk) or {}
+        except Exception:
+            f_info = {}
+        ed = f_info.get("earnings_detail") or {}
+        sector_nm = f_info.get("sector") or item.get("sector") or item.get("exchange") or "KOSPI"
+        op_badge = f_info.get("badge") or ""
+        opm_badge = f_info.get("opm_badge") or ""
+
+        sup_line = ""
+        actors_txt = ""
+        try:
+            s5 = fetch_naver_real_supply_5d(tk, mc) or {}
+            sup_line = s5.get("badge") or ""
+            idet = s5.get("investorDetail") or {}
+            actors_txt = ", ".join(
+                f"{a.get('name')}({a.get('streakText')}, 5일 {a.get('net5d')}, 20일 {a.get('net20d')})"
+                for a in (idet.get("actors") or [])[:3]
+            )
+        except Exception:
+            pass
+
+        headlines = []
+        reports = []
+        naver_discs = []
+        try:
+            headlines = fetch_naver_news_headlines(tk, limit=7) or []
+        except Exception:
+            pass
+        try:
+            extra_rd = fetch_naver_research_and_disclosures(tk) or {}
+            reports = extra_rd.get("reports") or []
+            naver_discs = extra_rd.get("disclosures") or []
+        except Exception:
+            pass
+
+        q_hist_list = (ed.get("history12Q") or [])[-8:]
+        q_fut_list = (ed.get("future4Q") or [])[:2]
+        q_series_txt = " → ".join(_fmt_q_row(q) for q in q_hist_list if q.get("label")) or "분기 시계열 없음"
+        q_fut_txt = " / ".join(_fmt_q_row(q) for q in q_fut_list if q.get("label")) or "추정치 없음"
+
+        prompt = (
+            f"너는 한국 주식 시장을 분석하는 시니어 펀더멘털·수급 애널리스트야. 아래 데이터와 구글 웹검색 결과를 바탕으로 "
+            f"'{nm}({tk})'의 실전 투자자용 핵심 브리핑을 순수 JSON 객체로만 작성해줘.\n"
+            f"- 기준일: {TODAY_STR} | 시총 순위: {item['rank']}위({mcap_s}) | 업종: {sector_nm} | 현재가: {price_txt}({chg_txt})\n"
+            f"- 최근분기({ed.get('periodLabel','')}) 요약: 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({op_badge}, {opm_badge})\n"
+            f"- 최근 분기 실적 시계열(6~8Q): {q_series_txt}\n"
+            f"- 향후 분기 컨센서스: {q_fut_txt}\n"
+            f"- 수급 현황: {sup_line} | {actors_txt or '세부 수급 집계 중'}\n"
+            f"- 최근 증권사 리포트: {'; '.join(reports) if reports else '최근 리포트 없음'}\n"
+            f"- 최근 공시: {'; '.join(naver_discs[:4]) if naver_discs else '특이 공시 없음'}\n"
+            f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
+            f"작성 규칙 (엄수):\n"
+            f"1) 최근 뉴스·리포트·공시와 구글 검색(최근 30일 기준)으로 확인되는 실제 수주·고객사·법인별 실적·신제품·배당/자사주·컨센서스 변화 등 검증된 팩트와 수치만 작성할 것.\n"
+            f"2) 금지 표현(절대 사용 금지): '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '안정적인 사업 모멘텀', '성장 동력을 확보' 같은 공허한 회사 소개·상투적 수식어.\n"
+            f"3) 최근 30일간 검색·뉴스·공시·리포트 모두에서 구체적 재료가 정말 없으면 억지로 문장을 늘리지 말고, catalyst는 '최근 30일 신규 공시·리포트 없음 — 수급·실적 추세 추적 구간'처럼 1문장으로 간결히 끊을 것.\n"
+            f"4) earnings는 위 6~8분기 매출·OPM 추세와 향후 컨센서스·외인/기관 5일·20일 수급의 방향성을 구체적 수치로 해석할 것.\n"
+            f"5) 반드시 아래 4개 키의 순수 JSON 객체(마크다운/코드블록 제외)만 출력할 것:\n"
+            f'{{"catalyst":"구체적 신규 재료·수주·리포트 요지 (없으면 1줄 컷, 최대 2문장)","earnings":"6~8분기 실적/OPM 추이·컨센서스·수급 주체 해석(2문장)","risk":"마진 압박·실적 둔화·밸류 부담·수급 이탈 등 구체적 리스크(1~2문장)","strategy":"핵심 관전 포인트 및 다음 분기 실적·수급 체크포인트(1~2문장)"}}'
+        )
+
+        payload_grounded = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"temperature": 0.2}
+        }).encode("utf-8")
+        payload_plain = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
+        }).encode("utf-8")
+
+        for model_name in models[:2]:
+            api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            for mode_lbl, req_body in (("search", payload_grounded), ("json", payload_plain)):
+                with quota_lock:
+                    if quota_state["aborted"]:
+                        return (tk, None, "aborted")
+                try:
+                    req = urllib.request.Request(api_url, data=req_body, headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=16) as resp:
+                        res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    parts = (((res_json.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                    txt = "".join(str(p.get("text") or "") for p in parts).strip()
+                    parsed = _extract_json_obj(txt)
+                    if not isinstance(parsed, dict) or not parsed.get("catalyst"):
+                        raise ValueError("missing catalyst key")
+                    with quota_lock:
+                        quota_state["consecutive_429"] = 0
+                    rec = {
+                        "catalyst": str(parsed.get("catalyst", "")).strip()[:320],
+                        "earnings": str(parsed.get("earnings", "")).strip()[:320],
+                        "risk": str(parsed.get("risk", "")).strip()[:320],
+                        "strategy": str(parsed.get("strategy", "")).strip()[:320],
+                        "promptVer": "v80.15",
+                        "grounded": (mode_lbl == "search"),
+                        "rank": item["rank"],
+                        "updatedAt": TODAY_STR,
+                    }
+                    time.sleep(0.45)
+                    return (tk, rec, "ai")
+                except urllib.error.HTTPError as he:
+                    if he.code == 429:
+                        with quota_lock:
+                            quota_state["consecutive_429"] += 1
+                            if quota_state["consecutive_429"] >= 3:
+                                quota_state["aborted"] = True
+                        print(f"[Top200 Briefing 429 - {nm}/{model_name}/{mode_lbl}] 쿼터 한도 도달")
+                        time.sleep(1.0)
+                    else:
+                        print(f"[Top200 Briefing Warn - {nm}/{model_name}/{mode_lbl}] HTTP {he.code}")
+                        time.sleep(0.35)
+                except Exception as e:
+                    print(f"[Top200 Briefing Warn - {nm}/{model_name}/{mode_lbl}]", e)
+                    time.sleep(0.35)
+        return (tk, None, "fail")
+
+    fresh_ok = 0
+    fresh_fail = 0
+    if batch:
+        with ThreadPoolExecutor(max_workers=3) as ex_t200:
+            for tk, rec, status in ex_t200.map(_run_top200_one, batch):
+                if status == "ai" and rec:
+                    new_items[tk] = rec
+                    fresh_ok += 1
+                elif status == "fail":
+                    fresh_fail += 1
+
+    with open(out_file, "w", encoding="utf-8") as f:
+        json.dump(
+            {"updatedAt": TODAY_STR, "count": len(new_items), "items": new_items},
+            f,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+    kb = os.path.getsize(out_file) / 1024.0
+    abort_note = " (429 한도로 조기 종료, 기존 캐시 보존)" if quota_state["aborted"] else ""
+    print(f"[Top200 Briefing 완료] 총 {len(new_items)}/200종목 저장 ({kb:.1f} KB) | active동기화 {synced_active} / 캐시유지 {kept_cached} / 신규생성 {fresh_ok} / 실패 {fresh_fail}{abort_note}")
+
+
 def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
     """
     [v31 B & A]
@@ -6292,6 +6599,10 @@ def main():
         print(f"[v77.1 BUYBACK_DATA] 경고: {_be}")
     active_stocks = rank_and_prune_onset_elite20(active_stocks)
     generate_free_gemini_3line_briefings(active_stocks)
+    try:
+        generate_top200_briefings(universe, scan_results, active_stocks)
+    except Exception as _t200e:
+        print(f"[Top200 Briefing] 경고: {_t200e}")
     payload["STOCKS_DATA"] = active_stocks
     stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
     for st in active_stocks:

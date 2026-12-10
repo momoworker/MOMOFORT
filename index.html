@@ -4343,10 +4343,17 @@
       if (!list.length) { hideGlobalSearchDropdown(); return; }
       globalSearchResults = list;
       globalSearchActiveIdx = -1;
+      const isDayMode = state.themeMode === 'day';
+      const hdrCls = isDayMode
+        ? 'px-3.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-semibold'
+        : 'px-3.5 py-1.5 bg-[#0d1117] flex items-center justify-between text-[11px] text-gray-400 font-semibold';
+      const clrCls = isDayMode
+        ? 'text-slate-400 hover:text-slate-700 font-normal transition'
+        : 'text-gray-500 hover:text-gray-200 font-normal transition';
       const header = `
-        <div class="px-3.5 py-1.5 bg-[#0d1117]/80 flex items-center justify-between text-[11px] text-gray-400">
+        <div class="${hdrCls}">
           <span>🕘 최근 검색</span>
-          <button type="button" onclick="clearRecentSearches(event)" class="text-gray-500 hover:text-gray-200 transition">전체 삭제</button>
+          <button type="button" onclick="clearRecentSearches(event)" class="${clrCls}">전체 삭제</button>
         </div>`;
       const rows = list.map((it, idx) => {
         const safeTk = String(it.t).replace(/'/g, '');
@@ -4590,6 +4597,28 @@
       }
     });
 
+
+    let TOP200_BRIEFINGS_CACHE = null;
+    let TOP200_BRIEFINGS_PROMISE = null;
+    async function ensureTop200BriefingsLoaded() {
+      if (TOP200_BRIEFINGS_CACHE) return TOP200_BRIEFINGS_CACHE;
+      if (TOP200_BRIEFINGS_PROMISE) return TOP200_BRIEFINGS_PROMISE;
+      TOP200_BRIEFINGS_PROMISE = (async () => {
+        try {
+          const resp = await fetch('/briefings_top200.json', { cache: 'no-cache' });
+          if (resp.ok) {
+            const j = await resp.json();
+            if (j && j.items && typeof j.items === 'object') {
+              TOP200_BRIEFINGS_CACHE = j.items;
+              return TOP200_BRIEFINGS_CACHE;
+            }
+          }
+        } catch (e) {}
+        TOP200_BRIEFINGS_CACHE = {};
+        return TOP200_BRIEFINGS_CACHE;
+      })();
+      return TOP200_BRIEFINGS_PROMISE;
+    }
 
     async function hydrateStockDetailIfMissing(stock) {
       if (!stock || stock._liveHydrated || stock._liveHydrating) return;
@@ -5813,8 +5842,12 @@
         try { loadKiwoomStockIntel(stock, false); } catch (e) { console.warn('[kiwoom-intel]', e); }
       document.getElementById('det-ticker').textContent = stock.ticker;
       document.getElementById('det-badge').textContent = stock.stage === 'onset' ? `등급 ${stock.rightBadge}` : stock.rightBadge;
-      document.getElementById('det-prep-meta').textContent =
-        `정배열 ${stock.alignWeeks}주 · ${stock.prepWeeks ? '준비 ' + stock.prepWeeks + '주 · ' : ''}onset ${stock.onsetDate} · 섹터 ${stock.sectorRank}`;
+      const _metaParts = [];
+      if (Number(stock.alignWeeks || 0) > 0) _metaParts.push(`정배열 ${stock.alignWeeks}주`);
+      if (stock.prepWeeks) _metaParts.push(`준비 ${stock.prepWeeks}주`);
+      if (stock.onsetDate && stock.onsetDate !== 'undefined') _metaParts.push(`onset ${stock.onsetDate}`);
+      if (stock.sectorRank && stock.sectorRank !== 'undefined') _metaParts.push(`섹터 ${stock.sectorRank}`);
+      document.getElementById('det-prep-meta').textContent = _metaParts.join(' · ');
       document.getElementById('det-subline').textContent =
         `${stock.subIndustry} · 시총 ${stock.marketCap} · 최근가 ${stock.lastClose} · ${stock.changeBasis === '1주' ? '1주' : '금일'} ${stock.changeText}`;
 
@@ -11647,28 +11680,47 @@
       renderHoldingSellCheckBox(stock);
       const aiBox = document.getElementById('det-ai-briefing-box');
       if (aiBox) {
-        if (stock.aiBriefing && stock.aiBriefing.catalyst) {
-          aiBox.classList.remove('hidden');
-          const dEl = document.getElementById('det-ai-date');
-          if (dEl) dEl.textContent = '';
-          const cEl = document.getElementById('det-ai-catalyst');
-          if (cEl) cEl.textContent = stock.aiBriefing.catalyst || '—';
-          const eEl = document.getElementById('det-ai-earnings');
-          if (eEl) eEl.textContent = stock.aiBriefing.earnings || '—';
-          const rEl = document.getElementById('det-ai-risk');
-          if (rEl) rEl.textContent = stock.aiBriefing.risk || '—';
-          const sWrap = document.getElementById('det-ai-strategy-wrap');
-          const sEl = document.getElementById('det-ai-strategy');
-          if (sWrap && sEl) {
-            if (stock.aiBriefing.strategy) {
-              sWrap.classList.remove('hidden');
-              sEl.textContent = stock.aiBriefing.strategy;
-            } else {
-              sWrap.classList.add('hidden');
+        const _applyAiBriefingUi = (ab) => {
+          if (ab && ab.catalyst) {
+            aiBox.classList.remove('hidden');
+            const dEl = document.getElementById('det-ai-date');
+            if (dEl) dEl.textContent = ab.updatedAt ? `기준 ${String(ab.updatedAt).slice(0, 10)}` : '';
+            const cEl = document.getElementById('det-ai-catalyst');
+            if (cEl) cEl.textContent = ab.catalyst || '—';
+            const eEl = document.getElementById('det-ai-earnings');
+            if (eEl) eEl.textContent = ab.earnings || '—';
+            const rEl = document.getElementById('det-ai-risk');
+            if (rEl) rEl.textContent = ab.risk || '—';
+            const sWrap = document.getElementById('det-ai-strategy-wrap');
+            const sEl = document.getElementById('det-ai-strategy');
+            if (sWrap && sEl) {
+              if (ab.strategy) {
+                sWrap.classList.remove('hidden');
+                sEl.textContent = ab.strategy;
+              } else {
+                sWrap.classList.add('hidden');
+              }
             }
+          } else {
+            aiBox.classList.add('hidden');
           }
+        };
+        if (stock.aiBriefing && stock.aiBriefing.catalyst) {
+          _applyAiBriefingUi(stock.aiBriefing);
         } else {
-          aiBox.classList.add('hidden');
+          _applyAiBriefingUi(null);
+          const _tk6 = String(stock.ticker || '').trim();
+          if (!_isUsStop && /^\d{6}$/.test(_tk6) && typeof ensureTop200BriefingsLoaded === 'function') {
+            ensureTop200BriefingsLoaded().then((t200Map) => {
+              const hit = t200Map && t200Map[_tk6];
+              if (hit && hit.catalyst) {
+                stock.aiBriefing = hit;
+                if (state.detailOpen && state.selectedStockId === stock.id) {
+                  _applyAiBriefingUi(hit);
+                }
+              }
+            });
+          }
         }
       }
       const sig = computeTimingSignal(stock);
@@ -15345,7 +15397,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.13</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.14</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
