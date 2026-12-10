@@ -4355,21 +4355,27 @@
           <span>🕘 최근 검색</span>
           <button type="button" onclick="clearRecentSearches(event)" class="${clrCls}">전체 삭제</button>
         </div>`;
+      const rowHoverCls = isDayMode ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
+      const nameCls = isDayMode ? 'text-slate-900' : 'text-white';
+      const codeCls = isDayMode ? 'text-slate-500' : 'text-gray-500';
+      const delCls = isDayMode ? 'text-slate-400 hover:text-rose-500' : 'text-gray-500 hover:text-rose-400';
       const rows = list.map((it, idx) => {
         const safeTk = String(it.t).replace(/'/g, '');
         const safeNm = String(it.n).replace(/'/g, '');
         const safeMk = String(it.m || 'KOSPI').replace(/'/g, '');
         const isUsItem = safeMk === 'US';
-        const badgeCls = isUsItem ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300' : 'bg-[#0d1117] border-gray-800 text-gray-400';
+        const badgeCls = isUsItem
+          ? (isDayMode ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300')
+          : (isDayMode ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-[#0d1117] border-gray-800 text-gray-400');
         return `
-          <div class="flex items-center justify-between hover:bg-[#0d1117] transition">
+          <div class="flex items-center justify-between ${rowHoverCls} transition">
             <button type="button" data-gidx="${idx}" onclick="selectGlobalSearchItem('${safeTk}', '${safeNm}', '${safeMk}')"
               class="flex-1 min-w-0 px-3.5 py-2 text-left flex items-center gap-2 text-xs">
               <span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded border text-[10px] ${badgeCls}">${escapeHtml(safeMk)}</span>
-              <strong class="text-white truncate">${escapeHtml(it.n)}</strong>
-              <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(it.t)}</span>
+              <strong class="${nameCls} truncate">${escapeHtml(it.n)}</strong>
+              <span class="font-mono text-[11px] ${codeCls} shrink-0">${escapeHtml(it.t)}</span>
             </button>
-            <button type="button" onclick="removeRecentSearchItem('${safeTk}', event)" aria-label="최근 검색 삭제" class="px-3 py-2 text-gray-500 hover:text-rose-400 text-xs shrink-0 transition">✕</button>
+            <button type="button" onclick="removeRecentSearchItem('${safeTk}', event)" aria-label="최근 검색 삭제" class="px-3 py-2 ${delCls} text-xs shrink-0 transition">✕</button>
           </div>`;
       }).join('');
       dd.innerHTML = header + rows;
@@ -4392,28 +4398,34 @@
       globalSearchResults = items;
       globalSearchActiveIdx = items.length ? 0 : -1;
 
+      const isDayMode = document.body.classList.contains('day-mode');
+      const actCls = isDayMode ? 'bg-blue-50' : 'bg-blue-600/20';
+      const hovCls = isDayMode ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
+      const nmCls = isDayMode ? 'text-slate-900' : 'text-white';
+      const cdCls = isDayMode ? 'text-slate-500' : 'text-gray-500';
+      const pxCls = isDayMode ? 'text-slate-700' : 'text-gray-300';
       const stageKo = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈' };
       const rowsHtml = items.map((it, idx) => {
         const isAct = idx === globalSearchActiveIdx;
         const isExitStage = it.stage === 'exit';
         const badge = it.stage && stageKo[it.stage]
-          ? `<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded ${isExitStage ? 'bg-gray-800/80 border border-gray-700 text-gray-400' : 'bg-blue-600/25 border border-blue-500/40 text-blue-300'} font-bold text-[10px]">${stageKo[it.stage]}</span>`
-          : `<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-400 text-[10px]">${escapeHtml(it.m || 'KRX')}</span>`;
+          ? `<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded ${isExitStage ? (isDayMode ? 'bg-slate-100 border border-slate-200 text-slate-600' : 'bg-gray-800/80 border border-gray-700 text-gray-400') : (isDayMode ? 'bg-blue-50 border border-blue-200 text-blue-700' : 'bg-blue-600/25 border border-blue-500/40 text-blue-300')} font-bold text-[10px]">${stageKo[it.stage]}</span>`
+          : `<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded ${isDayMode ? 'bg-slate-100 border border-slate-200 text-slate-600' : 'bg-[#0d1117] border border-gray-800 text-gray-400'} text-[10px]">${escapeHtml(it.m || 'KRX')}</span>`;
         const pxTxt = it.c ? (state.marketCountry === 'US' ? ('$' + Number(it.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(it.c).toLocaleString('ko-KR') + '원')) : '';
-        const pCol = Number(it.p || 0) > 0 ? 'text-red-400' : (Number(it.p || 0) < 0 ? 'text-blue-400' : 'text-gray-400');
+        const pCol = Number(it.p || 0) > 0 ? (isDayMode ? 'text-red-600' : 'text-red-400') : (Number(it.p || 0) < 0 ? (isDayMode ? 'text-blue-600' : 'text-blue-400') : (isDayMode ? 'text-slate-500' : 'text-gray-400'));
         const pTxt = (it.p !== undefined && it.p !== null && it.c) ? `<span class="${pCol} ml-1">${Number(it.p) >= 0 ? '+' : ''}${Number(it.p).toFixed(1)}%</span>` : '';
         const safeTk = String(it.t).replace(/'/g, '');
         const safeNm = String(it.n).replace(/'/g, '');
         const safeMk = String(it.m || 'KOSPI').replace(/'/g, '');
         return `
           <button type="button" data-gidx="${idx}" onclick="selectGlobalSearchItem('${safeTk}', '${safeNm}', '${safeMk}')"
-            class="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-xs transition ${isAct ? 'bg-blue-600/20' : 'hover:bg-[#0d1117]'}">
+            class="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-xs transition ${isAct ? actCls : hovCls}">
             <div class="flex items-center gap-2 min-w-0">
               ${badge}
-              <strong class="text-white truncate">${escapeHtml(it.n)}</strong>
-              <span class="font-mono text-[11px] text-gray-500 shrink-0">${escapeHtml(it.t)}</span>
+              <strong class="${nmCls} truncate">${escapeHtml(it.n)}</strong>
+              <span class="font-mono text-[11px] ${cdCls} shrink-0">${escapeHtml(it.t)}</span>
             </div>
-            <div class="font-mono text-[11px] text-gray-300 shrink-0">${pxTxt}${pTxt}</div>
+            <div class="font-mono text-[11px] ${pxCls} shrink-0">${pxTxt}${pTxt}</div>
           </button>
         `;
       }).join('');
@@ -4424,7 +4436,7 @@
       } else if (!items.length) {
         if (state.marketCountry === 'US' && /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(query.trim())) {
           const tkUp = query.trim().toUpperCase();
-          footer = `<button type="button" onclick="selectGlobalSearchItem('${tkUp}', '${tkUp}', 'US')" class="w-full px-3.5 py-2.5 text-left text-xs text-blue-400 hover:bg-[#0d1117]">🇺🇸 <strong>${tkUp}</strong> 실시간 주봉·실적 바로 조회 ↗</button>`;
+          footer = `<button type="button" onclick="selectGlobalSearchItem('${tkUp}', '${tkUp}', 'US')" class="w-full px-3.5 py-2.5 text-left text-xs ${isDayMode ? 'text-blue-600 hover:bg-slate-100' : 'text-blue-400 hover:bg-[#0d1117]'}">🇺🇸 <strong>${tkUp}</strong> 실시간 주봉·실적 바로 조회 ↗</button>`;
         } else {
           footer = '<div class="px-3.5 py-2.5 text-xs text-gray-500">일치하는 종목이 없습니다.</div>';
         }
@@ -4499,20 +4511,17 @@
         return;
       }
       if (!dd || dd.classList.contains('hidden')) return;
-      if (ev.key === 'ArrowDown') {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
         if (globalSearchResults.length) {
-          globalSearchActiveIdx = (globalSearchActiveIdx + 1) % globalSearchResults.length;
+          globalSearchActiveIdx = ev.key === 'ArrowDown'
+            ? (globalSearchActiveIdx + 1) % globalSearchResults.length
+            : (globalSearchActiveIdx - 1 + globalSearchResults.length) % globalSearchResults.length;
+          const isDayKd = document.body.classList.contains('day-mode');
+          const actK = isDayKd ? 'bg-blue-50' : 'bg-blue-600/20';
+          const hovK = isDayKd ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
           dd.querySelectorAll('button[data-gidx]').forEach((b, i) => {
-            b.className = b.className.replace(/bg-blue-600\/20|hover:bg-\[#0d1117\]/g, '').trim() + (i === globalSearchActiveIdx ? ' bg-blue-600/20' : ' hover:bg-[#0d1117]');
-          });
-        }
-      } else if (ev.key === 'ArrowUp') {
-        ev.preventDefault();
-        if (globalSearchResults.length) {
-          globalSearchActiveIdx = (globalSearchActiveIdx - 1 + globalSearchResults.length) % globalSearchResults.length;
-          dd.querySelectorAll('button[data-gidx]').forEach((b, i) => {
-            b.className = b.className.replace(/bg-blue-600\/20|hover:bg-\[#0d1117\]/g, '').trim() + (i === globalSearchActiveIdx ? ' bg-blue-600/20' : ' hover:bg-[#0d1117]');
+            b.className = b.className.replace(/bg-blue-600\/20|bg-blue-50|hover:bg-\[#0d1117\]|hover:bg-slate-100/g, '').trim() + ' ' + (i === globalSearchActiveIdx ? actK : hovK);
           });
         }
       } else if (ev.key === 'Enter') {
@@ -12047,7 +12056,7 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(dpr, dpr);
 
-      const padL = 12, padR = 12, padT = 14, padB = 24;
+      const padL = 12, padR = 46, padT = 14, padB = 24;
       const pw = W - padL - padR;
       const ph = H - padT - padB;
       const toMin = (hhmm) => {
@@ -12107,9 +12116,44 @@
         });
         ctx.stroke();
       };
-      drawLine('ind', state.themeMode === 'day' ? '#1e293b' : '#f8fafc');
-      drawLine('ins', '#22c55e');
-      drawLine('frg', '#a855f7');
+      const isDayTheme = document.body.classList.contains('day-mode') || state.themeMode === 'day';
+      const indCol = isDayTheme ? '#1e293b' : '#f8fafc';
+      const insCol = '#22c55e';
+      const frgCol = '#a855f7';
+      drawLine('ind', indCol);
+      drawLine('ins', insCol);
+      drawLine('frg', frgCol);
+
+      // [v80.18] 각 라인 끝점에 컬러 점 + 직접 라벨(외인/기관/개인) 표시 (겹침 자동 회피)
+      const lastPt = pts[pts.length - 1];
+      const endX = xOf(lastPt.t);
+      const endLabels = [
+        { key: 'frg', text: '외인', color: frgCol, y: yOf(lastPt.frg) },
+        { key: 'ins', text: '기관', color: insCol, y: yOf(lastPt.ins) },
+        { key: 'ind', text: '개인', color: indCol, y: yOf(lastPt.ind) }
+      ].sort((a, b) => a.y - b.y);
+      const minGap = 14;
+      for (let i = 1; i < endLabels.length; i++) {
+        if (endLabels[i].y - endLabels[i - 1].y < minGap) {
+          endLabels[i].y = endLabels[i - 1].y + minGap;
+        }
+      }
+      const maxLabelY = padT + ph - 4;
+      if (endLabels[endLabels.length - 1].y > maxLabelY) {
+        const diff = endLabels[endLabels.length - 1].y - maxLabelY;
+        endLabels.forEach(lb => { lb.y = Math.max(padT + 8, lb.y - diff); });
+      }
+      ctx.font = 'bold 11px Pretendard, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      endLabels.forEach(lb => {
+        const rawY = yOf(lastPt[lb.key]);
+        ctx.fillStyle = lb.color;
+        ctx.beginPath();
+        ctx.arc(endX, rawY, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(lb.text, Math.min(W - 34, endX + 6), lb.y);
+      });
     }
 
     function renderDerivativesCards() {
@@ -12191,21 +12235,26 @@
 
         return `
           <div id="deriv-card-${meta.key}" class="rounded-2xl bg-[#161b22] border border-gray-800 p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
                 <strong class="text-sm sm:text-base font-bold text-white">${meta.title}</strong>
                 <span class="text-xs text-gray-500">${escapeHtml(unit)}</span>
                 ${derivUiState.deltaMode ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-mono">변화량</span>' : ''}
               </div>
-              <span class="text-[11px] font-mono text-gray-500">${escapeHtml(last.t)} 기준</span>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-purple-500"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#a855f7;"></span>외인</span>
+                <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-500"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#22c55e;"></span>기관</span>
+                <span class="inline-flex items-center gap-1.5 font-semibold ${document.body.classList.contains('day-mode') ? 'text-slate-800' : 'text-slate-100'}"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${document.body.classList.contains('day-mode') ? '#1e293b' : '#f8fafc'};"></span>개인</span>
+                <span class="font-mono text-gray-500 ml-1">${escapeHtml(last.t)} 기준</span>
+              </div>
             </div>
             <div class="w-full ${chH} relative">
               <canvas id="deriv-canvas-${meta.key}" class="w-full h-full block"></canvas>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
-              <span class="inline-flex items-center gap-1"><span class="text-purple-400">•</span><span class="text-gray-300">외인</span> ${_fmtSupplyEok(last.frg, true)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-emerald-400">•</span><span class="text-gray-300">기관</span> ${_fmtSupplyEok(last.ins, true)}</span>
-              <span class="inline-flex items-center gap-1"><span class="text-gray-100">•</span><span class="text-gray-300">개인</span> ${_fmtSupplyEok(last.ind, true)}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#a855f7;"></span><span class="text-gray-300 font-semibold">외인</span> ${_fmtSupplyEok(last.frg, true)}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#22c55e;"></span><span class="text-gray-300 font-semibold">기관</span> ${_fmtSupplyEok(last.ins, true)}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${document.body.classList.contains('day-mode') ? '#1e293b' : '#f8fafc'};"></span><span class="text-gray-300 font-semibold">개인</span> ${_fmtSupplyEok(last.ind, true)}</span>
             </div>
             ${tableHtml}
           </div>`;
