@@ -688,8 +688,22 @@ export default {
         ]);
         const derivRes = (kisRes && kisRes.enabled && kisRes.ok) ? kisRes : relayRes;
 
-        const kospiRows = kospiRes.rows || [];
-        const kosdaqRows = kosdaqRes.rows || [];
+        // [v80.24] 현물 수급 장 마감(15:30) 이후 및 연속 동일값 중복행 압축
+        const compactSpotRows = (rows) => {
+          const out = [];
+          for (const r of (rows || [])) {
+            if (!r || !r.t) continue;
+            if (String(r.t) > "15:35") continue;
+            const prev = out.length ? out[out.length - 1] : null;
+            if (prev && prev.frg === r.frg && prev.ins === r.ins && prev.ind === r.ind && (prev.etc || 0) === (r.etc || 0)) {
+              continue;
+            }
+            out.push(r);
+          }
+          return out;
+        };
+        const kospiRows = compactSpotRows(kospiRes.rows || []);
+        const kosdaqRows = compactSpotRows(kosdaqRes.rows || []);
         const dSer = (derivRes && derivRes.ok && derivRes.series) ? derivRes.series : {};
         const callRows = Array.isArray(dSer.call) ? dSer.call : [];
         const putRows = Array.isArray(dSer.put) ? dSer.put : [];

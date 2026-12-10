@@ -15,6 +15,7 @@
 import os
 import re
 import json
+import html
 import time
 import threading
 import urllib.request
@@ -4023,20 +4024,18 @@ def update_credit_balance(payload: dict):
                         raw_bd = re.sub(r"[^0-9]", "", str(it0.get("basDt") or ""))[:8]
                         if len(raw_bd) == 8:
                             dep_dt = f"{raw_bd[:4]}-{raw_bd[4:6]}-{raw_bd[6:8]}"
-                        # 예탁금 스케일로 동일 행 단위(원=1e8, 백만원=100, 억원=1) 확정
+                        # [v80.24] 예탁금은 항상 수십조원대 → 후보 단위(원=1e8, 백만원=100, 억원=1)를 모두 대입해
+                        #   결과가 1조~1,000조원(1e4~1e7 억원)에 들어가는 단위를 채택.
                         eok_div = None
                         for dk in ("invrDpsgAmt", "dpsgAmt", "custDpsgAmt"):
                             if it0.get(dk) is not None:
                                 dv = abs(float(re.sub(r"[^0-9.\-]", "", str(it0.get(dk))) or 0))
-                                if dv > 1e11:
-                                    dep_tr = round(dv / 1e12, 1)
-                                    eok_div = 1e8
-                                elif dv > 1e5:
-                                    dep_tr = round(dv / 1e6, 1)
-                                    eok_div = 100.0
-                                elif dv > 1e3:
-                                    dep_tr = round(dv / 1e4, 1)
-                                    eok_div = 1.0
+                                for cand in (1e8, 100.0, 1.0):
+                                    eok_v = dv / cand if cand else 0
+                                    if 1e4 <= eok_v <= 1e7:
+                                        dep_tr = round(eok_v / 1e4, 1)
+                                        eok_div = cand
+                                        break
                                 break
                         # 실제 반대매매 금액(위탁매매 미수금 대비) — KOFIA 공식 필드명: brkTrdUcolMnyVsOppsTrdAmt
                         for fk in ("brkTrdUcolMnyVsOppsTrdAmt", "oppsTrdAmt", "rcvbOppsTrdAmt", "unclPrcOppsTrdAmt", "cntTrdAmt"):
@@ -4572,7 +4571,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         {"name": "③ Stock Price Breadth (시장 확산도)", "score": us_s3, "status": sc_tag(us_s3), "desc": f"미국 증시 대형주·중소형주 순환매 및 추세 지속성 반영"},
         {"name": "④ Options Sentiment (변동성 기반 풋/콜 심리)", "score": us_s4, "status": sc_tag(us_s4), "desc": f"VIX({vix_v:.2f}pt) 기반 옵션 시장 헤지 수요 강도 추정"},
         {"name": "⑤ Market Volatility (CBOE VIX 지수)", "score": us_s5, "status": sc_tag(us_s5), "desc": f"CBOE VIX {vix_v:.2f}pt ({macro_by_id.get('macro-vix',{}).get('change1m','—')})"},
-        {"name": "⑥ Safe Haven Demand (미 국채 10년물 금리)", "score": us_s6, "status": sc_tag(us_s6), "desc": f"미 국채 10년물 금리 {us10y:.2f}% 기준 주식·채권 자금 선호도"},
+        {"name": "⑥ Safe Haven Demand (미국채 10년물 금리)", "score": us_s6, "status": sc_tag(us_s6), "desc": f"미국채 10년물 금리 {us10y:.2f}% 기준 주식·채권 자금 선호도"},
         {"name": "⑦ Junk Bond Demand (미 하이일드 OAS)", "score": us_s7, "status": sc_tag(us_s7), "desc": f"미 하이일드 스프레드 {hy_v:.2f}%p ({macro_by_id.get('macro-hy-oas',{}).get('change1m','—')})"}
     ]
 
@@ -4628,7 +4627,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     total_temp = round(ax_val * 0.25 + ax_cred * 0.30 + ax_sent * 0.20 + ax_mom * 0.15 + ax_spec * 0.10, 1)
 
     payload["THERMOMETER_AXES"] = [
-        {"name": "밸류에이션", "weight": "25%", "score": ax_val, "status": "부담" if ax_val >= 70 else "중립", "desc": f"미 국채 10년물({us10y:.2f}%) 대비 주식 할인율 점검"},
+        {"name": "밸류에이션", "weight": "25%", "score": ax_val, "status": "부담" if ax_val >= 70 else "중립", "desc": f"미국채 10년물({us10y:.2f}%) 대비 주식 할인율 점검"},
         {"name": "신용·유동성", "weight": "30%", "score": ax_cred, "status": "안정" if ax_cred < 45 else "경계", "desc": f"하이일드 OAS({hy_v:.2f}%) · 신용잔고({cred_tr}) 반영"},
         {"name": "심리·포지셔닝", "weight": "20%", "score": ax_sent, "status": kr_lbl.split(" ")[0], "desc": f"국내장 공탐지수 {kr_score}pt 기준 투자심리"},
         {"name": "모멘텀·브레드스", "weight": "15%", "score": ax_mom, "status": "강세" if ax_mom >= 60 else "압축", "desc": f"초입 {stage_counts.get('onset',0)} · 진행 {stage_counts.get('progress',0)} · 20일선 상회 {ma20_r:.1f}%"},
@@ -5273,23 +5272,7 @@ def fetch_naver_research_and_disclosures(ticker: str) -> dict:
         "Accept": "application/json",
     }
     reports, disclosures = [], []
-    try:
-        req = urllib.request.Request(f"https://m.stock.naver.com/api/stock/{tk}/research?pageSize=5", headers=hdrs)
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            arr = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        if isinstance(arr, list):
-            for r in arr[:4]:
-                if not isinstance(r, dict):
-                    continue
-                tit = re.sub(r"\s+", " ", html.unescape(str(r.get("tit") or r.get("title") or ""))).strip()
-                brk = str(r.get("bnm") or r.get("brokerName") or "").strip()
-                dt = str(r.get("wdt") or r.get("writeDate") or "").strip()[:10]
-                tp = str(r.get("goalPrc") or r.get("targetPrice") or "").strip()
-                if tit:
-                    meta = " ".join(x for x in [dt, brk, (f"목표가 {tp}" if tp and tp != "0" else "")] if x)
-                    reports.append(f"[{meta}] {tit}" if meta else tit)
-    except Exception:
-        pass
+    # [v80.24] 폐지(404)된 네이버 모바일 research API 호출 생략 — disclosure만 수집
     try:
         req = urllib.request.Request(f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=5", headers=hdrs)
         with urllib.request.urlopen(req, timeout=6) as resp:
@@ -5477,7 +5460,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             f"- 최근 분기 실적 시계열(6~8Q): {q_series_txt}\n"
             f"- 향후 분기 컨센서스: {q_fut_txt}\n"
             f"- 수급 현황: {st.get('supplyLine','')} | {actors_txt or '세부 수급 집계 중'}\n"
-            f"- 최근 증권사 리포트: {'; '.join(reports) if reports else '최근 리포트 없음'}\n"
+            f"{'- 최근 증권사 리포트: ' + '; '.join(reports) + chr(10) if reports else ''}"
             f"- 최근 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
             f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
             f"작성 규칙 (엄수):\n"
@@ -5563,9 +5546,9 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     cache_days = 6
     try:
-        max_fresh = int(os.environ.get("TOP200_MAX_FRESH", "45"))
+        max_fresh = int(os.environ.get("TOP200_MAX_FRESH", "8"))
     except Exception:
-        max_fresh = 45
+        max_fresh = 8
 
     # 1) 기존 briefings_top200.json 로드
     existing_items = {}
@@ -5660,8 +5643,8 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             new_items[tk] = rec
             kept_cached += 1
             continue
-        # 만료되었거나 신규인 종목은 우선 기존 캐시를 보존해 두고 갱신 대기열에 추가
-        if isinstance(prev, dict) and prev.get("catalyst"):
+        # [v80.24] v80.17 프롬프트 기반 캐시만 보존 (구버전 상투어 노출 방지)
+        if isinstance(prev, dict) and prev.get("catalyst") and prev.get("promptVer") == "v80.17":
             rec = dict(prev)
             rec["rank"] = rank_idx
             new_items[tk] = rec
@@ -5674,6 +5657,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             json.dump({"updatedAt": TODAY_STR, "count": len(new_items), "items": new_items}, f, ensure_ascii=False, separators=(",", ":"))
         return
 
+    need_refresh.sort(key=lambda x: int(x.get("rank") or 999))
     batch = need_refresh[:max(0, max_fresh)]
     print(f"[Top200 Briefing] 시총 200위 중 active동기화 {synced_active} / 캐시유지 {kept_cached} / 금일 신규·갱신 대상 {len(batch)}종목 (잔여 대기 {max(0, len(need_refresh) - len(batch))}종목)")
 
@@ -5772,7 +5756,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             f"- 최근 분기 실적 시계열(6~8Q): {q_series_txt}\n"
             f"- 향후 분기 컨센서스: {q_fut_txt}\n"
             f"- 수급 현황: {sup_line} | {actors_txt or '세부 수급 집계 중'}\n"
-            f"- 최근 증권사 리포트: {'; '.join(reports) if reports else '최근 리포트 없음'}\n"
+            f"{'- 최근 증권사 리포트: ' + '; '.join(reports) + chr(10) if reports else ''}"
             f"- 최근 공시: {'; '.join(naver_discs[:4]) if naver_discs else '특이 공시 없음'}\n"
             f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
             f"작성 규칙 (엄수):\n"
@@ -5796,9 +5780,11 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
         }).encode("utf-8")
 
-        for model_name in models[:2]:
+        for model_name in models[:1]:
             api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-            for mode_lbl, req_body in (("search", payload_grounded), ("json", payload_plain)):
+            for mode_lbl, req_body in (("json", payload_plain), ("search", payload_grounded)):
+                if mode_lbl == "search" and int(item.get("rank") or 999) > 10:
+                    continue
                 with quota_lock:
                     if quota_state["aborted"]:
                         return (tk, None, "aborted")

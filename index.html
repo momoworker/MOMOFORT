@@ -559,6 +559,10 @@
       color: #1d4ed8 !important;
     }
 
+    /* [v80.24] 다크모드 저대비 text-gray-500 WCAG AA 보정 (placeholder/아이콘 제외) */
+    html:not(.day-mode) .text-gray-500 {
+      color: #9ca3af;
+    }
     /* [v80.22] 전역 타이포그래피·모달·입력창 통일 레이어 */
     body {
       font-variant-numeric: tabular-nums;
@@ -3149,6 +3153,10 @@
       }
       state.marketCountry = target;
       state.detailOpen = false;
+      state.selectedStockId = null;
+      try {
+        history.replaceState({ detailOpen: false, tab: state.activeTab, stockId: null }, '', buildRouteUrl(state.activeTab, null));
+      } catch (e) {}
       state.sectorFilter = 'ALL';
       state.strategyPreset = 'ALL';
       state.progressSubFilter = 'ALL';
@@ -3766,7 +3774,7 @@
       const idx = seq.indexOf(cur);
       state.rootFontStep = seq[(idx + 1) % seq.length];
       applyRootFontStep();
-      try { localStorage.setItem('sf_font_step', String(state.rootFontStep)); } catch (e) {}
+      try { localStorage.setItem('kr_explorer_font_step', String(state.rootFontStep)); } catch (e) {}
     }
 
     function adjustRootFontSize(delta) {
@@ -4118,7 +4126,7 @@
       const mttBtn = document.getElementById('btn-mtt-pass');
       if (mttBtn) {
         const mttCnt = stageAll.filter(s => s.mttPass || Number(s.mttScore || 0) >= 8).length;
-        mttBtn.textContent = mttCnt > 0 ? `MTT 충족 (${mttCnt})` : 'MTT 충족';
+        mttBtn.textContent = mttCnt > 0 ? `✓ MTT 충족 (${mttCnt})` : '✓ MTT 충족'; mttBtn.title = '미너비니 트렌드 템플릿(MTT 6/8 이상) 충족 종목 필터';
         mttBtn.className = state.mttPassOnly
           ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white border border-emerald-400 text-[11px] font-bold shadow transition inline-flex items-center gap-1'
           : 'px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1';
@@ -5924,7 +5932,6 @@
           buildMttBadgeHtml(stock),
           buildRsMiniStripHtml(stock, false),
           stock.opmBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">마진 ${cleanText(stock.opmBadge)}</span>` : '',
-          stock.entrySignalBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.entrySignalBadge)}</span>` : '',
           stock.trailingStopBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.trailingStopBadge)}</span>` : '',
           stock.supplyCorrobBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.supplyCorrobBadge)}</span>` : ''
         ].filter(Boolean).join('');
@@ -5934,7 +5941,7 @@
       const scoreBtn = document.getElementById('det-score-btn');
       if (stock.scoreBreakdown && stock.scoreBreakdown.length > 0) {
         scoreBtn.classList.remove('hidden');
-        scoreBtn.textContent = `점수 ${stock.score} / 12 (${stock.rightBadge}등급) ▾`;
+        scoreBtn.textContent = `기술 점수 ${stock.score}/12 · ${stock.rightBadge}등급 ▾`;
         const reasonBanner = stock.gradeReason
           ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[등급 ${stock.rightBadge} 판정 근거]</strong> ${stock.gradeReason}</div>`
           : '';
@@ -6010,7 +6017,8 @@
       const _isUsVol = Boolean(stock.country === 'US' || stock.currency === 'USD');
       const _turnTop = _wcLast ? formatTurnoverAmt(_wcLast.close, _wcLast.volume, _isUsVol) : (stock.volumeText || '—');
       document.getElementById('det-volume-label').textContent = `주간 거래대금 ${_turnTop}`;
-      document.getElementById('det-verdict-line').textContent = stock.verdict;
+      const _vdTxt = String(stock.verdict || '').replace(/정배열\s+\d+주/, `정배열 ${Number(stock.alignWeeks || 0)}주`);
+      document.getElementById('det-verdict-line').textContent = _vdTxt;
 
       document.getElementById('det-osc-cur').textContent = `${stock.oscCurrent || '+0.010%'} 현재`;
       document.getElementById('det-osc-status').textContent = stock.oscStatus || '중립 상태';
@@ -7489,14 +7497,14 @@
         { label: '3개월 전 대비', val: c.chg1m || '—' },
         { label: '1년 전 대비', val: c.chg1y || '—' },
         { label: '전고점 대비', val: c.chgPeak || '—' },
-        { label: `전고점 (${c.peakDate || ''})`, val: c.peakInfo || '—' }
+        { label: '전고점', val: c.peakInfo || '—' }
       ] : [
         { label: `${c.date || '2026-11-13'} 잔고`, val: c.totalTrillion || '26.0 조원' },
         { label: '1주 전 대비', val: c.chg1w || '-8.4%' },
         { label: '1개월 전 대비', val: c.chg1m || '-19.4%' },
         { label: '1년 전 대비', val: c.chg1y || '+0.5%' },
         { label: '전고점 대비', val: c.chgPeak || '-32.7%' },
-        { label: `전고점 (${c.peakDate || '2026-06-24'})`, val: c.peakInfo || '38.6 조원' },
+        { label: '전고점', val: c.peakInfo || '38.6 조원' },
         ...(c.depositTrillion ? [{ label: `투자자예탁금 (신용비율 ${c.creditToDepositPct || '—'})`, val: c.depositTrillion }] : []),
         ...(c.forcedSellEok ? [{ label: '위탁매매 반대매매', val: c.forcedSellEok }] : [])
       ];
@@ -7514,9 +7522,12 @@
           } else if (k.label.includes('반대매매') && !isNaN(forcedNum)) {
             valCls = forcedNum >= 300 ? 'text-rose-400' : (forcedNum >= 150 ? 'text-amber-300' : 'text-white');
           }
+          const isDep = k.label.includes('투자자예탁금');
+          const subTxt = isDep ? `신용비율 ${c.creditToDepositPct || '—'}` : '';
           return `
         <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-          <div class="text-[12.5px] text-gray-400 truncate" title="${escapeHtml(k.label)}">${k.label}</div>
+          <div class="text-[12.5px] text-gray-400 leading-tight" title="${escapeHtml(k.label)}">${isDep ? '투자자예탁금' : k.label}</div>
+          ${subTxt ? `<div class="text-xs text-gray-400 font-mono mt-0.5">${subTxt}</div>` : ''}
           <div class="text-base font-bold font-mono ${valCls} mt-0.5">${fmtStrComma(k.val)}</div>
         </div>`;
         }).join('');
@@ -13431,6 +13442,8 @@
       updateKiwoomCartBadge();
       const modal = document.getElementById('kiwoom-cart-modal');
       if (modal) modal.classList.remove('hidden');
+      const resBox = document.getElementById('kiwoom-submit-results');
+      if (resBox) { resBox.innerHTML = ''; resBox.classList.add('hidden'); }
       renderKiwoomCartList();
     }
 
@@ -13656,6 +13669,28 @@
           ? `<div class="p-2 rounded-lg border bg-blue-950/35 border-blue-500/35 text-blue-300">🛡️ ${trailed}종목의 ATR 트레일링 스탑 감시가 보유 감시판에 자동 등록되었습니다.</div>`
           : '';
         resBox.innerHTML = rows + trailNote;
+        // [v80.23] 전송 성공한 종목은 장바구니에서 자동 초기화 (실패 종목만 유지)
+        const resArr = j.results || [];
+        const okTickers = new Set();
+        const failTickers = new Set();
+        for (const rItem of resArr) {
+          if (!rItem) continue;
+          const tk = String(rItem.ticker || '').padStart(6, '0');
+          if (rItem.ok && !rItem.dryRun) okTickers.add(tk);
+          else if (!rItem.ok) failTickers.add(tk);
+        }
+        if (okTickers.size > 0) {
+          const remaining = cart.filter(it => {
+            const tk = String(it.ticker || '').padStart(6, '0');
+            return !okTickers.has(tk) || failTickers.has(tk);
+          });
+          saveKiwoomCart(remaining);
+          renderKiwoomCartList();
+          if (remaining.length === 0) {
+            const pinEl = document.getElementById('kiwoom-admin-pin');
+            if (pinEl) pinEl.value = '';
+          }
+        }
       } catch (e) {
         if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
       } finally {
@@ -13975,6 +14010,19 @@
 
       // [v70.20] 시장(한국↔미국) 전환·탭 이동 뒤에도 상단 Market Pulse 타일이 현재 시장 값으로 갱신되도록 강제 동기화
       try { renderExposureGauge(); } catch (e) { console.warn('[exposure]', e); }
+      // [v80.24] 모바일 하위 탭 활성 항목 중앙 자동 스크롤
+      setTimeout(() => {
+        centerActiveSubTab('hub-sub-nav-bar');
+        centerActiveSubTab('market-sub-nav-bar');
+        centerActiveSubTab('macro-sub-nav-bar');
+      }, 0);
+    }
+
+    function centerActiveSubTab(barId) {
+      const bar = document.getElementById(barId);
+      if (!bar || bar.classList.contains('hidden')) return;
+      const act = Array.from(bar.querySelectorAll('button')).find(b => /bg-blue-600/.test(b.className || ''));
+      if (act) { try { act.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
     }
 
     let _guestbookLoadedOnce = false;
@@ -15498,7 +15546,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.14</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.24</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
