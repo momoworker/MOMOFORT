@@ -5100,17 +5100,86 @@ def rank_and_prune_onset_elite20(active_stocks: list) -> list:
 # =============================================================================
 # [v28] 무료 Gemini API (Google AI Studio Free Tier · gemini-2.5-flash) 3줄 브리핑
 # =============================================================================
-def fetch_naver_news_headlines(ticker: str, limit: int = 5) -> list:
-    tk = str(ticker).zfill(6)
-    url = f"https://finance.naver.com/item/news_news.naver?code={tk}&page=1"
+def fetch_naver_news_headlines(ticker: str, limit: int = 7) -> list:
+    """[v78.8] 폐지된 finance.naver.com(HTTP 410) 대신 모바일 네이버 증권 JSON API에서 최신 뉴스(제목·날짜·요약) 수집"""
+    tk = str(ticker).strip().upper().zfill(6)
+    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize={max(limit, 8)}"
     try:
-        req = urllib.request.Request(url, headers=HEADERS)
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+            "Referer": f"https://m.stock.naver.com/domestic/stock/{tk}/news",
+            "Accept": "application/json",
+        })
         with urllib.request.urlopen(req, timeout=7) as resp:
-            html = resp.read().decode("euc-kr", errors="ignore")
-        titles = re.findall(r'class="tit"[^>]*>([^<]+)</a>', html)
-        return [re.sub(r"\s+", " ", t).strip() for t in titles[:limit] if t.strip()]
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        groups = data if isinstance(data, list) else [data]
+        out, seen = [], set()
+        for grp in groups:
+            if not isinstance(grp, dict):
+                continue
+            for it in (grp.get("items") or []):
+                if not isinstance(it, dict):
+                    continue
+                title = html.unescape(str(it.get("title") or "")).strip()
+                title = re.sub(r"<[^>]+>|\s+", " ", title).strip()
+                if not title or title in seen:
+                    continue
+                seen.add(title)
+                dt = str(it.get("datetime") or "")
+                tm = f"{dt[4:6]}/{dt[6:8]}" if len(dt) >= 8 else ""
+                body = html.unescape(str(it.get("body") or "")).strip()
+                body = re.sub(r"<[^>]+>|\s+", " ", body).strip()[:100]
+                entry = f"[{tm}] {title}" if tm else title
+                if body:
+                    entry += f" ({body})"
+                out.append(entry)
+                if len(out) >= limit:
+                    return out
+        return out
     except Exception:
         return []
+
+
+def fetch_naver_research_and_disclosures(ticker: str) -> dict:
+    """[v78.8] 증권사 리포트(최대 4건) + 최근 공시(최대 4건) 수집으로 AI 심층 브리핑 펀더멘털 보강"""
+    tk = str(ticker).strip().upper().zfill(6)
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+        "Accept": "application/json",
+    }
+    reports, disclosures = [], []
+    try:
+        req = urllib.request.Request(f"https://m.stock.naver.com/api/stock/{tk}/research?pageSize=5", headers=hdrs)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            arr = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        if isinstance(arr, list):
+            for r in arr[:4]:
+                if not isinstance(r, dict):
+                    continue
+                tit = re.sub(r"\s+", " ", html.unescape(str(r.get("tit") or r.get("title") or ""))).strip()
+                brk = str(r.get("bnm") or r.get("brokerName") or "").strip()
+                dt = str(r.get("wdt") or r.get("writeDate") or "").strip()[:10]
+                tp = str(r.get("goalPrc") or r.get("targetPrice") or "").strip()
+                if tit:
+                    meta = " ".join(x for x in [dt, brk, (f"목표가 {tp}" if tp and tp != "0" else "")] if x)
+                    reports.append(f"[{meta}] {tit}" if meta else tit)
+    except Exception:
+        pass
+    try:
+        req = urllib.request.Request(f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=5", headers=hdrs)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            arr = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        items = arr if isinstance(arr, list) else (arr.get("disclosures") if isinstance(arr, dict) else [])
+        for d in (items or [])[:4]:
+            if not isinstance(d, dict):
+                continue
+            tit = re.sub(r"\s+", " ", html.unescape(str(d.get("title") or d.get("reportName") or ""))).strip()
+            dt = str(d.get("datetime") or d.get("date") or "").strip()[:10]
+            if tit:
+                disclosures.append(f"[{dt}] {tit}" if dt else tit)
+    except Exception:
+        pass
+    return {"reports": reports, "disclosures": disclosures}
 
 
 def fetch_naver_latest_news_item(ticker: str) -> dict:
@@ -5235,13 +5304,17 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             isinstance(prev_ai, dict)
             and prev_ai.get("updatedAt") == TODAY_STR
             and prev_ai.get("refClose") == cur_close_sig
+            and prev_ai.get("promptVer") == "v78.8"
             and prev_ai.get("strategy")
             and len(str(prev_ai.get("catalyst", ""))) >= 60
         ):
             return "cached"
 
-        tk = str(st.get("ticker", "")).zfill(6)
+        tk = str(st.get("ticker", "")).strip().upper().zfill(6)
         headlines = fetch_naver_news_headlines(tk, limit=7)
+        extra_rd = fetch_naver_research_and_disclosures(tk)
+        reports = extra_rd.get("reports") or []
+        naver_discs = extra_rd.get("disclosures") or []
         ed = st.get("earningsDetail") or {}
         cd = st.get("consensusData") or {}
         idet = st.get("investorDetail") or {}
@@ -5249,25 +5322,25 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             f"{a.get('name')}({a.get('streakText')}, 5일 {a.get('net5d')}, 20일 {a.get('net20d')})"
             for a in (idet.get("actors") or [])[:3]
         )
-        disc_txt = "; ".join(
-            f"[{a.get('type','POS')}] {a.get('title','')}"
-            for a in (st.get("disclosureAlerts") or [])[:3]
-        )
+        disc_parts = [f"[{a.get('type','POS')}] {a.get('title','')}" for a in (st.get("disclosureAlerts") or [])[:3]]
+        disc_parts.extend(naver_discs[:4])
+        disc_txt = "; ".join(disc_parts)
 
         prompt = (
-            f"너는 한국 주식 시장을 분석하는 실전 기관 애널리스트야. 아래 정량 데이터와 최신 뉴스를 바탕으로 "
-            f"'{st.get('name')}({tk})'에 대한 실전 투자자용 심층 브리핑을 JSON으로만 작성해줘.\n"
-            f"- 단계/추세: {st.get('stage')} | 주봉 정배열 {st.get('alignWeeks',0)}주 | 준비기간 {st.get('prepWeeks',0)}주 | RS {st.get('rsPercentile','—')} | 52주 고점대비 {st.get('dist52wHighPct','—')}%\n"
+            f"너는 한국 주식 시장을 분석하는 시니어 펀더멘털·수급 애널리스트야. 아래 최신 뉴스·증권사 리포트·공시·실적 데이터를 바탕으로 "
+            f"'{st.get('name')}({tk})'의 실전 투자자용 심층 브리핑을 JSON으로만 작성해줘.\n"
             f"- 업종/시총/가격: {st.get('industry')}({st.get('sectorRank','')}) | 시총 {st.get('marketCap')} | 현재가 {st.get('lastClose')}({st.get('changeText')}) | 주봉 ATR 방어선 {st.get('trailingStopPrice','—')}\n"
             f"- 실적/컨센서스: 최근분기({ed.get('periodLabel','')}) 매출 {ed.get('revValue','—')}({ed.get('revYoY','—')}), 영익 {ed.get('opValue','—')}({st.get('opBadge','')}, {st.get('opmBadge','')}) | 목표가 {cd.get('targetPrice','없음')}({cd.get('upsideText','')}, PER {cd.get('fwdPer','—')})\n"
             f"- 수급 현황: {st.get('supplyLine','')} | {actors_txt or '세부 수급 집계 중'}\n"
-            f"- 주요 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
-            f"- 최근 뉴스 제목(최신순): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
-            f"작성 규칙:\n"
-            f"1) 주어진 데이터와 뉴스에 근거한 구체적 수치·사실만 사용하고, 없는 사실은 지어내지 말 것.\n"
-            f"2) 각 항목은 2~3문장(한국어 110~190자 분량)으로 충실하고 명확하게 서술할 것.\n"
-            f"3) 반드시 아래 4개 키의 순수 JSON 객체만 출력할 것:\n"
-            f'{{"catalyst":"상승 재료와 업종·뉴스 모멘텀(왜 지금 자금이 붙는지 2~3문장)","earnings":"실적·마진·목표주가 밸류와 외인·기관 수급 해석(2~3문장)","risk":"이격 과열·실적 둔화·공시·방어선 이탈 등 반대 시나리오와 핵심 리스크(2~3문장)","strategy":"눌림목·분할 진입 관점과 향후 보유 중 반드시 추적할 핵심 체크포인트(2문장)"}}'
+            f"- 최근 증권사 리포트: {'; '.join(reports) if reports else '최근 리포트 없음'}\n"
+            f"- 최근 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
+            f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
+            f"작성 규칙 (엄수):\n"
+            f"1) 화면 상단에 이미 표시된 단순 차트 지표(주봉 정배열 몇 주, 준비기간 몇 주, RS 몇 점, 52주 고점 대비 %)를 기계적으로 나열하지 말 것. 대신 뉴스·리포트·공시에 드러난 실제 사업·수주·업황·신제품·배당/자사주·실적 성장 동력을 중심으로 서술할 것.\n"
+            f"2) 주어진 데이터·뉴스·리포트·공시에 근거한 구체적 사실과 수치만 사용하고, 없는 사실을 지어내지 말 것.\n"
+            f"3) 각 항목은 2~3문장(한국어 120~200자 분량)으로 밀도 있게 작성하고, 천단위 콤마와 억/조 단위를 정확히 표기할 것.\n"
+            f"4) 반드시 아래 4개 키의 순수 JSON 객체만 출력할 것:\n"
+            f'{{"catalyst":"최근 뉴스·리포트·공시 기반 핵심 상승 재료와 사업·업황 모멘텀(단순 차트 설명 금지, 2~3문장)","earnings":"실적 성장의 질(매출·영업이익률 변화), 목표주가 괴리·밸류에이션, 외인·기관 수급 주체 해석(2~3문장)","risk":"실적 둔화·마진 압박·업황/공시 리스크 등 구체적 반증 시나리오와 방어선 이탈 시 점검 기준(2~3문장)","strategy":"매수밴드 분할 진입 관점과 보유 중 반드시 추적해야 할 핵심 펀더멘털 체크포인트(2문장)"}}'
         )
         body = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
@@ -5289,6 +5362,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
                     "risk": str(parsed.get("risk", "")).strip()[:320],
                     "strategy": str(parsed.get("strategy", "")).strip()[:320],
                     "refClose": cur_close_sig,
+                    "promptVer": "v78.8",
                     "updatedAt": TODAY_STR
                 }
                 time.sleep(0.35)

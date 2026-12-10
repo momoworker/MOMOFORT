@@ -1061,9 +1061,9 @@
             </label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input id="det-sell-price-input" type="number" step="any" placeholder="매도가" class="w-28 bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs" />
+            <input id="det-sell-price-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가" class="w-28 bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs" />
             <div class="flex items-center gap-1">
-              <input id="det-sell-qty-input" type="number" min="1" step="1" placeholder="매도수량" class="w-20 bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs text-right" />
+              <input id="det-sell-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" placeholder="매도수량" class="w-20 bg-[#0d1117] border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono text-xs text-right" />
               <span class="text-[11px] text-gray-400">주</span>
               <button type="button" onclick="setDetSellQtyRatio(0.5)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">50%</button>
               <button type="button" onclick="setDetSellQtyRatio(1)" class="px-1.5 py-1 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">전량</button>
@@ -1273,7 +1273,7 @@
                 <button type="button" onclick="setCalcCapital(50000000)" class="hover:text-white underline">5천만</button>
               </span>
             </div>
-            <input id="calc-capital" type="number" step="1000000" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="10000000" />
+            <input id="calc-capital" type="text" inputmode="numeric" oninput="onCommaInput(this, false); recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="10,000,000" />
           </div>
 
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
@@ -1290,12 +1290,12 @@
 
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
             <div id="calc-entry-label" class="text-[11px] text-gray-400">진입가 (KRX 종가)</div>
-            <input id="calc-entry" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="0" />
+            <input id="calc-entry" type="text" inputmode="decimal" oninput="onCommaInput(this, true); recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none" value="0" />
           </div>
 
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
             <div class="text-[11px] text-gray-400">손절가 (방어선)</div>
-            <input id="calc-stop" type="number" step="100" oninput="recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-blue-400 focus:outline-none" value="0" />
+            <input id="calc-stop" type="text" inputmode="decimal" oninput="onCommaInput(this, true); recalcPositionSizer()" class="w-full bg-transparent text-sm font-bold text-blue-400 focus:outline-none" value="0" />
           </div>
         </div>
 
@@ -1941,9 +1941,9 @@
 
         <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
           <input id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-avg-input" type="number" step="any" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-qty-input" type="number" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="hold-stop-input" type="number" step="any" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-avg-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="hold-stop-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="손절가(비우면 ATR자동)" class="sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-semibold">보유 추가</button>
         </form>
 
@@ -2026,8 +2026,8 @@
             <option value="경계">경계</option>
           </select>
           <input id="journal-date-input" type="date" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200" title="청산/기록일" />
-          <input id="journal-buy-input" type="number" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input id="journal-sell-input" type="number" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-buy-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매수가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
+          <input id="journal-sell-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="매도가(청산시)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <input id="journal-note-input" type="text" placeholder="복기 메모(선택)" class="col-span-2 sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <button type="submit" class="col-span-2 sm:col-span-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-2 py-1.5 font-semibold">저장</button>
         </form>
@@ -2925,7 +2925,36 @@
     let US_EARNINGS_CAL_CACHE = [];
     let US_DATA_LOADED = false;
 
-    // [v78.7] 전역 천단위 콤마 & 대형주 억->조 자동 변환 유틸리티
+    // [v78.8] 전역 천단위 콤마 & 대형주 억->조 자동 변환 유틸리티
+    function parseInputNum(elOrVal) {
+      const raw = (elOrVal && typeof elOrVal === 'object' && 'value' in elOrVal) ? elOrVal.value : elOrVal;
+      const cleaned = String(raw ?? '').replace(/,/g, '').trim();
+      if (!cleaned) return NaN;
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : NaN;
+    }
+    function fmtInputNum(val, allowDecimal = true) {
+      if (val === '' || val === null || val === undefined) return '';
+      const n = parseInputNum(val);
+      if (!Number.isFinite(n)) return '';
+      if (!allowDecimal || Number.isInteger(n)) return Math.round(n).toLocaleString('ko-KR');
+      const parts = String(n).split('.');
+      return Number(parts[0]).toLocaleString('ko-KR') + (parts[1] !== undefined ? '.' + parts[1] : '');
+    }
+    function onCommaInput(el, allowDecimal = true) {
+      if (!el) return;
+      const raw = String(el.value || '');
+      let cleaned = raw.replace(allowDecimal ? /[^0-9.]/g : /[^0-9]/g, '');
+      if (allowDecimal) {
+        const dotIdx = cleaned.indexOf('.');
+        if (dotIdx >= 0) cleaned = cleaned.slice(0, dotIdx + 1) + cleaned.slice(dotIdx + 1).replace(/\./g, '');
+      }
+      if (!cleaned) { el.value = ''; return; }
+      const parts = cleaned.split('.');
+      const intPart = parts[0].replace(/^0+(?=\d)/, '');
+      const fmtInt = intPart ? Number(intPart).toLocaleString('ko-KR') : (parts.length > 1 ? '0' : '');
+      el.value = parts.length > 1 ? `${fmtInt}.${parts[1]}` : fmtInt;
+    }
     function fmtNumComma(v, maxFrac = 0, minFrac = 0) {
       const n = Number(v);
       if (!Number.isFinite(n)) return '—';
@@ -2980,7 +3009,7 @@
     function fmtStrComma(val) {
       if (val === null || val === undefined) return '';
       const s = String(val);
-      // 날짜(YYYY-MM-DD, YYYY.MM), 연도(20xx년), 6자리 종목코드(005930), HS코드(HS 8542), 버전(v78.7) 보호
+      // 날짜(YYYY-MM-DD, YYYY.MM), 연도(20xx년), 6자리 종목코드(005930), HS코드(HS 8542), 버전(v78.8) 보호
       return s.replace(/(?<![A-Za-z0-9_#.-])([+-]?)(\d{4,})(\.\d+)?(?![0-9_.-])/g, (match, sign, intPart, fracPart, offset, full) => {
         const before = full.slice(Math.max(0, offset - 5), offset);
         const after = full.slice(offset + match.length, offset + match.length + 3);
@@ -4490,9 +4519,9 @@
         sumEl.innerHTML = `${qty.toLocaleString()}주 · 평단 ${fmtP(avgP)} · 현재가 ${fmtP(curP)} (<span class="${roiCol}">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</span>)`;
       }
       const spInp = document.getElementById('det-sell-price-input');
-      if (spInp && curP > 0) spInp.value = curP;
+      if (spInp && curP > 0) spInp.value = fmtInputNum(curP, true);
       const sqInp = document.getElementById('det-sell-qty-input');
-      if (sqInp) { sqInp.value = qty; sqInp.max = qty; }
+      if (sqInp) { sqInp.value = fmtInputNum(qty, false); sqInp.max = qty; }
       const bodyEl = document.getElementById('det-sellcheck-body');
       if (bodyEl) bodyEl.classList.add('hidden');
       document.querySelectorAll('.det-sell-chk').forEach(c => { c.checked = false; });
@@ -4509,7 +4538,7 @@
       const heldQty = Math.max(1, Number(hold.qty || 1));
       const nextQ = ratio >= 1 ? heldQty : Math.max(1, Math.min(heldQty, Math.floor(heldQty * ratio) || 1));
       const el = document.getElementById('det-sell-qty-input');
-      if (el) el.value = nextQ;
+      if (el) el.value = fmtInputNum(nextQ, false);
     }
 
     function completeSellToJournal() {
@@ -4520,8 +4549,8 @@
       if (holdIdx < 0) return;
       const hold = state.myHoldings[holdIdx];
       const heldQty = Math.max(1, Number(hold.qty || 1));
-      const sellP = Number(document.getElementById('det-sell-price-input')?.value || 0) || parsePriceNum(stock.lastClose || stock.price);
-      const rawQty = Number(document.getElementById('det-sell-qty-input')?.value || heldQty);
+      const sellP = (parseInputNum(document.getElementById('det-sell-price-input')) || 0) || parsePriceNum(stock.lastClose || stock.price);
+      const rawQty = parseInputNum(document.getElementById('det-sell-qty-input')) || heldQty;
       if (!Number.isFinite(rawQty) || rawQty <= 0 || rawQty > heldQty) {
         alert(`매도 수량은 1 ~ ${heldQty.toLocaleString()}주 사이로 입력해 주세요.`);
         return;
@@ -9753,9 +9782,9 @@
     async function addHoldingItem(e) {
       e.preventDefault();
       const raw = document.getElementById('hold-ticker-input').value.trim();
-      const avg = Number(document.getElementById('hold-avg-input').value || 0);
-      const qty = Number(document.getElementById('hold-qty-input').value || 0);
-      const stop = Number(document.getElementById('hold-stop-input').value || 0);
+      const avg = parseInputNum(document.getElementById('hold-avg-input')) || 0;
+      const qty = parseInputNum(document.getElementById('hold-qty-input')) || 0;
+      const stop = parseInputNum(document.getElementById('hold-stop-input')) || 0;
       if (!raw || avg <= 0 || qty <= 0) return;
 
       const curMkt = state.marketCountry === 'US' ? 'US' : 'KR';
@@ -9802,7 +9831,7 @@
       const heldQty = Math.max(1, Number(h.qty || 1));
       const nextQ = ratio >= 1 ? heldQty : Math.max(1, Math.min(heldQty, Math.floor(heldQty * ratio) || 1));
       const el = document.getElementById(`hold-sellqty-${id}`);
-      if (el) el.value = nextQ;
+      if (el) el.value = fmtInputNum(nextQ, false);
     }
 
     function closeHoldingToJournal(id, defaultSellPrice) {
@@ -9811,8 +9840,8 @@
       const heldQty = Math.max(1, Number(h.qty || 1));
       const sellIn = document.getElementById(`hold-sellpx-${id}`);
       const qtyIn = document.getElementById(`hold-sellqty-${id}`);
-      const sellP = parseFloat(sellIn ? sellIn.value : defaultSellPrice);
-      const rawQty = parseFloat(qtyIn ? qtyIn.value : heldQty);
+      const sellP = parseInputNum(sellIn ? sellIn.value : defaultSellPrice);
+      const rawQty = parseInputNum(qtyIn ? qtyIn.value : heldQty);
       if (!Number.isFinite(sellP) || sellP <= 0) {
         alert('매도 체결가를 올바르게 입력해 주세요.');
         return;
@@ -9878,10 +9907,10 @@
     function saveEditHoldingItem(id) {
       const h = (state.myHoldings || []).find(x => String(x.id) === String(id));
       if (!h) return;
-      const avg = parseFloat(document.getElementById(`edit-hold-avg-${id}`)?.value || '');
-      const qty = parseFloat(document.getElementById(`edit-hold-qty-${id}`)?.value || '');
+      const avg = parseInputNum(document.getElementById(`edit-hold-avg-${id}`));
+      const qty = parseInputNum(document.getElementById(`edit-hold-qty-${id}`));
       const stopRaw = document.getElementById(`edit-hold-stop-${id}`)?.value;
-      const stop = (stopRaw !== undefined && String(stopRaw).trim() !== '') ? parseFloat(stopRaw) : 0;
+      const stop = (stopRaw !== undefined && String(stopRaw).trim() !== '') ? (parseInputNum(stopRaw) || 0) : 0;
       if (!Number.isFinite(avg) || avg <= 0 || !Number.isFinite(qty) || qty <= 0) {
         alert('매수 평단가와 보유 수량을 올바르게 입력해 주세요.');
         return;
@@ -9954,8 +9983,8 @@
       const s = rawS.replace(/\s*\(\d{6}\)$/, '').trim();
       const st = document.getElementById('journal-stage-input').value;
       const dtVal = (document.getElementById('journal-date-input')?.value || '').trim();
-      const buyP = Number(document.getElementById('journal-buy-input')?.value || 0);
-      const sellP = Number(document.getElementById('journal-sell-input')?.value || 0);
+      const buyP = parseInputNum(document.getElementById('journal-buy-input')) || 0;
+      const sellP = parseInputNum(document.getElementById('journal-sell-input')) || 0;
       const n = document.getElementById('journal-note-input').value.trim() || '매매 기록';
       if (!s) return;
       const sec = resolveJournalSector({ stock: s });
@@ -10194,15 +10223,15 @@
                   <div onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditHoldingItem('${String(h.id).replace(/'/g, '')}');}else if(event.key==='Escape'){cancelEditHoldingItem();}" class="px-3 pb-3 pt-2.5 border-t border-gray-800/80 bg-[#0b1017] grid grid-cols-12 gap-2 items-center text-xs font-mono">
                     <div class="col-span-4 sm:col-span-3">
                       <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">매수 평단가</label>
-                      <input id="edit-hold-avg-${h.id}" type="number" step="any" value="${h.avgPrice}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                      <input id="edit-hold-avg-${h.id}" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" value="${fmtInputNum(h.avgPrice, true)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
                     </div>
                     <div class="col-span-4 sm:col-span-3">
                       <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">보유 수량(주)</label>
-                      <input id="edit-hold-qty-${h.id}" type="number" step="any" value="${h.qty}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                      <input id="edit-hold-qty-${h.id}" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(h.qty, false)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
                     </div>
                     <div class="col-span-4 sm:col-span-3">
                       <label class="block text-[10px] text-gray-400 mb-0.5 font-sans">손절가 (0=ATR자동)</label>
-                      <input id="edit-hold-stop-${h.id}" type="number" step="any" value="${h.stopPrice || 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
+                      <input id="edit-hold-stop-${h.id}" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" value="${fmtInputNum(h.stopPrice || 0, true)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white" />
                     </div>
                     <div class="col-span-12 sm:col-span-3 flex items-end justify-end gap-1.5 pt-1 sm:pt-4 font-sans">
                       <button type="button" onclick="saveEditHoldingItem('${String(h.id).replace(/'/g, '')}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition">저장</button>
@@ -10232,11 +10261,11 @@
                       <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center gap-1.5">
                           <span class="text-[11px] text-gray-400">매도가:</span>
-                          <input id="hold-sellpx-${h.id}" type="number" step="any" value="${Math.round(curP)}" class="w-24 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
+                          <input id="hold-sellpx-${h.id}" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" value="${fmtInputNum(Math.round(curP), true)}" class="w-24 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
                         </div>
                         <div class="flex items-center gap-1">
                           <span class="text-[11px] text-gray-400">수량:</span>
-                          <input id="hold-sellqty-${h.id}" type="number" min="1" max="${Math.max(1, Number(h.qty || 1))}" step="1" value="${Math.max(1, Number(h.qty || 1))}" class="w-16 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
+                          <input id="hold-sellqty-${h.id}" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(Math.max(1, Number(h.qty || 1)), false)}" class="w-16 px-2 py-1 rounded bg-[#161b22] border border-gray-700 text-white font-mono text-xs text-right" />
                           <span class="text-[11px] text-gray-500">/ ${Number(h.qty || 1).toLocaleString()}주</span>
                           <button type="button" onclick="setHoldSellQtyRatio('${String(h.id).replace(/'/g, '')}', 0.25)" class="px-1.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">25%</button>
                           <button type="button" onclick="setHoldSellQtyRatio('${String(h.id).replace(/'/g, '')}', 0.5)" class="px-1.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-gray-300">50%</button>
@@ -10979,9 +11008,9 @@
           entryEl.step = '0.01';
           stopEl.step = '0.01';
           const savedUsCap = localStorage.getItem('us_calc_capital');
-          capEl.value = savedUsCap || '10000';
+          const usCapN = parseInputNum(savedUsCap) || 10000;
           // [v71.11 복구] 예전 원화 값(1천만 단위)이 달러 칸에 그대로 남는 경우 방지
-          if (Number(capEl.value) >= 1000000) capEl.value = '10000';
+          capEl.value = fmtInputNum(usCapN >= 1000000 ? 10000 : usCapN, false);
           const kbU = document.getElementById('btn-calc-kiwoom-add');
           if (kbU) kbU.classList.add('hidden');
         } else {
@@ -10991,7 +11020,7 @@
           capEl.step = '1000000';
           entryEl.step = '100';
           stopEl.step = '100';
-          capEl.value = savedCap || '10000000';
+          capEl.value = fmtInputNum(parseInputNum(savedCap) || 10000000, false);
           const kbK = document.getElementById('btn-calc-kiwoom-add');
           if (kbK) kbK.classList.remove('hidden');
         }
@@ -11000,15 +11029,15 @@
 
       const _isUsStop = Boolean(stock.country === 'US' || stock.currency === 'USD' || state.marketCountry === 'US');
       const curP = parsePriceNum(stock.lastClose || stock.price);
-      const bpInit = (stock.stage === 'onset' || stock.stage === 'progress') ? computeOnsetBuyPlan(stock) : null;
-      const defaultEntry = (bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP;
+      const bpInit = computeOnsetBuyPlan(stock);
+      const defaultEntry = (bpInit && bpInit.bandLow > 0) ? bpInit.bandLow : ((bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP);
       let stopP = (bpInit && bpInit.stopP > 0 && bpInit.stopP < defaultEntry) ? bpInit.stopP : parsePriceNum(stock.trailingStopPrice);
       if (!stopP || stopP >= defaultEntry) stopP = _isUsStop ? Number((defaultEntry * 0.92).toFixed(2)) : roundKrxTickJs(defaultEntry * 0.92);
-      entryEl.value = defaultEntry;
-      stopEl.value = stopP;
+      entryEl.value = fmtInputNum(defaultEntry, _isUsStop);
+      stopEl.value = fmtInputNum(stopP, _isUsStop);
       const entLbl2 = document.getElementById('calc-entry-label');
       if (entLbl2 && !_isUsStop) {
-        entLbl2.textContent = (bpInit && bpInit.isExtended) ? '진입가 (매수밴드 1차 눌림)' : '진입가 (매수밴드 기준)';
+        entLbl2.textContent = (bpInit && bpInit.bandLow > 0) ? '진입가 (매수밴드 하단)' : '진입가 (매수밴드 기준)';
       }
       renderHoldingSellCheckBox(stock);
       const aiBox = document.getElementById('det-ai-briefing-box');
@@ -11078,7 +11107,7 @@
 
     function setCalcCapital(val) {
       const el = document.getElementById('calc-capital');
-      if (el) { el.value = val; recalcPositionSizer(); }
+      if (el) { el.value = fmtInputNum(val, false); recalcPositionSizer(); }
     }
 
     function setCalcRiskPct(val) {
@@ -11088,27 +11117,27 @@
 
     function applyCalcStopPreset(mode) {
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId);
-      const entryP = Number(document.getElementById('calc-entry')?.value || 0);
+      const entryP = parseInputNum(document.getElementById('calc-entry')) || 0;
       const stopEl = document.getElementById('calc-stop');
       if (!stopEl || entryP <= 0) return;
       const _isUsPre = Boolean((stock && (stock.country === 'US' || stock.currency === 'USD')) || state.marketCountry === 'US');
       const _rndStop = (v) => _isUsPre ? Number(v.toFixed(2)) : roundKrxTickJs(v);
       if (mode === 'ATR' && stock) {
         const atrP = parsePriceNum(stock.trailingStopPrice);
-        stopEl.value = (atrP > 0 && atrP < entryP) ? atrP : _rndStop(entryP * 0.92);
+        stopEl.value = fmtInputNum((atrP > 0 && atrP < entryP) ? atrP : _rndStop(entryP * 0.92), _isUsPre);
       } else if (mode === 'PCT7') {
-        stopEl.value = _rndStop(entryP * 0.93);
+        stopEl.value = fmtInputNum(_rndStop(entryP * 0.93), _isUsPre);
       } else if (mode === 'PCT10') {
-        stopEl.value = _rndStop(entryP * 0.90);
+        stopEl.value = fmtInputNum(_rndStop(entryP * 0.90), _isUsPre);
       }
       recalcPositionSizer();
     }
 
     function recalcPositionSizer() {
-      const cap = Math.max(0, Number(document.getElementById('calc-capital')?.value || 0));
+      const cap = Math.max(0, parseInputNum(document.getElementById('calc-capital')) || 0);
       const riskPct = Math.max(0.1, Number(document.getElementById('calc-risk-pct')?.value || 2));
-      const entry = Math.max(0, Number(document.getElementById('calc-entry')?.value || 0));
-      const stop = Math.max(0, Number(document.getElementById('calc-stop')?.value || 0));
+      const entry = Math.max(0, parseInputNum(document.getElementById('calc-entry')) || 0);
+      const stop = Math.max(0, parseInputNum(document.getElementById('calc-stop')) || 0);
 
       const _curSt0 = (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA))
         ? STOCKS_DATA.find(s => s.id === state.selectedStockId)
@@ -11171,8 +11200,8 @@
     function saveCalcPlanToHoldings() {
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId);
       if (!stock) return;
-      const entry = Number(document.getElementById('calc-entry')?.value || 0);
-      const stop = Number(document.getElementById('calc-stop')?.value || 0);
+      const entry = parseInputNum(document.getElementById('calc-entry')) || 0;
+      const stop = parseInputNum(document.getElementById('calc-stop')) || 0;
       const rawQtyTxt = String(document.getElementById('calc-out-qty')?.textContent || '').replace(/[^0-9.]/g, '');
       if (!entry || entry <= 0) {
         alert('진입가를 먼저 입력해 주세요.');
@@ -11653,8 +11682,8 @@
         alert('키움 국내주식 예약주문은 한국장 종목만 지원합니다.');
         return;
       }
-      const entry = Math.round(Number(document.getElementById('calc-entry')?.value || 0));
-      const stopVal = Math.round(Number(document.getElementById('calc-stop')?.value || 0));
+      const entry = Math.round(parseInputNum(document.getElementById('calc-entry')) || 0);
+      const stopVal = Math.round(parseInputNum(document.getElementById('calc-stop')) || 0);
       const rawQtyTxt = String(document.getElementById('calc-out-qty')?.textContent || '').replace(/[^0-9]/g, '');
       const qty = rawQtyTxt ? Math.floor(Number(rawQtyTxt)) : 0;
       if (!entry || entry <= 0) { alert('진입가를 먼저 입력해 주세요.'); return; }
@@ -11984,6 +12013,10 @@
         kpiEl.innerHTML = `<div class="col-span-2 lg:col-span-4 p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400">⏳ 실시간 글로벌 AI 토큰 소비량(OpenRouter)을 불러오는 중입니다...</div>`;
         if (!skipAutoFetch) fetchLiveAiHwMacro(false);
         return;
+      }
+      if (!skipAutoFetch && d.topModels.length < 5 && !window._aiTokenStaleRefetched) {
+        window._aiTokenStaleRefetched = true;
+        fetchLiveAiHwMacro(true);
       }
       if (metaEl) metaEl.textContent = `${d.source || 'OpenRouter Live Rankings'} · 기준 ${d.updatedAt || '-'}`;
       const top1 = d.topModels[0] || {};
@@ -12394,7 +12427,7 @@
             <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" class="text-gray-400 hover:text-white text-base">✕</button>
           </div>
           <div class="grid grid-cols-1 gap-3 font-mono">
-            <div><label class="block text-[11px] text-gray-400 font-sans mb-1">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="number" value="${defStop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
+            <div><label class="block text-[11px] text-gray-400 font-sans mb-1">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(defStop, false)}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
             <div class="grid grid-cols-2 gap-2.5">
               <div><label class="block text-[11px] text-gray-400 font-sans mb-1">트레일링 발동 (+%)</label><input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
               <div><label class="block text-[11px] text-gray-400 font-sans mb-1">고점 대비 하락 (-%)</label><input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-white" /></div>
@@ -12420,7 +12453,7 @@
     async function saveKiwoomWatchRule(ticker, name, avgPrice, curPrice, qty) {
       const pin = getOrPromptKiwoomPin();
       if (!pin) return;
-      const stopPrice = Math.max(0, Math.round(Number(document.getElementById('kw-watch-stop')?.value || 0)));
+      const stopPrice = Math.max(0, Math.round(parseInputNum(document.getElementById('kw-watch-stop')) || 0));
       const trailActivatePct = Math.max(0, Number(document.getElementById('kw-watch-act')?.value || 0));
       const trailDropPct = Math.max(0, Number(document.getElementById('kw-watch-drop')?.value || 0));
       const autoSell = Boolean(document.getElementById('kw-watch-autosell')?.checked);
@@ -12448,9 +12481,9 @@
       const sub = document.getElementById('kiwoom-sell-subtitle');
       if (sub) sub.textContent = `${h.name} (${window._kiwoomSellTarget.ticker}) · 보유 ${heldQty.toLocaleString()}주`;
       const qEl = document.getElementById('kiwoom-sell-qty');
-      if (qEl) { qEl.max = heldQty; qEl.value = sellQty; }
+      if (qEl) { qEl.max = heldQty; qEl.value = fmtInputNum(sellQty, false); }
       const pEl = document.getElementById('kiwoom-sell-price');
-      if (pEl) pEl.value = window._kiwoomSellTarget.curPrice;
+      if (pEl) pEl.value = fmtInputNum(window._kiwoomSellTarget.curPrice, false);
       const tEl = document.getElementById('kiwoom-sell-trde');
       if (tEl) tEl.value = '00';
       const rBox = document.getElementById('kiwoom-sell-result');
@@ -12471,7 +12504,7 @@
       if (!t) return;
       const q = ratio >= 1 ? t.heldQty : Math.max(1, Math.min(t.heldQty, Math.floor(t.heldQty * ratio) || 1));
       const qEl = document.getElementById('kiwoom-sell-qty');
-      if (qEl) qEl.value = q;
+      if (qEl) qEl.value = fmtInputNum(q, false);
       updateKiwoomSellEst();
     }
 
@@ -12483,9 +12516,9 @@
 
     function updateKiwoomSellEst() {
       const t = window._kiwoomSellTarget;
-      const qty = Math.max(0, Math.floor(Number(document.getElementById('kiwoom-sell-qty')?.value || 0)));
+      const qty = Math.max(0, Math.floor(parseInputNum(document.getElementById('kiwoom-sell-qty')) || 0));
       const trde = document.getElementById('kiwoom-sell-trde')?.value || '00';
-      const px = trde === '03' ? (t ? t.curPrice : 0) : Math.max(0, Math.round(Number(document.getElementById('kiwoom-sell-price')?.value || 0)));
+      const px = trde === '03' ? (t ? t.curPrice : 0) : Math.max(0, Math.round(parseInputNum(document.getElementById('kiwoom-sell-price')) || 0));
       const estEl = document.getElementById('kiwoom-sell-est');
       if (estEl) estEl.textContent = `${(qty * px).toLocaleString('ko-KR')}원${trde === '03' ? ' (시장가 예상)' : ''}`;
     }
@@ -12493,9 +12526,9 @@
     async function submitKiwoomSellOrder() {
       const t = window._kiwoomSellTarget;
       if (!t) return;
-      const qty = Math.floor(Number(document.getElementById('kiwoom-sell-qty')?.value || 0));
+      const qty = Math.floor(parseInputNum(document.getElementById('kiwoom-sell-qty')) || 0);
       const trdeTp = document.getElementById('kiwoom-sell-trde')?.value || '00';
-      const price = Math.round(Number(document.getElementById('kiwoom-sell-price')?.value || 0));
+      const price = Math.round(parseInputNum(document.getElementById('kiwoom-sell-price')) || 0);
       if (qty <= 0 || qty > t.heldQty) { alert(`매도 수량은 1 ~ ${t.heldQty.toLocaleString()}주 사이로 입력해 주세요.`); return; }
       if (trdeTp !== '03' && price <= 0) { alert('지정가 매도 단가를 입력해 주세요.'); return; }
       const pxDesc = trdeTp === '03' ? '시장가' : `${price.toLocaleString('ko-KR')}원 지정가`;
@@ -14549,7 +14582,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.7</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v78.8</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
       </div>
@@ -14596,7 +14629,7 @@
       <div class="grid grid-cols-2 gap-2 font-mono">
         <div>
           <label class="block text-[11px] text-gray-400 font-sans mb-1">매도 수량 (주)</label>
-          <input id="kiwoom-sell-qty" type="number" min="1" step="1" oninput="updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right" />
+          <input id="kiwoom-sell-qty" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right" />
         </div>
         <div>
           <label class="block text-[11px] text-gray-400 font-sans mb-1">주문 유형</label>
@@ -14614,7 +14647,7 @@
       </div>
       <div class="font-mono">
         <label class="block text-[11px] text-gray-400 font-sans mb-1">매도 단가 (원 · 시장가 선택 시 자동 비활성)</label>
-        <input id="kiwoom-sell-price" type="number" min="0" step="any" oninput="updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right disabled:opacity-40" />
+        <input id="kiwoom-sell-price" type="text" inputmode="numeric" oninput="onCommaInput(this, false); updateKiwoomSellEst()" class="w-full bg-[#0d1117] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-right disabled:opacity-40" />
       </div>
       <div class="p-2.5 rounded-xl bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
         <span class="text-gray-400 font-sans">예상 매도금액</span>
