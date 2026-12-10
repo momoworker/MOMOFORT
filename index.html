@@ -2461,12 +2461,12 @@
 
 
     <div id="view-export" class="hidden space-y-4">
-      <!-- [v52] 관세청 10일 단위 수출 속보 (1·11·21일 발표 · 데이터 수신 시 자동 표시) -->
+      <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
       <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-4 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[11px] font-bold">⚡ 10일 속보</span>
-            <h3 class="text-sm font-bold text-white">관세청 10일 단위 수출 잠정치</h3>
+            <h3 class="text-sm font-bold text-white">관세청 10일 단위 수출 잠정치 (전월비 가속·둔화)</h3>
             <span id="exp-10d-period" class="text-xs font-mono text-gray-400"></span>
           </div>
           <div id="exp-10d-total" class="text-xs font-mono font-bold text-white"></div>
@@ -2474,16 +2474,17 @@
         <div id="exp-10d-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 font-mono"></div>
       </div>
 
+      <!-- [v80.33] 한국 수출 선행 레이더 헤더 + KPI + 4국면 필터 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-base font-bold text-white">한국 수출 선행 레이더 (관세청 8대 주도 품목)</h2>
-              <span id="exp-meta-badge" class="text-xs font-mono text-gray-400">HS 코드 월간 확정</span>
+              <h2 class="text-base font-bold text-white">한국 수출 선행 레이더 (관세청 12대 주도 품목)</h2>
+              <span id="exp-meta-badge" class="text-xs font-mono text-gray-400"></span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">실적 발표보다 1~2개월 앞서는 관세청 HS 코드 수출 추이와 MOMOFORT 초입·진행 종목을 자동 연결합니다.</p>
+            <p class="text-xs text-gray-400 mt-0.5">3개월 가속도 기반 수출 사이클 4국면과 MOMOFORT 초입·진행 종목 RS를 결합해 매매 우선순위를 판별합니다.</p>
           </div>
-          
+          <div id="exp-phase-filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
         </div>
 
         <div id="exp-pending-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1">
@@ -2493,27 +2494,44 @@
         <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
       </div>
 
+      <!-- [v80.33] 수출 사이클 × 주가 RS 2축 매트릭스 -->
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">수출 사이클 × 주가 RS 2축 매트릭스</h3>
+            <p class="text-[11px] text-gray-400">수출 확장·턴어라운드 업종 중 초입 종목이 포착된 구간과 고점 둔화·선반영 괴리 구간을 구분합니다.</p>
+          </div>
+          <span class="text-[11px] text-gray-400">품목 클릭 시 아래 추이·해석 즉시 전환</span>
+        </div>
+        <div id="exp-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+
       <div id="exp-charts-section" class="space-y-3 scroll-mt-24">
-        <!-- [v77.3] 스크롤 이동 없이 바로 전환하는 8대 품목 퀵 선택 바 -->
+        <!-- 12대 품목 퀵 선택 알약 버튼 -->
         <div id="exp-item-pills" class="flex flex-wrap items-center gap-1.5"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
+          <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-white">8대 핵심 품목 수출 증감률 (YoY %)</h3>
-              <span class="text-[11px] text-gray-400">막대 클릭 시 우측 추이 즉시 전환</span>
+              <h3 class="text-sm font-bold text-white">품목별 수출 증감률 (YoY %)</h3>
+              <span class="text-[11px] text-gray-400">막대 클릭 → 우측 전환</span>
             </div>
-            <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+            <div class="relative h-72 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
               <canvas id="exportYoyBarChart"></canvas>
             </div>
           </div>
-          <div class="lg:col-span-6 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col justify-between gap-2.5">
+          <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col justify-between gap-2.5">
             <div class="space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M)</h3>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M · 3M 이동평균 · YoY%)</h3>
+                  <span id="exp-trend-phase" class="px-2 py-0.5 rounded-full border text-[11px] font-semibold"></span>
+                </div>
                 <span id="exp-trend-kpi" class="text-xs font-mono font-bold text-gray-300"></span>
               </div>
-              <div class="relative h-56 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+              <!-- [v80.33] 규칙 기반 1줄 자동 해석 배너 -->
+              <div id="exp-trend-insight" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200 leading-relaxed"></div>
+              <div class="relative h-60 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
                 <canvas id="exportMonthlyTrendChart"></canvas>
               </div>
             </div>
@@ -8968,16 +8986,94 @@
     }
 
     let _expSelectedId = null;
+    let _expPhaseFilter = 'ALL';
+
+    function setExportPhaseFilter(phase) {
+      _expPhaseFilter = phase || 'ALL';
+      renderExportTab();
+    }
+
     function selectExportItem(id, scrollToChart = false) {
       _expSelectedId = id;
       renderExportTab();
       if (scrollToChart) {
-        const sec = document.getElementById('exp-charts-section');
-        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const el = document.getElementById('exp-charts-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
 
-    function renderExport10dBanner(er) {
+    // [v80.33] 구버전 캐시(v46_sum)에서도 즉시 동작하도록 클라이언트 폴백 분석 보강
+    function _enrichExportItem(raw) {
+      const it = Object.assign({}, raw);
+      const ser = Array.isArray(it.series) ? it.series.map(p => Object.assign({}, p)) : [];
+      if (ser.length > 0 && ser[ser.length - 1].ma3 == null) {
+        for (let i = 0; i < ser.length; i++) {
+          const win = ser.slice(Math.max(0, i - 2), i + 1).map(x => Number(x.expM)).filter(v => !isNaN(v));
+          ser[i].ma3 = win.length ? Math.round((win.reduce((a, b) => a + b, 0) / win.length) * 10) / 10 : ser[i].expM;
+        }
+      }
+      it.series = ser;
+      if (!it.phase) {
+        if (it.yoyPct == null) {
+          it.phase = 'PENDING';
+          it.phaseLabel = 'API 승인 대기';
+        } else if (it.yoyPct >= 15) {
+          it.phase = 'ACCEL';
+          it.phaseLabel = '🚀 가속 확장';
+        } else if (it.yoyPct > 0) {
+          it.phase = (it.momPct != null && it.momPct < -10) ? 'PEAK' : 'ACCEL';
+          it.phaseLabel = it.phase === 'PEAK' ? '⚠️ 고점 둔화' : '🚀 가속 확장';
+        } else {
+          it.phase = (it.momPct != null && it.momPct >= 10) ? 'TURN' : 'DOWN';
+          it.phaseLabel = it.phase === 'TURN' ? '🌱 바닥 턴어라운드' : '❄️ 역성장 지속';
+        }
+      }
+      if (it.peakRatio == null && ser.length >= 2 && it.expM != null) {
+        const max12 = Math.max(...ser.slice(-12).map(x => Number(x.expM) || 0));
+        if (max12 > 0) it.peakRatio = Math.round((Number(it.expM) / max12) * 100);
+      }
+      if (!it.stockStats) {
+        const ms = it.matchedStocks || [];
+        const onsetCount = ms.filter(x => x.stage === '초입').length;
+        const progressCount = ms.length - onsetCount;
+        const rsList = ms.map(x => x.rs).filter(v => v != null && !isNaN(Number(v))).map(Number);
+        const avgRs = rsList.length ? Math.round((rsList.reduce((a, b) => a + b, 0) / rsList.length) * 10) / 10 : null;
+        const strongExp = (it.phase === 'ACCEL' || it.phase === 'TURN');
+        let quadrant = 'WAIT', quadrantLabel = '⏸️ 관망 구간';
+        if (strongExp && onsetCount >= 1) { quadrant = 'PRIME'; quadrantLabel = '🎯 최우선 관심 · 초입 포착'; }
+        else if (strongExp && ((avgRs != null && avgRs >= 80) || progressCount >= 1)) { quadrant = 'LEAD'; quadrantLabel = '🔥 주도 구간 · 눌림 대기'; }
+        else if ((it.phase === 'PEAK' || it.phase === 'DOWN') && ((avgRs != null && avgRs >= 80) || ms.length >= 1)) { quadrant = 'DIVERGE'; quadrantLabel = '⚠️ 괴리 경계 · 선반영 주의'; }
+        else if (strongExp) { quadrant = 'WATCH'; quadrantLabel = '👀 수출 선행 · 종목 탐색'; }
+        it.stockStats = { onsetCount, progressCount, avgRs, quadrant, quadrantLabel };
+        it.quadrant = quadrant;
+        it.quadrantLabel = quadrantLabel;
+      }
+      if (!it.insight) {
+        if (it.yoyPct == null) {
+          it.insight = `${it.name}: 월간 수출 확정치 수신 대기 중입니다.`;
+        } else {
+          const p = [];
+          p.push(it.yoyPct >= 0 ? `YoY +${it.yoyPct}% 확장` : `YoY ${it.yoyPct}% 역성장`);
+          if (it.peakRatio != null) p.push(`12M 고점 대비 ${it.peakRatio}%`);
+          if (it.accelPct != null) p.push(`3M 가속도 ${it.accelPct >= 0 ? '+' : ''}${it.accelPct}%p`);
+          if (it.stockStats && it.stockStats.onsetCount > 0) p.push(`초입 ${it.stockStats.onsetCount}종목 대기`);
+          else if ((it.matchedStocks || []).length > 0) p.push(`진행 ${(it.matchedStocks || []).length}종목 매칭`);
+          else p.push('매칭 종목 없음');
+          it.insight = p.join(' · ');
+        }
+      }
+      return it;
+    }
+
+    function _phaseBadgeClass(phase) {
+      if (phase === 'ACCEL') return 'bg-red-500/15 border-red-500/40 text-red-300';
+      if (phase === 'TURN') return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+      if (phase === 'PEAK') return 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+      if (phase === 'DOWN') return 'bg-blue-500/15 border-blue-500/40 text-blue-300';
+      return 'bg-[#0d1117] border-gray-700 text-gray-400';
+    }
+
+    function renderExport10dBanner(er, enrichedItems) {
       const card = document.getElementById('exp-10d-card');
       const perEl = document.getElementById('exp-10d-period');
       const totEl = document.getElementById('exp-10d-total');
@@ -8996,71 +9092,171 @@
         const yTxt = yv != null ? `YoY ${yv >= 0 ? '+' : ''}${yv.toFixed(1)}%` : '';
         totEl.innerHTML = `전체 수출 $${Math.round(p10.total.expM || 0).toLocaleString()}M <span class="${yCls} ml-1">${yTxt}</span>`;
       }
+      const p10Map = { semi: 'semi', ship: 'ship', car: 'auto', autopart: 'auto' };
+      const byId = {};
+      (enrichedItems || []).forEach(x => { byId[x.id] = x; });
       grid.innerHTML = (p10.items || []).map(it => {
         const yv = it.yoyPct;
         const yCls = yv != null ? (yv >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-gray-400';
         const yTxt = yv != null ? `${yv >= 0 ? '+' : ''}${yv.toFixed(1)}%` : '—';
+        let delta = it.deltaVsMonth;
+        if (delta == null && yv != null && p10Map[it.id] && byId[p10Map[it.id]] && byId[p10Map[it.id]].yoyPct != null) {
+          delta = Math.round((yv - byId[p10Map[it.id]].yoyPct) * 10) / 10;
+        }
+        const deltaBadge = delta != null
+          ? `<div class="text-[10px] mt-0.5 font-sans font-semibold ${delta >= 0 ? 'text-emerald-400' : 'text-amber-400'}">전월비 ${delta >= 0 ? '▲가속 +' : '▼둔화 '}${delta.toFixed(1)}%p</div>`
+          : '';
         return `
           <div class="p-2 rounded-lg bg-[#0d1117] border border-gray-800">
             <div class="text-[11px] font-sans font-semibold text-gray-300 truncate">${escapeHtml(it.name)}</div>
             <div class="text-xs font-bold ${yCls} mt-0.5">${yTxt}</div>
             <div class="text-[10px] text-gray-500">$${Math.round(it.expM || 0).toLocaleString()}M</div>
+            ${deltaBadge}
           </div>
         `;
       }).join('');
     }
 
     function renderExportTab() {
-      const er = EXPORT_RADAR || { latestYm: '승인 대기', okCount: 0, totalCount: 8, status: 'PENDING', items: [] };
-      renderExport10dBanner(er);
-      const items = er.items || [];
+      const er = EXPORT_RADAR || { latestYm: '승인 대기', okCount: 0, totalCount: 12, status: 'PENDING', items: [] };
+      const items = (er.items || []).map(_enrichExportItem);
+      renderExport10dBanner(er, items);
+
       const liveItems = items.filter(x => x.expM !== null && x.expM !== undefined);
+      const filteredItems = _expPhaseFilter === 'ALL' ? items : items.filter(x => x.phase === _expPhaseFilter);
+      const filteredLive = filteredItems.filter(x => x.expM !== null && x.expM !== undefined);
 
       const metaEl = document.getElementById('exp-meta-badge');
-      if (metaEl) metaEl.textContent = er.latestYm && er.latestYm !== '승인 대기' ? `${er.latestYm}` : '';
+      if (metaEl) metaEl.textContent = er.latestYm && er.latestYm !== '승인 대기' ? `${er.latestYm} 확정` : '';
 
       const pendEl = document.getElementById('exp-pending-banner');
       if (pendEl) pendEl.classList.toggle('hidden', er.okCount > 0);
 
-      const expBadge = document.getElementById('export-hot-badge');
-      const hotCnt = liveItems.filter(x => x.yoyPct !== null && x.yoyPct > 0).length;
-      if (expBadge) expBadge.textContent = er.okCount > 0 ? `${hotCnt}/${er.totalCount}확장` : 'HS8';
-
-      const totExpM = liveItems.reduce((a, b) => a + (Number(b.expM) || 0), 0);
-      const topItem = liveItems[0];
+      const accelTurnCnt = liveItems.filter(x => x.phase === 'ACCEL' || x.phase === 'TURN').length;
+      const primeItems = liveItems.filter(x => x.quadrant === 'PRIME');
+      const warnItems = liveItems.filter(x => x.phase === 'PEAK' || x.quadrant === 'DIVERGE');
       const matchedTotal = items.reduce((a, b) => a + ((b.matchedStocks || []).length), 0);
+      const onsetTotal = items.reduce((a, b) => a + ((b.stockStats && b.stockStats.onsetCount) || 0), 0);
+
+      const expBadge = document.getElementById('export-hot-badge');
+      if (expBadge) expBadge.textContent = er.okCount > 0 ? `${accelTurnCnt}/${er.totalCount}확장` : `HS${er.totalCount || 12}`;
+
+      // 4국면 필터 칩
+      const pfEl = document.getElementById('exp-phase-filters');
+      if (pfEl) {
+        const counts = {
+          ALL: items.length,
+          ACCEL: items.filter(x => x.phase === 'ACCEL').length,
+          TURN: items.filter(x => x.phase === 'TURN').length,
+          PEAK: items.filter(x => x.phase === 'PEAK').length,
+          DOWN: items.filter(x => x.phase === 'DOWN').length,
+        };
+        const defs = [
+          ['ALL', `전체 (${counts.ALL})`],
+          ['ACCEL', `🚀 가속 (${counts.ACCEL})`],
+          ['TURN', `🌱 턴어라운드 (${counts.TURN})`],
+          ['PEAK', `⚠️ 둔화 (${counts.PEAK})`],
+          ['DOWN', `❄️ 역성장 (${counts.DOWN})`],
+        ];
+        pfEl.innerHTML = defs.map(([k, lbl]) => {
+          const active = _expPhaseFilter === k;
+          const cls = active
+            ? 'bg-blue-600 border-blue-500 text-white font-bold'
+            : 'bg-[#0d1117] border-gray-800 text-gray-400 hover:text-white hover:border-gray-600';
+          return `<button type="button" onclick="setExportPhaseFilter('${k}')" class="px-2.5 py-1 rounded-full border text-[11px] transition ${cls}">${lbl}</button>`;
+        }).join('');
+      }
+
+      // KPI 4칸
       const kpiEl = document.getElementById('exp-kpi-grid');
       if (kpiEl) {
         kpiEl.innerHTML = `
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">수출 확장 품목 (YoY +)</div>
-            <div class="text-base font-bold text-white mt-0.5">${er.okCount > 0 ? `${hotCnt} / ${er.okCount}개` : 'API 승인 대기'}</div>
+            <div class="text-[11px] text-gray-400 font-sans">가속 · 턴어라운드 품목</div>
+            <div class="text-base font-bold text-white mt-0.5">${er.okCount > 0 ? `${accelTurnCnt} / ${er.okCount}개` : 'API 승인 대기'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">최고 성장 품목</div>
-            <div class="text-sm font-bold text-red-400 mt-0.5 truncate">${topItem ? `${topItem.name} (${topItem.yoyPct >= 0 ? '+' : ''}${topItem.yoyPct}%)` : '—'}</div>
+            <div class="text-[11px] text-gray-400 font-sans">🎯 최우선 관심 (수출↑+초입)</div>
+            <div class="text-sm font-bold text-emerald-400 mt-0.5 truncate">${primeItems.length > 0 ? primeItems.map(x => x.name.split(' ')[0]).slice(0, 3).join(', ') : '없음'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">8대 품목 합산 수출액</div>
-            <div class="text-base font-bold text-white mt-0.5">${totExpM > 0 ? `$${Math.round(totExpM).toLocaleString()}M` : '—'}</div>
+            <div class="text-[11px] text-gray-400 font-sans">⚠️ 고점 둔화 · 괴리 주의</div>
+            <div class="text-sm font-bold text-amber-400 mt-0.5 truncate">${warnItems.length > 0 ? `${warnItems.length}개 (${warnItems.map(x => x.name.split(' ')[0]).slice(0, 2).join(', ')})` : '주의 품목 없음'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">연동 초입·진행 종목</div>
-            <div class="text-base font-bold text-blue-400 mt-0.5">${matchedTotal}종목 매칭</div>
+            <div class="text-[11px] text-gray-400 font-sans">연동 주도 종목 (초입)</div>
+            <div class="text-base font-bold text-blue-400 mt-0.5">${matchedTotal}종목 <span class="text-xs text-emerald-400">(초입 ${onsetTotal})</span></div>
           </div>
         `;
+      }
+
+      // 수출 사이클 × 주가 RS 2축 매트릭스 (4분면)
+      const matEl = document.getElementById('exp-matrix-grid');
+      if (matEl) {
+        const quads = [
+          {
+            key: 'PRIME',
+            title: '🎯 최우선 관심',
+            sub: '수출 확장·반등 + 초입 포착',
+            border: 'border-emerald-500/40 bg-emerald-500/5',
+            titleCls: 'text-emerald-400',
+            list: liveItems.filter(x => x.quadrant === 'PRIME'),
+          },
+          {
+            key: 'LEAD',
+            title: '🔥 주도 구간 (눌림 대기)',
+            sub: '수출 확장 + 고RS 진행 주도',
+            border: 'border-red-500/35 bg-red-500/5',
+            titleCls: 'text-red-400',
+            list: liveItems.filter(x => x.quadrant === 'LEAD'),
+          },
+          {
+            key: 'WATCH',
+            title: '👀 수출 선행 (종목 탐색)',
+            sub: '수출 강세 · 추세 초입 전',
+            border: 'border-blue-500/35 bg-blue-500/5',
+            titleCls: 'text-blue-400',
+            list: liveItems.filter(x => x.quadrant === 'WATCH'),
+          },
+          {
+            key: 'DIVERGE',
+            title: '⚠️ 둔화 · 괴리 경계',
+            sub: '고점 둔화 또는 역성장 구간',
+            border: 'border-amber-500/35 bg-amber-500/5',
+            titleCls: 'text-amber-400',
+            list: liveItems.filter(x => x.quadrant === 'DIVERGE' || x.quadrant === 'WAIT'),
+          },
+        ];
+        matEl.innerHTML = quads.map(q => {
+          const chips = q.list.length
+            ? q.list.map(it => {
+                const yTxt = it.yoyPct != null ? `${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%` : '';
+                const rsTxt = (it.stockStats && it.stockStats.avgRs != null) ? ` · RS${Math.round(it.stockStats.avgRs)}` : '';
+                return `<button type="button" onclick="selectExportItem('${it.id}', true)" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-blue-600/20 border border-gray-700 hover:border-blue-500/60 text-[11px] text-gray-200 font-semibold transition flex items-center gap-1"><span>${it.icon || ''} ${escapeHtml(it.name.split('·')[0].split(' ')[0])}</span><span class="font-mono text-[10px] ${(it.yoyPct || 0) >= 0 ? 'text-red-400' : 'text-blue-400'}">${yTxt}${rsTxt}</span></button>`;
+              }).join('')
+            : '<span class="text-[11px] text-gray-500">해당 품목 없음</span>';
+          return `
+            <div class="p-3 rounded-xl border ${q.border} space-y-2">
+              <div>
+                <div class="text-xs font-bold ${q.titleCls}">${q.title} <span class="font-mono text-[11px] opacity-80">(${q.list.length})</span></div>
+                <div class="text-[10px] text-gray-400 mt-0.5">${q.sub}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">${chips}</div>
+            </div>
+          `;
+        }).join('');
       }
 
       const isDay = state.themeMode === 'day';
       const txtCol = isDay ? '#475569' : '#94a3b8';
       const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(51,65,85,0.45)';
 
-      const selItem = liveItems.find(x => x.id === _expSelectedId) || liveItems[0] || items[0];
+      const selItem = filteredLive.find(x => x.id === _expSelectedId) || liveItems.find(x => x.id === _expSelectedId) || filteredLive[0] || liveItems[0] || items[0];
 
-      // [v77.3] 0) 상단 8대 품목 퀵 선택 알약 버튼 (스크롤 없이 즉시 전환)
+      // 0) 상단 12대 품목 퀵 선택 알약 버튼
       const pillsEl = document.getElementById('exp-item-pills');
       if (pillsEl) {
-        pillsEl.innerHTML = items.map(it => {
+        pillsEl.innerHTML = filteredItems.map(it => {
           const isSel = selItem && selItem.id === it.id;
           const hasYoy = it.yoyPct !== null && it.yoyPct !== undefined;
           const yoySpan = hasYoy
@@ -9073,26 +9269,27 @@
         }).join('');
       }
 
-      // 1) YoY 비교 가로 바 차트 (막대 클릭 시 우측 12개월 추이 즉시 전환)
+      // 1) YoY 비교 가로 바 차트
+      const barList = filteredLive.length > 0 ? filteredLive : liveItems;
       const barCtx = document.getElementById('exportYoyBarChart');
       if (barCtx && window.Chart) {
         if (window._expBarChart) { try { window._expBarChart.destroy(); } catch (e) {} }
-        if (liveItems.length > 0) {
+        if (barList.length > 0) {
           window._expBarChart = new Chart(barCtx, {
             type: 'bar',
             data: {
-              labels: liveItems.map(x => x.name),
+              labels: barList.map(x => x.name),
               datasets: [{
                 label: '전년동기 대비(YoY %)',
-                data: liveItems.map(x => Number(x.yoyPct || 0)),
-                backgroundColor: liveItems.map(x => {
+                data: barList.map(x => Number(x.yoyPct || 0)),
+                backgroundColor: barList.map(x => {
                   const active = selItem && selItem.id === x.id;
                   const pos = Number(x.yoyPct || 0) >= 0;
                   if (active) return pos ? 'rgba(239,68,68,0.95)' : 'rgba(59,130,246,0.95)';
                   return pos ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)';
                 }),
-                borderColor: liveItems.map(x => (selItem && selItem.id === x.id) ? '#f59e0b' : 'transparent'),
-                borderWidth: liveItems.map(x => (selItem && selItem.id === x.id) ? 2 : 0),
+                borderColor: barList.map(x => (selItem && selItem.id === x.id) ? '#f59e0b' : 'transparent'),
+                borderWidth: barList.map(x => (selItem && selItem.id === x.id) ? 2 : 0),
                 borderRadius: 4
               }]
             },
@@ -9102,8 +9299,8 @@
               maintainAspectRatio: false,
               onHover: (evt, els) => { if (evt && evt.native && evt.native.target) evt.native.target.style.cursor = els && els.length ? 'pointer' : 'default'; },
               onClick: (_evt, els) => {
-                if (els && els.length && liveItems[els[0].index]) {
-                  selectExportItem(liveItems[els[0].index].id, false);
+                if (els && els.length && barList[els[0].index]) {
+                  selectExportItem(barList[els[0].index].id, false);
                 }
               },
               plugins: { legend: { display: false } },
@@ -9116,20 +9313,35 @@
         }
       }
 
-      // 2) 선택 품목 12개월 수출 추이 라인 차트 + 인라인 매칭 종목 칩
+      // 2) 선택 품목 복합 차트 (월별 막대 + 3M 이동평균선 + YoY% 우측축) + 1줄 자동 해석
       const trendTitle = document.getElementById('exp-trend-title');
-      if (trendTitle && selItem) trendTitle.textContent = `${selItem.icon || ''} ${selItem.name} (HS ${selItem.hs}) 월별 수출 추이 ($M)`;
+      if (trendTitle && selItem) trendTitle.textContent = `${selItem.icon || ''} ${selItem.name} (HS ${selItem.hs}) 12개월 추이`;
+      const trendPhase = document.getElementById('exp-trend-phase');
+      if (trendPhase && selItem) {
+        trendPhase.className = `px-2 py-0.5 rounded-full border text-[11px] font-semibold ${_phaseBadgeClass(selItem.phase)}`;
+        trendPhase.textContent = selItem.phaseLabel || selItem.signalLabel || '';
+      }
       const trendKpi = document.getElementById('exp-trend-kpi');
       if (trendKpi && selItem) {
         const yv = selItem.yoyPct;
         const yCol = yv != null ? (yv >= 0 ? 'text-red-400' : 'text-blue-400') : 'text-gray-400';
         const yTxt = yv != null ? `YoY ${yv >= 0 ? '+' : ''}${yv}%` : '';
-        trendKpi.innerHTML = `${selItem.expM != null ? `$${Number(selItem.expM).toLocaleString()}M` : ''} <span class="${yCol} ml-1">${yTxt}</span>`;
+        const accTxt = selItem.accelPct != null
+          ? `<span class="ml-1.5 ${selItem.accelPct >= 0 ? 'text-emerald-400' : 'text-amber-400'}">3M ${selItem.accelPct >= 0 ? '+' : ''}${selItem.accelPct}%p</span>`
+          : '';
+        trendKpi.innerHTML = `${selItem.expM != null ? `$${Number(selItem.expM).toLocaleString()}M` : ''} <span class="${yCol} ml-1">${yTxt}</span>${accTxt}`;
+      }
+      const insightEl = document.getElementById('exp-trend-insight');
+      if (insightEl && selItem) {
+        insightEl.innerHTML = `<strong class="text-blue-300 mr-1">자동 해석</strong>${escapeHtml(selItem.insight || '')}`;
       }
       const selStocksEl = document.getElementById('exp-selected-stocks');
       if (selStocksEl && selItem) {
         const sChips = (selItem.matchedStocks || []).length
-          ? selItem.matchedStocks.map(ms => `<button type="button" onclick="openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-80">${escapeHtml(ms.stage)}</span></button>`).join('')
+          ? selItem.matchedStocks.map(ms => {
+              const rsBadge = ms.rs != null ? ` · RS${ms.rs}` : '';
+              return `<button type="button" onclick="openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-85">${escapeHtml(ms.stage)}${rsBadge}</span></button>`;
+            }).join('')
           : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
         selStocksEl.innerHTML = `<span class="text-[11px] text-gray-400 mr-0.5">연동 초입·진행:</span>${sChips}`;
       }
@@ -9137,66 +9349,118 @@
       if (lineCtx && window.Chart) {
         if (window._expLineChart) { try { window._expLineChart.destroy(); } catch (e) {} }
         if (selItem && Array.isArray(selItem.series) && selItem.series.length >= 2) {
+          const hasYoySeries = selItem.series.some(p => p.yoyPct != null);
+          const datasets = [
+            {
+              type: 'bar',
+              label: '월별 수출액 ($M)',
+              data: selItem.series.map(p => p.expM),
+              backgroundColor: isDay ? 'rgba(49,130,246,0.22)' : 'rgba(59,130,246,0.28)',
+              borderColor: 'rgba(59,130,246,0.55)',
+              borderWidth: 1,
+              borderRadius: 3,
+              yAxisID: 'y',
+              order: 3
+            },
+            {
+              type: 'line',
+              label: '3개월 이동평균 ($M)',
+              data: selItem.series.map(p => p.ma3 != null ? p.ma3 : p.expM),
+              borderColor: '#3182f6',
+              backgroundColor: 'transparent',
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 2.5,
+              yAxisID: 'y',
+              order: 2
+            }
+          ];
+          if (hasYoySeries) {
+            datasets.push({
+              type: 'line',
+              label: 'YoY (%)',
+              data: selItem.series.map(p => p.yoyPct != null ? p.yoyPct : null),
+              borderColor: '#f59e0b',
+              backgroundColor: 'transparent',
+              borderDash: [4, 3],
+              borderWidth: 2,
+              tension: 0.25,
+              pointRadius: 2,
+              spanGaps: true,
+              yAxisID: 'y1',
+              order: 1
+            });
+          }
+          const scalesObj = {
+            x: { ticks: { color: txtCol, font: { size: 10 } }, grid: { display: false } },
+            y: { position: 'left', ticks: { color: txtCol, callback: v => '$' + v + 'M' }, grid: { color: gridCol } }
+          };
+          if (hasYoySeries) {
+            scalesObj.y1 = {
+              position: 'right',
+              ticks: { color: '#f59e0b', font: { size: 10 }, callback: v => (v >= 0 ? '+' : '') + v + '%' },
+              grid: { drawOnChartArea: false }
+            };
+          }
           window._expLineChart = new Chart(lineCtx, {
-            type: 'line',
             data: {
               labels: selItem.series.map(p => p.ym.slice(2)),
-              datasets: [{
-                label: '수출액 ($M)',
-                data: selItem.series.map(p => p.expM),
-                borderColor: '#3b82f6',
-                backgroundColor: 'rgba(59,130,246,0.14)',
-                fill: true,
-                borderWidth: 2.5,
-                tension: 0.25,
-                pointRadius: 3
-              }]
+              datasets
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { ticks: { color: txtCol, font: { size: 10 } }, grid: { display: false } },
-                y: { ticks: { color: txtCol, callback: v => '$' + v + 'M' }, grid: { color: gridCol } }
-              }
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: {
+                  display: true,
+                  position: 'top',
+                  labels: { color: txtCol, boxWidth: 10, font: { size: 10 }, padding: 8 }
+                }
+              },
+              scales: scalesObj
             }
           });
         }
       }
 
-      // 3) 8대 품목 카드 + MOMOFORT 초입·진행 종목 바로가기 칩
+      // 3) 12대 품목 카드 + 사이클 국면 + 1줄 해석 + RS 매칭 종목 칩
       const gridEl = document.getElementById('exp-cards-grid');
       if (gridEl) {
-        gridEl.innerHTML = items.map(it => {
+        gridEl.innerHTML = filteredItems.map(it => {
           const isSel = selItem && selItem.id === it.id;
           const yoyTxt = it.yoyPct !== null && it.yoyPct !== undefined ? `YoY ${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%` : 'YoY 대기';
-          const momTxt = it.momPct !== null && it.momPct !== undefined ? `MoM ${it.momPct >= 0 ? '+' : ''}${it.momPct}%` : '';
+          const accTxt = it.accelPct !== null && it.accelPct !== undefined
+            ? `<span class="ml-1.5 ${it.accelPct >= 0 ? 'text-emerald-400' : 'text-amber-400'}">3M ${it.accelPct >= 0 ? '+' : ''}${it.accelPct}%p</span>`
+            : (it.momPct !== null && it.momPct !== undefined ? `<span class="ml-1.5 text-gray-400">MoM ${it.momPct >= 0 ? '+' : ''}${it.momPct}%</span>` : '');
+          const peakTxt = it.peakRatio != null ? `<span class="ml-1.5 text-gray-400">고점 ${it.peakRatio}%</span>` : '';
           const yoyCol = (it.yoyPct || 0) > 0 ? 'text-red-400' : ((it.yoyPct || 0) < 0 ? 'text-blue-400' : 'text-gray-400');
-          const sigCls = it.signal === 'HOT'
-            ? 'bg-red-500/15 border-red-500/40 text-red-300'
-            : (it.signal === 'UP' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-[#0d1117] border-gray-700 text-gray-400');
+          const sigCls = _phaseBadgeClass(it.phase);
           const chips = (it.matchedStocks || []).length
-            ? it.matchedStocks.map(ms => `<button type="button" onclick="event.stopPropagation(); openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-80">${escapeHtml(ms.stage)}</span></button>`).join('')
+            ? it.matchedStocks.map(ms => {
+                const rsBadge = ms.rs != null ? ` · RS${ms.rs}` : '';
+                return `<button type="button" onclick="event.stopPropagation(); openHoldingStockDetail('${String(ms.ticker).replace(/'/g, '')}', '${String(ms.name).replace(/'/g, '')}', ${parsePriceNum(ms.close)}, 0, ${parsePriceNum(ms.close)}, 1)" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-sans font-semibold transition">${escapeHtml(ms.name)} <span class="font-mono text-[10px] opacity-85">${escapeHtml(ms.stage)}${rsBadge}</span></button>`;
+              }).join('')
             : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
           return `
-            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectExportItem('${it.id}', true)" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
+            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectExportItem('${it.id}', true)" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-sm font-bold text-white">${it.icon || ''} ${escapeHtml(it.name)}</span>
                     <span class="text-[11px] font-mono text-gray-500">HS ${escapeHtml(it.hs)}</span>
                   </div>
-                  <div class="text-xs font-mono mt-1">
+                  <div class="text-xs font-mono mt-1 flex flex-wrap items-center">
                     <strong class="text-white">${it.expM !== null && it.expM !== undefined ? `$${Number(it.expM).toLocaleString()}M` : '—'}</strong>
                     <span class="ml-2 font-bold ${yoyCol}">${yoyTxt}</span>
-                    ${momTxt ? `<span class="ml-1.5 text-gray-400">${momTxt}</span>` : ''}
+                    ${accTxt}${peakTxt}
                   </div>
                 </div>
-                <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${sigCls}">${escapeHtml(it.signalLabel)}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${sigCls}">${escapeHtml(it.phaseLabel || it.signalLabel || '')}</span>
               </div>
+              <div class="text-[11px] text-gray-400 leading-snug">${escapeHtml(it.insight || '')}</div>
               <div class="pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] text-gray-400 mr-0.5">초입·진행 매칭:</span>
+                <span class="text-[11px] text-gray-400 mr-0.5">초입·진행:</span>
                 ${chips}
               </div>
             </div>
@@ -15590,7 +15854,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.32</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.33</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">

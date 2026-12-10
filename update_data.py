@@ -3479,26 +3479,35 @@ def fetch_export_provisional_10d(prev_prov: dict = None) -> dict:
 
 def update_export_radar(payload: dict, active_stocks: list):
     """
-    [v42 한국 증시 선행 수출 레이더 — 관세청 품목별 수출입실적(GW) 공식 OpenAPI]
+    [v80.33 한국 증시 선행 수출 레이더 — 관세청 12대 주도 품목 + 4국면 사이클 + 주가 RS 2축 매트릭스]
     - https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList
     - 기존 공공데이터포털 인증키(CUSTOMS_API_KEY 또는 KOFIA_API_KEY) 재사용 (무료·자동승인)
-    - 증시 8대 핵심 HS 코드(반도체·변압기·화장품·조선·라면·의료기기·자동차·양극재)의
-      최근 14개월 월별 수출액($M)·YoY(%)·MoM(%) 및 MOMOFORT 초입/진행 종목 자동 매칭
+    - 증시 12대 핵심 HS 코드(반도체·변압기·화장품·조선·라면·의료기기·자동차·양극재 + 바이오·방산·전선·반도체장비)의
+      최근 24개월 시계열 기반 월별 수출액($M)·3M 이동평균·YoY(%)·가속도(%p)·사이클 4국면·10일 속보 델타·
+      MOMOFORT 초입/진행 종목 RS 2축 매트릭스 및 규칙 기반 1줄 자동 해석 생성
     """
     hs_specs = [
-        {"id": "semi", "hs": "8542", "name": "반도체 (집적회로)", "icon": "💾", "secRegex": r"반도체|웨이퍼|장비"},
-        {"id": "power", "hs": "8504", "name": "변압기·전력기기", "icon": "⚡", "secRegex": r"전기장비|전기제품|전력|변압|자본재"},
-        {"id": "cosmetics", "hs": "3304", "name": "화장품·K-뷰티", "icon": "💄", "secRegex": r"화장품|가정용품|미용|생활"},
-        {"id": "ship", "hs": "8901", "name": "조선·선박", "icon": "🚢", "secRegex": r"조선|선박|해운"},
-        {"id": "food", "hs": "190230", "name": "라면·K-푸드", "icon": "🍜", "secRegex": r"식품|음식료|음료"},
-        {"id": "med", "hs": "9021", "name": "의료·치과기기", "icon": "🩺", "secRegex": r"의료|바이오|제약|건강관리|헬스케어"},
-        {"id": "auto", "hs": "8703", "name": "자동차·부품", "icon": "🚗", "secRegex": r"자동차|운송장비"},
-        {"id": "battery", "hs": "2841", "name": "2차전지·양극재", "icon": "🔋", "secRegex": r"이차전지|2차전지|축전지|배터리|화학"},
+        {"id": "semi", "hs": "8542", "name": "반도체 (집적회로)", "icon": "💾", "secRegex": r"반도체|웨이퍼|메모리|SK하이닉스|삼성전자"},
+        {"id": "semieq", "hs": "8486", "name": "반도체 장비", "icon": "⚙️", "secRegex": r"반도체장비|장비|한미반도체|원익|테크윙|주성|유진테크|피에스케이|HPSP|이오테크닉스|리노공업"},
+        {"id": "power", "hs": "8504", "name": "변압기·전력기기", "icon": "⚡", "secRegex": r"전기장비|전기제품|전력|변압|효성중공업|HD현대일렉|LS일렉|산일전기|제룡전기"},
+        {"id": "cable", "hs": "8544", "name": "전선·전력케이블", "icon": "🔌", "secRegex": r"전선|케이블|대한전선|LS에코|가온전선|일진전기|대원전선"},
+        {"id": "cosmetics", "hs": "3304", "name": "화장품·K-뷰티", "icon": "💄", "secRegex": r"화장품|가정용품|미용|코스맥스|실리콘투|에이피알|아모레|한국콜마|펌텍코리아|브이티"},
+        {"id": "bio", "hs": "3002", "name": "바이오·의약품", "icon": "🧬", "secRegex": r"바이오|제약|의약|삼성바이오|셀트리온|알테오젠|에이비엘|유한양행|리가켐|한미약품"},
+        {"id": "defense", "hs": "9306", "name": "방산·유도무기", "icon": "🛡️", "secRegex": r"방산|우주항공|국방|무기|한화에어로|LIG넥스원|현대로템|풍산|한국항공우주|한화시스템"},
+        {"id": "ship", "hs": "8901", "name": "조선·선박", "icon": "🚢", "secRegex": r"조선|선박|해운|HD현대중공업|한화오션|삼성중공업|HD현대미포|HJ중공업"},
+        {"id": "food", "hs": "190230", "name": "라면·K-푸드", "icon": "🍜", "secRegex": r"식품|음식료|음료|삼양식품|농심|오리온|CJ제일제당|빙그레"},
+        {"id": "med", "hs": "9021", "name": "의료·치과기기", "icon": "🩺", "secRegex": r"의료기기|치과|미용기기|클래시스|파마리서치|덴티움|원텍|휴젤|루트로닉|뷰노"},
+        {"id": "auto", "hs": "8703", "name": "자동차·부품", "icon": "🚗", "secRegex": r"자동차|운송장비|현대차|기아|현대모비스|HL만도|에스엘"},
+        {"id": "battery", "hs": "2841", "name": "2차전지·양극재", "icon": "🔋", "secRegex": r"이차전지|2차전지|축전지|배터리|양극재|에코프로|엘앤에프|포스코퓨처엠|LG에너지"},
     ]
 
-    # [v46 스마트 월간 캐시] 관세청 월간 수출 통계는 매월 15일경 전월치가 확정됨.
-    # 이미 최신 월간 데이터(8/8)가 캐시되어 있으면 관세청 API 재호출을 건너뛰고(0초),
-    # 오늘자 MOMOFORT 초입·진행 종목 매칭만 즉시 갱신!
+    PROV10D_TO_HS = {
+        "semi": "semi",
+        "ship": "ship",
+        "car": "auto",
+        "autopart": "auto",
+    }
+
     def _match_stocks_for_spec(spec_obj):
         ms = []
         for st in active_stocks:
@@ -3506,6 +3515,16 @@ def update_export_radar(payload: dict, active_stocks: list):
                 continue
             ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
             if re.search(spec_obj["secRegex"], ind_txt):
+                rs_val = st.get("rsPercentile")
+                try:
+                    rs_num = int(round(float(rs_val))) if rs_val is not None else None
+                except Exception:
+                    rs_num = None
+                sc_val = st.get("score")
+                try:
+                    sc_num = float(sc_val) if sc_val is not None else None
+                except Exception:
+                    sc_num = None
                 ms.append({
                     "id": st.get("id"),
                     "ticker": st.get("ticker"),
@@ -3513,8 +3532,101 @@ def update_export_radar(payload: dict, active_stocks: list):
                     "stage": "초입" if st.get("stage") == "onset" else "진행",
                     "close": st.get("lastClose", "—"),
                     "changeText": st.get("changeText", ""),
+                    "rs": rs_num,
+                    "score": sc_num,
                 })
+        ms.sort(key=lambda x: (1 if x["stage"] == "초입" else 0, x["rs"] if x["rs"] is not None else -1, x["score"] if x["score"] is not None else -1), reverse=True)
         return ms[:6]
+
+    def _compute_stock_stats_and_quadrant(phase: str, matched_stocks: list):
+        onset_cnt = sum(1 for x in matched_stocks if x.get("stage") == "초입")
+        prog_cnt = sum(1 for x in matched_stocks if x.get("stage") != "초입")
+        rs_list = [x["rs"] for x in matched_stocks if x.get("rs") is not None]
+        avg_rs = round(sum(rs_list) / len(rs_list), 1) if rs_list else None
+        strong_exp = phase in ("ACCEL", "TURN")
+        if strong_exp and onset_cnt >= 1:
+            q, q_lbl = "PRIME", "🎯 최우선 관심 · 초입 포착"
+        elif strong_exp and avg_rs is not None and avg_rs >= 80:
+            q, q_lbl = "LEAD", "🔥 주도 구간 · 눌림 대기"
+        elif (phase in ("PEAK", "DOWN")) and avg_rs is not None and avg_rs >= 80:
+            q, q_lbl = "DIVERGE", "⚠️ 괴리 경계 · 선반영 주의"
+        elif strong_exp:
+            q, q_lbl = "WATCH", "👀 수출 선행 · 종목 탐색"
+        else:
+            q, q_lbl = "WAIT", "⏸️ 관망 구간"
+        return {
+            "onsetCount": onset_cnt,
+            "progressCount": prog_cnt,
+            "avgRs": avg_rs,
+            "quadrant": q,
+            "quadrantLabel": q_lbl,
+        }
+
+    def _build_insight(it: dict):
+        name = it.get("name", "")
+        phase = it.get("phase", "PENDING")
+        yoy = it.get("yoyPct")
+        accel = it.get("accelPct")
+        streak = it.get("streakUp") or 0
+        peak_r = it.get("peakRatio")
+        p10_d = it.get("prov10dDelta")
+        st_stats = it.get("stockStats") or {}
+        onset_c = st_stats.get("onsetCount") or 0
+        avg_rs = st_stats.get("avgRs")
+        if yoy is None:
+            return f"{name}: 월간 수출 확정치 수신 대기 중입니다."
+        parts = []
+        if streak >= 2:
+            parts.append(f"{streak}개월 연속 YoY 확장")
+        elif yoy > 0:
+            parts.append(f"YoY +{yoy:.1f}% 확장 전환")
+        else:
+            parts.append(f"YoY {yoy:.1f}% 역성장")
+        if peak_r is not None:
+            if peak_r >= 95:
+                parts.append(f"12M 최고치 근접({peak_r}%)")
+            else:
+                parts.append(f"12M 고점 대비 {peak_r}%")
+        if accel is not None:
+            if accel >= 3.0:
+                parts.append(f"3M 가속(+{accel:.1f}%p)")
+            elif accel <= -3.0:
+                parts.append(f"3M 둔화({accel:.1f}%p)")
+            else:
+                parts.append(f"3M 탄력 보합({accel:+.1f}%p)")
+        if p10_d is not None:
+            parts.append(f"10일 속보 {'가속' if p10_d >= 0 else '둔화'}({p10_d:+.1f}%p)")
+        if onset_c > 0:
+            parts.append(f"초입 {onset_c}종목 대기" + (f"(평균 RS {avg_rs:.0f})" if avg_rs is not None else ""))
+        elif avg_rs is not None:
+            parts.append(f"진행 종목 평균 RS {avg_rs:.0f}")
+        else:
+            parts.append("매칭 초입·진행 종목 없음")
+        if phase == "PEAK":
+            parts.append("피크아웃 경계")
+        elif phase == "TURN":
+            parts.append("바닥 반등 주목")
+        return " · ".join(parts)
+
+    def _attach_prov10d_deltas(prov10d: dict, items_list: list):
+        if not isinstance(prov10d, dict):
+            return
+        by_id = {it.get("id"): it for it in items_list if isinstance(it, dict)}
+        for it in items_list:
+            it["prov10dYoy"] = None
+            it["prov10dDelta"] = None
+        for pit in (prov10d.get("items") or []):
+            hs_id = PROV10D_TO_HS.get(pit.get("id"))
+            m_it = by_id.get(hs_id) if hs_id else None
+            if m_it and pit.get("yoyPct") is not None and m_it.get("yoyPct") is not None:
+                delta = round(float(pit["yoyPct"]) - float(m_it["yoyPct"]), 1)
+                pit["monthYoyPct"] = m_it["yoyPct"]
+                pit["deltaVsMonth"] = delta
+                if m_it.get("prov10dYoy") is None:
+                    m_it["prov10dYoy"] = pit["yoyPct"]
+                    m_it["prov10dDelta"] = delta
+            else:
+                pit["deltaVsMonth"] = None
 
     prev_exp = payload.get("EXPORT_RADAR") if isinstance(payload.get("EXPORT_RADAR"), dict) else {}
     prev_items = prev_exp.get("items") or []
@@ -3526,40 +3638,48 @@ def update_export_radar(payload: dict, active_stocks: list):
     expected_prev_ym = f"{prev_m_tot // 12:04d}-{(prev_m_tot % 12) + 1:02d}"
 
     cache_fresh = False
-    if prev_exp.get("cacheVersion") == "v46_sum" and prev_ok >= len(hs_specs) and len(prev_items) >= len(hs_specs):
+    if prev_exp.get("cacheVersion") == "v8033_sum" and prev_ok >= len(hs_specs) and len(prev_items) >= len(hs_specs):
         if NOW_KST.day < 15:
-            # 1~14일: 이번 달에 이미 한 번 조회했으면 15일 신규 발표 전까지 캐시 유지
             if prev_fetched.startswith(cur_ym_prefix):
                 cache_fresh = True
         else:
-            # 15일 이후: 전월치(expected_prev_ym)까지 이미 반영됐거나 오늘 이미 조회했으면 캐시 유지
             if prev_latest_ym >= expected_prev_ym or prev_fetched == TODAY_STR:
                 cache_fresh = True
 
     if cache_fresh:
         spec_by_id = {sp["id"]: sp for sp in hs_specs}
+        prov10d = fetch_export_provisional_10d(prev_exp.get("provisional10d"))
         for it in prev_items:
             sp = spec_by_id.get(it.get("id"))
             if sp:
-                it["matchedStocks"] = _match_stocks_for_spec(sp)
-        prev_exp["provisional10d"] = fetch_export_provisional_10d(prev_exp.get("provisional10d"))
+                ms = _match_stocks_for_spec(sp)
+                it["matchedStocks"] = ms
+                st_stats = _compute_stock_stats_and_quadrant(it.get("phase", "PENDING"), ms)
+                it["stockStats"] = st_stats
+                it["quadrant"] = st_stats["quadrant"]
+                it["quadrantLabel"] = st_stats["quadrantLabel"]
+        _attach_prov10d_deltas(prov10d, prev_items)
+        for it in prev_items:
+            it["insight"] = _build_insight(it)
+        prev_exp["provisional10d"] = prov10d
         prev_exp["updatedAt"] = TODAY_STR
         payload["EXPORT_RADAR"] = prev_exp
-        print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 초입/진행 종목만 즉시 재매칭)")
+        print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 종목/RS/속보 델타 즉시 재계산)")
         return
 
     api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
 
-    # [v44 핵심 수정] 관세청 Itemtrade/getItemtradeList는 1회 조회기간이 최대 1년(12개월) 이내로 제한됨!
-    # 따라서 최근 11개월(청크 1) + 그 직전 4개월(청크 2)로 2회 분할 조회 후 병합해 15개월 시계열 + YoY% 확보
+    # [v80.33] 관세청 Itemtrade/getItemtradeList는 1회 조회기간 최대 1년(12개월) 제한
+    # 3개 청크(최근 11M + 직전 11M + 그 전 4M = 26개월)로 병합해 최근 13개월 전체의 YoY%와 3M 이동평균·가속도 확보
     def _shift_ym(y: int, m: int, delta_m: int) -> str:
         tot = y * 12 + (m - 1) + delta_m
         return f"{tot // 12:04d}{(tot % 12) + 1:02d}"
 
     cur_y, cur_m = NOW_KST.year, NOW_KST.month
     chunk_ranges = [
-        (_shift_ym(cur_y, cur_m, -10), _shift_ym(cur_y, cur_m, 0)),   # 최근 11개월 (<= 1년)
-        (_shift_ym(cur_y, cur_m, -15), _shift_ym(cur_y, cur_m, -11)), # 직전 5개월 (<= 1년, YoY 비교용)
+        (_shift_ym(cur_y, cur_m, -10), _shift_ym(cur_y, cur_m, 0)),    # 최근 11개월
+        (_shift_ym(cur_y, cur_m, -21), _shift_ym(cur_y, cur_m, -11)),  # 직전 11개월
+        (_shift_ym(cur_y, cur_m, -25), _shift_ym(cur_y, cur_m, -22)),  # 추가 4개월 (13M YoY용)
     ]
 
     def _fetch_hs_monthly(spec):
@@ -3634,44 +3754,74 @@ def update_export_radar(payload: dict, active_stocks: list):
         results = [f.result() for f in futs]
 
     for spec, series, status in results:
-        matched_stocks = []
-        for st in active_stocks:
-            if st.get("stage") not in ("onset", "progress", "longterm"):
-                continue
-            ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
-            if re.search(spec["secRegex"], ind_txt):
-                matched_stocks.append({
-                    "id": st.get("id"),
-                    "ticker": st.get("ticker"),
-                    "name": st.get("name"),
-                    "stage": "초입" if st.get("stage") == "onset" else "진행",
-                    "close": st.get("lastClose", "—"),
-                    "changeText": st.get("changeText", ""),
-                })
-        matched_stocks = matched_stocks[:6]
+        matched_stocks = _match_stocks_for_spec(spec)
 
         if status == "OK" and len(series) >= 2:
             ok_count += 1
+            by_ym = {x["ym"]: x for x in series}
+            # 각 월별 3개월 이동평균(ma3) 및 YoY% 계산
+            for idx, row in enumerate(series):
+                win = [series[j]["expM"] for j in range(max(0, idx - 2), idx + 1) if series[j].get("expM") is not None]
+                row["ma3"] = round(sum(win) / len(win), 1) if win else row["expM"]
+                ry, rm_s = int(row["ym"][:4]), row["ym"][5:7]
+                prev_y_row = by_ym.get(f"{ry - 1}-{rm_s}")
+                if prev_y_row and prev_y_row.get("expM", 0) > 0:
+                    row["yoyPct"] = round((row["expM"] / prev_y_row["expM"] - 1.0) * 100.0, 1)
+                else:
+                    row["yoyPct"] = None
+
             cur = series[-1]
             prev_m = series[-2]
             if cur["ym"] > latest_ym:
                 latest_ym = cur["ym"]
-            # 전년동기(12개월 전) 탐색
-            cur_y, cur_mo = int(cur["ym"][:4]), cur["ym"][5:7]
-            yoy_ym = f"{cur_y - 1}-{cur_mo}"
-            yoy_row = next((x for x in series if x["ym"] == yoy_ym), None)
-            yoy_pct = round((cur["expM"] / yoy_row["expM"] - 1.0) * 100.0, 1) if (yoy_row and yoy_row["expM"] > 0) else None
-            mom_pct = round((cur["expM"] / prev_m["expM"] - 1.0) * 100.0, 1) if prev_m["expM"] > 0 else None
+            yoy_pct = cur.get("yoyPct")
+            mom_pct = round((cur["expM"] / prev_m["expM"] - 1.0) * 100.0, 1) if prev_m.get("expM", 0) > 0 else None
 
-            if yoy_pct is not None and yoy_pct >= 15.0:
-                sig, sig_lbl = "HOT", "🔥 급증 가속"
-            elif yoy_pct is not None and yoy_pct > 0:
-                sig, sig_lbl = "UP", "🟢 확장세"
-            elif yoy_pct is not None and yoy_pct <= -10.0:
-                sig, sig_lbl = "DOWN", "🔵 역성장"
+            # 최근 3개월 평균 YoY, 직전 3개월 평균 YoY, 가속도(%p)
+            yoy_vals_recent = [x["yoyPct"] for x in series[-3:] if x.get("yoyPct") is not None]
+            yoy_vals_prev = [x["yoyPct"] for x in series[-6:-3] if x.get("yoyPct") is not None]
+            yoy_3m_avg = round(sum(yoy_vals_recent) / len(yoy_vals_recent), 1) if yoy_vals_recent else yoy_pct
+            prev_yoy_3m_avg = round(sum(yoy_vals_prev) / len(yoy_vals_prev), 1) if yoy_vals_prev else None
+            accel_pct = round(yoy_3m_avg - prev_yoy_3m_avg, 1) if (yoy_3m_avg is not None and prev_yoy_3m_avg is not None) else None
+
+            # 연속 YoY 확장 개월 수 & 12개월 최고치 대비 비율
+            streak_up = 0
+            for x in reversed(series):
+                if x.get("yoyPct") is not None and x["yoyPct"] > 0:
+                    streak_up += 1
+                else:
+                    break
+            last12_exps = [x["expM"] for x in series[-12:] if x.get("expM") is not None]
+            max12 = max(last12_exps) if last12_exps else 0
+            peak_ratio = round((cur["expM"] / max12) * 100.0) if max12 > 0 else None
+
+            # 수출 사이클 4국면 자동 판별
+            if yoy_pct is None:
+                phase, phase_lbl = "PENDING", "집계 대기"
+            elif yoy_pct > 0:
+                if prev_yoy_3m_avg is not None and prev_yoy_3m_avg < 0:
+                    phase, phase_lbl = "TURN", "🌱 바닥 턴어라운드"
+                elif accel_pct is not None and accel_pct <= -5.0:
+                    phase, phase_lbl = "PEAK", "⚠️ 고점 둔화"
+                else:
+                    phase, phase_lbl = "ACCEL", "🚀 가속 확장"
             else:
-                sig, sig_lbl = "FLAT", "🟡 보합/둔화"
+                if accel_pct is not None and accel_pct >= 5.0:
+                    phase, phase_lbl = "TURN", "🌱 바닥 턴어라운드"
+                else:
+                    phase, phase_lbl = "DOWN", "❄️ 역성장 지속"
 
+            # 하위 호환 signal 유지
+            if phase == "ACCEL":
+                sig, sig_lbl = "HOT", phase_lbl
+            elif phase == "TURN":
+                sig, sig_lbl = "UP", phase_lbl
+            elif phase == "PEAK":
+                sig, sig_lbl = "FLAT", phase_lbl
+            else:
+                sig, sig_lbl = "DOWN", phase_lbl
+
+            st_stats = _compute_stock_stats_and_quadrant(phase, matched_stocks)
             items_out.append({
                 "id": spec["id"],
                 "hs": spec["hs"],
@@ -3679,16 +3829,27 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "name": spec["name"],
                 "latestYm": cur["ym"],
                 "expM": cur["expM"],
+                "ma3M": cur.get("ma3"),
                 "yoyPct": yoy_pct,
                 "momPct": mom_pct,
+                "yoy3mAvg": yoy_3m_avg,
+                "accelPct": accel_pct,
+                "streakUp": streak_up,
+                "peakRatio": peak_ratio,
+                "phase": phase,
+                "phaseLabel": phase_lbl,
                 "signal": sig,
                 "signalLabel": sig_lbl,
+                "stockStats": st_stats,
+                "quadrant": st_stats["quadrant"],
+                "quadrantLabel": st_stats["quadrantLabel"],
                 "series": series[-13:],
-                "matchedStocks": matched_stocks
+                "matchedStocks": matched_stocks,
             })
         else:
             if not err_reason:
                 err_reason = status
+            st_stats = _compute_stock_stats_and_quadrant("PENDING", matched_stocks)
             items_out.append({
                 "id": spec["id"],
                 "hs": spec["hs"],
@@ -3696,27 +3857,42 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "name": spec["name"],
                 "latestYm": "",
                 "expM": None,
+                "ma3M": None,
                 "yoyPct": None,
                 "momPct": None,
+                "yoy3mAvg": None,
+                "accelPct": None,
+                "streakUp": 0,
+                "peakRatio": None,
+                "phase": "PENDING",
+                "phaseLabel": "API 승인 대기",
                 "signal": "PENDING",
                 "signalLabel": "API 승인 대기",
+                "stockStats": st_stats,
+                "quadrant": st_stats["quadrant"],
+                "quadrantLabel": st_stats["quadrantLabel"],
                 "series": [],
-                "matchedStocks": matched_stocks
+                "matchedStocks": matched_stocks,
             })
+
+    prov10d = fetch_export_provisional_10d(prev_exp.get("provisional10d"))
+    _attach_prov10d_deltas(prov10d, items_out)
+    for it in items_out:
+        it["insight"] = _build_insight(it)
 
     items_out.sort(key=lambda x: (x["yoyPct"] is not None, x["yoyPct"] if x["yoyPct"] is not None else -999), reverse=True)
     payload["EXPORT_RADAR"] = {
-        "cacheVersion": "v46_sum",
+        "cacheVersion": "v8033_sum",
         "fetchedDate": TODAY_STR,
         "updatedAt": TODAY_STR,
         "latestYm": latest_ym or "승인 대기",
         "okCount": ok_count,
         "totalCount": len(hs_specs),
         "status": "LIVE" if ok_count > 0 else (err_reason or "PENDING"),
-        "provisional10d": fetch_export_provisional_10d(prev_exp.get("provisional10d")),
-        "items": items_out
+        "provisional10d": prov10d,
+        "items": items_out,
     }
-    print(f"[수출 레이더 완료] 관세청 HS 8대 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
+    print(f"[수출 레이더 완료] 관세청 HS {len(hs_specs)}대 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
 
 
 def update_credit_balance(payload: dict):
