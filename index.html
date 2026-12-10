@@ -248,6 +248,7 @@
       border-color: #e5e8eb !important;
     }
 
+    html.day-mode .hover\:bg-\[\#0d1117\]:hover,
     html.day-mode .hover\:bg-\[\#1c232d\]:hover,
     html.day-mode .hover\:bg-\[\#161e2c\]:hover,
     html.day-mode .hover\:bg-\[\#131922\]:hover,
@@ -4398,7 +4399,7 @@
       globalSearchResults = items;
       globalSearchActiveIdx = items.length ? 0 : -1;
 
-      const isDayMode = document.body.classList.contains('day-mode');
+      const isDayMode = (state.themeMode === 'day' || document.documentElement.classList.contains('day-mode'));
       const actCls = isDayMode ? 'bg-blue-50' : 'bg-blue-600/20';
       const hovCls = isDayMode ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
       const nmCls = isDayMode ? 'text-slate-900' : 'text-white';
@@ -4517,7 +4518,7 @@
           globalSearchActiveIdx = ev.key === 'ArrowDown'
             ? (globalSearchActiveIdx + 1) % globalSearchResults.length
             : (globalSearchActiveIdx - 1 + globalSearchResults.length) % globalSearchResults.length;
-          const isDayKd = document.body.classList.contains('day-mode');
+          const isDayKd = (state.themeMode === 'day' || document.documentElement.classList.contains('day-mode'));
           const actK = isDayKd ? 'bg-blue-50' : 'bg-blue-600/20';
           const hovK = isDayKd ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
           dd.querySelectorAll('button[data-gidx]').forEach((b, i) => {
@@ -12116,7 +12117,7 @@
         });
         ctx.stroke();
       };
-      const isDayTheme = document.body.classList.contains('day-mode') || state.themeMode === 'day';
+      const isDayTheme = (state.themeMode === 'day' || document.documentElement.classList.contains('day-mode')) || state.themeMode === 'day';
       const indCol = isDayTheme ? '#1e293b' : '#f8fafc';
       const insCol = '#22c55e';
       const frgCol = '#a855f7';
@@ -12244,7 +12245,7 @@
               <div class="flex items-center gap-3 text-[11px]">
                 <span class="inline-flex items-center gap-1.5 font-semibold text-purple-500"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#a855f7;"></span>외인</span>
                 <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-500"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#22c55e;"></span>기관</span>
-                <span class="inline-flex items-center gap-1.5 font-semibold ${document.body.classList.contains('day-mode') ? 'text-slate-800' : 'text-slate-100'}"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${document.body.classList.contains('day-mode') ? '#1e293b' : '#f8fafc'};"></span>개인</span>
+                <span class="inline-flex items-center gap-1.5 font-semibold ${(state.themeMode === 'day' || document.documentElement.classList.contains('day-mode')) ? 'text-slate-800' : 'text-slate-100'}"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${(state.themeMode === 'day' || document.documentElement.classList.contains('day-mode')) ? '#1e293b' : '#f8fafc'};"></span>개인</span>
                 <span class="font-mono text-gray-500 ml-1">${escapeHtml(last.t)} 기준</span>
               </div>
             </div>
@@ -12254,7 +12255,7 @@
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
               <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#a855f7;"></span><span class="text-gray-300 font-semibold">외인</span> ${_fmtSupplyEok(last.frg, true)}</span>
               <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:#22c55e;"></span><span class="text-gray-300 font-semibold">기관</span> ${_fmtSupplyEok(last.ins, true)}</span>
-              <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${document.body.classList.contains('day-mode') ? '#1e293b' : '#f8fafc'};"></span><span class="text-gray-300 font-semibold">개인</span> ${_fmtSupplyEok(last.ind, true)}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2.5px] rounded-full" style="background:${(state.themeMode === 'day' || document.documentElement.classList.contains('day-mode')) ? '#1e293b' : '#f8fafc'};"></span><span class="text-gray-300 font-semibold">개인</span> ${_fmtSupplyEok(last.ind, true)}</span>
             </div>
             ${tableHtml}
           </div>`;
