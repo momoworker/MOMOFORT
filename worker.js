@@ -2512,12 +2512,27 @@ export default {
           const j = await r.json();
           const r0 = ((j.chart || {}).result || [null])[0];
           const meta = (r0 && r0.meta) || {};
-          const closes = ((((r0 && r0.indicators) || {}).quote || [{}])[0].close || []).filter(v => v != null && isFinite(v) && v > 0);
-          const price = Number(meta.regularMarketPrice || closes[closes.length - 1] || 0);
+          // [v80.9] Yahoo range=5d에서 meta.chartPreviousClose는 5~6거래일 전 종가이므로 전일 종가 계산에서 배제
+          const tsArr = (r0 && Array.isArray(r0.timestamp)) ? r0.timestamp : [];
+          const rawCloses = ((((r0 && r0.indicators) || {}).quote || [{}])[0].close || []);
+          const bars = [];
+          for (let i = 0; i < rawCloses.length; i++) {
+            const v = Number(rawCloses[i]);
+            if (isFinite(v) && v > 0) bars.push({ t: Number(tsArr[i] || 0), c: v });
+          }
+          const price = Number(meta.regularMarketPrice || (bars.length ? bars[bars.length - 1].c : 0));
           if (!isFinite(price) || price <= 0) return null;
-          let prev = Number(meta.previousClose || meta.chartPreviousClose || 0);
-          if ((!isFinite(prev) || prev <= 0 || Math.abs(prev - price) < 1e-9) && closes.length >= 2) {
-            prev = Number(closes[closes.length - 2]);
+          let prev = Number(meta.regularMarketPreviousClose || meta.previousClose || 0);
+          if (!isFinite(prev) || prev <= 0 || Math.abs(prev - price) < 1e-9) {
+            if (bars.length >= 2) {
+              const lastBar = bars[bars.length - 1];
+              const mktTime = Number(meta.regularMarketTime || 0);
+              const sameDay = mktTime > 0 && lastBar.t > 0 && Math.abs(mktTime - lastBar.t) < 18 * 3600;
+              const samePrice = Math.abs(price - lastBar.c) / Math.max(price, 1e-9) < 1e-5;
+              prev = (sameDay || samePrice) ? bars[bars.length - 2].c : lastBar.c;
+            } else {
+              prev = Number(meta.chartPreviousClose || price);
+            }
           }
           if (!isFinite(prev) || prev <= 0) prev = price;
           const chg = price - prev;
@@ -2829,7 +2844,7 @@ export default {
       const rawU = (url.searchParams.get("u") || "").trim();
       let parsedU;
       try { parsedU = new URL(rawU); } catch { parsedU = null; }
-      const allowedHost = parsedU && parsedU.protocol === "https:" && /^(?:postfiles|mblogthumb-phinf|blogfiles|blogpfthumb-phinf|dthumb-phinf)\.pstatic\.net$/i.test(parsedU.hostname);
+      const allowedHost = parsedU && parsedU.protocol === "https:" && /(?:^|\.)(?:pstatic\.net|naver\.net)$/i.test(parsedU.hostname) && !/\/static\//i.test(parsedU.pathname);
       if (!allowedHost) {
         return new Response("Forbidden image host", { status: 400, headers: CORS_HEADERS });
       }
@@ -2922,28 +2937,62 @@ export default {
           if (!u || /^data:/i.test(u)) return "";
           if (u.startsWith("//")) u = "https:" + u;
           u = u.replace(/^http:\/\//i, "https://");
-          // 저화질 블러 프리뷰(?type=w80_blur 등)를 본문 해상도(w800)로 승격
+          // 저화질 블러 프리뷰(?type=w80_blur, w80, w2 등)를 본문 해상도(w800)로 승격
           u = u.replace(/([?&]type=)w\d+(?:_blur)?\b/i, "$1w800");
           try {
             const p = new URL(u);
             if (p.protocol !== "https:") return "";
-            if (!/^(?:postfiles|mblogthumb-phinf|blogfiles|blogpfthumb-phinf|dthumb-phinf)\.pstatic\.net$/i.test(p.hostname)) return "";
+            if (!/(?:^|\.)(?:pstatic\.net|naver\.net)$/i.test(p.hostname)) return "";
+            // 스티커·프로필·UI 스프라이트 제외
+            if (/\/static\/|\/ogq\/|storep-phinf|blogpfthumb|emoticon/i.test(p.hostname + p.pathname)) return "";
             return p.toString();
           } catch {
             return "";
           }
         };
 
+        const imgDedupKey = (u) => {
+          try {
+            const p = new URL(u);
+            return p.pathname.toLowerCase();
+          } catch {
+            return String(u || "").toLowerCase();
+          }
+        };
+
         const extractImgFromTag = (tag) => {
+          if (/se-sticker-image|se-oglink-thumbnail|se-profile/i.test(tag)) return null;
           const lazyM = tag.match(/\bdata-lazy-src=["']([^"']+)["']/i);
+          const dataSrcM = tag.match(/\bdata-src=["']([^"']+)["']/i);
           const srcM = tag.match(/\bsrc=["']([^"']+)["']/i);
           const altM = tag.match(/\balt=["']([^"']*)["']/i);
-          const imgUrl = normalizeNaverImgUrl((lazyM && lazyM[1]) || (srcM && srcM[1]) || "");
+          const rawUrl = (lazyM && lazyM[1]) || (dataSrcM && dataSrcM[1]) || (srcM && srcM[1]) || "";
+          const imgUrl = normalizeNaverImgUrl(rawUrl);
           if (!imgUrl) return null;
           return {
+            raw: imgUrl,
+            key: imgDedupKey(imgUrl),
             src: `/api/blog-img?u=${encodeURIComponent(imgUrl)}`,
             alt: decodeHtml((altM && altM[1]) || "").trim().slice(0, 120)
           };
+        };
+
+        const extractImgFromLinkData = (tag) => {
+          const ldM = tag.match(/\bdata-linkdata=["']([^"']+)["']/i);
+          if (!ldM) return null;
+          try {
+            const obj = JSON.parse(decodeHtml(ldM[1]));
+            const imgUrl = normalizeNaverImgUrl(obj && (obj.src || obj.originalUrl || obj.url));
+            if (!imgUrl) return null;
+            return {
+              raw: imgUrl,
+              key: imgDedupKey(imgUrl),
+              src: `/api/blog-img?u=${encodeURIComponent(imgUrl)}`,
+              alt: ""
+            };
+          } catch {
+            return null;
+          }
         };
 
         // 1) SmartEditor ONE: 본문 컨테이너 영역만 슬라이싱 (하단 관련글/프로필 이미지 혼입 방지)
@@ -2977,10 +3026,10 @@ export default {
           });
         });
 
-        // 문단(<p class="se-text-paragraph">)과 본문 사진(<img class="se-image-resource">)을 문서 순서대로 추출
-        const tokenRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>|<img\b[^>]*class="[^"]*se-image-resource[^"]*"[^>]*>/gi;
+        // 문단(<p class="se-text-paragraph">), 이미지 링크(data-linkdata), 본문 <img>를 문서 순서대로 추출
+        const tokenRegex = /<p\b[^>]*class="[^"]*se-text-paragraph[^"]*"[^>]*>([\s\S]*?)<\/p>|<a\b[^>]*class="[^"]*se-module-image-link[^"]*"[^>]*>|<img\b[^>]*>/gi;
         let m;
-        let lastImgSrc = "";
+        const seenImgKeys = new Set();
         while ((m = tokenRegex.exec(scopeHtml)) !== null) {
           if (m[1] !== undefined) {
             const inner = m[1]
@@ -2994,18 +3043,23 @@ export default {
             if (cleaned) {
               paragraphs.push(cleaned);
               blocks.push({ type: "text", text: cleaned });
-              lastImgSrc = "";
             } else if (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] !== "") {
               paragraphs.push("");
               if (blocks.length > 0 && blocks[blocks.length - 1].type === "text") {
                 blocks.push({ type: "spacer" });
               }
             }
+          } else if (/^<a\b/i.test(m[0])) {
+            const imgObj = extractImgFromLinkData(m[0]);
+            if (imgObj && !seenImgKeys.has(imgObj.key)) {
+              seenImgKeys.add(imgObj.key);
+              blocks.push({ type: "image", src: imgObj.src, alt: imgObj.alt });
+            }
           } else {
             const imgObj = extractImgFromTag(m[0]);
-            if (imgObj && imgObj.src !== lastImgSrc) {
+            if (imgObj && !seenImgKeys.has(imgObj.key)) {
+              seenImgKeys.add(imgObj.key);
               blocks.push({ type: "image", src: imgObj.src, alt: imgObj.alt });
-              lastImgSrc = imgObj.src;
             }
           }
         }
@@ -3042,9 +3096,11 @@ export default {
         while (paragraphs.length && paragraphs[paragraphs.length - 1] === "") paragraphs.pop();
         while (blocks.length && blocks[blocks.length - 1].type === "spacer") blocks.pop();
 
+        const imageCount = blocks.filter(b => b.type === "image").length;
         return new Response(JSON.stringify({
           ok: true,
           id: logNo,
+          imageCount,
           paragraphs,
           blocks,
           body: paragraphs.join("\n")

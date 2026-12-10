@@ -3524,10 +3524,14 @@
           clearTimeout(tid);
           if (!res.ok) continue;
           const j = await res.json();
-          const meta = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
+          const r0 = j && j.chart && j.chart.result && j.chart.result[0];
+          const meta = r0 && r0.meta;
           if (meta && meta.regularMarketPrice) {
             const price = Number(meta.regularMarketPrice);
-            const prev = Number(meta.chartPreviousClose || meta.previousClose || price);
+            const clsArr = ((((r0 && r0.indicators) || {}).quote || [{}])[0].close || []).map(Number).filter(v => isFinite(v) && v > 0);
+            let prev = Number(meta.regularMarketPreviousClose || meta.previousClose || 0);
+            if ((!isFinite(prev) || prev <= 0) && clsArr.length >= 2) prev = clsArr[clsArr.length - 2];
+            if (!isFinite(prev) || prev <= 0) prev = Number(meta.chartPreviousClose || price);
             const chg = price - prev;
             const chgPct = prev > 0 ? (chg / prev) * 100.0 : 0.0;
             return { price, prev, chg, chgPct };
@@ -3597,6 +3601,9 @@
           NIGHT_WATCH_DATA.updatedAt = `LIVE ${tStr} KST`;
           if (clockEl) clockEl.textContent = `LIVE ${tStr}`;
           renderNightWatchStrip();
+          if (state.activeTab === 'feargreed' && typeof renderUsKrSectorBridgeCard === 'function') {
+            renderUsKrSectorBridgeCard();
+          }
           const drawer = document.getElementById('night-watch-drawer');
           if (drawer && !drawer.classList.contains('hidden') && state.activeNwId) {
             const cur = NIGHT_WATCH_DATA.items.find(x => x.id === state.activeNwId);
@@ -13769,7 +13776,7 @@
         } else {
           bodyEl.innerHTML = '<div class="py-6 text-center text-xs text-gray-400">본문 전체를 불러오는 중...</div>';
           if (/^\d{8,20}$/.test(String(post.id))) {
-            fetch(getCommunityApiBase('/api/blog-post?id=' + encodeURIComponent(post.id)))
+            fetch(getCommunityApiBase('/api/blog-post?id=' + encodeURIComponent(post.id) + '&v=2'))
               .then(r => r.json())
               .then(j => {
                 const content = (j && j.ok && Array.isArray(j.blocks) && j.blocks.length)
@@ -14899,18 +14906,45 @@
         }
         const jobs = [];
         if (!_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('us_data.json', { cache: 'default' }).then(r => r.ok ? r.json() : null).then(d => {
+          jobs.push(fetch('us_data.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _US_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
             if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _US_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
         }
         if (!_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('data.json', { cache: 'default' }).then(r => r.ok ? r.json() : null).then(d => {
+          jobs.push(fetch('data.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => {
             if (d && Array.isArray(d.STOCKS_DATA)) _KR_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
             if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _KR_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
           }).catch(() => {}));
         }
         if (jobs.length) await Promise.all(jobs);
+        // [v80.9] 스캔 필터에서 빠진 한국 대응주(예: SGA솔루션즈)는 /api/quotes 실시간 폴백으로 보완
+        try {
+          const krPool = _KR_BRIDGE_STOCKS_CACHE || [];
+          const krQ = _KR_BRIDGE_QUOTES_CACHE || {};
+          const missingPairs = [];
+          Object.entries(BRIDGE_KR_TICKER_MAP).forEach(([nm, tk]) => {
+            const norm = nm.replace(/\s+/g, '').toUpperCase();
+            const inPool = krPool.some(s => String(s.name || '').replace(/\s+/g, '').toUpperCase() === norm && Number.isFinite(Number(s.changePct)));
+            const inQ = krQ[nm] && Number.isFinite(Number(krQ[nm].changePct));
+            if (!inPool && !inQ && tk) missingPairs.push([nm, tk]);
+          });
+          if (missingPairs.length && typeof getLiveQuotesApiBase === 'function') {
+            const tks = Array.from(new Set(missingPairs.map(x => x[1]))).join(',');
+            const qr = await fetch(`${getLiveQuotesApiBase()}?tickers=${encodeURIComponent(tks)}`, { cache: 'no-store' });
+            if (qr.ok) {
+              const qj = await qr.json();
+              const qMap = (qj && qj.quotes) || {};
+              if (!_KR_BRIDGE_QUOTES_CACHE) _KR_BRIDGE_QUOTES_CACHE = {};
+              missingPairs.forEach(([nm, tk]) => {
+                const hit = qMap[tk] || qMap[String(tk).padStart(6, '0')];
+                if (hit && Number.isFinite(Number(hit.changePct))) {
+                  _KR_BRIDGE_QUOTES_CACHE[nm] = { ticker: tk, price: Number(hit.price || 0), changePct: Number(hit.changePct) };
+                }
+              });
+            }
+          }
+        } catch (_) {}
       } finally {
         _BRIDGE_LOADING = false;
       }
@@ -15141,7 +15175,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.7</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.9</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
