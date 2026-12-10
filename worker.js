@@ -973,6 +973,47 @@ export default {
       return resp;
     }
 
+    // [v80.0] 키움 실시간 종목 인텔리전스 프록시 (읽기 전용 · 10호가/체결강도/프로그램/거래원 · 8초 캐시)
+    if (url.pathname === "/api/kiwoom/intel") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const ticker = String(url.searchParams.get("ticker") || "").trim().toUpperCase();
+      if (!/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(ticker)) {
+        return new Response(JSON.stringify({ ok: false, error: "유효한 국내 6자리 종목코드가 필요합니다." }), {
+          status: 400,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+      const relayUrl = (env && env.KIWOOM_RELAY_URL) ? String(env.KIWOOM_RELAY_URL).trim().replace(/\/+$/, "") : "";
+      const relaySecret = (env && env.KIWOOM_RELAY_SECRET) ? String(env.KIWOOM_RELAY_SECRET).trim() : "";
+      if (!relayUrl || !relaySecret) {
+        return new Response(JSON.stringify({ ok: false, error: "키움 중계 서버가 아직 연결되지 않았습니다." }), {
+          status: 503,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+      const force = url.searchParams.get("refresh") === "1" ? "&refresh=1" : "";
+      try {
+        const r = await fetch(`${relayUrl}/intel?ticker=${encodeURIComponent(ticker)}${force}`, {
+          method: "GET",
+          headers: { "X-Relay-Secret": relaySecret },
+          signal: AbortSignal.timeout(9000)
+        });
+        const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+        const maxAge = (r.ok && j && j.ok && !force) ? "public, max-age=8" : "no-store";
+        return new Response(JSON.stringify(j), {
+          status: r.status,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: `키움 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }), {
+          status: 502,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
     if (url.pathname.startsWith("/api/kiwoom/")) {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });

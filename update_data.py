@@ -3982,6 +3982,62 @@ def update_credit_balance(payload: dict):
         cd["chgPeak"] = f"{chg_peak:+.1f}%"
         cd["source"] = "KOFIA 공식 API (금융투자협회 종합통계)" if (kofia_key and latest_kp is not None) else (credit_src or "실측 집계")
         cd["splitEstimated"] = (latest_kp is None or latest_kq is None)
+
+        # [v80.1 / v80.2 필드명 교정] 기존 KOFIA_API_KEY(증시자금 추이)로 투자자예탁금·신용/예탁금 비율·반대매매 수집 (새 탭 없이 신용잔고 KPI에 녹임)
+        dep_tr = None
+        forced_eok = None
+        if kofia_key:
+            try:
+                cap_base = "https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/getSecuritiesMarketTotalCapitalInfo"
+                cap_keys = [kofia_key, urllib.parse.quote(urllib.parse.unquote(kofia_key), safe="")] if "%" in kofia_key else [urllib.parse.quote(kofia_key, safe=""), kofia_key]
+                for sk_c in cap_keys:
+                    cap_qs = urllib.parse.urlencode({"numOfRows": "5", "pageNo": "1", "resultType": "json"})
+                    req_c = urllib.request.Request(f"{cap_base}?serviceKey={sk_c}&{cap_qs}", headers=HEADERS)
+                    with urllib.request.urlopen(req_c, timeout=10) as resp_c:
+                        raw_c = resp_c.read().decode("utf-8", errors="ignore").strip()
+                    if not raw_c.startswith("{"):
+                        continue
+                    jc = json.loads(raw_c)
+                    items_c = (jc.get("response") or {}).get("body", {}).get("items", {}).get("item") or []
+                    if isinstance(items_c, dict):
+                        items_c = [items_c]
+                    if items_c:
+                        # 기간 파라미터를 주지 않아 행 순서가 오름/내림 어느 쪽인지 보장이 없으므로 기준일자 최신 행을 고른다
+                        try:
+                            items_c = sorted(items_c, key=lambda _r: re.sub(r"[^0-9]", "", str((_r or {}).get("basDt") or "")), reverse=True)
+                        except Exception:
+                            pass
+                        it0 = items_c[0]
+                        # 투자자예탁금 (원 -> 조원)
+                        for dk in ("invrDpsgAmt", "dpsgAmt", "custDpsgAmt"):
+                            if it0.get(dk) is not None:
+                                dv = abs(float(re.sub(r"[^0-9.\-]", "", str(it0.get(dk))) or 0))
+                                if dv > 1e11:
+                                    dep_tr = round(dv / 1e12, 1)
+                                elif dv > 1e5:
+                                    dep_tr = round(dv / 1e6, 1)
+                                elif dv > 1e3:
+                                    dep_tr = round(dv / 1e4, 1)
+                                break
+                        # 실제 반대매매 금액(위탁매매 미수금 대비) — KOFIA 응답 필드명은 brkTrdUcolMnyVsOppsTrdAmt
+                        for fk in ("brkTrdUcolMnyVsOppsTrdAmt", "oppsTrdAmt", "rcvbOppsTrdAmt", "unclPrcOppsTrdAmt", "cntTrdAmt"):
+                            if it0.get(fk) is not None:
+                                fv = abs(float(re.sub(r"[^0-9.\-]", "", str(it0.get(fk))) or 0))
+                                if fv > 1e7:
+                                    forced_eok = round(fv / 1e8, 1)
+                                elif fv > 100:
+                                    forced_eok = round(fv / 100.0, 1)
+                                else:
+                                    forced_eok = round(fv, 1)
+                                break
+                        break
+            except Exception as e_cap:
+                print(f"[증시자금 KOFIA 보조 경고] {e_cap}")
+        if dep_tr and dep_tr > 0:
+            cd["depositTrillion"] = f"{dep_tr:.1f} 조원"
+            cd["creditToDepositPct"] = f"{(latest_tr / dep_tr * 100.0):.1f}%"
+        if forced_eok is not None:
+            cd["forcedSellEok"] = f"{forced_eok:,.1f} 억원"
         cd["rows"] = [
             {
                 "date": dt,
