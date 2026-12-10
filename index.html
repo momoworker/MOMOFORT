@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 | 주봉 정배열·수급·신용잔고</title>
-  <link rel="manifest" href="/manifest.webmanifest?v=7311" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=7311" />
+  <link rel="manifest" href="/manifest.webmanifest?v=8029" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8029" />
   <meta name="theme-color" id="meta-theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="모모포트" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=7311" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=8029" />
   <meta name="description" content="모모포트(MOMOFORT)는 한국(KRX)·미국(S&P500·나스닥100) 주봉 4·13·26·52주 완전정배열 주도주 탐색, 12분기 실적, 외인·기관 수급, 신용잔고, 공포탐욕지수, 매크로 24종을 매일 자동 분석하는 무료 주식 대시보드입니다." />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
   <meta name="naver-site-verification" content="7331fe09a326135d42c2d87f7f1c856ccd963bee" />
@@ -252,9 +252,20 @@
     html.day-mode .hover\:bg-\[\#1c232d\]:hover,
     html.day-mode .hover\:bg-\[\#161e2c\]:hover,
     html.day-mode .hover\:bg-\[\#131922\]:hover,
+    html.day-mode .hover\:bg-\[\#141b26\]:hover,
+    html.day-mode .hover\:bg-\[\#161b22\]:hover,
+    html.day-mode .hover\:bg-\[\#181a20\]:hover,
+    html.day-mode .hover\:bg-\[\#1c2330\]\/60:hover,
     html.day-mode .hover\:bg-gray-800:hover,
-    html.day-mode .hover\:bg-gray-900:hover {
-      background-color: #eef2f6 !important;
+    html.day-mode .hover\:bg-gray-800\/40:hover,
+    html.day-mode .hover\:bg-gray-800\/70:hover,
+    html.day-mode .hover\:bg-gray-800\/80:hover,
+    html.day-mode .hover\:bg-gray-700:hover,
+    html.day-mode .hover\:bg-gray-900:hover,
+    html.day-mode .hover\:bg-blue-950\/50:hover,
+    html.day-mode .hover\:bg-red-950\/40:hover,
+    html.day-mode tbody tr:hover {
+      background-color: #f1f5f9 !important;
     }
 
     html.day-mode .border-gray-800,
@@ -559,7 +570,7 @@
       color: #1d4ed8 !important;
     }
 
-    /* [v80.27] 다크모드 저대비 text-gray-500 WCAG AA 보정 (placeholder/아이콘 제외) */
+    /* [v80.29] 다크모드 저대비 text-gray-500 WCAG AA 보정 (placeholder/아이콘 제외) */
     html:not(.day-mode) .text-gray-500 {
       color: #9ca3af;
     }
@@ -625,7 +636,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2.5 py-1 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
           <button type="button" onclick="resetToKoreaMain()" class="flex items-center gap-2.5 group">
-            <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] shadow-md ring-1 ring-white/15 shrink-0 object-cover" />
+            <img src="/icon-192.png?v=8029" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] bg-white shadow-sm ring-1 ring-black/10 shrink-0 object-contain" />
             <div class="flex items-baseline gap-1.5 text-left">
               <h1 class="text-[16px] sm:text-[18px] font-black text-white tracking-[-0.03em] group-hover:opacity-85 transition">MOMOFORT</h1>
               <span class="font-semibold text-gray-400 text-[11px] sm:text-xs tracking-tight">주도주 탐색기</span>
@@ -14006,7 +14017,7 @@
 
       // [v70.20] 시장(한국↔미국) 전환·탭 이동 뒤에도 상단 Market Pulse 타일이 현재 시장 값으로 갱신되도록 강제 동기화
       try { renderExposureGauge(); } catch (e) { console.warn('[exposure]', e); }
-      // [v80.27] 모바일 하위 탭 활성 항목 중앙 자동 스크롤
+      // [v80.29] 모바일 하위 탭 활성 항목 중앙 자동 스크롤
       setTimeout(() => {
         centerActiveSubTab('hub-sub-nav-bar');
         centerActiveSubTab('market-sub-nav-bar');
@@ -15539,9 +15550,9 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1 max-w-3xl">
         <div class="flex items-center gap-2 font-bold text-gray-300">
-          <img src="/icon-192.png?v=7311" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
+          <img src="/icon-192.png?v=8029" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.27</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.29</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
@@ -15775,7 +15786,7 @@
     <div id="pwa-install-modal-card" class="w-full max-w-sm rounded-2xl bg-[#11161f] border border-gray-700/80 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
-          <img src="/icon-192.png?v=7311" alt="모모포트" class="w-10 h-10 rounded-xl shadow" />
+          <img src="/icon-192.png?v=8029" alt="모모포트" class="w-10 h-10 rounded-xl shadow" />
           <div>
             <div class="text-sm font-bold text-white">모모포트 앱 설치</div>
             <div class="text-[11px] text-gray-400">주소창 없이 전체화면 앱으로 실행</div>
