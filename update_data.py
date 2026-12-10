@@ -5412,7 +5412,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             isinstance(prev_ai, dict)
             and prev_ai.get("updatedAt") == TODAY_STR
             and prev_ai.get("refClose") == cur_close_sig
-            and prev_ai.get("promptVer") == "v80.17"
+            and prev_ai.get("promptVer") == "v80.32"
             and prev_ai.get("strategy")
             and len(str(prev_ai.get("catalyst", ""))) >= 20
         ):
@@ -5463,15 +5463,16 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
             f"{'- 최근 증권사 리포트: ' + '; '.join(reports) + chr(10) if reports else ''}"
             f"- 최근 공시/촉매: {disc_txt or st.get('catalystTitle','') or '특이 공시 없음'}\n"
             f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
-            f"작성 규칙 (엄수):\n"
-            f"1) catalyst(상승 재료·모멘텀)는 아래 우선순위로 반드시 투자자가 읽고 판단할 수 있는 구체적 팩트·수치 1~2문장으로 작성할 것:\n"
-            f"   - 1순위: 최근 뉴스·리포트·공시·구글 검색에서 확인된 실제 수주·고객사·신제품/증설·배당/자사주·목표가 상향·실적 서프라이즈\n"
-            f"   - 2순위: 최근 30일 단독 공시가 적더라도 최근 90일 내 핵심 사업 모멘텀·업종 사이클(수출·판가·수요·환율·정책·글로벌 피어 동향)\n"
-            f"   - 3순위: 위 뉴스가 드문 종목은 제공된 최근 분기 매출/영익 YoY·OPM 변화, 컨센서스 성장, 외인/기관 연속 순매수 등 핵심 수치 팩트 2가지를 결합해 현재 주가 동력을 구체적으로 서술\n"
-            f"2) 금지 표현(절대 사용 금지): '최근 30일 신규 공시·리포트 없음', '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '안정적인 사업 모멘텀', '성장 동력을 확보' 같은 복붙 회피 문구·상투어.\n"
-            f"3) earnings는 위 6~8분기 매출·OPM 추세와 향후 컨센서스·외인/기관 5일·20일 수급의 방향성을 구체적 수치로 해석할 것.\n"
+            f"작성 규칙 (칸별 역할 엄격 분리 — 중복 서술 절대 금지):\n"
+            f"1) catalyst(상승 재료·모멘텀) = [왜 오르는가: 사업·뉴스·업황 스토리 전담]\n"
+            f"   - 최근 뉴스·리포트·공시·웹검색에서 확인된 수주·고객사·신제품·증설·배당/자사주·목표가 상향·업종 사이클(수출·판가·수요·정책·글로벌 피어)만 1~2문장으로 작성할 것.\n"
+            f"   - [절대 금지]: 분기 매출·영업이익·OPM 수치나 외인·기관 순매수 금액/연속일수를 catalyst에 쓰지 말 것(숫자·수급은 오직 earnings 칸 전담).\n"
+            f"2) earnings(실적·수급 포인트) = [숫자가 받쳐주는가: 실적·마진·컨센서스·수급 전담]\n"
+            f"   - 최근 실적/OPM·컨센서스·외인/기관 5일·20일 수급의 방향성과 손바뀜을 구체적 수치 2문장으로 해석할 것.\n"
+            f"   - [절대 금지]: '분기별 상세 시계열 부재', '컨센서스 추정치는 부재하나' 같은 빈 데이터 변명 문구를 쓰지 말고 확보된 수치만으로 서술할 것.\n"
+            f"3) 공통 금지어: '최근 30일 신규 공시·리포트 없음', '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '성장 동력을 확보' 등 상투어 금지.\n"
             f"4) 반드시 아래 4개 키의 순수 JSON 객체(마크다운/코드블록 제외)만 출력할 것:\n"
-            f'{{"catalyst":"구체적 수주·신제품·리포트·업황 드라이버 또는 핵심 실적·수급 동력(1~2문장, 회피문구 금지)","earnings":"6~8분기 실적/OPM 추이·컨센서스·수급 주체 해석(2문장)","risk":"마진 압박·실적 둔화·밸류 부담·방어선 이탈 등 구체적 리스크(1~2문장)","strategy":"매수밴드 분할 접근 및 다음 분기 핵심 체크포인트(1~2문장)"}}'
+            f'{{"catalyst":"수주·신제품·리포트·업종 사이클 등 사업/뉴스 동력만 서술(실적·수급 숫자 반복 금지, 1~2문장)","earnings":"실적/OPM 추이·컨센서스·외인/기관 수급 주체 수치 해석만 서술(데이터 부재 변명 금지, 2문장)","risk":"마진 압박·실적 둔화·밸류 부담·방어선 이탈 등 구체적 리스크(1~2문장)","strategy":"매수밴드 분할 접근 및 다음 분기 핵심 체크포인트(1~2문장)"}}'
         )
 
         def _extract_json_obj(raw_txt: str):
@@ -5512,7 +5513,7 @@ def generate_free_gemini_3line_briefings(active_stocks: list):
                         "risk": str(parsed.get("risk", "")).strip()[:320],
                         "strategy": str(parsed.get("strategy", "")).strip()[:320],
                         "refClose": cur_close_sig,
-                        "promptVer": "v80.17",
+                        "promptVer": "v80.32",
                         "grounded": (mode_lbl == "search"),
                         "updatedAt": TODAY_STR
                     }
@@ -5635,7 +5636,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             isinstance(prev, dict)
             and prev.get("catalyst")
             and len(str(prev.get("catalyst", ""))) >= 15
-            and prev.get("promptVer") == "v80.17"
+            and prev.get("promptVer") == "v80.32"
             and _age_days(prev.get("updatedAt", "")) < cache_days
         ):
             rec = dict(prev)
@@ -5644,7 +5645,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             kept_cached += 1
             continue
         # [v80.24] v80.17 프롬프트 기반 캐시만 보존 (구버전 상투어 노출 방지)
-        if isinstance(prev, dict) and prev.get("catalyst") and prev.get("promptVer") == "v80.17":
+        if isinstance(prev, dict) and prev.get("catalyst") and prev.get("promptVer") == "v80.32":
             rec = dict(prev)
             rec["rank"] = rank_idx
             new_items[tk] = rec
@@ -5759,15 +5760,16 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             f"{'- 최근 증권사 리포트: ' + '; '.join(reports) + chr(10) if reports else ''}"
             f"- 최근 공시: {'; '.join(naver_discs[:4]) if naver_discs else '특이 공시 없음'}\n"
             f"- 최근 뉴스(최신순·요약 포함): {'; '.join(headlines) if headlines else '최근 주요 뉴스 없음'}\n\n"
-            f"작성 규칙 (엄수):\n"
-            f"1) catalyst(상승 재료·모멘텀)는 아래 우선순위로 반드시 투자자가 읽고 판단할 수 있는 구체적 팩트·수치 1~2문장으로 작성할 것:\n"
-            f"   - 1순위: 최근 뉴스·리포트·공시·구글 검색에서 확인된 실제 수주·고객사·신제품/증설·배당/자사주·목표가 상향·실적 서프라이즈\n"
-            f"   - 2순위: 최근 30일 단독 공시가 적더라도 최근 90일 내 핵심 사업 모멘텀·업종 사이클(수출·판가·수요·환율·정책·글로벌 피어 동향)\n"
-            f"   - 3순위: 위 뉴스가 드문 종목은 제공된 최근 분기 매출/영익 YoY·OPM 변화, 컨센서스 성장, 외인/기관 연속 순매수 등 핵심 수치 팩트 2가지를 결합해 현재 주가 동력을 구체적으로 서술\n"
-            f"2) 금지 표현(절대 사용 금지): '최근 30일 신규 공시·리포트 없음', '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '안정적인 사업 모멘텀', '성장 동력을 확보' 같은 복붙 회피 문구·상투어.\n"
-            f"3) earnings는 위 6~8분기 매출·OPM 추세와 향후 컨센서스·외인/기관 5일·20일 수급의 방향성을 구체적 수치로 해석할 것.\n"
+            f"작성 규칙 (칸별 역할 엄격 분리 — 중복 서술 절대 금지):\n"
+            f"1) catalyst(상승 재료·모멘텀) = [왜 오르는가: 사업·뉴스·업황 스토리 전담]\n"
+            f"   - 최근 뉴스·리포트·공시·웹검색에서 확인된 수주·고객사·신제품·증설·배당/자사주·목표가 상향·업종 사이클(수출·판가·수요·정책·글로벌 피어)만 1~2문장으로 작성할 것.\n"
+            f"   - [절대 금지]: 분기 매출·영업이익·OPM 수치나 외인·기관 순매수 금액/연속일수를 catalyst에 쓰지 말 것(숫자·수급은 오직 earnings 칸 전담).\n"
+            f"2) earnings(실적·수급 포인트) = [숫자가 받쳐주는가: 실적·마진·컨센서스·수급 전담]\n"
+            f"   - 최근 실적/OPM·컨센서스·외인/기관 5일·20일 수급의 방향성과 손바뀜을 구체적 수치 2문장으로 해석할 것.\n"
+            f"   - [절대 금지]: '분기별 상세 시계열 부재', '컨센서스 추정치는 부재하나' 같은 빈 데이터 변명 문구를 쓰지 말고 확보된 수치만으로 서술할 것.\n"
+            f"3) 공통 금지어: '최근 30일 신규 공시·리포트 없음', '특이사항이 부각되지 않았으나', '탄탄한 지위', '업황 회복 기대감', '시장의 주목을 받고', '견조한 수주 흐름', '성장 동력을 확보' 등 상투어 금지.\n"
             f"4) 반드시 아래 4개 키의 순수 JSON 객체(마크다운/코드블록 제외)만 출력할 것:\n"
-            f'{{"catalyst":"구체적 수주·신제품·리포트·업황 드라이버 또는 핵심 실적·수급 동력(1~2문장, 회피문구 금지)","earnings":"6~8분기 실적/OPM 추이·컨센서스·수급 주체 해석(2문장)","risk":"마진 압박·실적 둔화·밸류 부담·수급 이탈 등 구체적 리스크(1~2문장)","strategy":"핵심 관전 포인트 및 다음 분기 실적·수급 체크포인트(1~2문장)"}}'
+            f'{{"catalyst":"수주·신제품·리포트·업종 사이클 등 사업/뉴스 동력만 서술(실적·수급 숫자 반복 금지, 1~2문장)","earnings":"실적/OPM 추이·컨센서스·외인/기관 수급 주체 수치 해석만 서술(데이터 부재 변명 금지, 2문장)","risk":"마진 압박·실적 둔화·밸류 부담·방어선 이탈 등 구체적 리스크(1~2문장)","strategy":"핵심 관전 포인트 및 다음 분기 실적·수급 체크포인트(1~2문장)"}}'
         )
 
         payload_grounded = json.dumps({
@@ -5804,7 +5806,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
                         "earnings": str(parsed.get("earnings", "")).strip()[:320],
                         "risk": str(parsed.get("risk", "")).strip()[:320],
                         "strategy": str(parsed.get("strategy", "")).strip()[:320],
-                        "promptVer": "v80.17",
+                        "promptVer": "v80.32",
                         "grounded": (mode_lbl == "search"),
                         "rank": item["rank"],
                         "updatedAt": TODAY_STR,
