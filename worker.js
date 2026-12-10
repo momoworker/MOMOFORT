@@ -15,7 +15,7 @@ const HTML_CSP = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
   "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://cloudflareinsights.com",
+  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://cloudflareinsights.com",
   "frame-src 'self' https://s.tradingview.com https://s3.tradingview.com https://www.tradingview.com https://kr.tradingview.com https://www.tradingview-widget.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -77,6 +77,8 @@ export default {
         { path: "/export", priority: "0.7", freq: "weekly" },
         { path: "/macro", priority: "0.9", freq: "daily" },
         { path: "/blog", priority: "0.7", freq: "weekly" },
+        { path: "/journal", priority: "0.7", freq: "daily" },
+        { path: "/portfolio", priority: "0.7", freq: "daily" },
       ];
       const xml = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1208,7 +1210,13 @@ export default {
       try {
         let upstreamResp;
         if (request.method === "GET") {
-          const pin = request.headers.get("X-Sync-Pin") || url.searchParams.get("pin") || "";
+          const pin = (request.headers.get("X-Sync-Pin") || url.searchParams.get("pin") || "").trim();
+          if (!pin) {
+            return new Response(JSON.stringify({ ok: false, error: "PIN이 필요합니다." }), {
+              status: 401,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
           const targetUrl = `${targetBase}?pin=${encodeURIComponent(pin)}`;
           upstreamResp = await fetch(targetUrl, {
             method: "GET",
@@ -1217,6 +1225,16 @@ export default {
           });
         } else if (request.method === "POST") {
           const rawBody = await request.text();
+          let bodyPin = (request.headers.get("X-Sync-Pin") || "").trim();
+          if (!bodyPin && rawBody) {
+            try { bodyPin = String(JSON.parse(rawBody).pin || "").trim(); } catch (e) {}
+          }
+          if (!bodyPin) {
+            return new Response(JSON.stringify({ ok: false, error: "PIN이 필요합니다." }), {
+              status: 401,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
           upstreamResp = await fetch(targetBase, {
             method: "POST",
             redirect: "follow",
@@ -1231,8 +1249,15 @@ export default {
         }
 
         const text = await upstreamResp.text();
+        let outStatus = upstreamResp.status;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && parsed.ok === false && /pin|인증|권한|일치/i.test(String(parsed.error || ""))) {
+            outStatus = 401;
+          }
+        } catch (e) {}
         return new Response(text, {
-          status: upstreamResp.status,
+          status: outStatus,
           headers: {
             ...CORS_HEADERS,
             "Content-Type": "application/json;charset=utf-8",
@@ -3118,7 +3143,7 @@ export default {
       // [v70.2] 유효 SPA 경로 화이트리스트 — /lander/... 등 해외 스캐너 봇 경로는 즉시 404 반환 및 방문 로그 제외
       const cleanPath = url.pathname.replace(/^\/+|\/+$/g, "");
       // [v79.2] 정적 호스팅 내부/비공개 소스 파일 노출 원천 차단
-      if (/\.(py|toml|env|yml|yaml|sh|bak|zip|md|sql|log|key|pem|ini)$/i.test(url.pathname) || /^\/(worker\.js|wrangler\.jsonc?|\.git\/|\.github\/)/i.test(url.pathname)) {
+      if (/\.(py|toml|env|yml|yaml|sh|bak|zip|md|sql|log|key|pem|ini)$/i.test(url.pathname) || /^\/(worker\.js|wrangler\.jsonc?|preview_[^/]*|\.git\/|\.github\/)/i.test(url.pathname)) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
       const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
