@@ -1,6 +1,7 @@
 # MOMOFORT (momofort.com) 릴리즈 노트 & 운영 가이드
 
 ## 최근 버전 변경 이력
+- **v80.36 (2026-12-11)**: 외부 CDN 스크립트 2종(`lightweight-charts@4.2.1`, `chart.js@4.4.1`)에 실측 SHA-384 SRI(`integrity` + `crossorigin="anonymous"`) 적용.
 - **v80.35 (2026-12-11)**: 보안·UX 종합 개선
   - `worker.js`: `?pin=` 쿼리 파라미터 차단(헤더/POST 본문 전용), `ADMIN_PIN`(주문) / `MANAGE_PIN`(방명록·통계) 분리 및 공통 상수시간 비교·IP 5회/30분 잠금 일원화, 전역 잠금 DoS 방지(점진적 지연 + `OWNER_IP_ALLOWLIST` 면제), 공개 API IP당 분당 60회 속도 제한(429), CSP에서 제3자 프록시 도메인 제거.
   - `index.html`: 제3자 CORS 프록시 데드코드 삭제, 댓글 XSS 이스케이프 보강, 프라이버시 모드(금액·수량 가리기 + 10분 미사용 자동 가림) 및 원클릭 이 기기 기록 삭제, 종목 카드 핵심 3지표 기본 표시 + 상세 펼침, `?` 도움말 내 핵심 약어 용어 사전(MTT/RS/Osc/OPM/ATR/VCP) 추가, 키움 매수 장바구니 2단계 확인 패널, 보유 감시 빈 화면 온보딩 안내, 모바일 44px 터치 타겟 보강.
