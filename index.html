@@ -635,6 +635,28 @@
       color: #0f172a !important;
     }
 
+
+    /* [v80.35] 프라이버시 모드 금액·수량 마스킹 */
+    body.privacy-masked .privacy-val {
+      filter: blur(5px);
+      user-select: none;
+    }
+    /* [v80.35] 모바일 360~430px 터치 영역(최소 44px) 및 숫자 줄바꿈 보호 */
+    @media (max-width: 480px) {
+      #kiwoom-cart-modal button,
+      #kiwoom-sell-modal button,
+      #panel-my-portfolio form button[type="submit"],
+      #panel-my-journal form button[type="submit"] {
+        min-height: 44px;
+      }
+      .stock-card-modern {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+      }
+      .stock-card-modern .font-mono {
+        word-break: keep-all;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -2062,6 +2084,17 @@
 
         <datalist id="hold-stock-datalist"></datalist>
         
+        <!-- [v80.35] 로컬 저장 안내 · 프라이버시 모드 · 이 기기 데이터 삭제 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800/90 text-[11px] font-sans">
+          <div class="flex items-center gap-1.5 text-gray-400">
+            <span class="text-amber-400">🔒</span>
+            <span>보유·복기 기록은 <strong class="text-gray-200">이 기기 브라우저</strong>에 저장됩니다. 공용 PC에서는 사용 후 삭제하세요.</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-privacy-mode-toggle" onclick="togglePrivacyMode()" class="px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">👁️ 금액 가리기</button>
+            <button type="button" onclick="clearAllLocalPersonalData()" class="px-2.5 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/40 text-rose-300 font-semibold transition">🗑️ 이 기기 기록 삭제</button>
+          </div>
+        </div>
         <div id="my-portfolio-risk-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
@@ -2396,6 +2429,22 @@
       </div>
 
       <!-- =================================================================== -->
+        <!-- [v80.35] 핵심 약어 용어 사전 (모바일에서도 바로 확인 가능) -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3 text-xs text-gray-300">
+          <div class="border-b border-gray-800 pb-2">
+            <h3 class="text-sm sm:text-base font-bold text-white">📖 핵심 약어 용어 사전</h3>
+            <p class="text-gray-400 mt-0.5">화면 곳곳에 쓰이는 지표 약어를 한눈에 정리했습니다.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">MTT (Minervini Trend Template)</strong><p class="text-gray-400 mt-1">마크 미너비니의 8가지 상승 추세 조건(이평선 정배열·52주 고점 근접·RS 70 이상) 충족 점수입니다.</p></div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">RS (Relative Strength)</strong><p class="text-gray-400 mt-1">전체 상장사 대비 상대 주가 강도 백분위(1~99)입니다. 85 이상이면 시장 상위 15% 주도주입니다.</p></div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">Osc (수급 오실레이터)</strong><p class="text-gray-400 mt-1">외국인+기관 5일 누적 순매수대금의 시총 대비 비율을 MACD(12·26·9)로 변환한 수급 탄력 지표입니다.</p></div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">OPM (영업이익률)</strong><p class="text-gray-400 mt-1">매출액 대비 영업이익 비율(%)입니다. 높고 안정적일수록 본업 수익성이 탄탄합니다.</p></div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">ATR 방어선 (Trailing Stop)</strong><p class="text-gray-400 mt-1">최근 14주 평균 변동폭(ATR)을 반영해 고점 아래로 자동 추적하는 주봉 손절·경보 기준가입니다.</p></div>
+            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">VCP (변동성 수축 패턴)</strong><p class="text-gray-400 mt-1">돌파 직전 주가 변동폭과 거래량이 점진적으로 줄어들며 매물이 소화되는 응축 구간입니다.</p></div>
+          </div>
+        </div>
+
       <!-- 🇺🇸 미국판: MOMOFORT US Investment Playbook (Aligned with Selling Out) -->
       <!-- =================================================================== -->
       <div id="rules-content-us" class="hidden space-y-4">
@@ -3041,10 +3090,9 @@
       }
       setGDriveStatus('☁️ 드라이브 동기화 중...', null);
       try {
-        const isSameOriginSync = cfg.url.startsWith('/') || cfg.url.startsWith(location.origin);
-        const res = isSameOriginSync
-          ? await fetch(cfg.url, { cache: 'no-store', headers: { 'X-Sync-Pin': cfg.pin } })
-          : await fetch(`${cfg.url}${cfg.url.includes('?') ? '&' : '?'}pin=${encodeURIComponent(cfg.pin)}`, { cache: 'no-store' });
+        // [v80.35] 보안 정책: PIN은 URL 쿼리(?pin=) 대신 요청 헤더(X-Sync-Pin)로만 전송
+        const syncEndpoint = (cfg.url && cfg.url.includes('script.google.com')) ? getDefaultSyncUrl() : cfg.url;
+        const res = await fetch(syncEndpoint, { cache: 'no-store', headers: { 'X-Sync-Pin': cfg.pin } });
         const j = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }));
         if (res.ok && j && j.ok && j.data) {
           const d = j.data;
@@ -3640,39 +3688,6 @@
       updateNightWatchTapeChipHighlight(tvSym);
     }
 
-    // 100% 브라우저 실시간 시세 폴링 (Yahoo Finance v8 API 멀티 프록시 병렬 조회 -> 20초 주기 자동 갱신)
-    async function fetchSingleYahooQuoteLive(yahooSym) {
-      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=5m&range=1d`;
-      const urls = [
-        `https://corsproxy.io/?${encodeURIComponent(target)}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
-        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`
-      ];
-      for (const u of urls) {
-        try {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 3200);
-          const res = await fetch(u, { signal: ctrl.signal, cache: 'no-store' });
-          clearTimeout(tid);
-          if (!res.ok) continue;
-          const j = await res.json();
-          const r0 = j && j.chart && j.chart.result && j.chart.result[0];
-          const meta = r0 && r0.meta;
-          if (meta && meta.regularMarketPrice) {
-            const price = Number(meta.regularMarketPrice);
-            const clsArr = ((((r0 && r0.indicators) || {}).quote || [{}])[0].close || []).map(Number).filter(v => isFinite(v) && v > 0);
-            let prev = Number(meta.regularMarketPreviousClose || meta.previousClose || 0);
-            if ((!isFinite(prev) || prev <= 0) && clsArr.length >= 2) prev = clsArr[clsArr.length - 2];
-            if (!isFinite(prev) || prev <= 0) prev = Number(meta.chartPreviousClose || price);
-            const chg = price - prev;
-            const chgPct = prev > 0 ? (chg / prev) * 100.0 : 0.0;
-            return { price, prev, chg, chgPct };
-          }
-        } catch (e) {}
-      }
-      return null;
-    }
-
     let _nwLiveInFlight = false;
     async function fetchAllLiveNightWatchQuotes(manualClick = false) {
       if (!NIGHT_WATCH_DATA || !NIGHT_WATCH_DATA.items) return;
@@ -3757,71 +3772,6 @@
       }
     }
 
-
-    async function _legacyUnusedNwQuoteBlock() {
-      const symMap = [];
-
-      let updatedCount = 0;
-      await Promise.all(symMap.map(async cfg => {
-        let q = await fetchSingleYahooQuoteLive(cfg.yahoo);
-        if (!q && cfg.fallbackYahoo) {
-          q = await fetchSingleYahooQuoteLive(cfg.fallbackYahoo);
-        }
-        if (!q) return;
-        const item = NIGHT_WATCH_DATA.items.find(x => x.id === cfg.id);
-        if (!item) return;
-
-        updatedCount++;
-        const pct = Number(q.chgPct.toFixed(2));
-        const arrow = pct > 0 ? '▲' : (pct < 0 ? '▼' : '-');
-        item.changePct = pct;
-        item.changeText = `${arrow} ${Math.abs(pct).toFixed(2)}%`;
-
-        if (cfg.isK200Proxy) {
-          // EWY 실시간 변동률을 K200 야간선물 기준가에 연동 표시 + EWY 실시간 가격 병기
-          item.extraTag = `EWY 실시간 $${q.price.toFixed(2)} (${item.changeText})`;
-          const baseK200 = 670.66;
-          const estK200 = Number((baseK200 * (1 + pct / 100.0)).toFixed(2));
-          item.price = estK200;
-          item.priceText = estK200.toFixed(2);
-        } else if (cfg.isKrw) {
-          item.price = Number(q.price.toFixed(2));
-          item.priceText = `${q.price.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`;
-        } else if (cfg.isUsd) {
-          item.price = Number(q.price.toFixed(2));
-          item.priceText = `$${q.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        } else {
-          item.price = Number(q.price.toFixed(2));
-          item.priceText = q.price.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-      }));
-
-      if (updatedCount > 0) {
-        const soxItem = NIGHT_WATCH_DATA.items.find(x => x.id === 'sox_index');
-        const k200Item = NIGHT_WATCH_DATA.items.find(x => x.id === 'k200_night');
-        const soxPct = soxItem ? soxItem.changePct : 0;
-        const k200Pct = k200Item ? k200Item.changePct : 0;
-        const avgScore = soxPct * 0.55 + k200Pct * 0.45;
-
-        if (avgScore >= 0.4) {
-          NIGHT_WATCH_DATA.overallSignal = 'BULL';
-          NIGHT_WATCH_DATA.overallBadge = `🟢 LIVE 시초 강세 우호 (필반 ${soxPct >= 0 ? '+' : ''}${soxPct}% · 야간 ${k200Pct >= 0 ? '+' : ''}${k200Pct}%)`;
-        } else if (avgScore <= -0.6) {
-          NIGHT_WATCH_DATA.overallSignal = 'CAUTION';
-          NIGHT_WATCH_DATA.overallBadge = `⚠️ LIVE 시초 경계 (필반 ${soxPct}% · 야간 ${k200Pct}% 눌림 확인)`;
-        } else {
-          NIGHT_WATCH_DATA.overallSignal = 'NEUTRAL';
-          NIGHT_WATCH_DATA.overallBadge = `🔵 LIVE 시초 보합·혼조 (필반 ${soxPct >= 0 ? '+' : ''}${soxPct}% · 개별 주도주 장세)`;
-        }
-
-        const nowStr = new Date().toLocaleTimeString('ko-KR', { hour12: false });
-        NIGHT_WATCH_DATA.updatedAt = `🟢 LIVE 실시간 연동됨 (${nowStr})`;
-        if (clockEl) clockEl.textContent = `🟢 LIVE ${nowStr} 갱신`;
-        renderNightWatchStrip();
-      } else if (clockEl) {
-        clockEl.textContent = '📺 TV 실시간 차트 연동 가능';
-      }
-    }
 
     function applyRootFontStep() {
       const basePx = 17.5 + (state.rootFontStep || 0) * 1.25;
@@ -4328,29 +4278,38 @@
               </div>
             </div>
 
-            ${buildLatestNewsRowHtml(stock)}
-            ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="mt-2 px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 truncate"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
-            ${stock.stage === 'onset' ? (() => {
-              const bp = computeOnsetBuyPlan(stock);
-              if (!bp) return '';
-              const sig = computeTimingSignal(stock);
-              return `<div class="buy-band-box mt-2 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-mono">
-                <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-semibold shrink-0 ${bp.statusCls}" title="${escapeHtml(sig.reason || '')}">${bp.statusBadge}</span>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
-                  <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
-                  <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
-                  <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
-                  <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
-                </div>
-              </div>`;
-            })() : ''}
-            <div class="mt-3 pt-2.5 border-t border-gray-800/60 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-mono text-gray-400">
-              <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">시총</span><strong class="text-gray-200 font-semibold">${fmtStrComma(stock.marketCap)}</strong></span>
-              <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong>${stock.opmBadge ? `<span class="text-gray-500">(${stock.opmBadge})</span>` : ''}</span>
-              <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">방어선</span><strong class="text-gray-200 font-semibold">${fmtStrComma(cleanStop)}</strong></span>
-              ${cleanSupply ? `<span class="inline-flex items-center gap-1.5"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
-              ${cleanTarget ? `<span class="inline-flex items-center gap-1.5"><span class="text-gray-500">목표가</span><strong class="text-gray-200 font-semibold">${cleanTarget.replace('목표가 ', '')}</strong></span>` : ''}
-              ${buildRsMiniStripHtml(stock, true)}
+            <!-- [v80.35] 핵심 3지표(점수 · 방어선 거리 · 수급) 기본 표시 + 나머지 상세 펼침 -->
+            <div class="mt-2.5 pt-2 border-t border-gray-800/60 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-gray-400">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span class="inline-flex items-center gap-1"><span class="text-gray-500">방어선</span><strong class="text-gray-200 font-semibold">${fmtStrComma(cleanStop)}</strong>${(_sP > 0 && _cP > 0) ? `<span class="${_sP > _cP ? 'text-rose-400' : 'text-emerald-400'}">(${((_cP - _sP) / _cP * 100).toFixed(1)}%)</span>` : ''}</span>
+                ${cleanSupply ? `<span class="inline-flex items-center gap-1"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
+                <span class="inline-flex items-center gap-1"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong></span>
+              </div>
+              <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
+            </div>
+            <div id="card-extra-${stock.id}" class="hidden mt-2 pt-2 border-t border-gray-800/50 space-y-2">
+              ${buildLatestNewsRowHtml(stock)}
+              ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
+              ${stock.stage === 'onset' ? (() => {
+                const bp = computeOnsetBuyPlan(stock);
+                if (!bp) return '';
+                const sig = computeTimingSignal(stock);
+                return `<div class="buy-band-box px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-mono">
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-semibold shrink-0 ${bp.statusCls}" title="${escapeHtml(sig.reason || '')}">${bp.statusBadge}</span>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
+                    <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
+                    <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
+                    <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
+                    <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
+                  </div>
+                </div>`;
+              })() : ''}
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-400">
+                <span>시총 <strong class="text-gray-200">${fmtStrComma(stock.marketCap)}</strong></span>
+                ${stock.opmBadge ? `<span>마진 <strong class="text-gray-200">${stock.opmBadge}</strong></span>` : ''}
+                ${cleanTarget ? `<span>목표가 <strong class="text-gray-200">${cleanTarget.replace('목표가 ', '')}</strong></span>` : ''}
+                ${buildRsMiniStripHtml(stock, true)}
+              </div>
             </div>
           </div>
         `;
@@ -10827,19 +10786,20 @@
             const totStopExitPct = totCost > 0 ? (totStopExitPnl / totCost) * 100 : 0;
             const topSec = Object.entries(secVal).sort((a, b) => b[1] - a[1])[0];
             const topSecPct = (topSec && totVal > 0) ? (topSec[1] / totVal) * 100 : 0;
+            const _m = (txt) => (state.privacyMode ? '••••' : txt);
             riskBox.innerHTML = `
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가금액</div>
-                <div class="text-sm font-bold text-white mt-0.5">${fmtCurMoney(totVal)}</div>
+                <div class="text-sm font-bold text-white mt-0.5">${_m(fmtCurMoney(totVal))}</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가손익</div>
-                <div class="text-sm font-bold ${totPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${fmtCurMoney(totPnl, true)} (${totPnlPct >= 0 ? '+' : ''}${totPnlPct.toFixed(1)}%)</div>
+                <div class="text-sm font-bold ${totPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${_m(fmtCurMoney(totPnl, true))} (${totPnlPct >= 0 ? '+' : ''}${totPnlPct.toFixed(1)}%)</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">전종목 손절 시 예상 총손익</div>
-                <div class="text-sm font-bold ${totStopExitPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${fmtCurMoney(totStopExitPnl, true)} (${totStopExitPct >= 0 ? '+' : ''}${totStopExitPct.toFixed(1)}%)</div>
-                <div class="text-[10px] text-gray-400 mt-0.5">추가 위험 -${fmtCurMoney(totStopRisk)}${breachedCnt > 0 ? ` · 이탈 ${breachedCnt}종목 포함` : ''}</div>
+                <div class="text-sm font-bold ${totStopExitPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${_m(fmtCurMoney(totStopExitPnl, true))} (${totStopExitPct >= 0 ? '+' : ''}${totStopExitPct.toFixed(1)}%)</div>
+                <div class="text-[10px] text-gray-400 mt-0.5">추가 위험 ${_m('-' + fmtCurMoney(totStopRisk))}${breachedCnt > 0 ? ` · 이탈 ${breachedCnt}종목 포함` : ''}</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">최대 업종 집중도</div>
@@ -10849,7 +10809,13 @@
           }
         }
         if (merged.length === 0) {
-          holdBox.innerHTML = '<div class="text-xs text-gray-500 text-center py-4">등록된 보유 종목이 없습니다. 위 입력창에 보유 종목을 추가해 보세요.</div>';
+          holdBox.innerHTML = `<div class="p-5 rounded-xl bg-[#0d1117] border border-dashed border-gray-700 text-center space-y-2 text-xs">
+            <div class="font-bold text-white">등록된 보유 종목이 없습니다</div>
+            <div class="text-gray-400 leading-relaxed">
+              <span class="text-emerald-400 font-semibold">① 키움 계좌 연동 사용자:</span> 우측 상단 <strong>[🔄 키움 잔고 불러오기]</strong>를 누르면 보유 종목이 자동 동기화됩니다.<br/>
+              <span class="text-blue-400 font-semibold">② 직접 관리 사용자:</span> 위 입력창에 종목명·평단가·수량을 입력하고 <strong>[보유 추가]</strong>를 눌러주세요.
+            </div>
+          </div>`;
         } else {
           holdBox.innerHTML = merged.map(h => {
             const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
@@ -11504,7 +11470,7 @@
       }
       listEl.innerHTML = tabComments.map(c => `
         <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between gap-2">
-          <span><strong class="text-blue-400 mr-1.5">${c.author}</strong>${c.text}</span>
+          <span><strong class="text-blue-400 mr-1.5">${escapeHtml(c.author)}</strong>${escapeHtml(c.text)}</span>
           <div class="flex items-center gap-2 shrink-0">
             <span class="text-gray-500 font-mono text-[13px]">${c.time}</span>
             <button type="button" onclick="deleteTabComment(${c.id})" class="text-gray-500 hover:text-rose-400 text-[13px]">삭제</button>
@@ -13947,7 +13913,66 @@
       return added;
     }
 
-    async function submitKiwoomReserveCart() {
+    // [v80.35] 종목 카드 상세 펼침 · 프라이버시 모드 · 로컬 데이터 삭제 · 키움 2단계 주문 확인
+    function toggleStockCardExtra(stockId) {
+      const el = document.getElementById('card-extra-' + stockId);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    let _privacyIdleTimer = null;
+    function _resetPrivacyIdleTimer() {
+      if (_privacyIdleTimer) clearTimeout(_privacyIdleTimer);
+      _privacyIdleTimer = setTimeout(() => {
+        if (!state.privacyMode && ((state.myHoldings && state.myHoldings.length) || (state.journalEntries && state.journalEntries.length))) {
+          state.privacyMode = true;
+          applyPrivacyModeUi();
+        }
+      }, 10 * 60 * 1000); // 10분 미사용 시 자동 금액 가리기
+    }
+
+    function applyPrivacyModeUi() {
+      document.body.classList.toggle('privacy-masked', Boolean(state.privacyMode));
+      const btn = document.getElementById('btn-privacy-mode-toggle');
+      if (btn) {
+        btn.textContent = state.privacyMode ? '🙈 금액 가림 ON' : '👁️ 금액 가리기';
+        btn.className = state.privacyMode
+          ? 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/45 text-amber-300 font-bold transition'
+          : 'px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition';
+      }
+      if (typeof renderJournalTab === 'function' && (state.activeTab === 'portfolio' || state.activeTab === 'journal')) {
+        renderJournalTab();
+      }
+    }
+
+    function togglePrivacyMode() {
+      state.privacyMode = !state.privacyMode;
+      applyPrivacyModeUi();
+    }
+
+    function clearAllLocalPersonalData() {
+      if (!confirm('이 기기 브라우저에 저장된 보유 종목·매매 복기·관심 종목·매수 장바구니·동기화 설정을 모두 삭제할까요?\n(구글 드라이브에 백업된 파일은 유지됩니다)')) return;
+      ['kr_screener_wl_v5', 'kr_screener_jl_v5', 'kr_screener_holdings_v5', 'momofort_gdrive_cfg_v1', 'momofort_kiwoom_cart_v1'].forEach(k => {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      try { sessionStorage.removeItem('momofort_gdrive_pin_v1'); } catch (e) {}
+      state.myHoldings = [];
+      state.journalEntries = [];
+      state.watchlist = new Set();
+      renderAll();
+      if (typeof renderJournalTab === 'function') renderJournalTab();
+      alert('이 기기에 저장된 개인 데이터를 모두 삭제했습니다.');
+    }
+
+    ['click', 'keydown', 'touchstart'].forEach(ev => {
+      document.addEventListener(ev, _resetPrivacyIdleTimer, { passive: true });
+    });
+
+    function cancelKiwoomConfirmStep() {
+      const cp = document.getElementById('kiwoom-confirm-panel');
+      if (cp) cp.classList.add('hidden');
+    }
+
+    function submitKiwoomReserveCart() {
       const cart = loadKiwoomCart();
       if (!cart.length) { alert('전송할 종목이 없습니다.'); return; }
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
@@ -13956,19 +13981,37 @@
       for (const it of cart) expanded.push(...expandKiwoomSplitOrders(it));
       const totalKrw = expanded.reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
       const sessLabel = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 일반매수' : ((window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'reserve') ? '예약매수' : '자동 매수');
-      if (!confirm(`총 ${cart.length}종목 (${expanded.length}건 · 약 ${totalKrw.toLocaleString('ko-KR')}원)을 키움 ${sessLabel}로 전송할까요?`)) return;
+      const cp = document.getElementById('kiwoom-confirm-panel');
+      const sumEl = document.getElementById('kiwoom-confirm-summary');
+      if (!cp || !sumEl) { executeKiwoomReserveCart(); return; }
+      const lines = expanded.map(o => `<div class="flex justify-between gap-2"><span>${escapeHtml(o.name || o.ticker)} (${escapeHtml(o.ticker)})</span><span>${Number(o.qty).toLocaleString()}주 × ${o.trdeTp === '03' ? '시장가' : Number(o.price).toLocaleString() + '원'}</span></div>`).join('');
+      sumEl.innerHTML = lines + `<div class="pt-1.5 mt-1.5 border-t border-amber-500/25 flex justify-between font-bold text-white"><span>합계 (${escapeHtml(sessLabel)} · ${expanded.length}건)</span><span>약 ${totalKrw.toLocaleString('ko-KR')}원</span></div>`;
+      cp.classList.remove('hidden');
+    }
+
+    async function executeKiwoomReserveCart() {
+      const cart = loadKiwoomCart();
+      if (!cart.length) { alert('전송할 종목이 없습니다.'); return; }
+      const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
+      if (!pin) { alert('관리자 PIN을 입력해 주세요.'); return; }
+      const expanded = [];
+      for (const it of cart) expanded.push(...expandKiwoomSplitOrders(it));
+      const sessLabel = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 일반매수' : ((window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'reserve') ? '예약매수' : '자동 매수');
 
       const btn = document.getElementById('btn-kiwoom-submit');
+      const cBtn = document.getElementById('btn-kiwoom-confirm-send');
       const resBox = document.getElementById('kiwoom-submit-results');
       if (btn) { btn.disabled = true; btn.textContent = '전송 중...'; }
+      if (cBtn) { cBtn.disabled = true; cBtn.textContent = '전송 중...'; }
       if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-400">${escapeHtml(sessLabel)} 전송 중...</div>`; }
       try {
         const r = await fetch('/api/kiwoom/reserve-buy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
-          body: JSON.stringify({ pin, orders: expanded })
+          body: JSON.stringify({ orders: expanded })
         });
         const j = await r.json();
+        cancelKiwoomConfirmStep();
         if (!j.ok && (!j.results || !j.results.length)) {
           resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">⚠️ ${escapeHtml(j.error || '전송 실패')}</div>`;
           return;
@@ -13983,7 +14026,6 @@
           ? `<div class="p-2 rounded-lg border bg-blue-950/35 border-blue-500/35 text-blue-300">🛡️ ${trailed}종목의 ATR 트레일링 스탑 감시가 보유 감시판에 자동 등록되었습니다.</div>`
           : '';
         resBox.innerHTML = rows + trailNote;
-        // [v80.23] 전송 성공한 종목은 장바구니에서 자동 초기화 (실패 종목만 유지)
         const resArr = j.results || [];
         const okTickers = new Set();
         const failTickers = new Set();
@@ -14009,6 +14051,7 @@
         if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 매수 일괄 전송' : '매수 일괄 전송'; }
+        if (cBtn) { cBtn.disabled = false; cBtn.textContent = '최종 전송 확정'; }
       }
     }
 
@@ -15859,7 +15902,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.34</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.35</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
@@ -15986,6 +16029,16 @@
           <input id="kiwoom-admin-pin" type="password" aria-label="키움 매수 관리자 PIN" placeholder="관리자 PIN" class="sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-2.5 text-sm font-mono text-white" />
           <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition">매수 일괄 전송</button>
           <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-3 py-2.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-sm font-semibold text-gray-400 hover:text-white transition">비우기</button>
+        </div>
+      </div>
+
+      <!-- [v80.35] 2단계 최종 주문 확인 패널 -->
+      <div id="kiwoom-confirm-panel" class="hidden p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/45 space-y-2.5 text-xs">
+        <div class="font-bold text-amber-300">⚠️ 최종 주문 내역 확인 (전송 전 한 번 더 확인하세요)</div>
+        <div id="kiwoom-confirm-summary" class="space-y-1 font-mono text-gray-200 max-h-40 overflow-y-auto"></div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-amber-500/25">
+          <button type="button" onclick="cancelKiwoomConfirmStep()" class="px-3 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 font-semibold">취소</button>
+          <button id="btn-kiwoom-confirm-send" type="button" onclick="executeKiwoomReserveCart()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">최종 전송 확정</button>
         </div>
       </div>
 

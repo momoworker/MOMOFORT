@@ -15,7 +15,7 @@ const HTML_CSP = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
   "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://cloudflareinsights.com",
+  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://cloudflareinsights.com",
   "frame-src 'self' https://s.tradingview.com https://s3.tradingview.com https://www.tradingview.com https://kr.tradingview.com https://www.tradingview-widget.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -36,14 +36,142 @@ function buildCorsHeaders(origin) {
     "Access-Control-Allow-Origin": allowOrigin,
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Sync-Pin",
+    "Access-Control-Allow-Headers": "Content-Type, X-Sync-Pin, X-Admin-Pin, X-Manage-Pin",
   };
+}
+
+
+// [v80.35] 공통 보안 유틸리티: 상수시간 비교 · PIN 정책 점검 · IP 실패 잠금 · 전역 지연(DoS 방어) · 공개 API 속도 제한
+function timingSafeEq(a, b) {
+  const sa = String(a || ""), sb = String(b || "");
+  const maxLen = Math.max(sa.length, sb.length);
+  let diff = sa.length ^ sb.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (sa.charCodeAt(i) || 0) ^ (sb.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function getClientIp(request) {
+  return (request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown")
+    .split(",")[0].trim().slice(0, 64);
+}
+
+function isOwnerAllowlistedIp(env, clientIp) {
+  const raw = (env && env.OWNER_IP_ALLOWLIST) ? String(env.OWNER_IP_ALLOWLIST).trim() : "";
+  if (!raw || !clientIp) return false;
+  return raw.split(",").map(s => s.trim()).filter(Boolean).includes(clientIp);
+}
+
+function checkPinStrengthWarning(pin) {
+  const s = String(pin || "").trim();
+  if (!s) return "";
+  if (s.length < 8) return "설정된 PIN이 8자 미만입니다. 8자 이상 영문·숫자 혼합을 권장합니다.";
+  if (/^\d+$/.test(s)) return "설정된 PIN이 숫자로만 구성되어 있습니다. 문자 혼합을 권장합니다.";
+  return "";
+}
+
+// KV는 최종 일관성(eventual consistency)이므로 초당 동시 요청 시 실패 카운터 경합 가능성이 있습니다.
+// 엄격한 원자적 카운터가 필요하면 추후 Durable Objects 또는 Cloudflare Rate Limiting 규칙으로 승격하세요.
+async function verifyScopedPinWithLockout(env, request, scope, expectedPin, inputPin) {
+  const kvStore = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
+  const clientIp = getClientIp(request);
+  const ownerSafe = isOwnerAllowlistedIp(env, clientIp);
+  const ipFailKey = `pin_fail:${scope}:${clientIp}`;
+  const globalFailKey = `pin_fail_global:${scope}`;
+  const nowMs = Date.now();
+  const MAX_IP_FAILS = 5;
+  const LOCK_MS = 30 * 60 * 1000;
+  const policyWarn = checkPinStrengthWarning(expectedPin);
+
+  if (kvStore) {
+    try {
+      const [ipRec, glRec] = await Promise.all([
+        kvStore.get(ipFailKey, "json"),
+        kvStore.get(globalFailKey, "json")
+      ]);
+      if (ipRec && ipRec.lockedUntil && nowMs < ipRec.lockedUntil) {
+        const remMin = Math.max(1, Math.ceil((ipRec.lockedUntil - nowMs) / 60000));
+        return { ok: false, status: 429, error: `보안 잠금: PIN ${MAX_IP_FAILS}회 이상 오입력으로 약 ${remMin}분간 차단되었습니다.`, policyWarn };
+      }
+      // [v80.35] 전역 실패 누적 시 DoS 악용 방지를 위해 차단이 아닌 점진적 지연 적용 (소유자 허용 IP는 면제)
+      if (!ownerSafe && glRec && (glRec.count || 0) >= 20 && glRec.lastFail && (nowMs - glRec.lastFail) < 900000) {
+        const delayMs = Math.min(3000, 1000 + ((glRec.count - 20) * 150));
+        await new Promise(r => setTimeout(r, delayMs));
+      }
+    } catch (_e) {}
+  }
+
+  if (!expectedPin || !inputPin || !timingSafeEq(inputPin, expectedPin)) {
+    let remMsg = "";
+    if (kvStore) {
+      try {
+        const prevIp = (await kvStore.get(ipFailKey, "json")) || { count: 0 };
+        const nextCnt = (prevIp.lastFail && (nowMs - prevIp.lastFail) > LOCK_MS) ? 1 : ((prevIp.count || 0) + 1);
+        const nextLockedUntil = nextCnt >= MAX_IP_FAILS ? (nowMs + LOCK_MS) : 0;
+        await kvStore.put(ipFailKey, JSON.stringify({ count: nextCnt, lastFail: nowMs, lockedUntil: nextLockedUntil }), { expirationTtl: 3600 });
+
+        const prevGl = (await kvStore.get(globalFailKey, "json")) || { count: 0 };
+        const glCnt = (prevGl.lastFail && (nowMs - prevGl.lastFail) > 3600000) ? 1 : ((prevGl.count || 0) + 1);
+        await kvStore.put(globalFailKey, JSON.stringify({ count: glCnt, lastFail: nowMs }), { expirationTtl: 3600 });
+
+        if (nextLockedUntil) {
+          return { ok: false, status: 429, error: `보안 잠금: PIN ${MAX_IP_FAILS}회 연속 오입력으로 30분간 차단되었습니다.`, policyWarn };
+        }
+        remMsg = ` (남은 시도: ${Math.max(0, MAX_IP_FAILS - nextCnt)}회)`;
+      } catch (_e) {}
+    }
+    return { ok: false, status: 401, error: `PIN이 일치하지 않습니다.${remMsg}`, policyWarn };
+  }
+
+  if (kvStore) {
+    try { await kvStore.delete(ipFailKey); } catch (_e) {}
+  }
+  return { ok: true, status: 200, policyWarn };
+}
+
+// [v80.35] 공개 API IP당 분당 요청 속도 제한 (Isolate 메모리 슬라이딩 윈도우 · 429 반환)
+if (!globalThis.__mfRateWin) globalThis.__mfRateWin = new Map();
+function checkPublicApiRateLimit(request, pathname, limitPerMin = 60) {
+  const ip = getClientIp(request);
+  const now = Date.now();
+  const winMs = 60 * 1000;
+  const bucketKey = `${ip}:${pathname.split("/").slice(0, 3).join("/")}`;
+  let rec = globalThis.__mfRateWin.get(bucketKey);
+  if (!rec || (now - rec.start) >= winMs) {
+    rec = { start: now, count: 1 };
+  } else {
+    rec.count += 1;
+  }
+  globalThis.__mfRateWin.set(bucketKey, rec);
+  if (globalThis.__mfRateWin.size > 2000) {
+    for (const [k, v] of globalThis.__mfRateWin.entries()) {
+      if ((now - v.start) >= winMs) globalThis.__mfRateWin.delete(k);
+    }
+  }
+  return { allowed: rec.count <= limitPerMin, remaining: Math.max(0, limitPerMin - rec.count), count: rec.count };
 }
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const CORS_HEADERS = buildCorsHeaders(request.headers.get("Origin") || "");
+
+    // [v80.35] 공개 API 남용 방지 속도 제한 (IP당 분당 60회, 초과 시 429)
+    const PUBLIC_RATE_LIMITED = new Set([
+      "/api/quotes", "/api/stock", "/api/stock-news", "/api/supply", "/api/derivatives",
+      "/api/etf", "/api/krx-search", "/api/intraday", "/api/daily", "/api/peers",
+      "/api/etf-reverse", "/api/nw-quotes", "/api/nw-daily", "/api/macro/ai-hw", "/api/market-bottom"
+    ]);
+    if (request.method !== "OPTIONS" && PUBLIC_RATE_LIMITED.has(url.pathname)) {
+      const rl = checkPublicApiRateLimit(request, url.pathname, 60);
+      if (!rl.allowed) {
+        return new Response(JSON.stringify({ ok: false, error: "요청이 너무 많습니다. 1분 후 다시 시도해 주세요." }), {
+          status: 429,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Retry-After": "60", "Cache-Control": "no-store" }
+        });
+      }
+    }
 
     // [v79.0] 검색엔진 크롤링 표준 파일 (/robots.txt, /sitemap.xml)
     if (url.pathname === "/robots.txt") {
@@ -1130,6 +1258,100 @@ export default {
           headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
         });
       }
+      const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
+      const relayUrl = (env && env.KIWOOM_RELAY_URL) ? String(env.KIWOOM_RELAY_URL).trim().replace(/\/+$/, "") : "";
+      const relaySecret = (env && env.KIWOOM_RELAY_SECRET) ? String(env.KIWOOM_RELAY_SECRET).trim() : "";
+      const jsonResp = (obj, status = 200) => new Response(JSON.stringify(obj), {
+        status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+      });
+
+      if (!adminPin) {
+        return jsonResp({ ok: false, error: "Cloudflare Worker에 ADMIN_PIN이 설정되지 않았습니다." }, 503);
+      }
+      // [v80.35] ?pin= 쿼리 파라미터 차단 · 헤더(X-Admin-Pin) 또는 POST 본문으로만 PIN 수신
+      if (url.searchParams.has("pin")) {
+        return jsonResp({ ok: false, error: "보안 정책상 PIN은 URL 쿼리(?pin=)로 전달할 수 없습니다. 요청 헤더(X-Admin-Pin)를 사용해 주세요." }, 400);
+      }
+      let reqBody = null;
+      let inputPin = (request.headers.get("X-Admin-Pin") || "").trim();
+      if (request.method === "POST") {
+        try { reqBody = await request.json(); } catch (e) { return jsonResp({ ok: false, error: "잘못된 JSON 요청입니다." }, 400); }
+        if (!inputPin && reqBody && reqBody.pin) inputPin = String(reqBody.pin).trim();
+      }
+      const authRes = await verifyScopedPinWithLockout(env, request, "kiwoom", adminPin, inputPin);
+      if (!authRes.ok) {
+        return jsonResp({ ok: false, error: authRes.error, ...(authRes.policyWarn ? { pinPolicyWarning: authRes.policyWarn } : {}) }, authRes.status);
+      }
+      if (!relayUrl || !relaySecret) {
+        return new Response(JSON.stringify({ ok: false, error: "키움 중계 서버가 아직 연결되지 않았습니다." }), {
+          status: 503,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+      const force = url.searchParams.get("refresh") === "1" ? "&refresh=1" : "";
+      const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+      const cacheKey = new Request(`https://momofort.com/api/kiwoom/intel?ticker=${encodeURIComponent(ticker)}`, { method: "GET" });
+      if (edgeCache && !force) {
+        const hit = await edgeCache.match(cacheKey).catch(() => null);
+        if (hit) {
+          const hitHeaders = new Headers(hit.headers);
+          for (const [k, v] of Object.entries(CORS_HEADERS)) hitHeaders.set(k, v);
+          hitHeaders.set("X-Intel-Cache", "HIT");
+          return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+        }
+      }
+      try {
+        const r = await fetch(`${relayUrl}/intel?ticker=${encodeURIComponent(ticker)}${force}`, {
+          method: "GET",
+          headers: { "X-Relay-Secret": relaySecret },
+          signal: AbortSignal.timeout(9000)
+        });
+        const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+        const cacheable = Boolean(r.ok && j && j.ok && !force);
+        const resp = new Response(JSON.stringify(j), {
+          status: r.status,
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": cacheable ? "public, max-age=8, s-maxage=8" : "no-store",
+            "X-Intel-Cache": "MISS",
+          }
+        });
+        if (edgeCache && cacheable) {
+          const putTask = edgeCache.put(cacheKey, resp.clone()).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putTask);
+        }
+        return resp;
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: `키움 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }), {
+          status: 502,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    }
+
+    if (url.pathname.startsWith("/api/kiwoom/")) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const allowedPaths = [
+        "/api/kiwoom/status",
+        "/api/kiwoom/account",
+        "/api/kiwoom/orders",
+        "/api/kiwoom/reserve-buy",
+        "/api/kiwoom/sell",
+        "/api/kiwoom/cancel",
+        "/api/kiwoom/watch",
+        "/api/kiwoom/watch-rule",
+        "/api/kiwoom/watch-test",
+      ];
+      if (!allowedPaths.includes(url.pathname)) {
+        return new Response(JSON.stringify({ ok: false, error: "Not Found" }), {
+          status: 404,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
       const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
       const relayUrl = (env && env.KIWOOM_RELAY_URL) ? String(env.KIWOOM_RELAY_URL).trim().replace(/\/+$/, "") : "";
       const relaySecret = (env && env.KIWOOM_RELAY_SECRET) ? String(env.KIWOOM_RELAY_SECRET).trim() : "";
@@ -1346,7 +1568,13 @@ export default {
       try {
         let upstreamResp;
         if (request.method === "GET") {
-          const pin = (request.headers.get("X-Sync-Pin") || url.searchParams.get("pin") || "").trim();
+          if (url.searchParams.has("pin")) {
+            return new Response(JSON.stringify({ ok: false, error: "보안 정책상 PIN은 URL 쿼리(?pin=)로 전달할 수 없습니다. X-Sync-Pin 헤더를 사용해 주세요." }), {
+              status: 400,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const pin = (request.headers.get("X-Sync-Pin") || "").trim();
           if (!pin) {
             return new Response(JSON.stringify({ ok: false, error: "PIN이 필요합니다." }), {
               status: 401,
@@ -3263,11 +3491,22 @@ export default {
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
           }
-          const isAdmin = Boolean(env.ADMIN_PIN && inputSecret === String(env.ADMIN_PIN).trim());
+          const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
           const inputHash = await sha256Hex(inputSecret);
-          const isOwner = Boolean(list[idx].pwHash && list[idx].pwHash === inputHash);
+          const isOwner = Boolean(list[idx].pwHash && timingSafeEq(list[idx].pwHash, inputHash));
+          let isAdmin = false;
+          if (!isOwner && managePin) {
+            const mAuth = await verifyScopedPinWithLockout(env, request, "guestbook", managePin, inputSecret);
+            if (mAuth.status === 429) {
+              return new Response(JSON.stringify({ ok: false, error: mAuth.error }), {
+                status: 429,
+                headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+              });
+            }
+            isAdmin = mAuth.ok;
+          }
           if (!isAdmin && !isOwner) {
-            return new Response(JSON.stringify({ ok: false, error: "비밀번호가 일치하지 않습니다." }), {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호 또는 관리 PIN이 일치하지 않습니다." }), {
               status: 403,
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
@@ -3306,11 +3545,22 @@ export default {
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
           }
-          const isAdmin = Boolean(env.ADMIN_PIN && inputSecret === String(env.ADMIN_PIN).trim());
+          const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
           const inputHash = await sha256Hex(inputSecret);
-          const isOwner = Boolean(list[idx].pwHash && list[idx].pwHash === inputHash);
+          const isOwner = Boolean(list[idx].pwHash && timingSafeEq(list[idx].pwHash, inputHash));
+          let isAdmin = false;
+          if (!isOwner && managePin) {
+            const mAuth = await verifyScopedPinWithLockout(env, request, "guestbook", managePin, inputSecret);
+            if (mAuth.status === 429) {
+              return new Response(JSON.stringify({ ok: false, error: mAuth.error }), {
+                status: 429,
+                headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+              });
+            }
+            isAdmin = mAuth.ok;
+          }
           if (!isAdmin && !isOwner) {
-            return new Response(JSON.stringify({ ok: false, error: "비밀번호가 일치하지 않습니다." }), {
+            return new Response(JSON.stringify({ ok: false, error: "비밀번호 또는 관리 PIN이 일치하지 않습니다." }), {
               status: 403,
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
@@ -3354,8 +3604,8 @@ export default {
         .ip{margin-top:12px;font-size:11px;color:#8b949e;text-align:center;font-family:monospace}</style></head>
         <body><form class="card" method="POST" action="/api/visits">
           <h1>🔒 관리자 방문자 로그</h1>
-          <p>Cloudflare Settings에 등록한 ADMIN_PIN을 입력하세요.</p>
-          <input type="password" name="pin" placeholder="ADMIN_PIN" required autofocus />
+          <p>Cloudflare Settings에 등록한 MANAGE_PIN(관리 전용 PIN)을 입력하세요.</p>
+          <input type="password" name="pin" placeholder="MANAGE_PIN" required autofocus />
           <button type="submit">로그 조회</button>
           <div class="ip">현재 내 IP: ${esc(myIp)}</div>
         </form></body></html>`;
@@ -3378,9 +3628,10 @@ export default {
           pin = fd ? String(fd.get("pin") || "").trim() : "";
           action = fd ? String(fd.get("action") || "").trim() : "";
         }
-        if (!adminPin || pin !== adminPin) {
-          return new Response("<!DOCTYPE html><html lang='ko'><meta charset='UTF-8'><body style='background:#0d1117;color:#f87171;font-family:sans-serif;padding:40px;text-align:center'><h2>❌ ADMIN_PIN이 일치하지 않거나 미설정 상태입니다.</h2><a href='/api/visits' style='color:#60a5fa'>다시 입력</a></body></html>", {
-            status: 401,
+        const vAuth = await verifyScopedPinWithLockout(env, request, "visits", managePin, pin);
+        if (!vAuth.ok) {
+          return new Response(`<!DOCTYPE html><html lang='ko'><meta charset='UTF-8'><body style='background:#0d1117;color:#f87171;font-family:sans-serif;padding:40px;text-align:center'><h2>❌ ${esc(vAuth.error)}</h2><a href='/api/visits' style='color:#60a5fa'>다시 입력</a></body></html>`, {
+            status: vAuth.status || 401,
             headers: { ...SEC_HEADERS, "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" }
           });
         }
