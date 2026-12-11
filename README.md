@@ -1,6 +1,8 @@
 # MOMOFORT (momofort.com) 릴리즈 노트 & 운영 가이드
 
 ## 최근 버전 변경 이력
+- **v80.38 (2026-12-11)**: `worker.js` 핫픽스 — `/api/kiwoom/*` 중복 분기에서 미선언 `adminPin` 참조로 Cloudflare Worker 1101 HTML 에러(`<!DOCTYPE... is not valid JSON`)가 발생하던 버그 수정 및 `/api/visits`의 `managePin` 선언 누락 교정.
+- **v80.37 (2026-12-11)**: 종목 카드 반응형 정보 밀도 개선 — PC(640px 이상)에서는 뉴스·AI 요약·매수 밴드·시총·목표가·RS 전체를 기본 펼침으로 표시하고, 모바일에서만 핵심 지표 기본 표시 + `[상세 지표 ▾]` 펼침 적용.
 - **v80.36 (2026-12-11)**: 외부 CDN 스크립트 2종(`lightweight-charts@4.2.1`, `chart.js@4.4.1`)에 실측 SHA-384 SRI(`integrity` + `crossorigin="anonymous"`) 적용.
 - **v80.35 (2026-12-11)**: 보안·UX 종합 개선
   - `worker.js`: `?pin=` 쿼리 파라미터 차단(헤더/POST 본문 전용), `ADMIN_PIN`(주문) / `MANAGE_PIN`(방명록·통계) 분리 및 공통 상수시간 비교·IP 5회/30분 잠금 일원화, 전역 잠금 DoS 방지(점진적 지연 + `OWNER_IP_ALLOWLIST` 면제), 공개 API IP당 분당 60회 속도 제한(429), CSP에서 제3자 프록시 도메인 제거.

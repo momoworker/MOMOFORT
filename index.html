@@ -4285,9 +4285,9 @@
                 ${cleanSupply ? `<span class="inline-flex items-center gap-1"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
                 <span class="inline-flex items-center gap-1"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong></span>
               </div>
-              <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
+              <button type="button" id="btn-card-extra-${stock.id}" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0"><span class="sm:hidden">상세 지표 ▾</span><span class="hidden sm:inline">접기 ▴</span></button>
             </div>
-            <div id="card-extra-${stock.id}" class="hidden mt-2 pt-2 border-t border-gray-800/50 space-y-2">
+            <div id="card-extra-${stock.id}" class="hidden sm:block mt-2 pt-2 border-t border-gray-800/50 space-y-2">
               ${buildLatestNewsRowHtml(stock)}
               ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
               ${stock.stage === 'onset' ? (() => {
@@ -13916,7 +13916,24 @@
     // [v80.35] 종목 카드 상세 펼침 · 프라이버시 모드 · 로컬 데이터 삭제 · 키움 2단계 주문 확인
     function toggleStockCardExtra(stockId) {
       const el = document.getElementById('card-extra-' + stockId);
-      if (el) el.classList.toggle('hidden');
+      const btn = document.getElementById('btn-card-extra-' + stockId);
+      if (!el) return;
+      const isDesktop = window.innerWidth >= 640;
+      if (isDesktop) {
+        if (el.classList.contains('sm:block')) {
+          el.classList.remove('sm:block');
+          el.classList.add('hidden');
+          if (btn) btn.innerHTML = '상세 지표 ▾';
+        } else {
+          el.classList.remove('hidden');
+          el.classList.add('sm:block');
+          if (btn) btn.innerHTML = '접기 ▴';
+        }
+      } else {
+        const willShow = el.classList.contains('hidden');
+        el.classList.toggle('hidden', !willShow);
+        if (btn) btn.innerHTML = willShow ? '접기 ▴' : '상세 지표 ▾';
+      }
     }
 
     let _privacyIdleTimer = null;
@@ -15902,7 +15919,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.36</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.38</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
