@@ -7062,10 +7062,6 @@ def save_full_krx_search_index():
         print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
-if __name__ == "__main__":
-    main()
-
-
 def save_grade_b_signal_snapshots(active_stocks: list, payload: dict, price_date: str):
     """[v80.36] 검증 층위 준비: 등급 B 신규 발생 종목 매일 스냅샷을 signal_history.json에 누적 저장"""
     hist_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "signal_history.json")
@@ -7123,3 +7119,7 @@ def save_grade_b_signal_snapshots(active_stocks: list, payload: dict, price_date
         print(f"[Signal Snapshot] 등급 B 일일 스냅샷 +{added}건 저장 (누적 {len(history)}건 -> signal_history.json)")
     except Exception as e:
         print(f"[Signal Snapshot Warn] 저장 실패: {e}")
+
+if __name__ == "__main__":
+    main()
+
