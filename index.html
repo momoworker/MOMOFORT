@@ -18351,7 +18351,8 @@
             const grBadge = String(ev.grade || 'B').toUpperCase() === 'B'
               ? '<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 font-bold">B</span>'
               : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">W</span>';
-            const stopTag = o.fixedStopHit ? `손절 D+${o.fixedStopDays}` : (o.exitReason || '진행 중');
+            const approxTag = ev.atrStopApprox ? ' (근사)' : '';
+            const stopTag = o.fixedStopHit ? `손절 D+${o.fixedStopDays}${approxTag}` : (o.exitReason || '진행 중');
             const isExp = svUiState.expandedKey === ev.eventKey;
             const safeTk = escapeHtml(String(ev.ticker || ''));
             const safeNm = escapeHtml(String(ev.name || ''));
@@ -18384,7 +18385,7 @@
                     <span>사이클 <strong>${escapeHtml(ev.cycleStage || '—')}</strong> (${ev.alignWeeks || 0}주) · 섹터 ${escapeHtml(ev.sector || '—')} · 체온 ${ev.marketTemp != null ? ev.marketTemp : '—'} · 공탐 ${ev.fearGreedScore != null ? ev.fearGreedScore : '—'} · 확정: ${ev.confirmType === 'weekly_confirmed' ? '주봉확정' : '잠정'}</span>
                     <button type="button" onclick="event.stopPropagation(); selectGlobalSearchItem('${safeTk}', '${safeNm.replace(/'/g, '')}', 'KOSPI')" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold">종목 상세 보기 →</button>
                   </div>
-                  <div class="text-gray-400">진입가 A(종가) ${o.entryA ? Math.round(o.entryA).toLocaleString('ko-KR') + '원' : '—'} / B(익일시가) ${o.entryB ? Math.round(o.entryB).toLocaleString('ko-KR') + '원' : '—'} · 고정방어선 ${ev.atrStopPrice ? Math.round(ev.atrStopPrice).toLocaleString('ko-KR') + '원' : '—'} · 트레일링손절 ${o.trailingStopHit ? `도달(D+${o.trailingStopDays})` : '미도달'} · 경과 ${o.elapsedDays || 0}거래일 · 산식 ${escapeHtml(ev.formulaVersion || '')}</div>
+                  <div class="text-gray-400">진입가 A(종가) ${o.entryA ? Math.round(o.entryA).toLocaleString('ko-KR') + '원' : '—'} / B(익일시가) ${o.entryB ? Math.round(o.entryB).toLocaleString('ko-KR') + '원' : '—'} · 고정방어선 ${ev.atrStopPrice ? Math.round(ev.atrStopPrice).toLocaleString('ko-KR') + '원' : '—'}${ev.atrStopApprox ? ' <span class="px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">근사·종가90%</span>' : ''} · 트레일링손절 ${o.trailingStopHit ? `도달(D+${o.trailingStopDays})` : '미도달'} · 경과 ${o.elapsedDays || 0}거래일 · 산식 ${escapeHtml(ev.formulaVersion || '')}</div>
                 </td>
               </tr>` : ''}
             `;
