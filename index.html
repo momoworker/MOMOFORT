@@ -641,6 +641,43 @@
       filter: blur(5px);
       user-select: none;
     }
+    /* [v80.42] 숫자 중심 트레이더 KPI 그리드 · 표 뷰 · 데이 모드 고대비 */
+    .tnum { font-variant-numeric: tabular-nums; }
+    .kpi-cell {
+      background: rgba(13, 17, 23, 0.72);
+      border: 1px solid rgba(48, 54, 61, 0.75);
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    html.day-mode .kpi-cell {
+      background: #f8fafc !important;
+      border-color: rgba(15, 23, 42, 0.1) !important;
+    }
+    html.day-mode .stock-card-modern .text-purple-300,
+    html.day-mode .stock-card-modern .text-purple-400,
+    html.day-mode .screener-table .text-purple-300 { color: #6d28d9 !important; }
+    html.day-mode .stock-card-modern .text-pink-300,
+    html.day-mode .stock-card-modern .text-pink-400,
+    html.day-mode .screener-table .text-pink-300 { color: #be185d !important; }
+    html.day-mode .stock-card-modern .text-rose-300,
+    html.day-mode .stock-card-modern .text-rose-400,
+    html.day-mode .screener-table .text-rose-400 { color: #be123c !important; }
+    html.day-mode .stock-card-modern .text-amber-300,
+    html.day-mode .stock-card-modern .text-amber-400,
+    html.day-mode .screener-table .text-amber-300 { color: #b45309 !important; }
+    html.day-mode .stock-card-modern .text-emerald-300,
+    html.day-mode .stock-card-modern .text-emerald-400,
+    html.day-mode .screener-table .text-emerald-400 { color: #047857 !important; }
+    html.day-mode .stock-card-modern .text-blue-300,
+    html.day-mode .stock-card-modern .text-blue-400,
+    html.day-mode .screener-table .text-blue-400 { color: #1d4ed8 !important; }
+    html.day-mode .stock-card-modern .text-red-400,
+    html.day-mode .screener-table .text-red-400 { color: #dc2626 !important; }
+    html.day-mode .screener-table thead { background: #f1f5f9 !important; }
+    html.day-mode .screener-table tbody tr:hover { background: #eff6ff !important; }
+    html.day-mode .screener-table { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.12) !important; }
+
     /* [v80.35] 모바일 360~430px 터치 영역(최소 44px) 및 숫자 줄바꿈 보호 */
     @media (max-width: 480px) {
       #kiwoom-cart-modal button,
@@ -969,6 +1006,10 @@
               <button type="button" id="btn-sort-SCORE" onclick="setListSortMode('SCORE')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition">점수순</button>
               <button type="button" id="btn-sort-RS" onclick="setListSortMode('RS')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">RS순</button>
               <button type="button" id="btn-sort-TIMING" onclick="setListSortMode('TIMING')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">타이밍순</button>
+            </div>
+            <div class="inline-flex items-center rounded-md bg-[#0d1117] border border-gray-800 p-0.5 text-[11px] font-semibold" title="보기 방식 전환 (카드 / 컴팩트 표)">
+              <button type="button" id="btn-view-CARD" onclick="setListViewMode('CARD')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition">▦ 카드</button>
+              <button type="button" id="btn-view-TABLE" onclick="setListViewMode('TABLE')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">≡ 표</button>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -4261,10 +4302,29 @@
       const visibleList = list.slice(0, state.listPageSize);
       const hasMore = list.length > visibleList.length;
 
+      if (!state.listViewMode) {
+        try { state.listViewMode = localStorage.getItem('mf_list_view_mode') || 'CARD'; } catch (_) { state.listViewMode = 'CARD'; }
+      }
+      ['CARD', 'TABLE'].forEach(k => {
+        const b = document.getElementById('btn-view-' + k);
+        if (!b) return;
+        b.className = (k === state.listViewMode)
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white transition'
+          : 'px-2 py-0.5 rounded text-gray-400 hover:text-white transition';
+      });
+
+      const normTechScore = (sc) => String(sc || '').replace(/\/12\b/g, '').trim();
+      const riskPctColor = (pct) => {
+        if (!Number.isFinite(pct)) return 'text-gray-400';
+        if (pct < 0) return 'text-rose-400 font-bold';
+        if (pct <= 8) return 'text-emerald-400';
+        if (pct <= 15) return 'text-amber-300';
+        return 'text-rose-400';
+      };
+
       const buildCardHtml = ((stock, cardIdx) => {
         const chgColor = stock.changePct > 0 ? 'text-red-400' : (stock.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
 
-        // StockEasy 스타일 절제된 배지 컬러 (단일 포인트 컬러 + 무채색 베이스)
         let badgeStyle = 'bg-blue-600/15 text-blue-300 border-blue-500/30';
         if (stock.rightBadge === 'W' || stock.rightBadgeType === 'WARN') {
           badgeStyle = 'bg-gray-800 text-gray-300 border-gray-700';
@@ -4272,87 +4332,122 @@
           badgeStyle = 'bg-gray-800 text-gray-400 border-gray-700';
         }
 
-        let midLine = '';
-        if (stock.stage === 'onset') {
-          const scDisp = stock.totalScore27 ? `${stock.totalScore27} (기술${stock.score || ''}+수급${stock.supplyScore15 ?? 0})` : (stock.score || '—');
-          const alignTag = stock.fullAligned52 ? '완전정배열(52주)' : '단기정배열';
-          midLine = `${alignTag} ${stock.alignWeeks}주 · 준비 ${stock.prepWeeks || 15}주 · 점수 <strong class="text-white">${scDisp}</strong>${stock.rsPercentile ? ' · RS ' + stock.rsPercentile : ''}`;
-        } else if (stock.stage === 'exit') {
-          midLine = `<span class="text-blue-400 font-semibold">${stock.statusLabel || 'MDD 30%'}</span> · ${stock.verdict}`;
-        } else {
-          midLine = `정배열 ${stock.alignWeeks}주 · <span class="text-white font-semibold">${stock.statusLabel || '신고가'}</span> · 섹터 ${stock.sectorRank}`;
-        }
-
+        const techClean = normTechScore(stock.score);
+        const supScore = stock.supplyScore15 ?? 0;
+        const alignTag = stock.fullAligned52 ? '완전정배열(52주)' : '단기정배열';
         const opTextColor = stock.opPositive ? 'text-red-400' : 'text-blue-400';
-        const _sP = parsePriceNum(stock.trailingStopPrice), _cP = parsePriceNum(stock.lastClose || stock.price); const cleanStop = (_sP > 0 && _cP > 0 && _sP > _cP) ? '방어선 붕괴' : (stock.trailingStopPrice || '—');
+        const _sP = parsePriceNum(stock.trailingStopPrice), _cP = parsePriceNum(stock.lastClose || stock.price);
+        const cleanStop = (_sP > 0 && _cP > 0 && _sP > _cP) ? '방어선 붕괴' : (stock.trailingStopPrice || '—');
+        const stopGapPct = (_sP > 0 && _cP > 0) ? ((_cP - _sP) / _cP * 100) : NaN;
         const rawSup = (stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '';
         const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup)))
           ? String(rawSup).replace(/🏦\s*/g, '')
           : '';
         const cleanTarget = (stock.consensusData && stock.consensusData.targetPrice)
-          ? `목표가 ${stock.consensusData.targetPrice} (${stock.consensusData.upsideText})`
+          ? `목표가 ${stock.consensusData.targetPrice}${stock.consensusData.upside ? ' (' + stock.consensusData.upside + ')' : ''}`
+          : '';
+
+        const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
+        const sig = computeTimingSignal(stock);
+        const isOverheated = /이격/.test(String(sig.label || ''));
+        const rankPill = ((st === 'onset' || st === 'progress') && cardIdx === 0)
+          ? (stock.rightBadge === 'B' && !isOverheated
+            ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold shrink-0">👑 최선호 #1</span>'
+            : '<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold shrink-0">⭐ 점수 #1</span>')
+          : ((st === 'onset' || st === 'progress') && cardIdx < 3
+            ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold shrink-0">⭐ TOP ${cardIdx + 1}</span>`
+            : '');
+        const lc = (typeof getDisciplineConfig === 'function') ? getDisciplineConfig().lateCycleWeeks : 12;
+
+        // 4칸 핵심 숫자 KPI 그리드
+        const kpiScoreMain = stock.totalScore27
+          ? `${stock.totalScore27}`
+          : (stock.rsPercentile ? `RS ${stock.rsPercentile}` : (techClean || '—'));
+        const kpiScoreSub = stock.totalScore27
+          ? `RS ${stock.rsPercentile || '—'} · 기술 ${techClean} + 수급 ${supScore}`
+          : (stock.stage === 'exit' ? (stock.statusLabel || 'MDD 30%') : `정배열 ${stock.alignWeeks || 0}주`);
+
+        const kpiBandHtml = bp
+          ? `<div class="kpi-cell">
+              <div class="flex items-center justify-between gap-1 mb-0.5">
+                <span class="text-[10px] font-sans text-gray-400 font-medium">매수 밴드</span>
+                <span class="px-1.5 py-0.2 rounded border text-[10px] font-sans font-bold leading-tight ${bp.statusCls}" title="${escapeHtml(sig.reason || '')}">${bp.statusBadge}</span>
+              </div>
+              <div class="text-[13px] font-mono font-bold text-white tnum truncate">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</div>
+              <div class="text-[10px] font-mono text-gray-400 tnum truncate mt-0.5">1차 ${formatStockPrice(bp.entry1, stock)} · 2차 ${formatStockPrice(bp.entry2, stock)}</div>
+            </div>`
+          : `<div class="kpi-cell">
+              <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">${stock.stage === 'exit' ? '이탈 사유' : '추세 구간'}</div>
+              <div class="text-[13px] font-mono font-bold text-white tnum truncate">${stock.stage === 'exit' ? escapeHtml(stock.statusLabel || 'MDD 이탈') : `${alignTag} ${stock.alignWeeks || 0}주`}</div>
+              <div class="text-[10px] font-mono text-gray-400 truncate mt-0.5">${stock.stage === 'exit' ? escapeHtml(stock.verdict || '') : `준비 ${stock.prepWeeks || 15}주 · ${escapeHtml(stock.statusLabel || '추세 유지')}`}</div>
+            </div>`;
+
+        const stopDispPrice = bp ? formatStockPrice(bp.stopP, stock) : fmtStrComma(cleanStop);
+        const stopDispPct = bp ? bp.stopPct : stopGapPct;
+        const stopPctBadge = Number.isFinite(stopDispPct)
+          ? `<span class="ml-1 text-[11px] font-mono font-bold tnum ${riskPctColor(stopDispPct)}">${stopDispPct < 0 ? '이탈' : '-' + stopDispPct.toFixed(1) + '%'}</span>`
           : '';
 
         return `
-          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${stock.id}')" class="stock-card-modern cursor-pointer px-5 py-4">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2.5">
-                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                  ${(st === 'onset' || st === 'progress') && cardIdx === 0 ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold shrink-0">👑 최선호 #1</span>' : ((st === 'onset' || st === 'progress') && cardIdx < 3 ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold shrink-0">⭐ TOP ${cardIdx + 1}</span>` : '')}
-                  <span class="text-[17px] font-bold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
-                </div>
-                <div class="flex items-center gap-2.5 shrink-0">
-                  <div class="text-right font-mono">
-                    <div class="text-[16px] sm:text-[17px] font-extrabold text-white tracking-tight">${fmtStrComma(stock.lastClose || '—')}</div>
-                    <div class="text-xs font-bold ${chgColor}">${stock.changeText}</div>
-                  </div>
-                  <span class="min-w-[34px] text-center px-2 py-1 rounded-xl text-xs font-mono font-bold border ${badgeStyle}">
-                    ${stock.rightBadge}
-                  </span>
-                </div>
+          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${stock.id}')" class="stock-card-modern cursor-pointer px-4 sm:px-5 py-3.5">
+            <!-- 1단: 종목명·핵심 상태 vs 현재가·등락률·등급 -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                ${rankPill}
+                <span class="text-[17px] sm:text-[18px] font-extrabold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-400 font-medium shrink-0">${escapeHtml(stock.industry)}</span>
+                ${!bp ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full border shrink-0 ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon} ${sig.label}</span>` : ''}
+                ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold shrink-0" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}">🚨 ${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
+                ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold shrink-0" title="${escapeHtml(stock.catalystTitle || stock.catalystBadge)}">🟢 ${escapeHtml(stock.catalystBadge)}</span>` : ''}
+                ${(Number(stock.alignWeeks || 0) >= lc) ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold shrink-0" title="정배열 ${stock.alignWeeks}주 경과">⏳ 후반 ${stock.alignWeeks}주</span>` : ''}
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium">${escapeHtml(stock.industry)}</span>
-                ${(() => { const sig = computeTimingSignal(stock); return `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full border ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon} ${sig.label}</span>`; })()}
-                ${(() => { const lc = (typeof getDisciplineConfig === 'function') ? getDisciplineConfig().lateCycleWeeks : 12; return (Number(stock.alignWeeks || 0) >= lc) ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold" title="정배열 ${stock.alignWeeks}주 경과 (사이클 후반 문턱값 ${lc}주 이상)">⏳ 후반 ${stock.alignWeeks}주</span>` : ''; })()}
-                ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold" title="${escapeHtml(stock.catalystTitle || stock.catalystBadge)}">🟢 ${escapeHtml(stock.catalystBadge)}</span>` : ''}
-                ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}">🚨 ${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
-                ${stock.divergenceLabel ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-400'}">${stock.divergenceLabel}</span>` : ''}
-                ${buildMttBadgeHtml(stock)}
-                ${buildSupplyStreakBadgesHtml(stock)}
+              <div class="flex items-center gap-2.5 shrink-0">
+                <div class="text-right font-mono tnum">
+                  <div class="text-[17px] sm:text-[18px] font-extrabold text-white tracking-tight leading-tight">${fmtStrComma(stock.lastClose || '—')}</div>
+                  <div class="text-xs font-bold ${chgColor} leading-tight mt-0.5">${stock.changeText}</div>
+                </div>
+                <span class="min-w-[34px] h-[34px] inline-flex items-center justify-center rounded-xl text-xs font-mono font-extrabold border ${badgeStyle}">
+                  ${stock.rightBadge}
+                </span>
               </div>
-              <div class="text-[12px] sm:text-[13px] font-mono text-gray-400 leading-snug">${midLine}</div>
             </div>
 
-            <!-- [v80.41] 초입 매수 밴드·방어선 상시 통합 표시 (중복 제거) + 수급·실적 · 상세 펼침 -->
-            ${(() => {
-              const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
-              const sig = bp ? computeTimingSignal(stock) : null;
-              const bandStrip = bp ? `
-                <div class="buy-band-box mt-2.5 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-mono">
-                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-semibold shrink-0 ${bp.statusCls}" title="${escapeHtml((sig && sig.reason) || '')}">${bp.statusBadge}</span>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
-                    <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
-                    <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
-                    <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
-                    <span class="text-blue-400">방어선 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
-                  </div>
-                </div>` : '';
-              const stopItem = bp ? '' : `<span class="inline-flex items-center gap-1"><span class="text-gray-500">방어선</span><strong class="text-gray-200 font-semibold">${fmtStrComma(cleanStop)}</strong>${(_sP > 0 && _cP > 0) ? `<span class="${_sP > _cP ? 'text-rose-400' : 'text-emerald-400'}">(${((_cP - _sP) / _cP * 100).toFixed(1)}%)</span>` : ''}</span>`;
-              return `${bandStrip}
-              <div class="${bp ? 'mt-2 pt-1.5' : 'mt-2.5 pt-2 border-t border-gray-800/60'} flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-gray-400">
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  ${stopItem}
-                  ${cleanSupply ? `<span class="inline-flex items-center gap-1"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
-                  <span class="inline-flex items-center gap-1"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong></span>
-                </div>
-                <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
-              </div>`;
-            })()}
-            <div id="card-extra-${stock.id}" class="hidden mt-2 pt-2 border-t border-gray-800/50 space-y-2">
+            <!-- 2단: 숫자 중심 4칸 KPI 그리드 (점수/RS · 매수밴드 · 방어선/리스크 · 실적/수급) -->
+            <div class="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <div class="kpi-cell">
+                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">종합 점수 · RS</div>
+                <div class="text-[14px] font-mono font-extrabold text-white tnum leading-tight">${kpiScoreMain}</div>
+                <div class="text-[10px] font-mono text-gray-400 tnum truncate mt-0.5">${kpiScoreSub}</div>
+              </div>
+              ${kpiBandHtml}
+              <div class="kpi-cell">
+                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">방어선 · 손절폭</div>
+                <div class="text-[14px] font-mono font-extrabold text-white tnum leading-tight truncate">${stopDispPrice}${stopPctBadge}</div>
+                <div class="text-[10px] font-mono text-gray-400 truncate mt-0.5">${bp ? 'ATR 추세 방어선' : (stopGapPct < 0 ? '⚠️ 방어선 하회' : '추세 손절 기준')}</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">실적 · 수급</div>
+                <div class="text-[14px] font-mono font-extrabold ${opTextColor} tnum leading-tight truncate">${stock.opBadge || '—'}</div>
+                <div class="text-[10px] font-mono text-gray-400 truncate mt-0.5">${cleanSupply ? escapeHtml(cleanSupply) : '수급 중립'}</div>
+              </div>
+            </div>
+
+            <!-- 3단: 보조 태그 + 상세 지표 펼침 -->
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                ${stock.stage === 'onset' ? `<span class="font-mono text-gray-400 tnum">${alignTag} ${stock.alignWeeks}주 · 준비 ${stock.prepWeeks || 15}주</span>` : ''}
+                ${buildMttBadgeHtml(stock)}
+                ${stock.divergenceLabel ? `<span class="font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-400'}">${stock.divergenceLabel}</span>` : ''}
+                ${buildSupplyStreakBadgesHtml(stock)}
+              </div>
+              <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2.5 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
+            </div>
+
+            <!-- 펼침 상세 영역 (뉴스 · AI 요약 · 시총/마진/목표가 · 기간별 RS) -->
+            <div id="card-extra-${stock.id}" class="hidden mt-2.5 pt-2.5 border-t border-gray-800/50 space-y-2">
               ${buildLatestNewsRowHtml(stock)}
               ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-400">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-400 tnum">
                 <span>시총 <strong class="text-gray-200">${fmtStrComma(stock.marketCap)}</strong></span>
                 ${stock.opmBadge ? `<span>마진 <strong class="text-gray-200">${stock.opmBadge}</strong></span>` : ''}
                 ${cleanTarget ? `<span>목표가 <strong class="text-gray-200">${cleanTarget.replace('목표가 ', '')}</strong></span>` : ''}
@@ -4363,7 +4458,72 @@
         `;
       });
 
-      container.innerHTML = visibleList.map(buildCardHtml).join('') + (hasMore ? `
+      const buildTableHtml = (rows) => {
+        const trs = rows.map((stock, idx) => {
+          const chgColor = stock.changePct > 0 ? 'text-red-400' : (stock.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
+          const opTextColor = stock.opPositive ? 'text-red-400' : 'text-blue-400';
+          const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
+          const sig = computeTimingSignal(stock);
+          const _sP = parsePriceNum(stock.trailingStopPrice), _cP = parsePriceNum(stock.lastClose || stock.price);
+          const stopPct = bp ? bp.stopPct : ((_sP > 0 && _cP > 0) ? ((_cP - _sP) / _cP * 100) : NaN);
+          const stopPriceTxt = bp ? formatStockPrice(bp.stopP, stock) : fmtStrComma(stock.trailingStopPrice || '—');
+          const rawSup = (stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '';
+          const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup))) ? String(rawSup).replace(/🏦\s*/g, '') : '—';
+          const bandTxt = bp ? `${formatStockPrice(bp.bandLow, stock)}~${formatStockPrice(bp.bandHigh, stock)}` : `정배열 ${stock.alignWeeks || 0}주`;
+          const gradeCls = stock.rightBadge === 'B' ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-gray-800 text-gray-300 border-gray-700';
+          return `<tr onclick="openStockDetailView('${stock.id}')" class="cursor-pointer border-b border-gray-800/70 hover:bg-blue-950/25 transition">
+            <td class="px-2.5 py-2.5 text-center font-mono text-[11px] text-gray-500 tnum">${idx + 1}</td>
+            <td class="px-2.5 py-2.5 whitespace-nowrap">
+              <div class="font-bold text-white text-[13px] leading-tight">${escapeHtml(stock.name)}${stock.riskDisclosureBadge ? ' <span title="' + escapeHtml(stock.riskDisclosureTitle || '') + '">🚨</span>' : ''}</div>
+              <div class="text-[10px] text-gray-400 mt-0.5">${escapeHtml(stock.industry)}</div>
+            </td>
+            <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
+              <div class="font-bold text-white text-[13px]">${fmtStrComma(stock.lastClose || '—')}</div>
+              <div class="text-[11px] font-bold ${chgColor}">${stock.changeText}</div>
+            </td>
+            <td class="px-2 py-2.5 text-center whitespace-nowrap">
+              <span class="inline-block min-w-[24px] px-1.5 py-0.5 rounded-md border text-[11px] font-mono font-bold ${gradeCls}">${stock.rightBadge}</span>
+            </td>
+            <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
+              <div class="font-extrabold text-white text-[13px]">${stock.totalScore27 || normTechScore(stock.score) || '—'}</div>
+              <div class="text-[10px] text-gray-400">기${normTechScore(stock.score)}+수${stock.supplyScore15 ?? 0}</div>
+            </td>
+            <td class="px-2.5 py-2.5 text-right font-mono font-bold text-[13px] text-blue-300 tnum whitespace-nowrap">${stock.rsPercentile || '—'}</td>
+            <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
+              <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${bp ? bp.statusCls : sig.badgeCls}">${bp ? bp.statusBadge : (sig.icon + ' ' + sig.label)}</span>
+            </td>
+            <td class="px-2.5 py-2.5 text-right font-mono text-[11px] text-gray-200 tnum whitespace-nowrap">${bandTxt}</td>
+            <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
+              <div class="text-[12px] text-gray-200">${stopPriceTxt}</div>
+              <div class="text-[10px] font-bold ${riskPctColor(stopPct)}">${Number.isFinite(stopPct) ? (stopPct < 0 ? '이탈' : '-' + stopPct.toFixed(1) + '%') : '—'}</div>
+            </td>
+            <td class="px-2.5 py-2.5 text-right font-mono font-bold text-[12px] ${opTextColor} tnum whitespace-nowrap">${stock.opBadge || '—'}</td>
+            <td class="px-2.5 py-2.5 text-left text-[11px] text-gray-300 max-w-[150px] truncate" title="${escapeHtml(cleanSupply)}">${escapeHtml(cleanSupply)}</td>
+          </tr>`;
+        }).join('');
+        return `<div class="screener-table bg-[#161b22] rounded-xl border border-gray-800 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-[#0d1117] border-b border-gray-800 text-[11px] font-sans text-gray-400">
+              <tr>
+                <th class="px-2.5 py-2 text-center">#</th>
+                <th class="px-2.5 py-2">종목</th>
+                <th class="px-2.5 py-2 text-right">현재가</th>
+                <th class="px-2 py-2 text-center">등급</th>
+                <th class="px-2.5 py-2 text-right">점수</th>
+                <th class="px-2.5 py-2 text-right">RS</th>
+                <th class="px-2.5 py-2 text-center">매수 상태</th>
+                <th class="px-2.5 py-2 text-right">매수 밴드</th>
+                <th class="px-2.5 py-2 text-right">방어선(손절)</th>
+                <th class="px-2.5 py-2 text-right">실적</th>
+                <th class="px-2.5 py-2">수급</th>
+              </tr>
+            </thead>
+            <tbody>${trs}</tbody>
+          </table>
+        </div>`;
+      };
+
+      const moreFooter = hasMore ? `
         <div id="infinite-scroll-sentinel" class="py-4 text-center">
           <button type="button" onclick="loadMoreScreenerCards()" class="px-5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs font-mono text-gray-300 transition">
             더 보기 (${visibleList.length} / ${list.length}종목 표시 중 · 스크롤 시 자동 로드)
@@ -4371,7 +4531,15 @@
         </div>
       ` : (list.length > 5 && st === 'exit' ? `
         <div class="py-3 text-center text-xs font-mono text-gray-500">전체 이탈 종목 ${list.length}개를 모두 표시했습니다.</div>
-      ` : ''));
+      ` : '');
+
+      if (state.listViewMode === 'TABLE') {
+        container.className = 'space-y-3';
+        container.innerHTML = buildTableHtml(visibleList) + moreFooter;
+      } else {
+        container.className = 'space-y-3 max-w-[1080px] mx-auto';
+        container.innerHTML = visibleList.map(buildCardHtml).join('') + moreFooter;
+      }
 
       if (hasMore && 'IntersectionObserver' in window) {
         const sentinel = document.getElementById('infinite-scroll-sentinel');
@@ -10239,7 +10407,7 @@
       const tempVal = _thView.score;
       const netHl = Number((PARTICIPATION && PARTICIPATION.netHighLow) || 0);
       const usFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
-      // [v80.41_fix] v80.40 통합 비중 리팩터링 때 빠진 krFg 복구 (mp-fg-sub ReferenceError → 스크리너 목록 미표시)
+      // [v80.42_fix] v80.42에서 v80.41_fix가 복구한 krFg 선언이 다시 삭제됨 (mp-fg-sub ReferenceError → 스크리너 목록·홈 카드 미표시)
       const krFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score) || 45);
       const mpT = document.getElementById('mp-temp');
       if (mpT) mpT.textContent = tempVal.toFixed(1) + 'pt';
@@ -12390,6 +12558,20 @@
       }
       const rsVal = Number(stock.rsPercentile || 50);
       return total27 * 2.0 + rsVal * 0.3;
+    }
+
+    function setListViewMode(mode) {
+      const m = (mode === 'TABLE') ? 'TABLE' : 'CARD';
+      state.listViewMode = m;
+      try { localStorage.setItem('mf_list_view_mode', m); } catch (_) {}
+      ['CARD', 'TABLE'].forEach(k => {
+        const b = document.getElementById('btn-view-' + k);
+        if (!b) return;
+        b.className = (k === m)
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white transition'
+          : 'px-2 py-0.5 rounded text-gray-400 hover:text-white transition';
+      });
+      renderAll();
     }
 
     function setListSortMode(mode) {
@@ -16621,7 +16803,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.41_fix</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.42</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
