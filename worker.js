@@ -3445,7 +3445,7 @@ export default {
     if (url.pathname === "/api/visits") {
       const kv = env && env.GUESTBOOK_KV;
       const VISIT_KEY = "momofort_visits_v1";
-      const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
+      const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
       const myIp = request.headers.get("CF-Connecting-IP") || "-";
       const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
