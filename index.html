@@ -4938,22 +4938,30 @@
 
     async function hydrateStockDetailIfMissing(stock) {
       if (!stock || stock._liveHydrated || stock._liveHydrating) return;
-      if (stock.country === 'US' || stock.currency === 'USD') return;
+      const isUsHyd = Boolean(stock.country === 'US' || stock.currency === 'USD');
       const tk = String(stock.ticker || '').trim();
-      if (!/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(tk)) return;
+      if (isUsHyd) {
+        if (!/^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(tk)) return;
+      } else {
+        if (!/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(tk)) return;
+      }
       const hasEarn = Boolean(stock.earningsDetail && Array.isArray(stock.earningsDetail.history12Q) && stock.earningsDetail.history12Q.length > 0);
       const hasSup = Boolean(stock.investorDetail && Array.isArray(stock.investorDetail.series60D) && stock.investorDetail.series60D.length > 0);
-      if (hasEarn && hasSup) return;
+      if (isUsHyd ? hasEarn : (hasEarn && hasSup)) return;
 
       stock._liveHydrating = true;
       try {
-        const mkt = (stock.exchange && String(stock.exchange).toUpperCase().includes('KOSDAQ')) ? 'KOSDAQ' : 'KOSPI';
+        const mkt = isUsHyd ? 'US' : ((stock.exchange && String(stock.exchange).toUpperCase().includes('KOSDAQ')) ? 'KOSDAQ' : 'KOSPI');
         const resp = await fetch(`/api/stock?ticker=${encodeURIComponent(tk)}&market=${encodeURIComponent(mkt)}`);
         if (!resp.ok) return;
         const j = await resp.json();
         if (!j || !j.ok || !j.stock) return;
         const live = j.stock;
         if (!hasEarn && live.earningsDetail) stock.earningsDetail = live.earningsDetail;
+        if ((!stock.marketCap || stock.marketCap === '—') && live.marketCap && live.marketCap !== '—') {
+          stock.marketCap = live.marketCap;
+          stock.mcapText = live.marketCap;
+        }
         if ((!stock.consensusData || !stock.consensusData.targetPrice) && live.consensusData) stock.consensusData = live.consensusData;
         if (!hasSup && live.investorDetail) {
           stock.investorDetail = live.investorDetail;
@@ -6532,7 +6540,15 @@
         return;
       }
 
-      const fmtEok = v => fmtEokAutoJo(v, true);
+      const isUsEarn = Boolean(stock && (stock.country === 'US' || stock.currency === 'USD')) || ed.unit === 'USD_M';
+      const fmtUsdMAmt = (v, compact = false) => {
+        const n = Number(v) || 0;
+        const abs = Math.abs(n);
+        const sign = n < 0 ? '-' : '';
+        if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(compact ? 1 : 2)}B`;
+        return `${sign}$${Math.round(abs).toLocaleString('en-US')}M`;
+      };
+      const fmtEok = v => isUsEarn ? fmtUsdMAmt(v, true) : fmtEokAutoJo(v, true);
 
       const e12Day = state.themeMode === 'day';
       void container.offsetWidth;
@@ -6633,7 +6649,8 @@
       const formatHover = item => {
         if (!item) return '';
         const badge = item.isEstimate ? '<span class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-300 mr-1">컨센서스(E)</span>' : '';
-        return `${badge}<span class="text-amber-300 font-bold">${item.q || item.label || String(item.time || "").slice(0, 7)}</span> · <span class="text-blue-400">매출 ${fmtEokAutoJo(item.rev, false)}</span> · <span class="text-emerald-400">영익 ${fmtEokAutoJo(item.op, false)}</span>`;
+        const fmtAmt = v => isUsEarn ? fmtUsdMAmt(v, false) : fmtEokAutoJo(v, false);
+        return `${badge}<span class="text-amber-300 font-bold">${item.q || item.label || String(item.time || "").slice(0, 7)}</span> · <span class="text-blue-400">매출 ${fmtAmt(item.rev)}</span> · <span class="text-emerald-400">영익 ${fmtAmt(item.op)}</span>`;
       };
 
       const defaultTarget = hist12.length ? hist12[hist12.length - 1] : combined[combined.length - 1];
@@ -6665,10 +6682,15 @@
       const tpNum = cd.targetPriceNum || parsePriceNum(cd.targetPrice) || 0;
       const barPct = (tpNum > 0 && curP > 0) ? Math.min(100, Math.max(8, Math.round((curP / tpNum) * 100))) : 0;
       const upCol = (cd.upsidePct || 0) >= 0 ? 'text-red-400' : 'text-blue-400';
+      const isUsCons = Boolean(stock && (stock.country === 'US' || stock.currency === 'USD')) || Boolean(stock.earningsDetail && stock.earningsDetail.unit === 'USD_M');
       const fmtEokClean = (v) => {
         const n = Math.round(Number(v) || 0);
         const abs = Math.abs(n);
         const sign = n < 0 ? '-' : '';
+        if (isUsCons) {
+          if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(2)}B`;
+          return `${sign}$${abs.toLocaleString('en-US')}M`;
+        }
         if (abs >= 10000) {
           const jo = Math.floor(abs / 10000);
           const rem = abs % 10000;
