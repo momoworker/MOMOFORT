@@ -1,3 +1,49 @@
+## v80.61 (2026-12-13) — 신호 성과 검증 화면(검증 층위) + 미국장 전종목 누락 4건 패치
+- **신호 성과 검증 파이프라인 (`update_data.py`)**:
+  - 등급 B(초입 8.0점+) 및 등급 W(관찰 비교군) 신규 진입 이벤트 정의(직전 20거래일 미출현 기준, W→B 승격 연결 키 `promotedFromEventKey`, 고유 키 `eventKey = ticker_date`).
+  - 스냅샷 필드 보강: `atrStopPrice`·`atrMultiple`(2.2)·`buyBandLow/High`·`cycleStage`(초/중/후반)·`marketTemp`(실제 체온 0~100)·`fearGreedScore`(분리)·`confirmType`(주봉확정/잠정)·`stockFlags`(관리/주의/정지/폐지)·`formulaVersion`·`repeatCount`·`sameDayEventCount`.
+  - 사후 60거래일(12주) OHLC 패널 기반 기준 A(신호 종가)·기준 B(익일 시가, 기본) 수익률, 고정/트레일링 ATR 손절선 도달 여부·소요일, MFE/MAE, 보유기간·종료사유, 코스피 4주 벤치마크 수익률 실측 계산(상장폐지·거래정지 종목 생존편향 방지 확정).
+  - 영속성: GitHub Actions 환경 초기화 대비 `payload["SIGNAL_VERIFY"]` 임베드 + `signal_history.json` 동기화, 5,000건 절단 제거 및 연도별 아카이브(`signal_history_YYYY.json`) 정책 적용.
+  - 초기 구간 소급 시뮬레이션(`retroEvents`)을 실측(`liveEvents`)과 완전 분리 제공.
+- **신호 검증 하위 화면 (`index.html`)**:
+  - 매매 복기·성적표 영역(`panel-my-journal`) 내 `신호 검증 (B/W)` 하위 화면 추가(신규 최상위 탭 없음).
+  - 기준 A/B 전환, 거래비용 차감 토글(기본 0.3%, 조정 가능), 실측/소급 전환 토글, 6대 요약 카드 + 체결 괴리 + 보유분포, 누적 수익 곡선(동일 비중 vs 코스피), 5축 분해 차트/표(등급·점수·사이클·체온·섹터, n<10 표본 부족 표기), 필터·정렬·모바일 펼침 신호 목록 테이블 구현.
+  - 매수 근거 레지스트리 `entrySnapshot.signalEventKey` 연결(기존 기록 무손실 호환).
+- **미국장·공통 누락 4건 패치 (`worker.js`, `index.html`)**:
+  - `openHoldingStockDetail` 미국 보유 종목 클릭 시 실시간 US 상세 연결, `/api/quotes?market=US` 미국 보유 종목 실시간 시세 연동, 실적 미제공 종목 `2026 3Q`/`4Q E` 하드코딩 제거, `/api/krx-search?market=US` 미국 영문 회사명 원격 검색 연동.
+
+## v80.46 핵심 공시 원문 링크 병합·폴백 보강 (2026-12-12)
+- `index.html`: 국내 핵심 공시 중복 병합 시 URL이 있는 항목을 우선 채워 넣고, 접수번호가 누락된 공시도 네이버 금융 종목 공시 탭(`공시 ↗`)으로 바로 이동할 수 있도록 폴백 링크 추가.
+
+## v80.45 데이 모드 신호등 근거 바 시인성 수정 (2026-12-12)
+- `index.html`: 시장 진단 신호등 카드의 통합 비중 근거 바(`.signal-alloc-line`)가 데이 모드에서 흐리게 보이던 문제 해결 (`#eff6ff` 배경 · `#1e40af` 진한 파랑 텍스트).
+
+## v80.44 긴급 수정 — 홈 종목 리스트 미표시(`krFg` 미정의) 해결 (2026-12-12)
+- `index.html`: `v80.40` 통합 비중 리팩토링 시 `renderExposureGauge()`에서 `krFg` 변수 반환·구조분해가 누락되어 `renderScreenerList()`가 중단되던 `ReferenceError` 수정 및 Node.js 실행 검증 완료.
+
+## v80.43 종목 상세 내부 빠른 종목 전환 바 (2026-12-12)
+- `index.html`: 종목 상세 화면 상단에 `◀ 이전` / `종목 빠른 전환 드롭다운(현재/전체)` / `다음 ▶` 컨트롤과 1줄 가로 종목 칩 스트립을 추가해 목록으로 나가지 않고 다른 종목으로 즉시 이동 가능.
+- PC 키보드 단축키(`←` 이전 종목, `→` 다음 종목, `Esc` 목록 복귀) 및 `history.replaceState` 연동(여러 종목을 연속 탐색해도 `< 목록` 한 번에 복귀).
+
+## v80.42 숫자 중심 트레이더 UX 전면 개편 (2026-12-12)
+- `index.html`: Finviz·TradingView·MarketSurge 스타일의 숫자 중심 배치로 개편 — 카드 뷰에 4칸 핵심 숫자 KPI 그리드(`종합점수·RS` / `매수밴드·1·2차` / `방어선·손절폭%` / `실적·수급`)와 `tabular-nums` 정렬 적용, 카드 폭을 `max-w-[1080px]`로 압축해 PC 와이드 공백 해소.
+- `▦ 카드` / `≡ 표` 원클릭 전환 버튼 추가 (컴팩트 표 뷰에서 18종목 숫자를 세로 정렬 비교 가능).
+- 중복 `이격과대` 배지 제거, 점수 표기(`/12` 불일치) 통일, `👑 최선호 #1` 조건 정교화(B등급+비과열), 데이 모드 파스텔 배지 고대비 색상 보강.
+
+## v80.41 초입 카드 매수 밴드·방어선 상시 통합 표시 (2026-12-12)
+- `index.html`: 초입 종목 카드의 `밴드 적정권 · 매수 밴드 · 1차/2차눌림 · 방어선(손절)` 라인을 `상세 지표` 밖으로 꺼내 상시 표시하고, 기존 하단 방어선 중복 표기를 제거.
+
+## v80.40 통합 권장 주식 비중 단일화 (2026-12-12)
+- `index.html`: 홈 KPI와 시장 진단 신호등 카드의 권장 주식 비중 충돌 해소 — `computeUnifiedEquityAllocation()` 단일 공식(`min(시장 폭 비중, 지수 신호등 허용 상한)`) 적용.
+- 지수 신호등 카드에 최종 통합 권장 비중 배지와 2축 근거 라인(지수 허용 상한 vs 시장 폭 적용 여부)을 함께 표시.
+
+## v80.39 긴급 버그 수정 (2026-12-12)
+- `worker.js`: `POST /api/visits` 핸들러에서 `managePin` 변수가 선언되지 않은 채 `verifyScopedPinWithLockout(..., managePin, pin)`을 호출해 `Error 1101 (ReferenceError)`이 발생하던 버그 수정 (`MANAGE_PIN` 우선, 미설정 시 `ADMIN_PIN` 폴백).
+
+## v80.38 긴급 버그 수정 (2026-12-12)
+- `index.html`: 보유 감시 렌더링 시 `_totEvalForWt` 및 `_dCfg` 변수가 `if (riskBox)` 블록 안에 선언되어 `holdBox.innerHTML` 렌더링 시 `ReferenceError: Can't find variable: _totEvalForWt`가 발생하던 스코프 버그 수정 (변수를 `if (holdBox)` 상위 스코프로 이동).
+- `update_data.py`: `save_grade_b_signal_snapshots` 함수 정의를 `if __name__ == "__main__":` 위로 이동하여 한국장 워크플로우 `NameError` 해결.
+
 ## v80.37 변경 내역 (2026-12-12) — v80.36 회귀 복구 · 중복 핸들러 수정 · 기록·판단 층위 통합
 
 - **v80.36 회귀 복구**: 어제 패치백업 v80.36(`index.html` 969,621B, `worker.js` 201,076B, `_headers`, `.gitignore`)을 정식 베이스로 복원하여 보안·UX 기능(`?pin=` 차단, `MANAGE_PIN` 분리, 공개 API 분당 60회 속도 제한, 전역 잠금 DoS 방지, 제3자 CORS 프록시 제거, CDN SRI 2종, 프라이버시 모드, 약어 사전, `.gitignore` 비밀 패턴)을 100% 유지.
