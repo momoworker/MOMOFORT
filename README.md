@@ -1,3 +1,8 @@
+## v80.62 (2026-12-13) — 신호 검증 3건 정밀 보완
+- **ATR 방어선 근사 표시 (`update_data.py`, `index.html`)**: ATR 방어선 값이 없어 종가의 90%로 대체된 이벤트에 `atrStopApprox: true`, `atrStopSource: "approx_90pct"`를 기록하고, 화면 손절 태그(`손절 D+N (근사)`) 및 상세 행(`근사·종가90%` 배지)에 명시 표시.
+- **동일일·동일종목 B/W 충돌 방지 (`update_data.py`)**: 이벤트 고유 키를 `ticker_date`에서 `ticker_date_grade`로 확장하고 중복 판정도 `(ticker, date, grade)` 기준으로 변경해 같은 날 같은 종목의 B·W 이벤트가 누락되지 않도록 수정.
+- **일별 로그 3,000건 절단 제거 (`update_data.py`)**: `dailyLog`의 `[-3000:]` 슬라이스를 제거해 활성 2개 연도 기록을 무절단 유지하고, 2년 초과분은 기존 연도별 아카이브 파일(`signal_history_YYYY.json`)에 병합(append-merge) 저장.
+
 ## v80.61 (2026-12-13) — 신호 성과 검증 화면(검증 층위) + 미국장 전종목 누락 4건 패치
 - **신호 성과 검증 파이프라인 (`update_data.py`)**:
   - 등급 B(초입 8.0점+) 및 등급 W(관찰 비교군) 신규 진입 이벤트 정의(직전 20거래일 미출현 기준, W→B 승격 연결 키 `promotedFromEventKey`, 고유 키 `eventKey = ticker_date`).
