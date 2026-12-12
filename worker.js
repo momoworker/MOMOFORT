@@ -1,6 +1,6 @@
 // MOMOFORT Cloudflare Worker — 행망 우회 구글 드라이브 동기화 프록시 (/api/sync) + 정적 자산 서빙
 // [v75.0 보안 패치] 하드코딩된 GAS URL 제거 — Cloudflare Worker Secret(GAS_SYNC_URL) 전용
-// [v80.60] 미국 전종목(/api/stock?market=US) 시총·등락률·12분기 실적·컨센서스 실시간 조회 지원
+// [v80.61] 미국 전종목(/api/stock, /api/quotes, /api/krx-search?market=US) 실시간 조회·시세·검색 지원
 
 const SEC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -1705,6 +1705,55 @@ export default {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
       const rawTks = (url.searchParams.get("tickers") || "").trim();
+      const reqMkt = String(url.searchParams.get("market") || "").trim().toUpperCase();
+      const usTickers = Array.from(
+        new Set(
+          rawTks
+            .split(",")
+            .map(s => s.trim().toUpperCase())
+            .filter(s => /^[A-Z]{1,5}(-[A-Z])?$/.test(s))
+        )
+      ).slice(0, 15);
+      if ((reqMkt === "US" || (!rawTks.match(/\d{6}/) && usTickers.length > 0)) && usTickers.length > 0) {
+        const quotes = {};
+        await Promise.all(usTickers.map(async (sym) => {
+          try {
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`;
+            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (!r.ok) return;
+            const j = await r.json();
+            const res = j?.chart?.result?.[0];
+            if (!res) return;
+            const meta = res.meta || {};
+            const closes = (res.indicators?.quote?.[0]?.close || []).filter(v => v != null && Number.isFinite(v) && v > 0);
+            const cur = Number.isFinite(meta.regularMarketPrice) && meta.regularMarketPrice > 0
+              ? meta.regularMarketPrice
+              : (closes.length ? closes[closes.length - 1] : NaN);
+            let prev = Number.isFinite(meta.previousClose) && meta.previousClose > 0
+              ? meta.previousClose
+              : (Number.isFinite(meta.chartPreviousClose) && meta.chartPreviousClose > 0 ? meta.chartPreviousClose : NaN);
+            if (closes.length >= 2) {
+              const lastC = closes[closes.length - 1];
+              const prevC = closes[closes.length - 2];
+              if (Number.isFinite(cur) && Math.abs(lastC - cur) / Math.max(cur, 0.01) < 0.005) prev = prevC;
+              else if (!Number.isFinite(prev)) prev = lastC;
+            }
+            if (!Number.isFinite(cur) || cur <= 0) return;
+            const chgPct = (Number.isFinite(prev) && prev > 0) ? Number((((cur / prev) - 1) * 100).toFixed(2)) : 0;
+            quotes[sym] = {
+              price: Number(cur.toFixed(2)),
+              chgPct,
+              prevClose: Number.isFinite(prev) ? Number(prev.toFixed(2)) : 0,
+              name: String(meta.shortName || meta.longName || sym),
+              currency: "USD",
+            };
+          } catch (e) {}
+        }));
+        return new Response(JSON.stringify({ ok: true, market: "US", quotes, updatedAt: new Date().toISOString() }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=30" },
+        });
+      }
       const tickers = Array.from(
         new Set(
           rawTks
@@ -1818,8 +1867,39 @@ export default {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
       const q = (url.searchParams.get("q") || "").trim();
+      const sMkt = String(url.searchParams.get("market") || "").trim().toUpperCase();
       if (!q) {
         return new Response(JSON.stringify({ ok: true, items: [] }), {
+          status: 200,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
+        });
+      }
+      if (sMkt === "US") {
+        try {
+          const yUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=14&newsCount=0`;
+          const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+          if (r.ok) {
+            const j = await r.json();
+            const rawQ = Array.isArray(j?.quotes) ? j.quotes : [];
+            const items = [];
+            const seen = new Set();
+            for (const it of rawQ) {
+              const sym = String(it?.symbol || "").trim().toUpperCase();
+              const qt = String(it?.quoteType || "").toUpperCase();
+              if (!/^[A-Z]{1,5}(-[A-Z])?$/.test(sym) || seen.has(sym)) continue;
+              if (qt && !["EQUITY", "ETF"].includes(qt)) continue;
+              const nm = String(it?.shortname || it?.longname || sym).trim();
+              seen.add(sym);
+              items.push({ t: sym, n: nm, m: "US" });
+              if (items.length >= 14) break;
+            }
+            return new Response(JSON.stringify({ ok: true, items }), {
+              status: 200,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "public, max-age=300" },
+            });
+          }
+        } catch (e) {}
+        return new Response(JSON.stringify({ ok: false, items: [] }), {
           status: 200,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
         });
