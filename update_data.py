@@ -7089,7 +7089,7 @@ def save_full_krx_search_index():
         print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
-SIGNAL_FORMULA_VERSION = "v80.61-12pt"
+SIGNAL_FORMULA_VERSION = "v80.62-12pt"
 
 
 def _sv_parse_float(val, default=None):
@@ -7376,14 +7376,16 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
             if prev_aligned:
                 continue
             sig_dt = str(bar.get("time") or "")
-            ek = f"{tk}_{sig_dt}"
+            ek = f"{tk}_{sig_dt}_B"
             if not sig_dt or ek in seen:
                 continue
             seen.add(ek)
             close_p = float(bar.get("close") or 0)
             if close_p <= 0:
                 continue
-            atr_stop = float(bar.get("tstop") or round(close_p * 0.90))
+            raw_tstop = _sv_parse_float(bar.get("tstop"))
+            atr_approx = not (raw_tstop is not None and raw_tstop > 0)
+            atr_stop = float(raw_tstop) if not atr_approx else float(round(close_p * 0.90))
             # 주봉 사후 바를 5거래일 단위 프록시 OHLC로 변환 (1주=1바, 4주=4바, 12주=12바)
             post_w = wc[i + 1 : i + 13]
             if not post_w:
@@ -7441,7 +7443,9 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                 "sector": sector,
                 "closePrice": round(close_p, 2),
                 "atrStopPrice": round(atr_stop, 2),
-                "atrMultiple": 2.2,
+                "atrStopApprox": atr_approx,
+                "atrStopSource": "approx_90pct" if atr_approx else "atr_2.2",
+                "atrMultiple": None if atr_approx else 2.2,
                 "buyBandLow": round(float(m4 or close_p * 0.96), 2),
                 "buyBandHigh": round(close_p, 2),
                 "confirmType": "weekly_confirmed",
@@ -7550,7 +7554,10 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             latest_w_event_by_tk[str(ev.get("ticker") or "").zfill(6)] = ev.get("eventKey")
 
     existing_dl_keys = {(str(x.get("date") or ""), str(x.get("ticker") or "").zfill(6), str(x.get("grade") or "").upper()) for x in daily_log if isinstance(x, dict)}
-    existing_ev_keys = {str(ev.get("eventKey") or "") for ev in live_events if isinstance(ev, dict)}
+    existing_ev_keys = {
+        (str(ev.get("ticker") or "").zfill(6), str(ev.get("date") or ""), str(ev.get("grade") or "B").upper())
+        for ev in live_events if isinstance(ev, dict)
+    }
 
     added_events = 0
     for st in (active_stocks or []):
@@ -7585,11 +7592,14 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
 
         # 신규 신호 이벤트 판정: 직전 20거래일 동안 동일 등급이 아니었던 경우
         is_new_event = (tk not in recent_b_tickers) if grade == "B" else (tk not in recent_w_tickers)
-        ev_key = f"{tk}_{price_date}"
-        if is_new_event and ev_key not in existing_ev_keys:
+        ev_key = f"{tk}_{price_date}_{grade}"
+        ev_tuple = (tk, str(price_date), grade)
+        if is_new_event and ev_tuple not in existing_ev_keys:
             wc = st.get("weeklyCandles") or []
             last_w = wc[-1] if wc else {}
-            atr_stop = _sv_parse_float(st.get("trailingStopPrice")) or _sv_parse_float(last_w.get("tstop")) or round(close_p * 0.90)
+            raw_atr = _sv_parse_float(st.get("trailingStopPrice")) or _sv_parse_float(last_w.get("tstop"))
+            atr_approx = not (raw_atr is not None and raw_atr > 0)
+            atr_stop = float(raw_atr) if not atr_approx else float(round(close_p * 0.90))
             ma4 = _sv_parse_float(last_w.get("ma4")) or round(close_p * 0.96)
             buy_low = round(min(ma4, close_p), 2)
             buy_high = round(close_p, 2)
@@ -7616,7 +7626,9 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                 "sector": str(st.get("industry") or "기타"),
                 "closePrice": round(close_p, 2),
                 "atrStopPrice": round(atr_stop, 2),
-                "atrMultiple": 2.2,
+                "atrStopApprox": atr_approx,
+                "atrStopSource": "approx_90pct" if atr_approx else "atr_2.2",
+                "atrMultiple": None if atr_approx else 2.2,
                 "buyBandLow": buy_low,
                 "buyBandHigh": buy_high,
                 "confirmType": confirm_type,
@@ -7625,7 +7637,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                 "stockFlags": _sv_detect_flags(st),
                 "sourceType": "live",
             })
-            existing_ev_keys.add(ev_key)
+            existing_ev_keys.add(ev_tuple)
             added_events += 1
 
     # 종목별 반복 횟수 & 동일일 동시 발생 수 갱신 (4-4)
@@ -7706,8 +7718,18 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
     for yr, rows in archive_by_year.items():
         try:
             arc_path = os.path.join(base_dir, f"signal_history_{yr}.json")
+            prev_arc = []
+            if os.path.exists(arc_path):
+                with open(arc_path, "r", encoding="utf-8") as af:
+                    loaded_arc = json.load(af)
+                    if isinstance(loaded_arc, list):
+                        prev_arc = loaded_arc
+            merged_arc = {}
+            for r in prev_arc + rows:
+                if isinstance(r, dict):
+                    merged_arc[(str(r.get("date") or ""), str(r.get("ticker") or "").zfill(6), str(r.get("grade") or "").upper())] = r
             with open(arc_path, "w", encoding="utf-8") as af:
-                json.dump(rows, af, ensure_ascii=False, separators=(",", ":"))
+                json.dump(list(merged_arc.values()), af, ensure_ascii=False, separators=(",", ":"))
         except Exception:
             pass
 
@@ -7716,12 +7738,12 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         "updatedAt": now_iso,
         "priceDate": str(price_date),
         "persistenceMode": "payload_embed_and_json",
-        "archivePolicy": "events_permanent_daily_2yr_yearly_archive",
+        "archivePolicy": "events_permanent_daily_2yr_untruncated_yearly_archive",
         "defaultCostPct": 0.3,
         "retroDisclaimer": "소급 계산(기술적 주봉 정배열 전환만 재현, 당시 실적·수급 미반영) — 실제 신호와 다를 수 있음",
         "liveEvents": live_events,
         "retroEvents": retro_events,
-        "dailyLog": active_daily_log[-3000:],
+        "dailyLog": active_daily_log,
     }
 
     try:
