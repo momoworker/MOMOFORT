@@ -1,5 +1,6 @@
 // MOMOFORT Cloudflare Worker — 행망 우회 구글 드라이브 동기화 프록시 (/api/sync) + 정적 자산 서빙
 // [v75.0 보안 패치] 하드코딩된 GAS URL 제거 — Cloudflare Worker Secret(GAS_SYNC_URL) 전용
+// [v80.60] 미국 전종목(/api/stock?market=US) 시총·등락률·12분기 실적·컨센서스 실시간 조회 지원
 
 const SEC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -1954,6 +1955,19 @@ export default {
           return { bars: [], symbol: ticker, metaName: ticker };
         }
 
+        const fmtUsdM = (v, compact = false) => {
+          if (!Number.isFinite(v)) return "—";
+          const abs = Math.abs(v);
+          const sign = v < 0 ? "-" : "";
+          if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(compact ? 1 : 2)}B`;
+          return `${sign}$${Math.round(abs).toLocaleString("en-US")}M`;
+        };
+        const toQuarterLabel = (yr, mo) => {
+          const mNum = parseInt(mo, 10) || 1;
+          const qn = mNum <= 3 ? 1 : (mNum <= 6 ? 2 : (mNum <= 9 ? 3 : 4));
+          return `${yr} ${qn}Q`;
+        };
+
         async function fetchNaverJson(path) {
           try {
             const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/${path}`, { headers: naverHdrs });
@@ -1968,13 +1982,140 @@ export default {
           }
         }
 
-        const [yRes, basic, integ, finQ, trend] = await Promise.all([
+        async function fetchYahooDailyQuote(ticker) {
+          try {
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=5d&interval=1d`;
+            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (!r.ok) return null;
+            const j = await r.json();
+            const res = j?.chart?.result?.[0];
+            if (!res) return null;
+            const meta = res.meta || {};
+            const closes = (res.indicators?.quote?.[0]?.close || []).filter(v => v != null && Number.isFinite(v) && v > 0);
+            const cur = Number.isFinite(meta.regularMarketPrice) && meta.regularMarketPrice > 0
+              ? meta.regularMarketPrice
+              : (closes.length ? closes[closes.length - 1] : NaN);
+            let prev = Number.isFinite(meta.previousClose) && meta.previousClose > 0
+              ? meta.previousClose
+              : (Number.isFinite(meta.chartPreviousClose) && meta.chartPreviousClose > 0 ? meta.chartPreviousClose : NaN);
+            if (closes.length >= 2) {
+              const lastC = closes[closes.length - 1];
+              const prevC = closes[closes.length - 2];
+              if (Number.isFinite(cur) && Math.abs(lastC - cur) / Math.max(cur, 0.01) < 0.005) {
+                prev = prevC;
+              } else if (!Number.isFinite(prev)) {
+                prev = lastC;
+              }
+            }
+            return {
+              price: Number.isFinite(cur) ? Number(cur.toFixed(2)) : NaN,
+              prevClose: Number.isFinite(prev) ? Number(prev.toFixed(2)) : NaN,
+              exchangeName: String(meta.exchangeName || ""),
+            };
+          } catch (e) {
+            sectionErrors.push("yDaily:" + String(e));
+            return null;
+          }
+        }
+
+        async function fetchYahooUsFinancials(ticker) {
+          try {
+            const nowSec = Math.floor(Date.now() / 1000) + 86400;
+            const startSec = nowSec - Math.floor(4.5 * 365 * 86400);
+            const yUrl = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(ticker)}?type=quarterlyTotalRevenue,quarterlyOperatingIncome&period1=${startSec}&period2=${nowSec}`;
+            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            if (!r.ok) {
+              sectionErrors.push(`yFin:HTTP${r.status}`);
+              return null;
+            }
+            const j = await r.json();
+            const results = Array.isArray(j?.timeseries?.result) ? j.timeseries.result : [];
+            const byDate = new Map();
+            for (const block of results) {
+              if (!block || typeof block !== "object") continue;
+              const revArr = Array.isArray(block.quarterlyTotalRevenue) ? block.quarterlyTotalRevenue : [];
+              for (const item of revArr) {
+                const dt = String(item?.asOfDate || "").slice(0, 10);
+                const raw = item?.reportedValue?.raw;
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !Number.isFinite(raw)) continue;
+                const entry = byDate.get(dt) || { time: dt, rev: null, op: null };
+                entry.rev = Math.round(raw / 1e6);
+                byDate.set(dt, entry);
+              }
+              const opArr = Array.isArray(block.quarterlyOperatingIncome) ? block.quarterlyOperatingIncome : [];
+              for (const item of opArr) {
+                const dt = String(item?.asOfDate || "").slice(0, 10);
+                const raw = item?.reportedValue?.raw;
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !Number.isFinite(raw)) continue;
+                const entry = byDate.get(dt) || { time: dt, rev: null, op: null };
+                entry.op = Math.round(raw / 1e6);
+                byDate.set(dt, entry);
+              }
+            }
+            const rows = Array.from(byDate.values())
+              .filter(x => x.rev !== null || x.op !== null)
+              .sort((a, b) => a.time.localeCompare(b.time))
+              .map(x => {
+                const yr = x.time.slice(0, 4);
+                const mo = x.time.slice(5, 7);
+                return {
+                  time: x.time,
+                  q: `${yr}.${mo}`,
+                  label: toQuarterLabel(yr, mo),
+                  rev: x.rev != null ? x.rev : 0,
+                  op: x.op != null ? x.op : 0,
+                  isEstimate: false,
+                };
+              });
+            return rows.length ? rows : null;
+          } catch (e) {
+            sectionErrors.push("yFin:" + String(e));
+            return null;
+          }
+        }
+
+        async function fetchNaverUsBundle(ticker) {
+          try {
+            const symCandidates = [`${ticker}.O`, `${ticker}.N`, `${ticker}.A`];
+            const basicResults = await Promise.all(symCandidates.map(async (sym) => {
+              try {
+                const r = await fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(sym)}/basic`, { headers: naverHdrs });
+                if (!r.ok) return null;
+                const data = await r.json();
+                if (data && (data.closePrice || data.stockName)) return { sym, data };
+                return null;
+              } catch (e) {
+                return null;
+              }
+            }));
+            const hit = basicResults.find(Boolean);
+            if (!hit) return { basic: null, integ: null, finQ: null };
+            const [integ, finQ] = await Promise.all([
+              fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/integration`, { headers: naverHdrs })
+                .then(r => r.ok ? r.json() : null).catch(() => null),
+              fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/finance/quarter`, { headers: naverHdrs })
+                .then(r => r.ok ? r.json() : null).catch(() => null),
+            ]);
+            return { basic: hit.data, integ, finQ };
+          } catch (e) {
+            sectionErrors.push("naverUs:" + String(e));
+            return { basic: null, integ: null, finQ: null };
+          }
+        }
+
+        const [yRes, krBasic, krInteg, krFinQ, trend, usDaily, usYFin, usNaver] = await Promise.all([
           fetchYahooWeekly(tk, rawMkt),
           isUs ? Promise.resolve(null) : fetchNaverJson("basic"),
           isUs ? Promise.resolve(null) : fetchNaverJson("integration"),
           isUs ? Promise.resolve(null) : fetchNaverJson("finance/quarter"),
           isUs ? Promise.resolve(null) : fetchNaverJson("trend?pageSize=60&page=1"),
+          isUs ? fetchYahooDailyQuote(tk) : Promise.resolve(null),
+          isUs ? fetchYahooUsFinancials(tk) : Promise.resolve(null),
+          isUs ? fetchNaverUsBundle(tk) : Promise.resolve(null),
         ]);
+        const basic = isUs ? (usNaver?.basic || null) : krBasic;
+        const integ = isUs ? (usNaver?.integ || null) : krInteg;
+        const finQ = isUs ? (usNaver?.finQ || null) : krFinQ;
 
         const bars = Array.isArray(yRes?.bars) ? yRes.bars : [];
         if (!bars.length && !basic) {
@@ -2024,12 +2165,17 @@ export default {
         const lastBar = weeklyCandles[weeklyCandles.length - 1] || {};
         const prevBar = weeklyCandles[weeklyCandles.length - 2] || lastBar;
         const basicPrice = toNum(basic?.closePrice);
-        const lastCloseNum = Number.isFinite(basicPrice) && basicPrice > 0 ? Math.round(basicPrice) : (lastBar.close || 0);
+        const yDailyPrice = usDaily && Number.isFinite(usDaily.price) && usDaily.price > 0 ? usDaily.price : NaN;
+        const lastCloseNum = Number.isFinite(basicPrice) && basicPrice > 0
+          ? (isUs ? Number(basicPrice.toFixed(2)) : Math.round(basicPrice))
+          : (Number.isFinite(yDailyPrice) ? yDailyPrice : (lastBar.close || 0));
         let chgPct = toNum(basic?.fluctuationsRatio);
         if (Number.isFinite(chgPct)) {
           const dirCode = String(basic?.compareToPreviousPrice?.code || "");
           if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
           if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
+        } else if (isUs && usDaily && Number.isFinite(usDaily.prevClose) && usDaily.prevClose > 0 && lastCloseNum > 0) {
+          chgPct = Number((((lastCloseNum / usDaily.prevClose) - 1) * 100).toFixed(2));
         } else if (prevBar.close > 0 && lastCloseNum > 0) {
           chgPct = Number((((lastCloseNum / prevBar.close) - 1) * 100).toFixed(2));
         } else {
@@ -2089,7 +2235,7 @@ export default {
                 : "";
               consensusData = {
                 targetPrice: hasTp ? fmtPx(tp) : "—",
-                targetPriceNum: hasTp ? Math.round(tp) : 0,
+                targetPriceNum: hasTp ? (isUs ? Number(tp.toFixed(2)) : Math.round(tp)) : 0,
                 upsideText: hasTp ? `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%` : "—",
                 upsidePct: hasTp ? Number(upside.toFixed(1)) : 0,
                 rating: ratingLbl,
@@ -2107,7 +2253,31 @@ export default {
         // 2) Quarterly Finance (earningsDetail)
         let earningsDetail = null;
         try {
-          if (finQ && finQ.financeInfo && typeof finQ.financeInfo === "object") {
+          if (isUs && Array.isArray(usYFin) && usYFin.length) {
+            const actuals = usYFin;
+            const latest = actuals[actuals.length - 1];
+            const yoyBase = actuals.length >= 5 ? actuals[actuals.length - 5] : null;
+            const revYoY = (yoyBase && yoyBase.rev > 0) ? (((latest.rev / yoyBase.rev) - 1) * 100) : null;
+            const opYoY = (yoyBase && yoyBase.op > 0) ? (((latest.op / yoyBase.op) - 1) * 100) : null;
+            const hist12 = actuals.slice(-12).map((it, idx, arr) => ({
+              ...it,
+              prevOp: idx >= 4 ? arr[idx - 4].op : null,
+            }));
+            earningsDetail = {
+              unit: "USD_M",
+              periodLabel: latest.label,
+              consolidation: "연결",
+              revValue: fmtUsdM(latest.rev, false),
+              revYoY: revYoY != null ? `${revYoY >= 0 ? "+" : ""}${revYoY.toFixed(1)}%` : "—",
+              revPositive: revYoY == null ? true : revYoY >= 0,
+              opValue: fmtUsdM(latest.op, false),
+              opYoY: opYoY != null ? `${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : (latest.op >= 0 ? "흑자" : "적자"),
+              opPositive: opYoY != null ? opYoY >= 0 : latest.op >= 0,
+              opYoYText: opYoY != null ? `영익 ${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : `영익 ${fmtUsdM(latest.op, false)}`,
+              history12Q: hist12,
+              future4Q: [],
+            };
+          } else if (finQ && finQ.financeInfo && typeof finQ.financeInfo === "object") {
             const trList = Array.isArray(finQ.financeInfo.trTitleList) ? finQ.financeInfo.trTitleList : [];
             const rowList = Array.isArray(finQ.financeInfo.rowList) ? finQ.financeInfo.rowList : [];
             const revRow = rowList.find(r => r && ["매출액", "영업수익", "순영업수익", "이자수익", "보험수익"].includes(String(r.title || "").trim()))
@@ -2158,16 +2328,18 @@ export default {
                 ...it,
                 prevOp: idx >= 4 ? arr[idx - 4].op : null,
               }));
+              const fmtFinAmt = isUs ? (v => fmtUsdM(v, false)) : fmtEok;
               earningsDetail = {
+                ...(isUs ? { unit: "USD_M" } : {}),
                 periodLabel: latest.label,
                 consolidation: "연결",
-                revValue: fmtEok(latest.rev),
+                revValue: fmtFinAmt(latest.rev),
                 revYoY: revYoY != null ? `${revYoY >= 0 ? "+" : ""}${revYoY.toFixed(1)}%` : "—",
                 revPositive: revYoY == null ? true : revYoY >= 0,
-                opValue: fmtEok(latest.op),
+                opValue: fmtFinAmt(latest.op),
                 opYoY: opYoY != null ? `${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : (latest.op >= 0 ? "흑자" : "적자"),
                 opPositive: opYoY != null ? opYoY >= 0 : latest.op >= 0,
-                opYoYText: opYoY != null ? `영익 ${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : `영익 ${fmtEok(latest.op)}`,
+                opYoYText: opYoY != null ? `영익 ${opYoY >= 0 ? "+" : ""}${opYoY.toFixed(1)}%` : `영익 ${fmtFinAmt(latest.op)}`,
                 history12Q: hist12,
                 future4Q: estimates.slice(0, 4),
               };
@@ -2258,7 +2430,7 @@ export default {
           }
         } catch (e) { sectionErrors.push("trend:" + String(e)); }
 
-        const stockName = String(basic?.stockName || yRes.metaName || tk).trim();
+        const stockName = isUs ? String(yRes.metaName || basic?.stockNameEng || basic?.stockName || tk).trim() : String(basic?.stockName || yRes.metaName || tk).trim();
         const exch = isUs ? "US" : (String(basic?.stockExchangeType?.name || rawMkt).toUpperCase().includes("KOSDAQ") ? "KOSDAQ" : "KOSPI");
         const alignedLabel = alignWeeks > 0 ? `주봉 정배열 ${alignWeeks}주` : "비정배열 · 실시간 조회";
 
@@ -2299,7 +2471,7 @@ export default {
           aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${fmtPx(stopNum)}입니다.`,
         };
 
-        const cacheHdr = (earningsDetail && investorDetail) ? "public, max-age=180" : "no-store";
+        const cacheHdr = (earningsDetail && (isUs || investorDetail)) ? "public, max-age=180" : "no-store";
         return new Response(JSON.stringify({ ok: true, stock: stockObj, _errors: sectionErrors }), {
           status: 200,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": cacheHdr },
