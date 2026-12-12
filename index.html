@@ -2703,6 +2703,20 @@
         </div>
       </div>
 
+      <!-- [v80.55] 실전형 매크로 환경 판정판 (물가 · 실질금리 · 위험/신용 · 유동성/BTC) -->
+      <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
+          <span class="text-[11px] font-mono text-gray-400">카드 클릭 시 해당 지표 차트로 이동</span>
+        </div>
+        <div id="macro-verdict-banner" class="p-3 rounded-xl border bg-[#0d1117] border-gray-800 flex flex-wrap items-center justify-between gap-2"></div>
+        <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
+          <span>기준: 주봉 정배열(MA4≥13≥26≥52) · 금리/VIX/스프레드 정배열은 상승 압력(경계)으로 반영</span>
+          <span>출처: FRED · Yahoo Finance</span>
+        </div>
+      </div>
+
       <!-- 6대 섹션 · 24개 매크로 주봉 차트 컨테이너 -->
       <div id="macro-sections-container" class="space-y-6"></div>
       <!-- [v76.0] AI 인프라: GPU 클라우드 임대료 패널 -->
@@ -2807,19 +2821,6 @@
         </div>
       </div>
 
-      <!-- [v80.55] 실전형 매크로 환경 판정판 (물가 · 실질금리 · 위험/신용 · 유동성/BTC) -->
-      <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-white">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
-          <span class="text-[11px] font-mono text-gray-400">카드 클릭 시 해당 지표 차트로 이동</span>
-        </div>
-        <div id="macro-verdict-banner" class="p-3 rounded-xl border bg-[#0d1117] border-gray-800 flex flex-wrap items-center justify-between gap-2"></div>
-        <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
-        <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
-          <span>기준: 주봉 정배열(MA4≥13≥26≥52) · 금리/VIX/스프레드 정배열은 상승 압력(경계)으로 반영</span>
-          <span>출처: FRED · Yahoo Finance</span>
-        </div>
-      </div>
     </div>
 
     <!-- TAB: BLOG (모모포트 자체 시황 & 생각 노트 리더) -->
@@ -10331,8 +10332,8 @@
       });
 
       // 5. Render contextual Macro Sub-Navigation Bar (#macro-sub-nav-bar)
-      if (!state.macroSubTab && sectionOrder && sectionOrder.length) {
-        state.macroSubTab = sectionOrder[0];
+      if (!state.macroSubTab) {
+        state.macroSubTab = 'SIGNALS';
       }
       renderMacroSubNav(sectionOrder, sectionsMap);
       applyMacroSubTabFilter();
@@ -10357,8 +10358,8 @@
         + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
         + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
         + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>⚡ AI 토큰</span></button>`;
-      const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button>`;
-      bar.innerHTML = secBtns + allBtn + aiHwBtns + sigBtn;
+      const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button><span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`;
+      bar.innerHTML = sigBtn + secBtns + allBtn + aiHwBtns;
     }
 
     function applyMacroSubTabFilter() {
@@ -17217,7 +17218,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.55</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.56</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
