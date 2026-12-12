@@ -1,3 +1,11 @@
 __pycache__/
 *.pyc
 preview_v7321.html
+.env
+.env.*
+*.key
+*.pem
+*secret*
+wrangler.toml
+wrangler.jsonc
+*.zip

@@ -38,7 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "v80.4"
+VERSION = "v80.24"
 KST = timezone(timedelta(hours=9))
 STATE_FILE = os.environ.get("STATE_FILE", "/opt/kiwoom-relay/today_orders.json")
 WATCH_FILE = os.environ.get("WATCH_FILE", "/opt/kiwoom-relay/watch_rules.json")

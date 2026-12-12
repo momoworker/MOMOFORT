@@ -1,8 +1,14 @@
+## v80.37 변경 내역 (2026-12-12) — v80.36 회귀 복구 · 중복 핸들러 수정 · 기록·판단 층위 통합
+
+- **v80.36 회귀 복구**: 어제 패치백업 v80.36(`index.html` 969,621B, `worker.js` 201,076B, `_headers`, `.gitignore`)을 정식 베이스로 복원하여 보안·UX 기능(`?pin=` 차단, `MANAGE_PIN` 분리, 공개 API 분당 60회 속도 제한, 전역 잠금 DoS 방지, 제3자 CORS 프록시 제거, CDN SRI 2종, 프라이버시 모드, 약어 사전, `.gitignore` 비밀 패턴)을 100% 유지.
+- **`worker.js` 중복 키움 핸들러 수정**: 앞쪽 중복 `/api/kiwoom/` 블록(1240~1332행)을 제거하고 `?pin=` 쿼리 차단(HTTP 400), `verifyScopedPinWithLockout`, `pinPolicyWarning`을 뒤쪽 본 블록에 통합하며 `url.searchParams.get("pin")` 및 구 `kw_pin_fail_global` 전역 잠금 제거.
+- **기록·판단 층위 & 모바일 카드 3단 레이아웃 재적용**: 매수 근거 레지스트리(코어/스윙·근거·무효화·목표비중·자동 스냅샷·`근거 미기록` 배지), 근거 점검 나란히 비교, 코어/스윙 차등 경보, 매도 4문항 게이트·감정 매도 경고·쿨링오프 예약/배너, 감정 상태 집계, `⚙️ 규율 설정` 및 변경 이력, `update_data.py`의 `signal_history.json` 일일 등급 B 스냅샷 누적 통합.
+
+---
+
 # MOMOFORT (momofort.com) 릴리즈 노트 & 운영 가이드
 
 ## 최근 버전 변경 이력
-- **v80.38 (2026-12-11)**: `worker.js` 핫픽스 — `/api/kiwoom/*` 중복 분기에서 미선언 `adminPin` 참조로 Cloudflare Worker 1101 HTML 에러(`<!DOCTYPE... is not valid JSON`)가 발생하던 버그 수정 및 `/api/visits`의 `managePin` 선언 누락 교정.
-- **v80.37 (2026-12-11)**: 종목 카드 반응형 정보 밀도 개선 — PC(640px 이상)에서는 뉴스·AI 요약·매수 밴드·시총·목표가·RS 전체를 기본 펼침으로 표시하고, 모바일에서만 핵심 지표 기본 표시 + `[상세 지표 ▾]` 펼침 적용.
 - **v80.36 (2026-12-11)**: 외부 CDN 스크립트 2종(`lightweight-charts@4.2.1`, `chart.js@4.4.1`)에 실측 SHA-384 SRI(`integrity` + `crossorigin="anonymous"`) 적용.
 - **v80.35 (2026-12-11)**: 보안·UX 종합 개선
   - `worker.js`: `?pin=` 쿼리 파라미터 차단(헤더/POST 본문 전용), `ADMIN_PIN`(주문) / `MANAGE_PIN`(방명록·통계) 분리 및 공통 상수시간 비교·IP 5회/30분 잠금 일원화, 전역 잠금 DoS 방지(점진적 지연 + `OWNER_IP_ALLOWLIST` 면제), 공개 API IP당 분당 60회 속도 제한(429), CSP에서 제3자 프록시 도메인 제거.

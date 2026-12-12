@@ -1237,7 +1237,6 @@ export default {
       }
     }
 
-
     if (url.pathname.startsWith("/api/kiwoom/")) {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -1270,7 +1269,7 @@ export default {
       if (!adminPin) {
         return jsonResp({ ok: false, error: "Cloudflare Worker에 ADMIN_PIN이 설정되지 않았습니다." }, 503);
       }
-      // [v80.38] ?pin= 쿼리 파라미터 차단 · 헤더(X-Admin-Pin) 또는 POST 본문으로만 PIN 수신 + 공통 잠금 검증
+      // [v80.37] ?pin= 쿼리 파라미터 차단 · 공통 상수시간 비교/IP 잠금(전역 잠금 DoS 제거) · PIN 정책 경고
       if (url.searchParams.has("pin")) {
         return jsonResp({ ok: false, error: "보안 정책상 PIN은 URL 쿼리(?pin=)로 전달할 수 없습니다. 요청 헤더(X-Admin-Pin)를 사용해 주세요." }, 400);
       }
@@ -3446,7 +3445,7 @@ export default {
     if (url.pathname === "/api/visits") {
       const kv = env && env.GUESTBOOK_KV;
       const VISIT_KEY = "momofort_visits_v1";
-      const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
+      const adminPin = (env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "";
       const myIp = request.headers.get("CF-Connecting-IP") || "-";
       const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
