@@ -2807,28 +2807,17 @@
         </div>
       </div>
 
-      <!-- 하단 4대 교차 신호 요약 카드 (물가 · 할인율 · 위험 · 금리곡선) -->
-      <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
-        <h3 class="text-sm font-bold text-white">매크로 교차 신호 요약</h3>
-        <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
-
-        <!-- 주봉 정배열 기준 및 해석 주의 안내 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs">
-          <div class="p-3.5 rounded-lg bg-[#0d1117] border border-gray-800 space-y-1">
-            <div class="font-bold text-amber-300">주봉 정배열 기준</div>
-            <p class="text-gray-300 leading-relaxed">MA4 ≥ MA13 ≥ MA26 ≥ MA52이면 정배열입니다. 각 차트에는 확보 가능한 전체 주봉을 보존합니다.</p>
-          </div>
-          <div class="p-3.5 rounded-lg bg-[#0d1117] border border-gray-800 space-y-1">
-            <div class="font-bold text-rose-300">해석 주의</div>
-            <p class="text-gray-300 leading-relaxed">원자재 정배열은 상승 추세지만, 금리·VIX·스프레드 정배열은 수치 상승 방향일 뿐 자산가격 강세 신호가 아닙니다.</p>
-          </div>
+      <!-- [v80.55] 실전형 매크로 환경 판정판 (물가 · 실질금리 · 위험/신용 · 유동성/BTC) -->
+      <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
+          <span class="text-[11px] font-mono text-gray-400">카드 클릭 시 해당 지표 차트로 이동</span>
         </div>
-
-        <!-- 하단 주석 및 출처 -->
-        <div class="pt-3 border-t border-gray-800 text-[13px] text-gray-400 space-y-1 leading-relaxed">
-          <div>• <strong class="text-gray-300">가격 변화:</strong> 가격은 거래일 기준 1·5·20·63·252관측일 수익률, 금리는 같은 관측일 간 bp 변화 · 차트는 가용한 전체 기간의 주봉과 4·13·26·52주 이동평균</div>
-          <div>• 원자재는 Yahoo Finance 근월물 연속선물 종가로, 롤오버·지연·거래소별 단위 차이가 있을 수 있음 · 교차 신호는 전망·매매 신호가 아닌 상태 요약입니다.</div>
-          <div>• <strong class="text-gray-300">출처:</strong> 미 재무부 시장금리·FRED · 10년 실질금리·FRED · 10년 기대인플레·FRED · 미 Baa 회사채 스프레드·FRED · ICE BofA 미 하이일드 OAS·FRED · ICE BofA 미 하이일드 유효수익률·FRED · 원자재·시장지표·Yahoo Finance</div>
+        <div id="macro-verdict-banner" class="p-3 rounded-xl border bg-[#0d1117] border-gray-800 flex flex-wrap items-center justify-between gap-2"></div>
+        <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
+          <span>기준: 주봉 정배열(MA4≥13≥26≥52) · 금리/VIX/스프레드 정배열은 상승 압력(경계)으로 반영</span>
+          <span>출처: FRED · Yahoo Finance</span>
         </div>
       </div>
     </div>
@@ -10104,22 +10093,131 @@
         `;
       }).join('');
 
-      // 3. Render Bottom 4 Cross-Signal Summary Cards
+      // 3. [v80.55] 실전형 4축 매크로 환경 판정판 (실데이터 기반 우호/중립/경계 판정)
       const sigGrid = document.getElementById('macro-signals-grid');
-      const signals = (MACRO_META && MACRO_META.signals && MACRO_META.signals.length) ? MACRO_META.signals : [
-        { category: '물가', title: '인플레 신호 혼조', desc: '원자재 확산과 기대인플레이션이 같은 방향의 강한 신호를 내지 않습니다.' },
-        { category: '할인율', title: '실질 할인율 중립', desc: '10년 실질금리의 1개월 변화가 ±20bp 안에 있습니다.' },
-        { category: '위험', title: '스트레스 중간', desc: '변동성과 신용스프레드가 동시에 극단 구간은 아닙니다.' },
-        { category: '금리곡선', title: '수익률곡선 안정', desc: '10Y-2Y의 1개월 변화가 ±20bp 안에 있습니다.' }
-      ];
+      const verdictBanner = document.getElementById('macro-verdict-banner');
       if (sigGrid) {
-        sigGrid.innerHTML = signals.map(s => `
-          <div class="p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1">
-            <div class="text-[13px] font-mono text-blue-400 font-bold">${s.category}</div>
-            <div class="text-sm font-bold text-white">${s.title}</div>
-            <p class="text-xs text-gray-400 leading-relaxed">${s.desc}</p>
-          </div>
-        `).join('');
+        const mById = {};
+        (MACRO_YIELDS || []).forEach(it => { if (it && it.id) mById[it.id] = it; });
+        const parseBp = (txt) => {
+          const m = String(txt || '').match(/([+\-]?\d+(?:\.\d+)?)\s*bp/i);
+          return m ? parseFloat(m[1]) : 0;
+        };
+        const numVal = (id, fb = null) => {
+          const v = mById[id] && mById[id].val;
+          return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : fb;
+        };
+
+        // 축 1: 물가 · 인플레
+        const t10v = numVal('macro-t10yie', 2.3);
+        const t10Aligned = Boolean(mById['macro-t10yie'] && mById['macro-t10yie'].aligned);
+        const commAligned = ['macro-gold', 'macro-copper', 'macro-wti', 'macro-natgas'].filter(k => mById[k] && mById[k].aligned).length;
+        let inflSt = 'YELLOW', inflTitle = '물가 혼조', inflAction = '원자재·기대인플레 방향 엇갈림 — 추이 관찰';
+        if (t10v >= 2.6 || (commAligned >= 3 && t10Aligned)) {
+          inflSt = 'RED'; inflTitle = '인플레 압력 확대'; inflAction = '금리 인하 제약 구간 — 원가 부담·밸류 압박 유의';
+        } else if (t10v <= 2.4 && commAligned <= 2) {
+          inflSt = 'GREEN'; inflTitle = '물가 안정권'; inflAction = '인플레 부담 낮음 — 성장·주도주 친화 환경';
+        }
+
+        // 축 2: 할인율 · 실질금리
+        const dfiiV = numVal('macro-dfii10', 1.9);
+        const dgs10V = numVal('macro-dgs10', 4.2);
+        const dfiiBp = parseBp(mById['macro-dfii10'] && mById['macro-dfii10'].change1m);
+        let rateSt = 'YELLOW', rateTitle = '할인율 보합', rateAction = '실질금리 박스권 — 실적 주도주 선별 대응';
+        if (dfiiV >= 2.2 || dfiiBp >= 20) {
+          rateSt = 'RED'; rateTitle = '할인율 부담 확대'; rateAction = '고PER 성장주 밸류 압박 — 추격 매수 자제';
+        } else if (dfiiV <= 1.85 || (dfiiV < 2.15 && dfiiBp <= 5)) {
+          rateSt = 'GREEN'; rateTitle = '할인율 안정'; rateAction = '금리 압박 완화 — 주도주 돌파·보유 유리';
+        }
+
+        // 축 3: 위험 · 신용 스트레스
+        const vixV = numVal('macro-vix', 18);
+        const hyV = numVal('macro-hy-oas', 3.5);
+        let riskSt = 'YELLOW', riskTitle = '변동성 보통', riskAction = '단기 흔들림 가능 — 방어선 준수 분할 진입';
+        if (vixV >= 25 || hyV >= 4.5) {
+          riskSt = 'RED'; riskTitle = '위험회피 경계'; riskAction = '변동성·신용스프레드 확대 — 현금 비중 확보 우선';
+        } else if (vixV < 19 && hyV < 3.8) {
+          riskSt = 'GREEN'; riskTitle = '위험선호 안정'; riskAction = '신용·변동성 안정 — 추세 매매 우호 구간';
+        }
+
+        // 축 4: 유동성 · 달러 (BTC 포함 시 BTC+DXY 결합)
+        const btcIt = mById['macro-btc'];
+        const dxyV = numVal('macro-dxy', 103);
+        const dxyAligned = Boolean(mById['macro-dxy'] && mById['macro-dxy'].aligned);
+        const sp102V = numVal('macro-sp-10y2y', 0.2);
+        let liqSt = 'YELLOW', liqTitle = '유동성 혼조', liqMetric = '', liqAction = '달러·유동성 방향성 확인 중 — 선별 대응', liqTarget = 'macro-dxy';
+        if (btcIt && Number.isFinite(Number(btcIt.val))) {
+          const btcAligned = Boolean(btcIt.aligned);
+          liqTarget = 'macro-btc';
+          liqMetric = `BTC ${btcIt.current || ('$' + Math.round(Number(btcIt.val)).toLocaleString())} · DXY ${dxyV.toFixed(1)}`;
+          if (btcAligned && !dxyAligned) {
+            liqSt = 'GREEN'; liqTitle = '유동성 확장'; liqAction = 'BTC 정배열 + 달러 안정 — 위험자산 선호 우호';
+          } else if (!btcAligned && dxyAligned) {
+            liqSt = 'RED'; liqTitle = '유동성 위축·강달러'; liqAction = 'BTC 약세 + 강달러 — 코스닥·성장주 탄력 둔화 유의';
+          }
+        } else {
+          liqMetric = `DXY ${dxyV.toFixed(1)} · 10Y-2Y ${sp102V >= 0 ? '+' : ''}${sp102V.toFixed(2)}%`;
+          if (!dxyAligned && dxyV < 103.5) {
+            liqSt = 'GREEN'; liqTitle = '달러 안정'; liqAction = '외국인 수급·신흥국 자금 유입에 우호적';
+          } else if (dxyAligned && dxyV >= 105) {
+            liqSt = 'RED'; liqTitle = '강달러 압박'; liqAction = '환율·외국인 수급 부담 — 대형 수출주 외 신중 접근';
+          }
+        }
+
+        const axes = [
+          { label: '① 물가 · 인플레', st: inflSt, title: inflTitle, metric: `기대인플레 ${t10v.toFixed(2)}% · 원자재 정배열 ${commAligned}/4`, action: inflAction, target: 'macro-t10yie' },
+          { label: '② 할인율 · 실질금리', st: rateSt, title: rateTitle, metric: `실질 ${dfiiV.toFixed(2)}% (${dfiiBp >= 0 ? '+' : ''}${dfiiBp}bp) · 10년물 ${dgs10V.toFixed(2)}%`, action: rateAction, target: 'macro-dfii10' },
+          { label: '③ 위험 · 신용', st: riskSt, title: riskTitle, metric: `VIX ${vixV.toFixed(1)} · 하이일드 ${hyV.toFixed(2)}%`, action: riskAction, target: 'macro-vix' },
+          { label: btcIt ? '④ 유동성 · BTC' : '④ 달러 · 커브', st: liqSt, title: liqTitle, metric: liqMetric, action: liqAction, target: liqTarget }
+        ];
+
+        const greenCnt = axes.filter(a => a.st === 'GREEN').length;
+        const redCnt = axes.filter(a => a.st === 'RED').length;
+        if (verdictBanner) {
+          let vCls = 'border-amber-500/35 bg-amber-500/5';
+          let vBadge = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+          let vTitle = `🟡 매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
+          let vSub = '거시 신호가 엇갈려 지수 추격보다 실적·RS 최상위 주도주만 선별 대응하는 구간입니다.';
+          if (greenCnt >= 3 && redCnt === 0) {
+            vCls = 'border-emerald-500/40 bg-emerald-500/5';
+            vBadge = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+            vTitle = `🟢 주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
+            vSub = '물가·금리·신용 부담이 낮아 초입 돌파 매수와 추세 보유에 우호적인 거시 환경입니다.';
+          } else if (redCnt >= 2) {
+            vCls = 'border-rose-500/40 bg-rose-500/5';
+            vBadge = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
+            vTitle = `🔴 매크로 역풍 경계 (경계 ${redCnt}/4)`;
+            vSub = '금리·변동성·유동성 압력이 겹쳐 신규 돌파 추격보다 현금 비중과 방어선 관리가 우선입니다.';
+          }
+          verdictBanner.className = `p-3 rounded-xl border ${vCls} flex flex-wrap items-center justify-between gap-2`;
+          verdictBanner.innerHTML = `
+            <div class="space-y-0.5">
+              <div class="text-sm font-bold text-white">${vTitle}</div>
+              <div class="text-xs text-gray-300">${vSub}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full border text-xs font-mono font-bold shrink-0 ${vBadge}">우호 ${greenCnt} · 중립 ${4 - greenCnt - redCnt} · 경계 ${redCnt}</span>
+          `;
+        }
+
+        const stMeta = {
+          GREEN: { pill: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', border: 'border-emerald-500/25 hover:border-emerald-500/60', text: '🟢 우호' },
+          YELLOW: { pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', border: 'border-gray-800 hover:border-amber-500/50', text: '🟡 중립' },
+          RED: { pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', border: 'border-rose-500/30 hover:border-rose-500/60', text: '🔴 경계' }
+        };
+        sigGrid.innerHTML = axes.map(a => {
+          const sm = stMeta[a.st] || stMeta.YELLOW;
+          return `
+            <div role="button" tabindex="0" onclick="scrollToMacroCard('${a.target}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="p-3 rounded-xl bg-[#0d1117] border ${sm.border} cursor-pointer space-y-1.5 transition">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-[11px] font-mono text-gray-400 font-semibold">${a.label}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${sm.pill}">${sm.text}</span>
+              </div>
+              <div class="text-sm font-bold text-white">${a.title}</div>
+              <div class="text-[11px] font-mono text-blue-300">${a.metric}</div>
+              <p class="text-[11px] text-gray-400 leading-snug">${a.action}</p>
+            </div>
+          `;
+        }).join('');
       }
 
       // 4. Instantiate TradingView Lightweight Charts for each of the 24 macro items
@@ -10259,7 +10357,7 @@
         + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
         + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
         + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>⚡ AI 토큰</span></button>`;
-      const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>교차 신호 요약</span></button>`;
+      const sigBtn = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span><button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button>`;
       bar.innerHTML = secBtns + allBtn + aiHwBtns + sigBtn;
     }
 
@@ -17119,7 +17217,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.53</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.55</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
