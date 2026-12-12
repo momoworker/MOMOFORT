@@ -9250,15 +9250,16 @@
                 c.fill();
               }
 
-              // 선택된 산업군일 때 출발·경유 시점 라벨 후보 수집 (메인 라벨 충돌 회피 후 렌더)
+              // [v80.51] 선택된 산업군일 때 시점 라벨(200일 -> 60일 -> 20일 등) 모두 표시 (출발 문구 제거)
               if (isSel) {
                 pxPts.forEach((wp, wIdx) => {
-                  if (wIdx === pxPts.length - 1 || !wp.label) return;
+                  if (!wp.label) return;
                   selWaypointLabels.push({
                     px: wp.px,
                     py: wp.py,
-                    text: wIdx === 0 ? `출발(${wp.label})` : wp.label,
-                    rgb: baseRgb
+                    text: wp.label,
+                    rgb: baseRgb,
+                    isEnd: wIdx === pxPts.length - 1
                   });
                 });
               }
@@ -9348,15 +9349,17 @@
                   box = { l: left - 2, r: left + tw + 2, t: top - 2, b: top + wlh + 2, left, top, w: tw };
                 }
                 placed.push(box);
-                c.fillStyle = isDay ? 'rgba(255,255,255,0.92)' : 'rgba(13,17,23,0.9)';
-                c.strokeStyle = `rgba(${wp.rgb},0.55)`;
+                c.fillStyle = wp.isEnd
+                  ? `rgba(${wp.rgb},${isDay ? '0.92' : '0.9'})`
+                  : (isDay ? 'rgba(255,255,255,0.92)' : 'rgba(13,17,23,0.9)');
+                c.strokeStyle = `rgba(${wp.rgb},${wp.isEnd ? '0.95' : '0.55'})`;
                 c.lineWidth = 1;
                 c.beginPath();
                 if (typeof c.roundRect === 'function') c.roundRect(box.left, box.top, box.w, wlh, 4);
                 else c.rect(box.left, box.top, box.w, wlh);
                 c.fill();
                 c.stroke();
-                c.fillStyle = isDay ? '#1e293b' : '#e2e8f0';
+                c.fillStyle = wp.isEnd ? '#ffffff' : (isDay ? '#1e293b' : '#e2e8f0');
                 c.textAlign = 'left';
                 c.fillText(wp.text, box.left + wPadX, box.top + wlh - 3.5);
               });
@@ -17113,7 +17116,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.50</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.51</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
