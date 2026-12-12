@@ -5466,12 +5466,15 @@ def fetch_naver_research_and_disclosures(ticker: str) -> dict:
     return {"reports": reports, "disclosures": disclosures}
 
 
-def fetch_naver_latest_news_item(ticker: str) -> dict:
-    """[v74.5_fix -> v76.2] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
-    기존 finance.naver.com/item/news_news.naver 페이지는 HTTP 410(폐지)이라
-    모바일 네이버 증권 JSON API(m.stock.naver.com)를 사용한다."""
+def fetch_naver_latest_news_item(ticker: str, stock_name: str = "") -> dict:
+    """[v74.5_fix -> v80.35] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
+    네이버 모바일 API가 업종/연관 묶음 기사를 최상단에 섞어 보내는 오매칭을 막기 위해
+    pageSize=10으로 조회한 뒤 제목에 종목명이 실제로 포함된 기사만 채택한다."""
     tk = str(ticker).zfill(6)
-    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=3"
+    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=10"
+    raw_nm = re.sub(r"\s+", "", str(stock_name or "")).strip()
+    base_nm = re.sub(r"^\(주\)|주식회사$|(우B|우)$", "", raw_nm).strip()
+    keywords = [k.lower() for k in dict.fromkeys([raw_nm, base_nm]) if len(k) >= 2]
     try:
         req = urllib.request.Request(url, headers={
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
@@ -5486,10 +5489,13 @@ def fetch_naver_latest_news_item(ticker: str) -> dict:
                 continue
             for it in (grp.get("items") or []):
                 title = re.sub(r"\s+", " ", str(it.get("title") or "")).strip()
-                title = (title.replace("&quot;", '"').replace("&#39;", "'")
-                              .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+                title = html.unescape(title)
                 if not title:
                     continue
+                if keywords:
+                    norm_title = re.sub(r"\s+", "", title).lower()
+                    if not any(kw in norm_title for kw in keywords):
+                        continue
                 dt = str(it.get("datetime") or "")
                 tm = f"{dt[4:6]}/{dt[6:8]} {dt[8:10]}:{dt[10:12]}" if len(dt) >= 12 else ""
                 return {"title": title[:90], "time": tm, "url": str(it.get("mobileNewsUrl") or "")}
@@ -5517,7 +5523,7 @@ def enrich_top_mover_news_and_streaks_v74(active_stocks: list, max_news_stocks: 
         return
 
     def _job(st):
-        item = fetch_naver_latest_news_item(st.get("ticker", ""))
+        item = fetch_naver_latest_news_item(st.get("ticker", ""), st.get("name", ""))
         if item and item.get("title"):
             st["latestNews"] = item
             return 1
