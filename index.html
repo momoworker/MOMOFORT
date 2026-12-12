@@ -1053,11 +1053,19 @@
     <!-- 2. INLINE STOCK DETAIL & TRADINGVIEW CANDLESTICK CHART VIEW (< 목록) -->
     <!-- =================================================================== -->
     <div id="view-stock-detail" class="hidden space-y-3">
-      <!-- Top Back Button (< 목록) -->
-      <div>
-        <button type="button" onclick="closeStockDetailView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 font-bold text-xs transition">
-          <span>&lt; 목록</span>
-        </button>
+      <!-- [v80.43] 종목 상세 빠른 전환 바 (< 목록 · ◀ 이전 / 드롭다운 / 다음 ▶ · 가로 종목 칩) -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="closeStockDetailView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 font-bold text-xs transition shrink-0">
+            <span>&lt; 목록</span>
+          </button>
+          <div id="det-nav-controls" class="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial justify-end">
+            <button id="btn-det-prev" type="button" onclick="navigateDetailStock(-1)" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-gray-200 disabled:opacity-35 disabled:cursor-not-allowed transition shrink-0" title="이전 종목 (키보드 ←)">◀ 이전</button>
+            <select id="det-quick-jump" onchange="if(this.value) jumpDetailStock(this.value)" aria-label="종목 빠른 전환" class="max-w-[180px] sm:max-w-[230px] px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-xs font-semibold text-white focus:border-blue-500 focus:outline-none truncate"></select>
+            <button id="btn-det-next" type="button" onclick="navigateDetailStock(1)" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-gray-200 disabled:opacity-35 disabled:cursor-not-allowed transition shrink-0" title="다음 종목 (키보드 →)">다음 ▶</button>
+          </div>
+        </div>
+        <div id="det-quick-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
       </div>
 
       <!-- Stock Header Card -->
@@ -4298,6 +4306,7 @@
         return;
       }
 
+      window._lastScreenerIds = list.map(s => s.id);
       if (!state.listPageSize) state.listPageSize = 10;
       const visibleList = list.slice(0, state.listPageSize);
       const hasMore = list.length > visibleList.length;
@@ -5180,6 +5189,89 @@
         history.replaceState({ detailOpen: false, tab: state.activeTab, stockId: null }, '', buildRouteUrl(state.activeTab, null));
       } catch (e) {}
       renderAll();
+    }
+
+    // [v80.43] 종목 상세 내부 빠른 전환 (◀ 이전 / 다음 ▶ / 드롭다운 / 1줄 칩 / PC ←→ 단축키)
+    function getDetailNavList(currentStock) {
+      let ids = Array.isArray(window._lastScreenerIds) ? window._lastScreenerIds : [];
+      let list = ids.map(id => STOCKS_DATA.find(s => s.id === id)).filter(Boolean);
+      if (!list.length || (currentStock && !list.some(s => s.id === currentStock.id))) {
+        const stg = (currentStock && currentStock.stage) || state.activeTab || 'onset';
+        list = (STOCKS_DATA || []).filter(s => s.stage === stg);
+        if (currentStock && !list.some(s => s.id === currentStock.id)) list = [currentStock, ...list];
+      }
+      return list;
+    }
+
+    function jumpDetailStock(stockId) {
+      if (!stockId || stockId === state.selectedStockId) return;
+      state.selectedStockId = stockId;
+      state.detailOpen = true;
+      const st = STOCKS_DATA.find(s => s.id === stockId);
+      const targetUrl = buildRouteUrl(state.activeTab, (st && st.ticker) ? st.ticker : null);
+      try {
+        history.replaceState({ detailOpen: true, tab: state.activeTab, stockId: stockId }, '', targetUrl);
+      } catch (e) {}
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      renderAll();
+    }
+
+    function navigateDetailStock(delta) {
+      const cur = STOCKS_DATA.find(s => s.id === state.selectedStockId);
+      const navList = getDetailNavList(cur);
+      if (!navList.length) return;
+      const idx = navList.findIndex(s => s.id === state.selectedStockId);
+      const nextIdx = (idx < 0) ? 0 : (idx + delta + navList.length) % navList.length;
+      if (navList[nextIdx]) jumpDetailStock(navList[nextIdx].id);
+    }
+
+    function renderDetailQuickNav(stock) {
+      const sel = document.getElementById('det-quick-jump');
+      const chipsBox = document.getElementById('det-quick-chips');
+      const prevBtn = document.getElementById('btn-det-prev');
+      const nextBtn = document.getElementById('btn-det-next');
+      if (!sel || !chipsBox) return;
+
+      const navList = getDetailNavList(stock);
+      const curIdx = navList.findIndex(s => s.id === stock.id);
+      const hasMulti = navList.length > 1;
+      if (prevBtn) prevBtn.disabled = !hasMulti;
+      if (nextBtn) nextBtn.disabled = !hasMulti;
+
+      sel.innerHTML = navList.slice(0, 120).map((s, i) => {
+        const sc = s.totalScore27 ? ` · ${s.totalScore27}` : (s.rsPercentile ? ` · RS${s.rsPercentile}` : '');
+        const label = `${i + 1}/${navList.length} ${s.name}${sc}`;
+        return `<option value="${escapeHtml(s.id)}"${s.id === stock.id ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+
+      chipsBox.innerHTML = navList.slice(0, 40).map((s) => {
+        const isCur = s.id === stock.id;
+        const cls = isCur
+          ? 'bg-blue-600 text-white border-blue-500 font-bold shadow-sm'
+          : 'bg-[#161b22] hover:bg-gray-800 text-gray-300 border-gray-800 font-medium';
+        const gTxt = s.rightBadge ? ` <span class="opacity-75 font-mono text-[10px]">${escapeHtml(s.rightBadge)}</span>` : '';
+        return `<button type="button" data-det-chip="${escapeHtml(s.id)}" onclick="jumpDetailStock('${escapeHtml(s.id)}')" class="shrink-0 px-2.5 py-1 rounded-full border text-[11px] transition ${cls}">${escapeHtml(s.name)}${gTxt}</button>`;
+      }).join('');
+
+      requestAnimationFrame(() => {
+        const activeChip = chipsBox.querySelector(`[data-det-chip="${CSS.escape(stock.id)}"]`);
+        if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+          activeChip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+    }
+
+    if (!window._mfDetailKeyNavBound) {
+      window._mfDetailKeyNavBound = true;
+      document.addEventListener('keydown', (ev) => {
+        if (!state.detailOpen) return;
+        const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) return;
+        if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        if (ev.key === 'ArrowLeft') { ev.preventDefault(); navigateDetailStock(-1); }
+        else if (ev.key === 'ArrowRight') { ev.preventDefault(); navigateDetailStock(1); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); closeStockDetailView(); }
+      });
     }
 
     function toggleOscCard() {
@@ -6148,6 +6240,7 @@
       const stock = STOCKS_DATA.find(s => s.id === state.selectedStockId) || STOCKS_DATA[0];
       if (!stock) return;
 
+      try { renderDetailQuickNav(stock); } catch (_) {}
       document.getElementById('det-name').textContent = stock.name;
       try { initPositionCalculator(stock); } catch (e) { console.warn('[calc]', e); }
         try { loadKiwoomStockIntel(stock, false); } catch (e) { console.warn('[kiwoom-intel]', e); }
@@ -10407,8 +10500,6 @@
       const tempVal = _thView.score;
       const netHl = Number((PARTICIPATION && PARTICIPATION.netHighLow) || 0);
       const usFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
-      // [v80.42_fix] v80.42에서 v80.41_fix가 복구한 krFg 선언이 다시 삭제됨 (mp-fg-sub ReferenceError → 스크리너 목록·홈 카드 미표시)
-      const krFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score) || 45);
       const mpT = document.getElementById('mp-temp');
       if (mpT) mpT.textContent = tempVal.toFixed(1) + 'pt';
       const mpTSub = document.getElementById('mp-temp-sub');
@@ -16803,7 +16894,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.42_fix</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.43</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
