@@ -588,6 +588,13 @@
       font-size: 12px !important;
       line-height: 1.4 !important;
     }
+    /* [v80.34] 주도 업종 칩 바 · 매수 밴드 게이지 바 · 스파크라인 스타일 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    html.day-mode .buy-band-gauge-track { background-color: #dbe4f0 !important; }
+    html.day-mode .buy-band-gauge-zone { background-color: rgba(37, 99, 235, 0.25) !important; border-color: rgba(37, 99, 235, 0.55) !important; }
+    html.day-mode .det-nav-pill { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+    html.day-mode .det-nav-pill:hover:not(:disabled) { background-color: #f1f5f9 !important; color: #0f172a !important; }
     /* [v80.32] 본문 내 기준일·출처·동기화 메타 문구는 하단 '정상 (4/4)' 현황판으로 통합 */
     #etf-updated-badge,
     #fg-updated-badge,
@@ -976,6 +983,9 @@
       <!-- [v74.0] 종목 스캔 2D 위치 지도 (이격도 × 종합점수 산점도) -->
       <div id="screener-scatter-2d-panel" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-3.5 sm:p-4 space-y-3"></div>
 
+      <!-- [v80.34] 오늘의 주도 업종 칩 바 (클릭 필터링) -->
+      <div id="leading-sector-chips" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px]"></div>
+
       <!-- 1-Column Vertical Card Stack (leader.starfolio.io 동일 구조) -->
       <div id="stock-cards-container" class="space-y-3">
         <div class="animate-pulse space-y-3">
@@ -990,11 +1000,20 @@
     <!-- 2. INLINE STOCK DETAIL & TRADINGVIEW CANDLESTICK CHART VIEW (< 목록) -->
     <!-- =================================================================== -->
     <div id="view-stock-detail" class="hidden space-y-3">
-      <!-- Top Back Button (< 목록) -->
-      <div>
+      <!-- Top Back Button (< 목록) + [v80.34] 이전/다음 종목 빠른 넘기기 -->
+      <div class="flex items-center justify-between gap-2">
         <button type="button" onclick="closeStockDetailView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 font-bold text-xs transition">
           <span>&lt; 목록</span>
         </button>
+        <div id="det-prev-next-nav" class="hidden inline-flex items-center gap-1.5">
+          <button id="btn-det-prev" type="button" onclick="navigateStockDetail(-1)" title="이전 종목 (←)" class="det-nav-pill inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold text-xs transition disabled:opacity-35 disabled:cursor-not-allowed">
+            <span>◀ 이전</span>
+          </button>
+          <span id="det-nav-counter" class="text-[11px] font-mono text-gray-400 px-1.5 select-none">1 / 1</span>
+          <button id="btn-det-next" type="button" onclick="navigateStockDetail(1)" title="다음 종목 (→)" class="det-nav-pill inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold text-xs transition disabled:opacity-35 disabled:cursor-not-allowed">
+            <span>다음 ▶</span>
+          </button>
+        </div>
       </div>
 
       <!-- Stock Header Card -->
@@ -4163,6 +4182,7 @@
         stageAll = STOCKS_DATA.filter(s => s.stage === st);
       }
       renderStageSubFilterBar(st);
+      try { renderLeadingSectorChips(stageAll); } catch (e) { console.warn('[sector-chips]', e); }
       const immCount = stageAll.filter(s => s.breakoutImminent).length;
       const immCntEl = document.getElementById('cnt-breakout-imminent');
       if (immCntEl) immCntEl.textContent = immCount;
@@ -4227,6 +4247,7 @@
           list.sort((a, b) => (computeStableScore(b) - computeStableScore(a)) || tieBreak(a, b));
         }
       }
+      state.lastRenderedStockIds = list.map(s => s.id);
       const _fsc = document.getElementById('filtered-stock-count'); if (_fsc) _fsc.textContent = list.length;
       try { renderScreenerScatter2D(list, st); } catch (e) { console.warn('[scatter2d]', e); }
       const container = document.getElementById('stock-cards-container');
@@ -4299,7 +4320,8 @@
                 <div class="text-[13px] font-mono text-gray-400 leading-snug">${midLine}</div>
               </div>
 
-              <div class="flex items-center gap-3.5 shrink-0">
+              <div class="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                ${buildWeeklySparklineHtml(stock)}
                 <div class="text-right font-mono">
                   <div class="text-[17px] font-extrabold text-white tracking-tight">${fmtStrComma(stock.lastClose || '—')}</div>
                   <div class="text-xs font-bold ${chgColor}">${stock.changeText}</div>
@@ -4315,11 +4337,16 @@
             ${stock.stage === 'onset' ? (() => {
               const bp = computeOnsetBuyPlan(stock);
               if (!bp) return '';
-              return `<div class="buy-band-box mt-2 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-gray-200">
-                <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
-                <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
-                <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
-                <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
+              const sig = computeTimingSignal(stock);
+              const curP = parsePriceNum(stock.lastClose || stock.price);
+              return `<div class="buy-band-box mt-2 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 space-y-1.5 text-[11px] font-mono text-gray-200">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
+                  <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
+                  <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
+                  <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
+                </div>
+                ${buildBuyBandGaugeHtml(bp, curP, sig)}
               </div>`;
             })() : ''}
             <div class="mt-3 pt-2.5 border-t border-gray-800/60 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-mono text-gray-400">
@@ -5952,6 +5979,7 @@
       if (!stock) return;
 
       document.getElementById('det-name').textContent = stock.name;
+      try { updateDetailPrevNextNav(stock.id); } catch (e) {}
       try { initPositionCalculator(stock); } catch (e) { console.warn('[calc]', e); }
         try { loadKiwoomStockIntel(stock, false); } catch (e) { console.warn('[kiwoom-intel]', e); }
       document.getElementById('det-ticker').textContent = stock.ticker;
@@ -11492,6 +11520,191 @@
       return total27 * 3.0 + sigBonus + supBonus + rsVal * 0.15 + catBonus + healthBonus;
     }
 
+    // =========================================================================
+    // [v80.34] 주봉 미니 스파크라인 · 매수 밴드 게이지 바 · 주도 업종 칩 바 · 상세 이전/다음 탐색
+    // =========================================================================
+    function buildWeeklySparklineHtml(stock) {
+      const wc = Array.isArray(stock && stock.weeklyCandles) ? stock.weeklyCandles : [];
+      if (wc.length < 4) return '';
+      const slice = wc.slice(-16);
+      const closes = slice.map(c => Number(c.close ?? c.c ?? 0)).filter(v => v > 0);
+      if (closes.length < 4) return '';
+      const ma4s = slice.map(c => Number(c.ma4 ?? c.m4 ?? 0));
+      const stopP = parsePriceNum(stock.trailingStopPrice);
+
+      let minV = Math.min(...closes);
+      let maxV = Math.max(...closes);
+      const validMa4 = ma4s.filter(v => v > 0);
+      if (validMa4.length) {
+        minV = Math.min(minV, ...validMa4);
+        maxV = Math.max(maxV, ...validMa4);
+      }
+      const showStop = stopP > 0 && stopP >= minV * 0.85 && stopP <= maxV * 1.05;
+      if (showStop) minV = Math.min(minV, stopP);
+
+      const span = Math.max(1e-6, maxV - minV);
+      const pad = span * 0.12;
+      const lo = minV - pad;
+      const hi = maxV + pad;
+      const W = 82, H = 28;
+      const toX = (i, n) => (n <= 1 ? W : (i / (n - 1)) * (W - 6) + 3);
+      const toY = (v) => H - 3 - ((v - lo) / Math.max(1e-6, hi - lo)) * (H - 6);
+
+      const pts = closes.map((v, i) => `${toX(i, closes.length).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+      const lastX = toX(closes.length - 1, closes.length).toFixed(1);
+      const lastY = toY(closes[closes.length - 1]).toFixed(1);
+      const isUp = closes[closes.length - 1] >= closes[0];
+      const strokeCol = isUp ? '#34d399' : '#60a5fa';
+      const fillCol = isUp ? 'rgba(52,211,153,0.12)' : 'rgba(96,165,250,0.12)';
+      const areaPts = `${toX(0, closes.length).toFixed(1)},${H - 2} ${pts} ${lastX},${H - 2}`;
+
+      let ma4Line = '';
+      if (ma4s.length === closes.length) {
+        const maPts = [];
+        for (let i = 0; i < ma4s.length; i++) {
+          if (ma4s[i] > 0) maPts.push(`${toX(i, closes.length).toFixed(1)},${toY(ma4s[i]).toFixed(1)}`);
+        }
+        if (maPts.length >= 3) {
+          ma4Line = `<polyline fill="none" stroke="rgba(148,163,184,0.45)" stroke-width="1" points="${maPts.join(' ')}" />`;
+        }
+      }
+      const stopLine = showStop
+        ? `<line x1="2" y1="${toY(stopP).toFixed(1)}" x2="${W - 2}" y2="${toY(stopP).toFixed(1)}" stroke="rgba(251,113,133,0.65)" stroke-width="1" stroke-dasharray="2,2" />`
+        : '';
+
+      const titleTxt = `최근 ${closes.length}주 주봉 추세${showStop ? ' · 붉은 점선: 주봉 ATR 방어선' : ''}`;
+      return `<div class="flex items-center shrink-0" title="${titleTxt}">
+        <svg viewBox="0 0 ${W} ${H}" class="w-[54px] sm:w-[82px] h-[24px] sm:h-[28px] overflow-visible">
+          <polygon fill="${fillCol}" points="${areaPts}" />
+          ${stopLine}
+          ${ma4Line}
+          <polyline fill="none" stroke="${strokeCol}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+          <circle cx="${lastX}" cy="${lastY}" r="2.3" fill="${strokeCol}" />
+        </svg>
+      </div>`;
+    }
+
+    function buildBuyBandGaugeHtml(bp, curP, sig) {
+      if (!bp || !(curP > 0) || !(bp.stopP > 0) || !(bp.bandHigh > bp.bandLow)) return '';
+      const rawMin = Math.min(bp.stopP, bp.bandLow, curP);
+      const rawMax = Math.max(bp.bandHigh, curP, bp.stopP * 1.05);
+      const pad = Math.max(1e-6, (rawMax - rawMin) * 0.08);
+      const lo = rawMin - pad;
+      const hi = rawMax + pad;
+      const pct = (v) => Math.max(1, Math.min(99, ((v - lo) / Math.max(1e-6, hi - lo)) * 100));
+
+      const stopX = pct(bp.stopP);
+      const bLowX = pct(bp.bandLow);
+      const bHighX = pct(bp.bandHigh);
+      const curX = pct(curP);
+
+      const dotCls = (sig && sig.level === 'GREEN')
+        ? 'bg-emerald-400'
+        : ((sig && sig.level === 'RED') ? 'bg-rose-400' : 'bg-amber-400');
+
+      let posLabel = '밴드 적정권';
+      let posCls = 'text-emerald-400';
+      if (curP <= bp.stopP) {
+        posLabel = '방어선 이탈';
+        posCls = 'text-rose-400';
+      } else if (curP > bp.bandHigh) {
+        const overPct = ((curP / bp.bandHigh) - 1) * 100;
+        posLabel = `밴드 상단 +${overPct.toFixed(1)}%`;
+        posCls = (sig && sig.level === 'RED') ? 'text-rose-400' : 'text-amber-300';
+      } else if (curP < bp.bandLow) {
+        const gapStop = ((curP - bp.stopP) / curP) * 100;
+        posLabel = `방어선 여유 +${gapStop.toFixed(1)}%`;
+        posCls = 'text-amber-300';
+      }
+
+      return `<div class="flex items-center gap-2.5 pt-0.5">
+        <div class="buy-band-gauge-track relative flex-1 h-1.5 rounded-full bg-gray-800/90">
+          <div class="buy-band-gauge-zone absolute top-0 bottom-0 rounded-full bg-blue-500/40 border border-blue-400/60" style="left:${bLowX.toFixed(1)}%;width:${Math.max(4, bHighX - bLowX).toFixed(1)}%;"></div>
+          <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1 h-2.5 rounded-full bg-rose-400" style="left:${stopX.toFixed(1)}%;" title="주봉 ATR 방어선"></div>
+          <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ${dotCls} ring-2 ring-white/80 shadow" style="left:${curX.toFixed(1)}%;" title="현재가 위치"></div>
+        </div>
+        <span class="text-[10px] font-sans font-semibold shrink-0 ${posCls}">${posLabel}</span>
+      </div>`;
+    }
+
+    function renderLeadingSectorChips(stageAll) {
+      const bar = document.getElementById('leading-sector-chips');
+      if (!bar) return;
+      if (!Array.isArray(stageAll) || stageAll.length < 2) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+      const counts = new Map();
+      for (const s of stageAll) {
+        const ind = String(s.industry || '').trim();
+        if (!ind || ind === '기타' || ind === '-') continue;
+        counts.set(ind, (counts.get(ind) || 0) + 1);
+      }
+      const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      if (sorted.length < 2) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+      const cur = state.sectorFilter || 'ALL';
+      const allCls = cur === 'ALL'
+        ? 'shrink-0 px-2.5 py-1 rounded-full bg-blue-600 text-white border border-blue-500 font-bold transition'
+        : 'shrink-0 px-2.5 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 text-gray-300 border border-gray-800 font-medium transition';
+      let html = `<span class="shrink-0 text-[10px] font-semibold text-gray-500 mr-0.5">주도 업종</span>`;
+      html += `<button type="button" onclick="toggleHeatmapSector('ALL')" class="${allCls}">전체 <span class="font-mono opacity-80">${stageAll.length}</span></button>`;
+      for (const [ind, cnt] of sorted) {
+        const act = cur === ind;
+        const cls = act
+          ? 'shrink-0 px-2.5 py-1 rounded-full bg-blue-600 text-white border border-blue-500 font-bold transition'
+          : 'shrink-0 px-2.5 py-1 rounded-full bg-[#161b22] hover:bg-gray-800 text-gray-300 border border-gray-800 font-medium transition';
+        const safeInd = escapeHtml(ind);
+        const jsInd = ind.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        html += `<button type="button" onclick="toggleHeatmapSector('${jsInd}')" class="${cls}">${safeInd} <span class="font-mono opacity-75">${cnt}</span></button>`;
+      }
+      bar.innerHTML = html;
+      bar.classList.remove('hidden');
+    }
+
+    function updateDetailPrevNextNav(stockId) {
+      const wrap = document.getElementById('det-prev-next-nav');
+      const prevBtn = document.getElementById('btn-det-prev');
+      const nextBtn = document.getElementById('btn-det-next');
+      const cntEl = document.getElementById('det-nav-counter');
+      if (!wrap) return;
+      const ids = Array.isArray(state.lastRenderedStockIds) ? state.lastRenderedStockIds : [];
+      const idx = ids.indexOf(stockId);
+      if (ids.length <= 1 || idx === -1) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      if (cntEl) cntEl.textContent = `${idx + 1} / ${ids.length}`;
+      if (prevBtn) prevBtn.disabled = idx <= 0;
+      if (nextBtn) nextBtn.disabled = idx >= ids.length - 1;
+    }
+
+    function navigateStockDetail(delta) {
+      const ids = Array.isArray(state.lastRenderedStockIds) ? state.lastRenderedStockIds : [];
+      if (ids.length <= 1) return;
+      const idx = ids.indexOf(state.selectedStockId);
+      if (idx === -1) return;
+      const nextIdx = idx + delta;
+      if (nextIdx < 0 || nextIdx >= ids.length) return;
+      openStockDetailView(ids[nextIdx], true);
+    }
+
+    if (!window.__momoDetailKeyNavBound) {
+      window.__momoDetailKeyNavBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (!state.detailOpen) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); navigateStockDetail(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); navigateStockDetail(1); }
+      });
+    }
+
     function computeTimingSignal(stock) {
       if (!stock) return { level: 'YELLOW', icon: '🟡', label: '눌림대기', reason: '', badgeCls: 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold' };
       if (stock.stage === 'exit') {
@@ -15586,7 +15799,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.33</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.34</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
