@@ -15,6 +15,7 @@
 import os
 import re
 import json
+import math
 import html
 import time
 import threading
@@ -6722,6 +6723,12 @@ def main():
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
 
+    # [v80.61] 신호 성과 검증 파이프라인 (payload["SIGNAL_VERIFY"] 임베드 + signal_history.json 동기화)
+    try:
+        payload["SIGNAL_VERIFY"] = build_signal_verification_pipeline(active_stocks, payload, PRICE_SESSION["priceDate"])
+    except Exception as _sve:
+        print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
+
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(serialized.encode("utf-8")) > MAX_SAFE_JSON_BYTES:
@@ -6739,7 +6746,7 @@ def main():
 
     send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status)
     send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status)
-    save_grade_b_signal_snapshots(active_stocks, payload, PRICE_SESSION["priceDate"])
+    # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
     save_full_krx_search_index()
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
 
@@ -7082,63 +7089,649 @@ def save_full_krx_search_index():
         print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
-def save_grade_b_signal_snapshots(active_stocks: list, payload: dict, price_date: str):
-    """[v80.36] 검증 층위 준비: 등급 B 신규 발생 종목 매일 스냅샷을 signal_history.json에 누적 저장"""
-    hist_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "signal_history.json")
+SIGNAL_FORMULA_VERSION = "v80.61-12pt"
+
+
+def _sv_parse_float(val, default=None):
+    if val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return float(val) if math.isfinite(float(val)) else default
+    s = re.sub(r"[^0-9.\-]", "", str(val))
+    if not s or s in ("-", ".", "-."):
+        return default
     try:
-        if os.path.exists(hist_path):
-            with open(hist_path, "r", encoding="utf-8") as f:
-                history = json.load(f)
-            if not isinstance(history, list):
-                history = []
-        else:
-            history = []
+        v = float(s)
+        return v if math.isfinite(v) else default
     except Exception:
-        history = []
+        return default
 
-    existing_keys = {(str(x.get("date") or ""), str(x.get("ticker") or "")) for x in history if isinstance(x, dict)}
-    prev_tickers = {str(x.get("ticker") or "") for x in history if isinstance(x, dict) and str(x.get("date") or "") < str(price_date)}
-    fg_kr = ((payload.get("FEAR_GREED_DATA") or {}).get("KR") or {}).get("score")
+
+def _sv_compute_real_market_temp(payload: dict):
+    """index.html computeUnifiedEquityAllocation()과 동일한 시장 체온 실값(0~100) 및 공포탐욕 점수 분리 산출"""
     part = payload.get("PARTICIPATION") or {}
-    ma20 = part.get("aboveMa20Ratio")
-    now_iso = datetime.now(KST).isoformat()
+    ma20 = float(_sv_parse_float(part.get("aboveMa20Ratio"), 40.0) or 40.0)
+    align_r = float(_sv_parse_float(part.get("weeklyAlignedRatio"), 12.0) or 12.0)
+    fg_kr_raw = ((payload.get("FEAR_GREED_DATA") or {}).get("KR") or {}).get("score")
+    fg_kr = _sv_parse_float(fg_kr_raw, 45.0)
+    vix = 18.0
+    for m in (payload.get("MACRO_YIELDS") or []):
+        if isinstance(m, dict) and m.get("id") == "macro-vix":
+            vv = _sv_parse_float(m.get("val"), 18.0)
+            if vv is not None:
+                vix = vv
+            break
+    score = ma20 * 0.45 + min(40.0, align_r * 1.8) * 0.25 + (fg_kr if fg_kr is not None else 45.0) * 0.30
+    if vix >= 25.0:
+        score -= 15.0
+    elif vix >= 20.0:
+        score -= 7.0
+    real_temp = round(max(0.0, min(100.0, score)), 1)
+    return real_temp, (round(fg_kr, 1) if fg_kr is not None else None)
 
-    added = 0
+
+def _sv_classify_cycle(align_weeks):
+    aw = int(_sv_parse_float(align_weeks, 0) or 0)
+    if aw <= 4:
+        return "초반"
+    if aw <= 11:
+        return "중반"
+    return "후반"
+
+
+def _sv_detect_flags(st: dict, ohlc_rows: list = None):
+    nm = str(st.get("name") or "")
+    status_txt = str(st.get("statusLabel") or "") + " " + str(st.get("warningText") or "")
+    managed = ("관리" in nm) or ("관리종목" in status_txt)
+    caution = any(k in (nm + " " + status_txt) for k in ("투자주의", "투자경고", "투자위험", "환기"))
+    halted = ("거래정지" in status_txt)
+    delisted = ("상장폐지" in status_txt)
+    if ohlc_rows:
+        last_row = ohlc_rows[-1]
+        if float(last_row.get("v") or 0) == 0 and float(last_row.get("o") or 0) == float(last_row.get("c") or 0):
+            halted = True
+    return {"managed": managed, "caution": caution, "halted": halted, "delisted": delisted}
+
+
+def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
+    """코스피 일별 종가 맵 {YYYY-MM-DD: close} 조회 (벤치마크 누적 곡선용)"""
+    out = {}
+    try:
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol=KOSPI&timeframe=day&count={days}&requestType=0"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            xml = resp.read().decode("euc-kr", errors="ignore")
+        for m in re.finditer(r'data="([0-9]{8})\|[0-9.]+\|[0-9.]+\|[0-9.]+\|([0-9.]+)\|[0-9.]+"', xml):
+            dt = f"{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:8]}"
+            c = float(m.group(2))
+            if c > 0:
+                out[dt] = round(c, 2)
+    except Exception:
+        pass
+    return out
+
+
+def evaluate_signal_event_outcome(
+    event: dict,
+    ohlc_rows: list,
+    active_dates_in_grade: set = None,
+    kospi_close_map: dict = None,
+) -> dict:
+    """
+    [v80.61] 단일 신호 이벤트 사후 성과 실측 계산 (순수 함수 — 수동 대조·단위 테스트 가능)
+    - 기준 A: 신호일 종가(signalClose) 대비 수익률
+    - 기준 B: 신호 확정 다음 거래일 시가(nextOpen) 대비 수익률 (실행 가능 가격, 기본값)
+    - 1주(5D) / 4주(20D) / 12주(60D), 고정/트레일링 ATR 손절선 도달 여부·소요일, MFE/MAE, 보유기간·종료사유
+    """
+    sig_date = str(event.get("date") or "")
+    entry_a = float(_sv_parse_float(event.get("closePrice"), 0.0) or 0.0)
+    atr_stop = float(_sv_parse_float(event.get("atrStopPrice"), 0.0) or 0.0)
+    flags = event.get("stockFlags") if isinstance(event.get("stockFlags"), dict) else {}
+
+    ordered = sorted(
+        [r for r in (ohlc_rows or []) if isinstance(r, dict) and str(r.get("d") or "") > sig_date and float(r.get("c") or 0) > 0],
+        key=lambda x: str(x["d"]),
+    )[:60]
+
+    # 기준 B 진입가: 신호 확정 다음 거래일 시가
+    entry_b = None
+    if ordered:
+        o0 = float(ordered[0].get("o") or 0)
+        entry_b = o0 if o0 > 0 else float(ordered[0].get("c") or 0)
+
+    def _pct(px, base):
+        if px is None or base is None or base <= 0:
+            return None
+        return round(((float(px) / float(base)) - 1.0) * 100.0, 2)
+
+    elapsed = len(ordered)
+    last_close = float(ordered[-1]["c"]) if ordered else (entry_a if entry_a > 0 else None)
+
+    ret1w_a = _pct(ordered[4]["c"], entry_a) if elapsed >= 5 else None
+    ret4w_a = _pct(ordered[19]["c"], entry_a) if elapsed >= 20 else None
+    ret12w_a = _pct(ordered[59]["c"], entry_a) if elapsed >= 60 else None
+
+    ret1w_b = _pct(ordered[4]["c"], entry_b) if elapsed >= 5 else None
+    ret4w_b = _pct(ordered[19]["c"], entry_b) if elapsed >= 20 else None
+    ret12w_b = _pct(ordered[59]["c"], entry_b) if elapsed >= 60 else None
+
+    cur_ret_a = _pct(last_close, entry_a) if elapsed > 0 else 0.0
+    cur_ret_b = _pct(last_close, entry_b) if elapsed > 0 else None
+
+    # MFE / MAE (최대 60거래일 고가·저가 기준)
+    mfe_a = mae_a = mfe_b = mae_b = None
+    if ordered:
+        max_h = max(float(r.get("h") or r["c"]) for r in ordered)
+        min_l = min(float(r.get("l") or r["c"]) for r in ordered)
+        mfe_a = _pct(max_h, entry_a)
+        mae_a = _pct(min_l, entry_a)
+        mfe_b = _pct(max_h, entry_b)
+        mae_b = _pct(min_l, entry_b)
+
+    # ATR 손절선 선행 도달 판정 (고정값 & 트레일링 갱신값 각각)
+    fixed_stop_hit = False
+    fixed_stop_days = None
+    fixed_stop_date = None
+    trail_stop_hit = False
+    trail_stop_days = None
+    trail_stop_date = None
+
+    if ordered and atr_stop > 0 and entry_a > 0:
+        stop_ratio = max(0.05, min(0.28, 1.0 - (atr_stop / entry_a)))
+        trail_stop = atr_stop
+        peak_close = entry_a
+        for idx, r in enumerate(ordered):
+            lo = float(r.get("l") or r["c"])
+            cl = float(r["c"])
+            if not fixed_stop_hit and lo <= atr_stop:
+                fixed_stop_hit = True
+                fixed_stop_days = idx + 1
+                fixed_stop_date = r["d"]
+            if not trail_stop_hit and lo <= trail_stop:
+                trail_stop_hit = True
+                trail_stop_days = idx + 1
+                trail_stop_date = r["d"]
+            if cl > peak_close:
+                peak_close = cl
+                trail_stop = max(trail_stop, peak_close * (1.0 - stop_ratio))
+
+    # 등급 이탈일 (dailyLog에 기록된 날짜 기준, 신호 이후 해당 등급에 없던 첫 기록일)
+    grade_exit_days = None
+    if active_dates_in_grade is not None and ordered:
+        for idx, r in enumerate(ordered):
+            d_str = r["d"]
+            if d_str not in active_dates_in_grade and any(ad > d_str for ad in active_dates_in_grade):
+                grade_exit_days = idx + 1
+                break
+
+    # 보유 기간 및 종료 사유 (가장 먼저 온 시점)
+    candidates = []
+    if fixed_stop_hit and fixed_stop_days is not None:
+        candidates.append((fixed_stop_days, "손절선 도달"))
+    if grade_exit_days is not None:
+        candidates.append((grade_exit_days, "등급 이탈"))
+    if elapsed >= 60:
+        candidates.append((60, "12주 만기"))
+
+    if flags.get("delisted") or flags.get("halted"):
+        hold_days = elapsed
+        exit_reason = "상장폐지 확정" if flags.get("delisted") else "거래정지 확정"
+        in_progress = False
+        # 상장폐지·거래정지는 마지막 거래 가격으로 미도달 구간 확정 (생존편향 방지)
+        if ret4w_a is None and cur_ret_a is not None:
+            ret4w_a = cur_ret_a
+            ret4w_b = cur_ret_b
+        if ret12w_a is None and cur_ret_a is not None:
+            ret12w_a = cur_ret_a
+            ret12w_b = cur_ret_b
+    elif candidates:
+        candidates.sort(key=lambda x: x[0])
+        hold_days, exit_reason = candidates[0]
+        in_progress = (elapsed < 60 and exit_reason == "등급 이탈")
+    else:
+        hold_days = elapsed
+        exit_reason = "진행 중"
+        in_progress = True
+
+    # 코스피 지수 동일 기간 4주 수익률 (벤치마크 비교)
+    kospi_4w = None
+    if kospi_close_map and ordered:
+        k_dates = sorted(kospi_close_map.keys())
+        base_k = kospi_close_map.get(sig_date)
+        if base_k is None:
+            prev_ks = [d for d in k_dates if d <= sig_date]
+            base_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
+        target_d = ordered[19]["d"] if elapsed >= 20 else ordered[-1]["d"]
+        end_k = kospi_close_map.get(target_d)
+        if end_k is None:
+            prev_ks = [d for d in k_dates if d <= target_d]
+            end_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
+        if base_k and end_k and base_k > 0:
+            kospi_4w = round(((end_k / base_k) - 1.0) * 100.0, 2)
+
+    return {
+        "entryA": round(entry_a, 2) if entry_a > 0 else None,
+        "entryB": round(entry_b, 2) if entry_b else None,
+        "elapsedDays": elapsed,
+        "inProgress": in_progress,
+        "ret1wA": ret1w_a,
+        "ret4wA": ret4w_a,
+        "ret12wA": ret12w_a,
+        "ret1wB": ret1w_b,
+        "ret4wB": ret4w_b,
+        "ret12wB": ret12w_b,
+        "currentRetA": cur_ret_a,
+        "currentRetB": cur_ret_b,
+        "mfeA": mfe_a,
+        "maeA": mae_a,
+        "mfeB": mfe_b,
+        "maeB": mae_b,
+        "fixedStopHit": fixed_stop_hit,
+        "fixedStopDays": fixed_stop_days,
+        "fixedStopDate": fixed_stop_date,
+        "trailingStopHit": trail_stop_hit,
+        "trailingStopDays": trail_stop_days,
+        "trailingStopDate": trail_stop_date,
+        "holdDays": hold_days,
+        "exitReason": exit_reason,
+        "kospi4w": kospi_4w,
+    }
+
+
+def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_events: int = 40) -> list:
+    """
+    [v80.61] 초기 구간 소급 시뮬레이션 (지시문 5장)
+    - 실측(liveEvents)과 절대 혼합하지 않는 별도 배열(sourceType='retro')
+    - 각 종목의 주봉 캔들에서 과거 6개월 내 4·13·26·52 정배열 첫 전환 주간을 룩어헤드 없이 탐색
+    - 실적·수급 등 당시 재현 불가 항목은 제외됨을 메타에 명시
+    """
+    retro = []
+    seen = set()
     for st in (active_stocks or []):
-        if st.get("stage") != "onset" or str(st.get("rightBadge") or "").upper() != "B":
+        wc = st.get("weeklyCandles") or []
+        if len(wc) < 16:
             continue
         tk = str(st.get("ticker") or "").zfill(6)
-        key = (str(price_date), tk)
-        if key in existing_keys:
-            continue
-        history.append({
-            "date": str(price_date),
-            "recordedAt": now_iso,
-            "ticker": tk,
-            "name": str(st.get("name") or ""),
-            "isNewGradeB": tk not in prev_tickers,
-            "grade": "B",
-            "score": st.get("score"),
-            "totalScore27": st.get("totalScore27", ""),
-            "scoreBreakdown": st.get("scoreBreakdown", []),
-            "rsPercentile": st.get("rsPercentile"),
-            "alignWeeks": st.get("alignWeeks"),
-            "marketTemp": fg_kr,
-            "aboveMa20Ratio": ma20,
-            "sector": str(st.get("industry") or ""),
-            "closePrice": st.get("price") or st.get("lastClose"),
-        })
-        existing_keys.add(key)
-        added += 1
+        nm = str(st.get("name") or tk)
+        sector = str(st.get("industry") or "기타")
+        # 최근 26주 구간 중, 직전 4주 이상 비정배열이었다가 정배열로 신규 전환된 주간 탐색
+        start_i = max(4, len(wc) - 26)
+        end_i = len(wc) - 2  # 최소 1주 이상 사후 경과
+        for i in range(start_i, end_i):
+            bar = wc[i]
+            m4, m13, m26, m52 = bar.get("ma4"), bar.get("ma13"), bar.get("ma26"), bar.get("ma52")
+            if not all(v is not None for v in (m4, m13, m26, m52)):
+                continue
+            aligned_now = (m4 >= m13 >= m26 >= m52)
+            if not aligned_now:
+                continue
+            # 직전 4주 연속 비정배열(약 20거래일) 확인
+            prev_aligned = False
+            for k in range(max(0, i - 4), i):
+                pb = wc[k]
+                pm4, pm13, pm26, pm52 = pb.get("ma4"), pb.get("ma13"), pb.get("ma26"), pb.get("ma52")
+                if all(v is not None for v in (pm4, pm13, pm26, pm52)) and (pm4 >= pm13 >= pm26 >= pm52):
+                    prev_aligned = True
+                    break
+            if prev_aligned:
+                continue
+            sig_dt = str(bar.get("time") or "")
+            ek = f"{tk}_{sig_dt}"
+            if not sig_dt or ek in seen:
+                continue
+            seen.add(ek)
+            close_p = float(bar.get("close") or 0)
+            if close_p <= 0:
+                continue
+            atr_stop = float(bar.get("tstop") or round(close_p * 0.90))
+            # 주봉 사후 바를 5거래일 단위 프록시 OHLC로 변환 (1주=1바, 4주=4바, 12주=12바)
+            post_w = wc[i + 1 : i + 13]
+            if not post_w:
+                continue
+            entry_b = float(post_w[0].get("open") or post_w[0].get("close") or close_p)
+            def _wpct(px, base):
+                return round(((float(px) / float(base)) - 1.0) * 100.0, 2) if (px and base and base > 0) else None
+            n_w = len(post_w)
+            max_h = max(float(b.get("high") or b["close"]) for b in post_w)
+            min_l = min(float(b.get("low") or b["close"]) for b in post_w)
+            fixed_hit = False
+            fixed_days = None
+            trail_hit = False
+            trail_days = None
+            stop_ratio = max(0.05, min(0.28, 1.0 - (atr_stop / close_p)))
+            trail_s = atr_stop
+            peak_c = close_p
+            for wi, wb in enumerate(post_w):
+                lo = float(wb.get("low") or wb["close"])
+                cl = float(wb["close"])
+                if not fixed_hit and lo <= atr_stop:
+                    fixed_hit = True
+                    fixed_days = (wi + 1) * 5
+                if not trail_hit and lo <= trail_s:
+                    trail_hit = True
+                    trail_days = (wi + 1) * 5
+                if cl > peak_c:
+                    peak_c = cl
+                    trail_s = max(trail_s, peak_c * (1.0 - stop_ratio))
+            hold_days = fixed_days if fixed_hit else (60 if n_w >= 12 else n_w * 5)
+            exit_reason = "손절선 도달" if fixed_hit else ("12주 만기" if n_w >= 12 else "진행 중")
+            # 코스피 4주 수익률
+            kospi_4w = None
+            if kospi_close_map:
+                kd = sorted(kospi_close_map.keys())
+                p0_list = [d for d in kd if d <= sig_dt]
+                t_dt = str(post_w[min(3, n_w - 1)].get("time") or "")
+                p1_list = [d for d in kd if d <= t_dt]
+                if p0_list and p1_list:
+                    k0, k1 = kospi_close_map[p0_list[-1]], kospi_close_map[p1_list[-1]]
+                    if k0 > 0:
+                        kospi_4w = round(((k1 / k0) - 1.0) * 100.0, 2)
+            retro.append({
+                "eventKey": ek,
+                "date": sig_dt,
+                "ticker": tk,
+                "name": nm,
+                "grade": "B",
+                "score": None,
+                "rsPercentile": st.get("rsPercentile"),
+                "alignWeeks": 1,
+                "cycleStage": "초반",
+                "marketTemp": None,
+                "fearGreedScore": None,
+                "sector": sector,
+                "closePrice": round(close_p, 2),
+                "atrStopPrice": round(atr_stop, 2),
+                "atrMultiple": 2.2,
+                "buyBandLow": round(float(m4 or close_p * 0.96), 2),
+                "buyBandHigh": round(close_p, 2),
+                "confirmType": "weekly_confirmed",
+                "formulaVersion": SIGNAL_FORMULA_VERSION + "-retro-tech",
+                "sourceType": "retro",
+                "stockFlags": {"managed": False, "caution": False, "halted": False, "delisted": False},
+                "repeatCount": 1,
+                "sameDayEventCount": 1,
+                "outcome": {
+                    "entryA": round(close_p, 2),
+                    "entryB": round(entry_b, 2),
+                    "elapsedDays": n_w * 5,
+                    "inProgress": n_w < 12 and not fixed_hit,
+                    "ret1wA": _wpct(post_w[0]["close"], close_p) if n_w >= 1 else None,
+                    "ret4wA": _wpct(post_w[3]["close"], close_p) if n_w >= 4 else None,
+                    "ret12wA": _wpct(post_w[11]["close"], close_p) if n_w >= 12 else None,
+                    "ret1wB": _wpct(post_w[0]["close"], entry_b) if n_w >= 1 else None,
+                    "ret4wB": _wpct(post_w[3]["close"], entry_b) if n_w >= 4 else None,
+                    "ret12wB": _wpct(post_w[11]["close"], entry_b) if n_w >= 12 else None,
+                    "currentRetA": _wpct(post_w[-1]["close"], close_p),
+                    "currentRetB": _wpct(post_w[-1]["close"], entry_b),
+                    "mfeA": _wpct(max_h, close_p),
+                    "maeA": _wpct(min_l, close_p),
+                    "mfeB": _wpct(max_h, entry_b),
+                    "maeB": _wpct(min_l, entry_b),
+                    "fixedStopHit": fixed_hit,
+                    "fixedStopDays": fixed_days,
+                    "trailingStopHit": trail_hit,
+                    "trailingStopDays": trail_days,
+                    "holdDays": hold_days,
+                    "exitReason": exit_reason,
+                    "kospi4w": kospi_4w,
+                },
+            })
+            break  # 종목당 최근 1회 전환점
+    retro.sort(key=lambda x: (x["date"], x["ticker"]))
+    retro = retro[-max_events:]
+    day_cnt = {}
+    for ev in retro:
+        day_cnt[ev["date"]] = day_cnt.get(ev["date"], 0) + 1
+    for ev in retro:
+        ev["sameDayEventCount"] = day_cnt.get(ev["date"], 1)
+    return retro
 
-    # 최근 5,000건 상한 유지
-    history = history[-5000:]
+
+def build_signal_verification_pipeline(active_stocks: list, payload: dict, price_date: str) -> dict:
+    """
+    [v80.61] 신호 성과 검증 파이프라인 (검증 층위)
+    - 영속성: payload["SIGNAL_VERIFY"] 임베드(GitHub Actions data.json 커밋백) + signal_history.json 동기화
+    - 상한 정책: 이벤트 영구 누적, dailyLog는 최근 2개 연도 유지 + 이전 연도는 signal_history_YYYY.json 아카이브
+    - 등급 B(초입 8.0+) 및 W(관찰 비교군) 신규 진입 이벤트 분리 기록 (직전 20거래일 동일 등급 미출현 기준)
+    """
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    hist_path = os.path.join(base_dir, "signal_history.json")
+
+    prev_sv = payload.get("SIGNAL_VERIFY") if isinstance(payload.get("SIGNAL_VERIFY"), dict) else {}
+    live_events = list(prev_sv.get("liveEvents") or [])
+    daily_log = list(prev_sv.get("dailyLog") or [])
+
+    # 기존 로컬 signal_history.json 마이그레이션 (v80.36~v80.60 레거시 리스트 호환)
+    if os.path.exists(hist_path):
+        try:
+            with open(hist_path, "r", encoding="utf-8") as f:
+                raw_h = json.load(f)
+            if isinstance(raw_h, dict):
+                if not live_events and isinstance(raw_h.get("liveEvents"), list):
+                    live_events = raw_h["liveEvents"]
+                if not daily_log and isinstance(raw_h.get("dailyLog"), list):
+                    daily_log = raw_h["dailyLog"]
+            elif isinstance(raw_h, list):
+                existing_dl = {(str(x.get("date") or ""), str(x.get("ticker") or ""), str(x.get("grade") or "")) for x in daily_log if isinstance(x, dict)}
+                for row in raw_h:
+                    if not isinstance(row, dict):
+                        continue
+                    k = (str(row.get("date") or ""), str(row.get("ticker") or "").zfill(6), str(row.get("grade") or "B"))
+                    if k not in existing_dl and k[0] and k[1]:
+                        daily_log.append({
+                            "date": k[0],
+                            "ticker": k[1],
+                            "grade": k[2],
+                            "score": _sv_parse_float(row.get("score")),
+                            "closePrice": _sv_parse_float(row.get("closePrice")),
+                            "fearGreedScore": _sv_parse_float(row.get("marketTemp")),  # 레거시 marketTemp는 공탐 점수였음
+                        })
+                        existing_dl.add(k)
+        except Exception:
+            pass
+
+    real_temp, fg_kr = _sv_compute_real_market_temp(payload)
+    part = payload.get("PARTICIPATION") or {}
+    ma20 = _sv_parse_float(part.get("aboveMa20Ratio"))
+    now_kst = datetime.now(KST)
+    now_iso = now_kst.isoformat()
+    hm_int = now_kst.hour * 100 + now_kst.minute
+    is_weekly_confirmed = (now_kst.weekday() == 4 and hm_int >= 1530) or (now_kst.weekday() >= 5) or bool(globals().get("IS_FRIDAY_OR_FORCED"))
+    confirm_type = "weekly_confirmed" if is_weekly_confirmed else "intraday_provisional"
+
+    # 직전 20거래일(최근 20개 기록일) 이내 B/W 출현 이력 조회
+    prior_dates = sorted({str(x.get("date") or "") for x in daily_log if isinstance(x, dict) and str(x.get("date") or "") < str(price_date)})
+    recent_20_dates = set(prior_dates[-20:])
+    recent_b_tickers = {str(x.get("ticker") or "").zfill(6) for x in daily_log if str(x.get("date") or "") in recent_20_dates and str(x.get("grade") or "").upper() == "B"}
+    recent_w_tickers = {str(x.get("ticker") or "").zfill(6) for x in daily_log if str(x.get("date") or "") in recent_20_dates and str(x.get("grade") or "").upper() == "W"}
+    latest_w_event_by_tk = {}
+    for ev in live_events:
+        if str(ev.get("grade") or "").upper() == "W" and str(ev.get("date") or "") in recent_20_dates:
+            latest_w_event_by_tk[str(ev.get("ticker") or "").zfill(6)] = ev.get("eventKey")
+
+    existing_dl_keys = {(str(x.get("date") or ""), str(x.get("ticker") or "").zfill(6), str(x.get("grade") or "").upper()) for x in daily_log if isinstance(x, dict)}
+    existing_ev_keys = {str(ev.get("eventKey") or "") for ev in live_events if isinstance(ev, dict)}
+
+    added_events = 0
+    for st in (active_stocks or []):
+        stage = str(st.get("stage") or "")
+        badge = str(st.get("rightBadge") or "").upper()
+        sc_val = _sv_parse_float(st.get("score"))
+        grade = None
+        if stage == "onset" and badge == "B":
+            grade = "B"
+        elif badge == "W" or (stage == "onset" and sc_val is not None and 6.0 <= sc_val < 8.0):
+            grade = "W"
+        if not grade:
+            continue
+
+        tk = str(st.get("ticker") or "").zfill(6)
+        close_p = _sv_parse_float(st.get("price") or st.get("lastClose"))
+        if not close_p or close_p <= 0:
+            continue
+
+        dl_key = (str(price_date), tk, grade)
+        if dl_key not in existing_dl_keys:
+            daily_log.append({
+                "date": str(price_date),
+                "ticker": tk,
+                "grade": grade,
+                "score": sc_val,
+                "closePrice": round(close_p, 2),
+                "marketTemp": real_temp,
+                "fearGreedScore": fg_kr,
+            })
+            existing_dl_keys.add(dl_key)
+
+        # 신규 신호 이벤트 판정: 직전 20거래일 동안 동일 등급이 아니었던 경우
+        is_new_event = (tk not in recent_b_tickers) if grade == "B" else (tk not in recent_w_tickers)
+        ev_key = f"{tk}_{price_date}"
+        if is_new_event and ev_key not in existing_ev_keys:
+            wc = st.get("weeklyCandles") or []
+            last_w = wc[-1] if wc else {}
+            atr_stop = _sv_parse_float(st.get("trailingStopPrice")) or _sv_parse_float(last_w.get("tstop")) or round(close_p * 0.90)
+            ma4 = _sv_parse_float(last_w.get("ma4")) or round(close_p * 0.96)
+            buy_low = round(min(ma4, close_p), 2)
+            buy_high = round(close_p, 2)
+            aw = int(_sv_parse_float(st.get("alignWeeks"), 0) or 0)
+            promoted_from = latest_w_event_by_tk.get(tk) if grade == "B" else None
+
+            live_events.append({
+                "eventKey": ev_key,
+                "date": str(price_date),
+                "recordedAt": now_iso,
+                "ticker": tk,
+                "name": str(st.get("name") or tk),
+                "exchange": str(st.get("exchange") or "KOSPI"),
+                "grade": grade,
+                "score": sc_val,
+                "totalScore27": st.get("totalScore27", ""),
+                "scoreBreakdown": st.get("scoreBreakdown", []),
+                "rsPercentile": st.get("rsPercentile"),
+                "alignWeeks": aw,
+                "cycleStage": _sv_classify_cycle(aw),
+                "marketTemp": real_temp,
+                "fearGreedScore": fg_kr,
+                "aboveMa20Ratio": ma20,
+                "sector": str(st.get("industry") or "기타"),
+                "closePrice": round(close_p, 2),
+                "atrStopPrice": round(atr_stop, 2),
+                "atrMultiple": 2.2,
+                "buyBandLow": buy_low,
+                "buyBandHigh": buy_high,
+                "confirmType": confirm_type,
+                "formulaVersion": SIGNAL_FORMULA_VERSION,
+                "promotedFromEventKey": promoted_from,
+                "stockFlags": _sv_detect_flags(st),
+                "sourceType": "live",
+            })
+            existing_ev_keys.add(ev_key)
+            added_events += 1
+
+    # 종목별 반복 횟수 & 동일일 동시 발생 수 갱신 (4-4)
+    live_events.sort(key=lambda x: (str(x.get("date") or ""), str(x.get("ticker") or "")))
+    tk_seen_cnt = {}
+    day_ev_cnt = {}
+    for ev in live_events:
+        d_s = str(ev.get("date") or "")
+        day_ev_cnt[d_s] = day_ev_cnt.get(d_s, 0) + 1
+    for ev in live_events:
+        t_s = str(ev.get("ticker") or "")
+        tk_seen_cnt[t_s] = tk_seen_cnt.get(t_s, 0) + 1
+        ev["repeatCount"] = tk_seen_cnt[t_s]
+        ev["sameDayEventCount"] = day_ev_cnt.get(str(ev.get("date") or ""), 1)
+
+    # 코스피 벤치마크 종가 맵
+    kospi_map = _sv_fetch_kospi_close_map(240)
+
+    # 사후 가격 패널 조회 (신호 이벤트 종목만, 상장폐지·거래정지 제외하지 않음)
+    active_by_tk = {str(s.get("ticker") or "").zfill(6): s for s in (active_stocks or [])}
+    ev_tickers = sorted({str(ev.get("ticker") or "").zfill(6) for ev in live_events if ev.get("ticker")})
+    ohlc_cache = {}
+    for tk in ev_tickers:
+        exch = str((active_by_tk.get(tk) or {}).get("exchange") or "KOSPI")
+        try:
+            df_d = fetch_ohlcv_fast(tk, market=exch, count=120, overlay_krx_close=True)
+            if df_d is not None and not df_d.empty:
+                rows = []
+                for idx_dt, r in df_d.iterrows():
+                    d_str = idx_dt.strftime("%Y-%m-%d") if hasattr(idx_dt, "strftime") else str(idx_dt)[:10]
+                    c_v = float(r["Close"])
+                    if c_v <= 0:
+                        continue
+                    rows.append({
+                        "d": d_str,
+                        "o": round(float(r["Open"]), 2),
+                        "h": round(float(r["High"]), 2),
+                        "l": round(float(r["Low"]), 2),
+                        "c": round(c_v, 2),
+                        "v": int(float(r.get("Volume", 0) or 0)),
+                    })
+                ohlc_cache[tk] = rows
+        except Exception:
+            pass
+
+    # 등급별 일별 유지 날짜 맵
+    grade_dates_by_tk = {}
+    for row in daily_log:
+        tk = str(row.get("ticker") or "").zfill(6)
+        gr = str(row.get("grade") or "").upper()
+        grade_dates_by_tk.setdefault((tk, gr), set()).add(str(row.get("date") or ""))
+
+    for ev in live_events:
+        tk = str(ev.get("ticker") or "").zfill(6)
+        gr = str(ev.get("grade") or "B").upper()
+        rows = ohlc_cache.get(tk) or []
+        ev["outcome"] = evaluate_signal_event_outcome(
+            ev,
+            rows,
+            active_dates_in_grade=grade_dates_by_tk.get((tk, gr)),
+            kospi_close_map=kospi_map,
+        )
+
+    # 초기 구간 소급 시뮬레이션 (실측과 완전 분리)
+    retro_events = _sv_build_retro_events(active_stocks, kospi_map, max_events=40)
+
+    # 연도별 아카이브 정책 (5,000건 절단 제거: 2년 초과 dailyLog만 연도별 파일로 아카이브)
+    cur_year = now_kst.year
+    keep_years = {str(cur_year), str(cur_year - 1)}
+    archive_by_year = {}
+    active_daily_log = []
+    for row in daily_log:
+        yr = str(row.get("date") or "")[:4]
+        if yr and yr not in keep_years:
+            archive_by_year.setdefault(yr, []).append(row)
+        else:
+            active_daily_log.append(row)
+    for yr, rows in archive_by_year.items():
+        try:
+            arc_path = os.path.join(base_dir, f"signal_history_{yr}.json")
+            with open(arc_path, "w", encoding="utf-8") as af:
+                json.dump(rows, af, ensure_ascii=False, separators=(",", ":"))
+        except Exception:
+            pass
+
+    sv_payload = {
+        "version": SIGNAL_FORMULA_VERSION,
+        "updatedAt": now_iso,
+        "priceDate": str(price_date),
+        "persistenceMode": "payload_embed_and_json",
+        "archivePolicy": "events_permanent_daily_2yr_yearly_archive",
+        "defaultCostPct": 0.3,
+        "retroDisclaimer": "소급 계산(기술적 주봉 정배열 전환만 재현, 당시 실적·수급 미반영) — 실제 신호와 다를 수 있음",
+        "liveEvents": live_events,
+        "retroEvents": retro_events,
+        "dailyLog": active_daily_log[-3000:],
+    }
+
     try:
         with open(hist_path, "w", encoding="utf-8") as f:
-            json.dump(history, f, ensure_ascii=False, separators=(",", ":"))
-        print(f"[Signal Snapshot] 등급 B 일일 스냅샷 +{added}건 저장 (누적 {len(history)}건 -> signal_history.json)")
+            json.dump(sv_payload, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"[Signal Verify] 실측 이벤트 +{added_events}건 (누적 {len(live_events)}건, 소급 {len(retro_events)}건, dailyLog {len(active_daily_log)}건)")
     except Exception as e:
-        print(f"[Signal Snapshot Warn] 저장 실패: {e}")
+        print(f"[Signal Verify Warn] signal_history.json 저장 실패: {e}")
+
+    return sv_payload
 
 if __name__ == "__main__":
     main()
