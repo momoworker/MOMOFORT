@@ -2177,12 +2177,20 @@
         <div id="my-holdings-list" class="space-y-2"></div>
       </div>
 
-      <!-- [v78.1] 매매복기 · 성적표 통합 대시보드 -->
+      <!-- [v78.1 / v80.61] 매매복기 · 성적표 · 신호 검증 통합 대시보드 -->
       <div id="panel-my-journal" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800/80">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="journal-panel-title" class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
+            <div class="inline-flex rounded-lg bg-[#0d1117] border border-gray-800 p-0.5 text-xs font-semibold">
+              <button type="button" id="btn-j-sub-review" onclick="switchJournalSubView('review')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white transition">실전 매매 복기</button>
+              <button type="button" id="btn-j-sub-verify" onclick="switchJournalSubView('verify')" class="px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition">신호 검증 (B/W)</button>
+            </div>
+          </div>
           <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
         </div>
+
+        <div id="journal-pane-review" class="space-y-4">
         <!-- [v78.1 Part 1] 매매복기 최상단 1줄 핵심 요약 카드 -->
         <div id="journal-top-summary-bar" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-blue-500/30 text-xs font-mono text-gray-300">
           <span>매매 기록 집계 중...</span>
@@ -2343,6 +2351,124 @@
       </div>
     
           </div>
+        </div>
+        </div><!-- /journal-pane-review -->
+
+        <!-- [v80.61] 신호 성과 검증 하위 화면 (검증 층위 — 읽기 전용) -->
+        <div id="journal-pane-verify" class="hidden space-y-4">
+          <!-- 상단 컨트롤 바: 기준 A/B · 거래비용 · 실측/소급 -->
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-lg bg-[#161b22] border border-gray-700 p-0.5 font-mono">
+                <button type="button" id="sv-btn-basis-B" onclick="setSvOption('basis','B')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition">기준 B (익일 시가)</button>
+                <button type="button" id="sv-btn-basis-A" onclick="setSvOption('basis','A')" class="px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition">기준 A (신호 종가)</button>
+              </div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161b22] border border-gray-700 font-mono">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-200">
+                  <input type="checkbox" id="sv-chk-cost" onchange="setSvOption('applyCost', this.checked)" class="accent-blue-500">
+                  <span>거래비용 차감</span>
+                </label>
+                <input type="number" id="sv-input-cost" value="0.3" step="0.1" min="0" max="5" onchange="setSvOption('costPct', this.value)" class="w-12 px-1 py-0.5 rounded bg-[#0d1117] border border-gray-700 text-right text-white font-mono text-xs" title="왕복 수수료·세금·슬리피지(%)">
+                <span class="text-gray-400">%</span>
+              </div>
+              <div class="inline-flex rounded-lg bg-[#161b22] border border-gray-700 p-0.5 font-mono">
+                <button type="button" id="sv-btn-src-live" onclick="setSvOption('source','live')" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-bold transition">실측만</button>
+                <button type="button" id="sv-btn-src-retro" onclick="setSvOption('source','with_retro')" class="px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition">소급 포함</button>
+              </div>
+            </div>
+            <div id="sv-header-meta" class="text-[11px] font-mono text-gray-400">집계 중...</div>
+          </div>
+
+          <div id="sv-retro-banner" class="hidden px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>소급 계산 — 당시 신호와 다를 수 있음</strong> (과거 주봉 정배열 전환만 재현 · 당시 실적/수급 미반영, 실측분과 구분 표시)</span>
+          </div>
+
+          <!-- 1) 요약 지표 카드 -->
+          <div id="sv-summary-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono"></div>
+          <div id="sv-summary-subbar" class="bg-[#0d1117] border border-gray-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-gray-300"></div>
+
+          <!-- 2) 누적 수익 곡선 (4주 동일비중 vs 코스피) + 3) 5축 분해 분석 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-6 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <h3 class="text-xs font-bold text-white">누적 수익 곡선 <span class="text-gray-400 font-normal">(4주 동일 비중 vs 코스피)</span></h3>
+                <span id="sv-curve-alpha" class="text-[11px] font-mono text-gray-400"></span>
+              </div>
+              <div class="relative h-56 w-full">
+                <canvas id="svEquityCurveChart"></canvas>
+              </div>
+            </div>
+            <div class="lg:col-span-6 bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <h3 class="text-xs font-bold text-white">축별 분해 분석 <span class="text-gray-400 font-normal">(기대값 · 승률 · n)</span></h3>
+                <div class="flex flex-wrap items-center gap-1 text-[11px] font-mono">
+                  <button type="button" id="sv-ax-grade" onclick="setSvOption('axis','grade')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">등급</button>
+                  <button type="button" id="sv-ax-score" onclick="setSvOption('axis','score')" class="px-2 py-0.5 rounded bg-[#161b22] text-gray-400 border border-gray-700">점수</button>
+                  <button type="button" id="sv-ax-cycle" onclick="setSvOption('axis','cycle')" class="px-2 py-0.5 rounded bg-[#161b22] text-gray-400 border border-gray-700">사이클</button>
+                  <button type="button" id="sv-ax-temp" onclick="setSvOption('axis','temp')" class="px-2 py-0.5 rounded bg-[#161b22] text-gray-400 border border-gray-700">체온</button>
+                  <button type="button" id="sv-ax-sector" onclick="setSvOption('axis','sector')" class="px-2 py-0.5 rounded bg-[#161b22] text-gray-400 border border-gray-700">섹터</button>
+                </div>
+              </div>
+              <div class="relative h-44 w-full">
+                <canvas id="svBreakdownBarChart"></canvas>
+              </div>
+              <div id="sv-breakdown-table" class="overflow-x-auto text-[11px] font-mono"></div>
+            </div>
+          </div>
+
+          <!-- 4) 신호 이벤트 목록 테이블 -->
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-white">신호 이벤트 목록 <span id="sv-table-count" class="text-gray-400 font-mono font-normal"></span></h3>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+                <select id="sv-filter-grade" onchange="setSvOption('filterGrade', this.value)" class="px-2 py-1 rounded-md bg-[#161b22] border border-gray-700 text-gray-200">
+                  <option value="ALL">등급 전체 (B+W)</option>
+                  <option value="B">등급 B (초입)</option>
+                  <option value="W">등급 W (비교군)</option>
+                </select>
+                <select id="sv-filter-period" onchange="setSvOption('filterPeriod', this.value)" class="px-2 py-1 rounded-md bg-[#161b22] border border-gray-700 text-gray-200">
+                  <option value="ALL">기간 전체</option>
+                  <option value="30">최근 1개월</option>
+                  <option value="90">최근 3개월</option>
+                  <option value="180">최근 6개월</option>
+                </select>
+                <select id="sv-filter-exit" onchange="setSvOption('filterExit', this.value)" class="px-2 py-1 rounded-md bg-[#161b22] border border-gray-700 text-gray-200">
+                  <option value="ALL">종료 사유 전체</option>
+                  <option value="진행 중">진행 중</option>
+                  <option value="손절선 도달">손절선 도달</option>
+                  <option value="등급 이탈">등급 이탈</option>
+                  <option value="12주 만기">12주 만기</option>
+                </select>
+                <select id="sv-sort-by" onchange="setSvOption('sortBy', this.value)" class="px-2 py-1 rounded-md bg-[#161b22] border border-gray-700 text-gray-200">
+                  <option value="date_desc">최신 신호순</option>
+                  <option value="ret4w_desc">4주 수익 높은순</option>
+                  <option value="ret4w_asc">4주 수익 낮은순</option>
+                  <option value="score_desc">점수 높은순</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs font-mono">
+                <thead>
+                  <tr class="border-b border-gray-800 text-gray-400 text-[11px]">
+                    <th class="py-2 text-left font-medium">신호일</th>
+                    <th class="py-2 text-left font-medium">종목</th>
+                    <th class="py-2 text-center font-medium">등급</th>
+                    <th class="py-2 text-right font-medium hidden sm:table-cell">점수·주수</th>
+                    <th class="py-2 text-right font-medium hidden md:table-cell">1주</th>
+                    <th class="py-2 text-right font-medium">4주</th>
+                    <th class="py-2 text-right font-medium hidden md:table-cell">12주</th>
+                    <th class="py-2 text-right font-medium hidden lg:table-cell">MFE / MAE</th>
+                    <th class="py-2 text-right font-medium">종료·손절</th>
+                  </tr>
+                </thead>
+                <tbody id="sv-events-tbody" class="divide-y divide-gray-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 5) 하단 해석 안내 한 줄 -->
+          <div id="sv-footer-disclaimer" class="text-[11px] font-mono text-gray-400 text-right px-1"></div>
         </div>
       </div>
     </div>
@@ -2887,6 +3013,7 @@
     let MEMORY_PRICES = null;
     let AI_TOKEN_INDEX = null;
     let FLOW_STREAKS = null;
+    let SIGNAL_VERIFY = null;
     let SECTOR_FLOW = null;
     let BUYBACK_DATA = [];
     let MAJOR_DISCLOSURES = [];
@@ -4786,14 +4913,14 @@
       }
 
       const localMatches = Array.from(byTk.values()).slice(0, 14);
-      const needRemoteKr = !isUs && (!KRX_INDEX_LIST.length || localMatches.length < 5);
-      renderGlobalSearchDropdown(localMatches, q, needRemoteKr);
+      const needRemote = isUs ? (localMatches.length < 5 && q.length >= 2) : (!KRX_INDEX_LIST.length || localMatches.length < 5);
+      renderGlobalSearchDropdown(localMatches, q, needRemote);
 
       if (globalSearchTimer) clearTimeout(globalSearchTimer);
-      if (needRemoteKr) {
+      if (needRemote) {
         globalSearchTimer = setTimeout(async () => {
           try {
-            const resp = await fetch(`/api/krx-search?q=${encodeURIComponent(q)}`);
+            const resp = await fetch(`/api/krx-search?q=${encodeURIComponent(q)}${isUs ? '&market=US' : ''}`);
             if (!resp.ok) return;
             const j = await resp.json();
             if (!Array.isArray(j.items)) return;
@@ -5112,6 +5239,10 @@
       if (st && st.stage !== 'holding') {
         state.tvWidgetMode = false;
         openStockDetailView(st.id);
+        return;
+      }
+      if (/^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(tk) && typeof selectGlobalSearchItem === 'function') {
+        selectGlobalSearchItem(tk.toUpperCase(), nm, 'US');
         return;
       }
       if (/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(tk) && typeof selectGlobalSearchItem === 'function') {
@@ -6296,7 +6427,7 @@
       }
 
       const ed = stock.earningsDetail || {
-        periodLabel: '2026 3Q',
+        periodLabel: '—',
         opYoYText: stock.opBadge || '영익 —',
         consolidation: '연결',
         revValue: '—',
@@ -6310,7 +6441,7 @@
       const opHeadlineCol = ed.opPositive ? 'text-red-400' : 'text-blue-400';
       document.getElementById('det-earnings-bar-title').innerHTML = `
         <span class="text-white">실적</span>
-        <span class="text-amber-400">${ed.periodLabel || '2026 3Q'}</span>
+        <span class="text-amber-400">${ed.periodLabel || '—'}</span>
         <span class="text-gray-500">·</span>
         <span class="${opHeadlineCol}">${ed.opYoYText || stock.opBadge || ''}</span>
         <span class="px-2 py-0.5 rounded-md bg-gray-800/90 border border-gray-700 text-gray-300 text-xs font-medium ml-1">${ed.consolidation || '연결'}</span>
@@ -6324,13 +6455,13 @@
             <td class="py-2.5 text-gray-200 font-medium">매출액</td>
             <td class="py-2.5 text-right text-white font-bold font-mono">${fmtEokAutoJoStr(ed.revValue)}</td>
             <td class="py-2.5 text-right font-bold font-mono ${revYoyCol}">${ed.revYoY}</td>
-            <td class="py-2.5 text-right font-bold font-mono text-indigo-300">${ed.nextQRev ? fmtEokAutoJoStr(ed.nextQRev) : '—'} <span class="text-[11px] font-normal text-gray-400">(${ed.nextQLabel || '4Q E'})</span></td>
+            <td class="py-2.5 text-right font-bold font-mono text-indigo-300">${ed.nextQRev ? `${fmtEokAutoJoStr(ed.nextQRev)} <span class="text-[11px] font-normal text-gray-400">(${ed.nextQLabel || 'E'})</span>` : '—'}</td>
           </tr>
           <tr>
             <td class="py-2.5 text-gray-200 font-medium">영업이익</td>
             <td class="py-2.5 text-right text-white font-bold font-mono">${fmtEokAutoJoStr(ed.opValue)}</td>
             <td class="py-2.5 text-right font-bold font-mono ${opYoyCol}">${ed.opYoY}</td>
-            <td class="py-2.5 text-right font-bold font-mono text-indigo-300">${ed.nextQOp ? fmtEokAutoJoStr(ed.nextQOp) : '—'} <span class="text-[11px] font-normal text-gray-400">(${ed.nextQLabel || '4Q E'})</span></td>
+            <td class="py-2.5 text-right font-bold font-mono text-indigo-300">${ed.nextQOp ? `${fmtEokAutoJoStr(ed.nextQOp)} <span class="text-[11px] font-normal text-gray-400">(${ed.nextQLabel || 'E'})</span>` : '—'}</td>
           </tr>
         `;
       }
@@ -10965,7 +11096,34 @@
     }
 
     async function syncHoldingsLiveMetadata() {
-      if (_holdingMetaSyncInFlight || state.marketCountry === 'US') return;
+      if (_holdingMetaSyncInFlight) return;
+      if (state.marketCountry === 'US') {
+        const usList = (state.myHoldings || []).filter(h => inferHoldingMkt(h) === 'US' && /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(String(h.ticker || '').trim()));
+        if (!usList.length) return;
+        _holdingMetaSyncInFlight = true;
+        try {
+          const syms = Array.from(new Set(usList.map(h => String(h.ticker).trim().toUpperCase()))).slice(0, 15);
+          const r = await fetch(`/api/quotes?market=US&tickers=${encodeURIComponent(syms.join(','))}`, { cache: 'no-store' });
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.ok && j.quotes) {
+              if (!window._liveQuotesMap) window._liveQuotesMap = {};
+              let anyUpd = false;
+              for (const sym of Object.keys(j.quotes)) {
+                const q = j.quotes[sym];
+                if (q && q.price > 0) {
+                  window._liveQuotesMap[sym] = { price: q.price, chgPct: q.chgPct || 0, name: q.name || sym };
+                  anyUpd = true;
+                }
+              }
+              if (anyUpd && state.activeTab === 'portfolio') renderMyHoldingsPanel();
+            }
+          }
+        } catch (e) {} finally {
+          _holdingMetaSyncInFlight = false;
+        }
+        return;
+      }
       const list = (state.myHoldings || []).filter(h => !h.market || h.market === 'KR');
       if (!list.length) return;
       _holdingMetaSyncInFlight = true;
@@ -11061,7 +11219,15 @@
         invalidationRule: invVal,
         targetWeightPct: targetWtVal,
         entryEmotion: emotionVal,
-        entrySnapshot: snap,
+        entrySnapshot: Object.assign({}, snap || {}, {
+          signalEventKey: (() => {
+            try {
+              const evs = (SIGNAL_VERIFY && Array.isArray(SIGNAL_VERIFY.liveEvents)) ? SIGNAL_VERIFY.liveEvents : [];
+              const hit = evs.slice().reverse().find(e => String(e.ticker || '').toUpperCase() === String(ticker || '').toUpperCase());
+              return hit ? hit.eventKey : '';
+            } catch (e) { return ''; }
+          })()
+        }),
         recordedAt: nowIso,
         thesisRecordedAt: (thesisVal && invVal) ? nowIso : '',
         thesisStatus: 'intact',
@@ -12019,11 +12185,11 @@
           } else {
             let totVal = 0, totCost = 0, totStopRisk = 0, totStopExitPnl = 0, breachedCnt = 0;
             const secVal = {};
-            if (!isUsHold) syncHoldingsLiveMetadata();
+            syncHoldingsLiveMetadata();
             merged.forEach(h => {
               const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
               const tk6 = /^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(String(h.ticker || '')) ? String(h.ticker) : '';
-              const liveQ = (!isUsHold && tk6 && window._liveQuotesMap) ? window._liveQuotesMap[tk6] : null;
+              const liveQ = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(h.ticker || '').trim().toUpperCase()] : (tk6 ? window._liveQuotesMap[tk6] : null)) : null;
               const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
               const avgP = Number(h.avgPrice || curP);
               const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(avgP * 0.92));
@@ -12077,7 +12243,7 @@
           holdBox.innerHTML = merged.map(h => {
             const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
             const tk6 = /^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(String(h.ticker || '')) ? String(h.ticker) : '';
-            const liveQ = (!isUsHold && tk6 && window._liveQuotesMap) ? window._liveQuotesMap[tk6] : null;
+            const liveQ = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(h.ticker || '').trim().toUpperCase()] : (tk6 ? window._liveQuotesMap[tk6] : null)) : null;
             const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
             const dayChg = (liveQ && liveQ.changePct != null) ? Number(liveQ.changePct) : (st && st.changePct != null ? Number(st.changePct) : null);
             const dayChgPill = (dayChg != null && Number.isFinite(dayChg))
@@ -16294,6 +16460,7 @@
       if (d.MEMORY_PRICES) MEMORY_PRICES = d.MEMORY_PRICES;
       if (d.AI_TOKEN_INDEX) AI_TOKEN_INDEX = d.AI_TOKEN_INDEX;
       if (d.FLOW_STREAKS) FLOW_STREAKS = d.FLOW_STREAKS;
+        if (d.SIGNAL_VERIFY) SIGNAL_VERIFY = d.SIGNAL_VERIFY;
       if (d.SECTOR_FLOW) SECTOR_FLOW = d.SECTOR_FLOW;
       if (Array.isArray(d.BUYBACK_DATA)) BUYBACK_DATA = d.BUYBACK_DATA;
       if (Array.isArray(d.MAJOR_DISCLOSURES)) MAJOR_DISCLOSURES = d.MAJOR_DISCLOSURES;
@@ -17793,6 +17960,445 @@
         _bottomCheckLoading = false;
       }
     };
+
+    // =========================================================================
+    // [v80.61] 신호 성과 검증 (검증 층위) UI 컨트롤러 · 차트 · 분해 분석
+    // =========================================================================
+    const svUiState = {
+      subView: 'review',
+      basis: 'B',           // 'B' (익일 시가, 기본) | 'A' (신호일 종가)
+      applyCost: false,     // 거래비용 차감 토글
+      costPct: 0.3,         // 왕복 비용 기본 0.3%
+      source: 'live',       // 'live' (실측만, 기본) | 'with_retro' (소급 포함)
+      axis: 'grade',        // 'grade' | 'score' | 'cycle' | 'temp' | 'sector'
+      filterGrade: 'ALL',
+      filterPeriod: 'ALL',
+      filterExit: 'ALL',
+      sortBy: 'date_desc',
+      expandedKey: null
+    };
+    let svEquityChart = null;
+    let svBreakdownChart = null;
+
+    function switchJournalSubView(mode) {
+      svUiState.subView = (mode === 'verify') ? 'verify' : 'review';
+      const pRev = document.getElementById('journal-pane-review');
+      const pVer = document.getElementById('journal-pane-verify');
+      const bRev = document.getElementById('btn-j-sub-review');
+      const bVer = document.getElementById('btn-j-sub-verify');
+      const titleEl = document.getElementById('journal-panel-title');
+      if (pRev) pRev.classList.toggle('hidden', svUiState.subView !== 'review');
+      if (pVer) pVer.classList.toggle('hidden', svUiState.subView !== 'verify');
+      if (bRev) bRev.className = svUiState.subView === 'review'
+        ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white transition'
+        : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+      if (bVer) bVer.className = svUiState.subView === 'verify'
+        ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white transition'
+        : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+      if (titleEl) {
+        titleEl.textContent = svUiState.subView === 'verify'
+          ? '신호 성과 검증 (등급 B · W 실측)'
+          : '내 실전 매매 복기 · 성과 대시보드';
+      }
+      if (svUiState.subView === 'verify') renderSignalVerifyPanel();
+    }
+
+    function setSvOption(key, val) {
+      if (key === 'costPct') {
+        const n = parseFloat(val);
+        svUiState.costPct = Number.isFinite(n) && n >= 0 ? Math.min(5, n) : 0.3;
+      } else {
+        svUiState[key] = val;
+      }
+      renderSignalVerifyPanel();
+    }
+
+    function toggleSvRowExpand(evKey) {
+      svUiState.expandedKey = (svUiState.expandedKey === evKey) ? null : evKey;
+      renderSignalVerifyPanel();
+    }
+
+    function _svGetRet(ev, horizon, basis, applyCost, costPct) {
+      const o = (ev && ev.outcome) || {};
+      const raw = o[`ret${horizon}${basis}`];
+      if (raw === null || raw === undefined || !Number.isFinite(Number(raw))) return null;
+      return Number((Number(raw) - (applyCost ? costPct : 0)).toFixed(2));
+    }
+
+    function _svComputeStats(events, basis, applyCost, costPct) {
+      const n = events.length;
+      const r4 = events.map(e => _svGetRet(e, '4w', basis, applyCost, costPct)).filter(v => v !== null);
+      const r12 = events.map(e => _svGetRet(e, '12w', basis, applyCost, costPct)).filter(v => v !== null);
+      const baseArr = r4.length ? r4 : events.map(e => {
+        const o = e.outcome || {};
+        const v = basis === 'B' ? o.currentRetB : o.currentRetA;
+        return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) - (applyCost ? costPct : 0) : null;
+      }).filter(v => v !== null);
+
+      const wins = r4.filter(v => v > 0);
+      const losses = r4.filter(v => v <= 0);
+      const winRate4w = r4.length ? (wins.length / r4.length) * 100 : null;
+      const winRate12w = r12.length ? (r12.filter(v => v > 0).length / r12.length) * 100 : null;
+      const avgWin = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : null;
+      const avgLoss = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : null;
+      const rr = (avgWin !== null && avgLoss !== null && Math.abs(avgLoss) > 0) ? (avgWin / Math.abs(avgLoss)) : null;
+      const expectancy = (r4.length && winRate4w !== null)
+        ? ((winRate4w / 100) * (avgWin || 0) - (1 - winRate4w / 100) * Math.abs(avgLoss || 0))
+        : null;
+      const sortedR4 = r4.slice().sort((a, b) => a - b);
+      const median4w = sortedR4.length
+        ? (sortedR4.length % 2 === 1 ? sortedR4[(sortedR4.length - 1) / 2] : (sortedR4[sortedR4.length / 2 - 1] + sortedR4[sortedR4.length / 2]) / 2)
+        : null;
+
+      const fixedStopHits = events.filter(e => e.outcome && e.outcome.fixedStopHit).length;
+      const trailStopHits = events.filter(e => e.outcome && e.outcome.trailingStopHit).length;
+      const holdList = events.map(e => Number((e.outcome && e.outcome.holdDays) || 0)).filter(v => v > 0);
+      const avgHold = holdList.length ? holdList.reduce((a, b) => a + b, 0) / holdList.length : null;
+      const dist = { w1: 0, w1_4: 0, w4_12: 0, w12p: 0 };
+      holdList.forEach(d => {
+        if (d <= 5) dist.w1++;
+        else if (d <= 20) dist.w1_4++;
+        else if (d <= 60) dist.w4_12++;
+        else dist.w12p++;
+      });
+
+      // 월평균 빈도 & 최대 동시 발생일
+      const dates = events.map(e => String(e.date || '')).filter(Boolean).sort();
+      let monthlyFreq = null;
+      if (dates.length >= 2) {
+        const ms = (new Date(dates[dates.length - 1]) - new Date(dates[0])) / (86400000 * 30.4);
+        monthlyFreq = ms >= 0.5 ? (events.length / ms) : events.length;
+      } else if (dates.length === 1) {
+        monthlyFreq = 1;
+      }
+      const dayMap = {};
+      dates.forEach(d => { dayMap[d] = (dayMap[d] || 0) + 1; });
+      let peakDay = '', peakDayCnt = 0;
+      Object.keys(dayMap).forEach(d => { if (dayMap[d] > peakDayCnt) { peakDay = d; peakDayCnt = dayMap[d]; } });
+
+      return {
+        n, n4: r4.length, n12: r12.length, winRate4w, winRate12w, avgWin, avgLoss, rr, expectancy, median4w,
+        fixedStopRate: n ? (fixedStopHits / n) * 100 : null,
+        trailStopRate: n ? (trailStopHits / n) * 100 : null,
+        avgHold, dist, monthlyFreq, peakDay, peakDayCnt,
+        minDate: dates[0] || '', maxDate: dates[dates.length - 1] || '',
+        hasAnyCur: baseArr.length > 0
+      };
+    }
+
+    function renderSignalVerifyPanel() {
+      const sv = (typeof SIGNAL_VERIFY !== 'undefined' && SIGNAL_VERIFY) ? SIGNAL_VERIFY : null;
+      const bA = document.getElementById('sv-btn-basis-A');
+      const bB = document.getElementById('sv-btn-basis-B');
+      const sLive = document.getElementById('sv-btn-src-live');
+      const sRetro = document.getElementById('sv-btn-src-retro');
+      const retroBanner = document.getElementById('sv-retro-banner');
+      if (bA && bB) {
+        bB.className = svUiState.basis === 'B' ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition' : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+        bA.className = svUiState.basis === 'A' ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-bold transition' : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+      }
+      if (sLive && sRetro) {
+        sLive.className = svUiState.source === 'live' ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white font-bold transition' : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+        sRetro.className = svUiState.source === 'with_retro' ? 'px-2.5 py-1 rounded-md bg-amber-600 text-white font-bold transition' : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+      }
+      if (retroBanner) retroBanner.classList.toggle('hidden', svUiState.source !== 'with_retro');
+      ['grade', 'score', 'cycle', 'temp', 'sector'].forEach(ax => {
+        const el = document.getElementById(`sv-ax-${ax}`);
+        if (el) el.className = svUiState.axis === ax
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold'
+          : 'px-2 py-0.5 rounded bg-[#161b22] text-gray-400 border border-gray-700';
+      });
+
+      const liveEvents = (sv && Array.isArray(sv.liveEvents)) ? sv.liveEvents : [];
+      const retroEvents = (sv && Array.isArray(sv.retroEvents)) ? sv.retroEvents : [];
+      const allSourceEvents = svUiState.source === 'with_retro' ? liveEvents.concat(retroEvents) : liveEvents;
+      const bOnlyEvents = allSourceEvents.filter(e => String(e.grade || 'B').toUpperCase() === 'B');
+      const targetSummaryEvents = bOnlyEvents.length ? bOnlyEvents : allSourceEvents;
+
+      const basis = svUiState.basis;
+      const applyCost = svUiState.applyCost;
+      const costPct = svUiState.costPct;
+      const st = _svComputeStats(targetSummaryEvents, basis, applyCost, costPct);
+      const stOtherBasis = _svComputeStats(targetSummaryEvents, basis === 'B' ? 'A' : 'B', applyCost, costPct);
+      const stNoCost = _svComputeStats(targetSummaryEvents, basis, false, 0);
+
+      const metaEl = document.getElementById('sv-header-meta');
+      if (metaEl) {
+        const rangeTxt = (st.minDate && st.maxDate) ? `${st.minDate} ~ ${st.maxDate}` : '집계 시작 대기';
+        metaEl.textContent = `표본 n=${st.n} (실측 ${liveEvents.length} · 소급 ${retroEvents.length}) · ${rangeTxt}`;
+      }
+
+      const fmtPct = (v) => v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+      const colOf = (v) => v === null ? 'text-gray-400' : (v >= 0 ? 'text-red-400' : 'text-blue-400');
+
+      const sumGrid = document.getElementById('sv-summary-grid');
+      if (sumGrid) {
+        const wr4Txt = st.n4 >= 3 ? `${st.winRate4w.toFixed(1)}%` : `집계 중 (n=${st.n4})`;
+        const wr12Txt = st.n12 >= 3 ? `${st.winRate12w.toFixed(1)}%` : `집계 중 (n=${st.n12})`;
+        const expTxt = st.n4 >= 3 ? fmtPct(st.expectancy) : `집계 중 (n=${st.n4})`;
+        const rrTxt = (st.n4 >= 3 && st.rr !== null) ? `${st.rr.toFixed(2)} : 1` : `집계 중 (n=${st.n4})`;
+        const medTxt = (st.n4 >= 3 && st.median4w !== null) ? fmtPct(st.median4w) : `집계 중 (n=${st.n4})`;
+        const stopTxt = st.n >= 1 ? `고정 ${st.fixedStopRate.toFixed(1)}% · 트레일 ${st.trailStopRate.toFixed(1)}%` : `집계 중 (n=0)`;
+        const costTag = applyCost ? `비용 차감 후 (-${costPct}%)` : '비용 차감 전';
+        const gapTxt = (st.n4 >= 3 && st.expectancy !== null && stOtherBasis.expectancy !== null)
+          ? `A-B 괴리 ${((basis === 'A' ? st.expectancy - stOtherBasis.expectancy : stOtherBasis.expectancy - st.expectancy)).toFixed(2)}%p`
+          : '';
+        sumGrid.innerHTML = `
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">표본 · 월평균 빈도</div>
+            <div class="text-base font-bold text-white mt-0.5">n=${st.n}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">${st.monthlyFreq !== null ? `월 ${st.monthlyFreq.toFixed(1)}건` : '집계 중'}</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">4주 / 12주 승률</div>
+            <div class="text-sm sm:text-base font-bold ${st.n4 >= 3 && st.winRate4w >= 50 ? 'text-red-400' : 'text-white'} mt-0.5">${wr4Txt}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">12주: ${wr12Txt}</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">기대값 (4주 · ${costTag})</div>
+            <div class="text-base font-bold ${st.n4 >= 3 ? colOf(st.expectancy) : 'text-gray-400'} mt-0.5">${expTxt}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">${applyCost && stNoCost.expectancy !== null ? `차감 전 ${fmtPct(stNoCost.expectancy)}` : (gapTxt || `기준 ${basis}`)}</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">손익비 · 평균 손익</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">${rrTxt}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">${st.n4 >= 3 ? `익 ${fmtPct(st.avgWin) || '—'} / 손 ${fmtPct(st.avgLoss) || '—'}` : `집계 중 (n=${st.n4})`}</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">중앙값 수익률 (4주)</div>
+            <div class="text-base font-bold ${st.n4 >= 3 ? colOf(st.median4w) : 'text-gray-400'} mt-0.5">${medTxt}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">평균 보유 ${st.avgHold !== null ? `${st.avgHold.toFixed(1)}거래일` : '—'}</div>
+          </div>
+          <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">손절선 선행 도달</div>
+            <div class="text-xs font-bold text-amber-300 mt-1">${stopTxt}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">12주 구간 일저가 기준</div>
+          </div>
+        `;
+      }
+
+      const subBar = document.getElementById('sv-summary-subbar');
+      if (subBar) {
+        const distTxt = `보유 분포: 1주 이내 ${st.dist.w1} · 1~4주 ${st.dist.w1_4} · 4~12주 ${st.dist.w4_12} · 12주+ ${st.dist.w12p}`;
+        const peakTxt = st.peakDay ? `최대 동시 발생일: ${st.peakDay} (${st.peakDayCnt}건)` : '동시 발생일 집계 중';
+        subBar.innerHTML = `<span>${distTxt}</span><span class="text-gray-400">${peakTxt}</span>`;
+      }
+
+      // 2) 누적 수익 곡선 (4주 동일 비중 vs 코스피)
+      const curveEvents = targetSummaryEvents.filter(e => _svGetRet(e, '4w', basis, applyCost, costPct) !== null);
+      const alphaEl = document.getElementById('sv-curve-alpha');
+      const eqCanvas = document.getElementById('svEquityCurveChart');
+      if (eqCanvas && window.Chart) {
+        if (svEquityChart) { try { svEquityChart.destroy(); } catch (e) {} svEquityChart = null; }
+        let cumSig = 0, cumKospi = 0;
+        const labels = [], sigSeries = [], kospiSeries = [];
+        curveEvents.forEach(e => {
+          const rv = _svGetRet(e, '4w', basis, applyCost, costPct) || 0;
+          const kv = (e.outcome && e.outcome.kospi4w !== null && e.outcome.kospi4w !== undefined) ? Number(e.outcome.kospi4w) : 0;
+          cumSig += rv;
+          cumKospi += kv;
+          labels.push(`${String(e.date || '').slice(5)} ${String(e.name || '').slice(0, 4)}`);
+          sigSeries.push(Number(cumSig.toFixed(2)));
+          kospiSeries.push(Number(cumKospi.toFixed(2)));
+        });
+        if (alphaEl) {
+          if (curveEvents.length >= 1) {
+            const alpha = cumSig - cumKospi;
+            alphaEl.innerHTML = `누적 <strong class="${colOf(cumSig)}">${fmtPct(cumSig)}</strong> · 코스피 ${fmtPct(cumKospi)} · 초과 <strong class="${colOf(alpha)}">${fmtPct(alpha)}</strong> (n=${curveEvents.length})`;
+          } else {
+            alphaEl.textContent = `4주 확정 표본 집계 중 (n=${curveEvents.length})`;
+          }
+        }
+        const isDay = state.themeMode === 'day';
+        const txtCol = isDay ? '#475569' : '#9ca3af';
+        const gridCol = isDay ? '#f1f5f9' : '#1f2937';
+        svEquityChart = new Chart(eqCanvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : ['집계 대기'],
+            datasets: [
+              { label: `신호 누적 (기준 ${basis})`, data: sigSeries.length ? sigSeries : [0], borderColor: '#f04452', backgroundColor: 'rgba(240,68,82,0.10)', borderWidth: 2, pointRadius: 2, tension: 0.2, fill: true },
+              { label: '코스피 동일 기간', data: kospiSeries.length ? kospiSeries : [0], borderColor: '#60a5fa', borderDash: [4, 3], borderWidth: 1.8, pointRadius: 1.5, tension: 0.2, fill: false }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: txtCol, font: { size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: txtCol, maxTicksLimit: 6, font: { size: 10 } } },
+              y: { grid: { color: gridCol }, ticks: { color: txtCol, callback: v => `${v >= 0 ? '+' : ''}${v}%`, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // 3) 5축 분해 분석
+      const bucketMap = new Map();
+      const addBucket = (label, ev) => {
+        if (!bucketMap.has(label)) bucketMap.set(label, []);
+        bucketMap.get(label).push(ev);
+      };
+      allSourceEvents.forEach(ev => {
+        if (svUiState.axis === 'grade') {
+          addBucket(String(ev.grade || 'B').toUpperCase() === 'W' ? '등급 W (비교군)' : '등급 B (초입)', ev);
+        } else if (svUiState.axis === 'score') {
+          const sc = Number(ev.score);
+          if (!Number.isFinite(sc) || ev.score === null) addBucket('점수 미기록(소급)', ev);
+          else if (sc >= 10.0) addBucket('10.0점 이상', ev);
+          else if (sc >= 9.0) addBucket('9.0~9.9점', ev);
+          else if (sc >= 8.0) addBucket('8.0~8.9점', ev);
+          else addBucket('6.0~7.9점 (W)', ev);
+        } else if (svUiState.axis === 'cycle') {
+          const cy = ev.cycleStage || '초반';
+          const lbl = cy === '초반' ? '초반 (1~4주)' : (cy === '중반' ? '중반 (5~11주)' : '후반 (12주+)');
+          addBucket(lbl, ev);
+        } else if (svUiState.axis === 'temp') {
+          const t = Number(ev.marketTemp);
+          if (!Number.isFinite(t) || ev.marketTemp === null) addBucket('체온 미기록(소급)', ev);
+          else if (t < 40) addBucket('침체 (<40)', ev);
+          else if (t < 65) addBucket('중립 (40~65)', ev);
+          else addBucket('과열 (65+)', ev);
+        } else {
+          addBucket(String(ev.sector || '기타'), ev);
+        }
+      });
+
+      let breakdownRows = Array.from(bucketMap.entries()).map(([label, list]) => {
+        const bs = _svComputeStats(list, basis, applyCost, costPct);
+        return { label, n: bs.n, n4: bs.n4, winRate: bs.winRate4w, exp: bs.expectancy, lowSample: bs.n4 < 10 };
+      });
+      if (svUiState.axis === 'sector') breakdownRows.sort((a, b) => b.n - a.n).splice(10);
+
+      const bdCanvas = document.getElementById('svBreakdownBarChart');
+      if (bdCanvas && window.Chart) {
+        if (svBreakdownChart) { try { svBreakdownChart.destroy(); } catch (e) {} svBreakdownChart = null; }
+        const isDay = state.themeMode === 'day';
+        const txtCol = isDay ? '#475569' : '#9ca3af';
+        const gridCol = isDay ? '#f1f5f9' : '#1f2937';
+        svBreakdownChart = new Chart(bdCanvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: breakdownRows.length ? breakdownRows.map(r => r.label) : ['집계 중'],
+            datasets: [{
+              label: '4주 기대값(%)',
+              data: breakdownRows.length ? breakdownRows.map(r => r.exp !== null ? Number(r.exp.toFixed(2)) : 0) : [0],
+              backgroundColor: breakdownRows.length ? breakdownRows.map(r => {
+                const alpha = r.lowSample ? 0.35 : 0.85;
+                return (r.exp || 0) >= 0 ? `rgba(240,68,82,${alpha})` : `rgba(59,130,246,${alpha})`;
+              }) : ['rgba(107,114,128,0.4)'],
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: txtCol, font: { size: 10 } } },
+              y: { grid: { color: gridCol }, ticks: { color: txtCol, callback: v => `${v >= 0 ? '+' : ''}${v}%`, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      const bdTable = document.getElementById('sv-breakdown-table');
+      if (bdTable) {
+        if (!breakdownRows.length) {
+          bdTable.innerHTML = '<div class="py-3 text-center text-gray-500">집계 중 (n=0)</div>';
+        } else {
+          bdTable.innerHTML = `<table class="w-full"><thead><tr class="border-b border-gray-800 text-gray-400"><th class="py-1 text-left">구간</th><th class="py-1 text-right">표본(4주확정)</th><th class="py-1 text-right">승률</th><th class="py-1 text-right">기대값</th></tr></thead><tbody class="divide-y divide-gray-800/50">${breakdownRows.map(r => `
+            <tr class="${r.lowSample ? 'opacity-60' : ''}">
+              <td class="py-1.5 text-gray-200">${escapeHtml(r.label)} ${r.lowSample ? '<span class="text-[10px] text-amber-400 ml-1">표본 부족</span>' : ''}</td>
+              <td class="py-1.5 text-right text-gray-300">n=${r.n} (${r.n4})</td>
+              <td class="py-1.5 text-right text-white">${r.n4 >= 1 && r.winRate !== null ? r.winRate.toFixed(1) + '%' : '집계 중'}</td>
+              <td class="py-1.5 text-right font-bold ${r.n4 >= 1 ? colOf(r.exp) : 'text-gray-500'}">${r.n4 >= 1 && r.exp !== null ? fmtPct(r.exp) : '집계 중'}</td>
+            </tr>`).join('')}</tbody></table>`;
+        }
+      }
+
+      // 4) 신호 목록 테이블 (필터 · 정렬 · 모바일 펼침)
+      let filtered = allSourceEvents.slice();
+      if (svUiState.filterGrade !== 'ALL') filtered = filtered.filter(e => String(e.grade || 'B').toUpperCase() === svUiState.filterGrade);
+      if (svUiState.filterExit !== 'ALL') filtered = filtered.filter(e => String((e.outcome && e.outcome.exitReason) || '진행 중') === svUiState.filterExit);
+      if (svUiState.filterPeriod !== 'ALL') {
+        const daysCut = parseInt(svUiState.filterPeriod, 10) || 90;
+        const cutMs = Date.now() - daysCut * 86400000;
+        filtered = filtered.filter(e => e.date && new Date(e.date).getTime() >= cutMs);
+      }
+      filtered.sort((a, b) => {
+        if (svUiState.sortBy === 'ret4w_desc') return (_svGetRet(b, '4w', basis, applyCost, costPct) ?? -999) - (_svGetRet(a, '4w', basis, applyCost, costPct) ?? -999);
+        if (svUiState.sortBy === 'ret4w_asc') return (_svGetRet(a, '4w', basis, applyCost, costPct) ?? 999) - (_svGetRet(b, '4w', basis, applyCost, costPct) ?? 999);
+        if (svUiState.sortBy === 'score_desc') return (Number(b.score) || -1) - (Number(a.score) || -1);
+        return String(b.date || '').localeCompare(String(a.date || ''));
+      });
+
+      const cntEl = document.getElementById('sv-table-count');
+      if (cntEl) cntEl.textContent = `(${filtered.length}건)`;
+      const tbody = document.getElementById('sv-events-tbody');
+      if (tbody) {
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-400">집계 중 (n=0) — 매일 장마감 배치 실행 시 등급 B·W 신규 진입 이벤트가 자동 누적됩니다.</td></tr>';
+        } else {
+          tbody.innerHTML = filtered.slice(0, 120).map(ev => {
+            const o = ev.outcome || {};
+            const r1 = _svGetRet(ev, '1w', basis, applyCost, costPct);
+            const r4 = _svGetRet(ev, '4w', basis, applyCost, costPct);
+            const r12 = _svGetRet(ev, '12w', basis, applyCost, costPct);
+            const curR = basis === 'B' ? o.currentRetB : o.currentRetA;
+            const curAdj = (curR !== null && curR !== undefined && Number.isFinite(Number(curR))) ? Number((Number(curR) - (applyCost ? costPct : 0)).toFixed(2)) : null;
+            const mfe = basis === 'B' ? o.mfeB : o.mfeA;
+            const mae = basis === 'B' ? o.maeB : o.maeA;
+            const isRetro = ev.sourceType === 'retro';
+            const grBadge = String(ev.grade || 'B').toUpperCase() === 'B'
+              ? '<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 font-bold">B</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">W</span>';
+            const stopTag = o.fixedStopHit ? `손절 D+${o.fixedStopDays}` : (o.exitReason || '진행 중');
+            const isExp = svUiState.expandedKey === ev.eventKey;
+            const safeTk = escapeHtml(String(ev.ticker || ''));
+            const safeNm = escapeHtml(String(ev.name || ''));
+            const r4Cell = r4 !== null
+              ? `<span class="${colOf(r4)} font-bold">${fmtPct(r4)}</span>`
+              : `<span class="text-gray-400">진행(${curAdj !== null ? fmtPct(curAdj) : '—'})</span>`;
+            const flags = ev.stockFlags || {};
+            const flagBadges = [
+              isRetro ? '<span class="px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px]">소급</span>' : '',
+              flags.delisted ? '<span class="px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 text-[10px]">폐지</span>' : '',
+              flags.halted ? '<span class="px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 text-[10px]">정지</span>' : '',
+              (ev.repeatCount > 1) ? `<span class="text-[10px] text-gray-400">${ev.repeatCount}회차</span>` : ''
+            ].filter(Boolean).join(' ');
+            return `
+              <tr onclick="toggleSvRowExpand('${escapeHtml(ev.eventKey || '')}')" class="cursor-pointer hover:bg-[#161b22] transition">
+                <td class="py-2 text-gray-300 whitespace-nowrap">${escapeHtml(ev.date || '')}${ev.sameDayEventCount > 1 ? `<span class="text-[10px] text-gray-500 ml-1">(${ev.sameDayEventCount})</span>` : ''}</td>
+                <td class="py-2 text-white font-semibold"><div class="flex flex-wrap items-center gap-1"><span>${safeNm}</span>${flagBadges}</div></td>
+                <td class="py-2 text-center">${grBadge}</td>
+                <td class="py-2 text-right text-gray-300 hidden sm:table-cell">${ev.score != null ? Number(ev.score).toFixed(1) + '점' : '—'} · ${ev.alignWeeks || 0}주</td>
+                <td class="py-2 text-right hidden md:table-cell ${colOf(r1)}">${r1 !== null ? fmtPct(r1) : '—'}</td>
+                <td class="py-2 text-right">${r4Cell}</td>
+                <td class="py-2 text-right hidden md:table-cell ${colOf(r12)}">${r12 !== null ? fmtPct(r12) : '—'}</td>
+                <td class="py-2 text-right hidden lg:table-cell"><span class="text-red-400">${mfe != null ? fmtPct(Number(mfe)) : '—'}</span> / <span class="text-blue-400">${mae != null ? fmtPct(Number(mae)) : '—'}</span></td>
+                <td class="py-2 text-right text-gray-300 whitespace-nowrap">${escapeHtml(stopTag)}</td>
+              </tr>
+              ${isExp ? `
+              <tr class="bg-[#161b22]/80">
+                <td colspan="9" class="px-3 py-2.5 text-[11px] text-gray-300 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span>사이클 <strong>${escapeHtml(ev.cycleStage || '—')}</strong> (${ev.alignWeeks || 0}주) · 섹터 ${escapeHtml(ev.sector || '—')} · 체온 ${ev.marketTemp != null ? ev.marketTemp : '—'} · 공탐 ${ev.fearGreedScore != null ? ev.fearGreedScore : '—'} · 확정: ${ev.confirmType === 'weekly_confirmed' ? '주봉확정' : '잠정'}</span>
+                    <button type="button" onclick="event.stopPropagation(); selectGlobalSearchItem('${safeTk}', '${safeNm.replace(/'/g, '')}', 'KOSPI')" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold">종목 상세 보기 →</button>
+                  </div>
+                  <div class="text-gray-400">진입가 A(종가) ${o.entryA ? Math.round(o.entryA).toLocaleString('ko-KR') + '원' : '—'} / B(익일시가) ${o.entryB ? Math.round(o.entryB).toLocaleString('ko-KR') + '원' : '—'} · 고정방어선 ${ev.atrStopPrice ? Math.round(ev.atrStopPrice).toLocaleString('ko-KR') + '원' : '—'} · 트레일링손절 ${o.trailingStopHit ? `도달(D+${o.trailingStopDays})` : '미도달'} · 경과 ${o.elapsedDays || 0}거래일 · 산식 ${escapeHtml(ev.formulaVersion || '')}</div>
+                </td>
+              </tr>` : ''}
+            `;
+          }).join('');
+        }
+      }
+
+      const discEl = document.getElementById('sv-footer-disclaimer');
+      if (discEl) {
+        const srcTxt = svUiState.source === 'with_retro' ? '실측 + 소급 시뮬레이션 포함' : '실측 전용 (소급 미포함)';
+        discEl.textContent = `표본 ${st.n}건 기준, 과거 성과가 미래를 보장하지 않음 · ${srcTxt} · 기준 ${basis === 'B' ? 'B(익일 시가)' : 'A(신호 종가)'} · ${applyCost ? `왕복 비용 ${costPct}% 차감` : '비용 차감 전'}`;
+      }
+    }
+
   </script>
 </body>
 </html>
