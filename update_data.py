@@ -1773,6 +1773,7 @@ FRED_SERIES_MAP = {
 YAHOO_MACRO_MAP = {
     "macro-dxy": ("DX-Y.NYB", "pct", ""),
     "macro-vix": ("^VIX", "pct", ""),
+    "macro-btc": ("BTC-USD", "pct", "$"),
     "macro-corn": ("ZC=F", "pct", ""),
     "macro-wheat": ("ZW=F", "pct", ""),
     "macro-soy": ("ZS=F", "pct", ""),
@@ -2810,6 +2811,25 @@ def update_macro_indicators(payload: dict):
     macro_list = payload.get("MACRO_YIELDS", [])
     if not macro_list:
         return
+    # [v80.54] 비트코인(BTC-USD) 주봉 매크로 지표 자동 등록 (달러·변동성 섹션)
+    if not any(m.get("id") == "macro-btc" for m in macro_list):
+        vix_idx = next((i for i, m in enumerate(macro_list) if m.get("id") == "macro-vix"), -1)
+        vix_ref = macro_list[vix_idx] if vix_idx >= 0 else {}
+        btc_item = {
+            "id": "macro-btc",
+            "sectionId": vix_ref.get("sectionId", "sec-dollar"),
+            "sectionTitle": vix_ref.get("sectionTitle", "달러 · 변동성"),
+            "sectionSub": vix_ref.get("sectionSub", ""),
+            "title": "비트코인 (BTC/USD)",
+            "name": "비트코인 (BTC/USD)",
+            "desc": "글로벌 유동성과 위험선호(Risk-On) 심리를 가장 빠르게 선행 반영하는 대표 디지털 자산입니다. 주봉 정배열 유지 시 성장주·주도주 돌파 우호 환경으로 해석합니다.",
+            "precision": 0,
+            "series": [],
+        }
+        if vix_idx >= 0:
+            macro_list.insert(vix_idx + 1, btc_item)
+        else:
+            macro_list.append(btc_item)
     _fred_mode = "공식 JSON API" if os.environ.get("FRED_API_KEY", "").strip() else "공개 CSV"
     print(f"[Macro] 24개 글로벌 매크로 지표(FRED {_fred_mode} + Yahoo Finance) 자동 갱신 중...")
     fred_cache = {}
