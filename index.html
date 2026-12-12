@@ -7571,14 +7571,20 @@
           return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
         };
         const stripBracketDate = (txt) => String(txt || '').replace(/^\[\d{4}[.-]\d{2}[.-]\d{2}\]\s*/, '').trim();
+        const seenDiscMap = new Map();
         const pushDisc = (row) => {
           const tk = String(row.ticker || '').padStart(6, '0');
           const cleanT = stripBracketDate(row.title || '');
           if (!cleanT) return;
           const k = `${tk}|${cleanT.slice(0, 32)}`;
-          if (seenDisc.has(k)) return;
-          seenDisc.add(k);
-          discRows.push({ ...row, ticker: tk, title: cleanT });
+          if (seenDiscMap.has(k)) {
+            const prev = seenDiscMap.get(k);
+            if (!prev.url && row.url) prev.url = row.url;
+            return;
+          }
+          const item = { ...row, ticker: tk, title: cleanT };
+          seenDiscMap.set(k, item);
+          discRows.push(item);
         };
 
         // 1) 주도주(초입·진행) 및 보유주 공시 (catalystTitle / riskDisclosureTitle + disclosureAlerts)
@@ -7650,8 +7656,12 @@
             const clickAct = d.stockId
               ? `openStockDetailView('${d.stockId}')`
               : (d.url ? `window.open('${String(d.url).replace(/'/g, '')}', '_blank', 'noopener')` : `openHoldingStockDetail('${d.ticker}', '${safeNm}', 0, 0, 0, 1)`);
-            const extLink = d.url
-              ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-400 hover:underline shrink-0">원문 ↗</a>`
+            const fallbackDiscUrl = (/^\d{6}$/.test(d.ticker || ''))
+              ? `https://finance.naver.com/item/news_notice.naver?code=${d.ticker}`
+              : '';
+            const finalDiscUrl = d.url || fallbackDiscUrl;
+            const extLink = finalDiscUrl
+              ? `<a href="${escapeHtml(finalDiscUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-400 hover:underline shrink-0">${d.url ? '원문 ↗' : '공시 ↗'}</a>`
               : '';
             return `
               <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
@@ -16895,7 +16905,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.45</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.46</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
