@@ -1173,7 +1173,6 @@
                 <div id="det-peer-compare-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <h3 class="text-xs sm:text-sm font-bold text-white">🏢 동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
-                    <span class="text-[11px] text-gray-400">종목 클릭 시 상세 화면 바로 이동</span>
                   </div>
                   <div id="det-peer-compare-table" class="overflow-x-auto text-xs"></div>
                 </div>
@@ -1997,7 +1996,7 @@
           <div class="relative h-[400px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
             <canvas id="industryScatterChart"></canvas>
           </div>
-          <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 강도 변화(점) · ○ 출발(장기) → ● 도착(현재) · 빨강: 개선 / 파랑: 둔화 · 점 클릭 시 궤적 강조</div>
+          <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 강도 변화(점) · ○ 출발(장기) → ● 도착(현재) · 빨강: 개선 / 파랑: 둔화</div>
         </div>
 
         <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col">
@@ -2081,7 +2080,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-white">업종 → 종목 계층 트리맵</h3>
-            <p class="text-[11px] text-gray-400 mt-0.5">사각형 면적은 시가총액·거래대금, 색상은 등락률(빨강 상승 · 초록 하락)을 나타냅니다. 종목 클릭 시 상세 화면이 열립니다.</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">사각형 면적은 시가총액·거래대금, 색상은 등락률(빨강 상승 · 초록 하락)을 나타냅니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-semibold">
@@ -2645,7 +2644,6 @@
             <h3 class="text-sm font-bold text-white">수출 사이클 × 주가 RS 2축 매트릭스</h3>
             <p class="text-[11px] text-gray-400">수출 확장·턴어라운드 업종 중 초입 종목이 포착된 구간과 고점 둔화·선반영 괴리 구간을 구분합니다.</p>
           </div>
-          <span class="text-[11px] text-gray-400">품목 클릭 시 아래 추이·해석 즉시 전환</span>
         </div>
         <div id="exp-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
       </div>
@@ -2658,7 +2656,6 @@
           <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-white">품목별 수출 증감률 (YoY %)</h3>
-              <span class="text-[11px] text-gray-400">막대 클릭 → 우측 전환</span>
             </div>
             <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
               <canvas id="exportYoyBarChart"></canvas>
@@ -2707,7 +2704,6 @@
       <div id="macro-signals-panel" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-white">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
-          <span class="text-[11px] font-mono text-gray-400">카드 클릭 시 해당 지표 차트로 이동</span>
         </div>
         <div id="macro-verdict-banner" class="p-3 rounded-xl border bg-[#0d1117] border-gray-800 flex flex-wrap items-center justify-between gap-2"></div>
         <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
@@ -16837,7 +16833,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs sm:text-sm font-bold text-white">🗺️ 종목 스캔 2D 위치 지도</span>
-            <span class="text-[11px] font-mono text-gray-400">${pts.length}종목 · 점 클릭 시 상세 차트</span>
+            <span class="text-[11px] font-mono text-gray-400">${pts.length}종목</span>
           </div>
           <div class="flex flex-wrap items-center gap-1">
             <button type="button" onclick="setScatterBaseLine('MA20')" class="${bl === 'MA20' ? activeBtnCls : idleBtnCls}">20일선(4주)</button>
@@ -17223,7 +17219,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.58</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.59</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
