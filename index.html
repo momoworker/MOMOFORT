@@ -1997,7 +1997,7 @@
           <div class="relative h-[400px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
             <canvas id="industryScatterChart"></canvas>
           </div>
-          <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 선택 기간 강도 변화(점) · 빨강: 개선 / 파랑: 둔화</div>
+          <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 강도 변화(점) · ○ 출발(장기) → ● 도착(현재) · 빨강: 개선 / 파랑: 둔화 · 점 클릭 시 궤적 강조</div>
         </div>
 
         <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col">
@@ -9058,6 +9058,49 @@
       if (ctx) {
         if (indChartInstance) indChartInstance.destroy();
         const isDay = state.themeMode === 'day';
+
+        // [v80.47] 다기간(200d->60d->20d->5d) 실데이터 기반 진짜 곡선 RRG 궤적 좌표 구성
+        const allPeriodGroups = (INDUSTRY_BOARD && INDUSTRY_BOARD.markets && INDUSTRY_BOARD.markets[indUiState.market] && INDUSTRY_BOARD.markets[indUiState.market].groups) || {};
+        const periodOrderMap = {
+          '5d': ['200d', '60d', '20d', '5d'],
+          '20d': ['200d', '60d', '20d'],
+          '60d': ['200d', '60d'],
+          '200d': ['200d']
+        };
+        const periodLabelKo = { '200d': '200일', '60d': '60일', '20d': '20일', '5d': '5일' };
+        const activeTrailPeriods = periodOrderMap[indUiState.period] || ['200d', '60d', '20d'];
+        const periodLookup = {};
+        ['200d', '60d', '20d', '5d'].forEach(pk => {
+          const mp = {};
+          (allPeriodGroups[pk] || []).forEach(item => { mp[item.name] = item; });
+          periodLookup[pk] = mp;
+        });
+        const buildTrailData = (g) => {
+          const pts = [];
+          activeTrailPeriods.forEach(pk => {
+            const rec = periodLookup[pk] && periodLookup[pk][g.name];
+            if (rec && Number.isFinite(Number(rec.score)) && Number.isFinite(Number(rec.delta))) {
+              pts.push({ x: Number(rec.score), y: Number(rec.delta), label: periodLabelKo[pk] || pk });
+            }
+          });
+          if (pts.length === 2) {
+            const firstRec = periodLookup[activeTrailPeriods[0]] && periodLookup[activeTrailPeriods[0]][g.name];
+            if (firstRec && Number.isFinite(Number(firstRec.prevScore))) {
+              pts.unshift({ x: Number(firstRec.prevScore), y: 0, label: '기준' });
+            }
+          } else if (pts.length === 1) {
+            pts.unshift({ x: Number(g.prevScore ?? g.score), y: 0, label: '이전' });
+          } else if (pts.length === 0) {
+            pts.push({ x: Number(g.prevScore ?? g.score), y: 0, label: '이전' });
+            pts.push({ x: Number(g.score), y: Number(g.delta), label: periodLabelKo[indUiState.period] || '' });
+          }
+          // 도착점은 항상 현재 선택 기간의 실제 (score, delta)로 정렬
+          if (pts.length >= 1) {
+            pts[pts.length - 1] = { x: Number(g.score), y: Number(g.delta), label: periodLabelKo[indUiState.period] || '' };
+          }
+          return pts;
+        };
+
         const quadPlugin = {
           id: 'starfolioQuadrants',
           beforeDraw(chart) {
@@ -9096,19 +9139,132 @@
             const { ctx: c, chartArea, scales: { x, y } } = chart;
             const meta = chart.getDatasetMeta(0);
             c.save();
-            // 1) 이동 궤적선 먼저 그리기
-            groups.forEach((g, idx) => {
+            // 1) [v80.47] 다기간 실데이터 기반 부드러운 곡선 RRG 궤적선 + 출발(○)/경유/도착 화살표(→●)
+            const hasSel = Boolean(indUiState.selectedGroup);
+            const drawOrder = groups.map((g, idx) => ({ g, idx })).sort((a, b) => {
+              const aSel = indUiState.selectedGroup === a.g.name ? 1 : 0;
+              const bSel = indUiState.selectedGroup === b.g.name ? 1 : 0;
+              return aSel - bSel;
+            });
+            const drawSingleTrail = (g, idx) => {
               const pt = meta.data[idx];
               if (!pt) return;
-              const px0 = x.getPixelForValue(g.prevScore ?? g.score);
-              const py0 = y.getPixelForValue(0);
-              c.strokeStyle = g.delta > 0 ? 'rgba(248,113,113,0.45)' : (g.delta < 0 ? 'rgba(96,165,250,0.45)' : 'rgba(156,163,175,0.35)');
-              c.lineWidth = 1.4;
+              const isSel = indUiState.selectedGroup === g.name;
+              const rawPts = buildTrailData(g);
+              const pxPts = [];
+              rawPts.forEach((rp, rIdx) => {
+                const px = (rIdx === rawPts.length - 1) ? pt.x : x.getPixelForValue(rp.x);
+                const py = (rIdx === rawPts.length - 1) ? pt.y : y.getPixelForValue(rp.y);
+                if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+                if (pxPts.length > 0) {
+                  const prev = pxPts[pxPts.length - 1];
+                  if (Math.hypot(px - prev.px, py - prev.py) < 1.5 && rIdx < rawPts.length - 1) return;
+                }
+                pxPts.push({ px, py, label: rp.label });
+              });
+              if (pxPts.length < 2) return;
+
+              const baseRgb = g.delta > 0 ? (isDay ? '220,38,38' : '248,113,113')
+                : (g.delta < 0 ? (isDay ? '37,99,235' : '96,165,250') : '148,163,184');
+              const alpha = hasSel ? (isSel ? 0.95 : 0.13) : (isDay ? 0.38 : 0.42);
+              const lineW = isSel ? 2.6 : (hasSel ? 1.1 : 1.55);
+
+              // 차트 영역 클립 후 Catmull-Rom 기반 부드러운 베지어 곡선 렌더
+              c.save();
               c.beginPath();
-              c.moveTo(px0, py0);
-              c.lineTo(pt.x, pt.y);
+              c.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+              c.clip();
+
+              c.strokeStyle = `rgba(${baseRgb},${alpha})`;
+              c.lineWidth = lineW;
+              c.lineCap = 'round';
+              c.lineJoin = 'round';
+              c.beginPath();
+              c.moveTo(pxPts[0].px, pxPts[0].py);
+
+              let lastCp2x = pxPts[pxPts.length - 2].px;
+              let lastCp2y = pxPts[pxPts.length - 2].py;
+              if (pxPts.length === 2) {
+                c.lineTo(pxPts[1].px, pxPts[1].py);
+              } else {
+                const tension = 0.35;
+                for (let i = 0; i < pxPts.length - 1; i++) {
+                  const p0 = pxPts[Math.max(0, i - 1)];
+                  const p1 = pxPts[i];
+                  const p2 = pxPts[i + 1];
+                  const p3 = pxPts[Math.min(pxPts.length - 1, i + 2)];
+                  const cp1x = p1.px + (p2.px - p0.px) * tension / 3;
+                  const cp1y = p1.py + (p2.py - p0.py) * tension / 3;
+                  const cp2x = p2.px - (p3.px - p1.px) * tension / 3;
+                  const cp2y = p2.py - (p3.py - p1.py) * tension / 3;
+                  c.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.px, p2.py);
+                  if (i === pxPts.length - 2) {
+                    lastCp2x = cp2x;
+                    lastCp2y = cp2y;
+                  }
+                }
+              }
               c.stroke();
-            });
+
+              // 출발점(속 빈 원 ○) & 중간 경유점(작은 점)
+              const startPt = pxPts[0];
+              const startR = isSel ? 4.2 : 2.9;
+              c.beginPath();
+              c.arc(startPt.px, startPt.py, startR, 0, Math.PI * 2);
+              c.fillStyle = isDay ? '#ffffff' : '#0d1117';
+              c.fill();
+              c.lineWidth = isSel ? 2.0 : 1.4;
+              c.strokeStyle = `rgba(${baseRgb},${Math.min(1, alpha + 0.25)})`;
+              c.stroke();
+
+              for (let i = 1; i < pxPts.length - 1; i++) {
+                const wp = pxPts[i];
+                c.beginPath();
+                c.arc(wp.px, wp.py, isSel ? 3.0 : 1.9, 0, Math.PI * 2);
+                c.fillStyle = `rgba(${baseRgb},${Math.min(1, alpha + 0.15)})`;
+                c.fill();
+              }
+
+              // 도착점 직전 방향 화살표 (곡선 끝 접선 방향)
+              const endPt = pxPts[pxPts.length - 1];
+              let vx = endPt.px - lastCp2x;
+              let vy = endPt.py - lastCp2y;
+              if (Math.hypot(vx, vy) < 1) {
+                vx = endPt.px - pxPts[pxPts.length - 2].px;
+                vy = endPt.py - pxPts[pxPts.length - 2].py;
+              }
+              const vLen = Math.hypot(vx, vy);
+              if (vLen >= 6) {
+                const ang = Math.atan2(vy, vx);
+                const headOffset = isSel ? 8.5 : 6.8;
+                const tipX = endPt.px - Math.cos(ang) * headOffset;
+                const tipY = endPt.py - Math.sin(ang) * headOffset;
+                const arrowLen = isSel ? 7.5 : 5.5;
+                const arrowSpread = 0.45;
+                c.fillStyle = `rgba(${baseRgb},${Math.min(1, alpha + 0.25)})`;
+                c.beginPath();
+                c.moveTo(tipX, tipY);
+                c.lineTo(tipX - arrowLen * Math.cos(ang - arrowSpread), tipY - arrowLen * Math.sin(ang - arrowSpread));
+                c.lineTo(tipX - arrowLen * Math.cos(ang + arrowSpread), tipY - arrowLen * Math.sin(ang + arrowSpread));
+                c.closePath();
+                c.fill();
+              }
+
+              // 선택된 산업군일 때 출발·경유 시점 라벨(예: 출발 200일, 60일) 표기
+              if (isSel) {
+                c.font = '600 9.5px Pretendard, sans-serif';
+                c.textAlign = 'center';
+                pxPts.forEach((wp, wIdx) => {
+                  if (wIdx === pxPts.length - 1 || !wp.label) return;
+                  const tagTxt = wIdx === 0 ? `출발(${wp.label})` : wp.label;
+                  const ty = wp.py < chartArea.top + 22 ? wp.py + 13 : wp.py - 7;
+                  c.fillStyle = isDay ? '#334155' : '#cbd5e1';
+                  c.fillText(tagTxt, Math.max(chartArea.left + 26, Math.min(chartArea.right - 26, wp.px)), ty);
+                });
+              }
+              c.restore();
+            };
+            drawOrder.forEach(({ g, idx }) => drawSingleTrail(g, idx));
             // 2) [v77.11] 2D 바운딩박스 충돌 회피 라벨 배치
             const placed = [];
             const lh = 13;
@@ -9186,7 +9342,7 @@
             onClick: (_, elements) => {
               if (elements && elements.length) {
                 const g = groups[elements[0].index];
-                if (g) selectIndGroup(g.name, true);
+                if (g) selectIndGroup(g.name, false);
               }
             },
             plugins: {
@@ -16905,7 +17061,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.46</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.47</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
