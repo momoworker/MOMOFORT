@@ -2604,9 +2604,9 @@
 
 
 
-    <div id="view-export" class="hidden space-y-4">
+    <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
       <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
-      <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-4 space-y-2.5">
+      <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[11px] font-bold">⚡ 10일 속보</span>
@@ -2615,31 +2615,31 @@
           </div>
           <div id="exp-10d-total" class="text-xs font-mono font-bold text-white"></div>
         </div>
-        <div id="exp-10d-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 font-mono"></div>
+        <div id="exp-10d-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 font-mono"></div>
       </div>
 
       <!-- [v80.33] 한국 수출 선행 레이더 헤더 + KPI + 4국면 필터 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-base font-bold text-white">한국 수출 선행 레이더 (관세청 12대 주도 품목)</h2>
+              <h2 class="text-sm sm:text-base font-bold text-white">한국 수출 선행 레이더 (관세청 12대 주도 품목)</h2>
               <span id="exp-meta-badge" class="text-xs font-mono text-gray-400"></span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">3개월 가속도 기반 수출 사이클 4국면과 MOMOFORT 초입·진행 종목 RS를 결합해 매매 우선순위를 판별합니다.</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">3개월 가속도 기반 수출 사이클 4국면과 MOMOFORT 초입·진행 종목 RS를 결합해 매매 우선순위를 판별합니다.</p>
           </div>
-          <div id="exp-phase-filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+          <div id="exp-phase-filters" class="flex flex-wrap items-center gap-1 text-xs"></div>
         </div>
 
-        <div id="exp-pending-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1">
+        <div id="exp-pending-banner" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 space-y-1">
           <div class="font-bold">수출 통계를 불러오는 중입니다.</div>
         </div>
 
-        <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+        <div id="exp-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2 font-mono"></div>
       </div>
 
       <!-- [v80.33] 수출 사이클 × 주가 RS 2축 매트릭스 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-white">수출 사이클 × 주가 RS 2축 매트릭스</h3>
@@ -2647,25 +2647,25 @@
           </div>
           <span class="text-[11px] text-gray-400">품목 클릭 시 아래 추이·해석 즉시 전환</span>
         </div>
-        <div id="exp-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        <div id="exp-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
       </div>
 
-      <div id="exp-charts-section" class="space-y-3 scroll-mt-24">
+      <div id="exp-charts-section" class="space-y-2.5 scroll-mt-24">
         <!-- 12대 품목 퀵 선택 알약 버튼 -->
-        <div id="exp-item-pills" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="exp-item-pills" class="flex flex-wrap items-center gap-1"></div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+          <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-white">품목별 수출 증감률 (YoY %)</h3>
               <span class="text-[11px] text-gray-400">막대 클릭 → 우측 전환</span>
             </div>
-            <div class="relative h-72 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+            <div class="relative h-64 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
               <canvas id="exportYoyBarChart"></canvas>
             </div>
           </div>
-          <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-4 flex flex-col justify-between gap-2.5">
-            <div class="space-y-2">
+          <div class="lg:col-span-7 bg-[#161b22] rounded-xl border border-gray-800 p-3 flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 id="exp-trend-title" class="text-sm font-bold text-white">품목별 12개월 수출 추이 ($M · 3M 이동평균 · YoY%)</h3>
@@ -2674,17 +2674,17 @@
                 <span id="exp-trend-kpi" class="text-xs font-mono font-bold text-gray-300"></span>
               </div>
               <!-- [v80.33] 규칙 기반 1줄 자동 해석 배너 -->
-              <div id="exp-trend-insight" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200 leading-relaxed"></div>
-              <div class="relative h-60 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
+              <div id="exp-trend-insight" class="px-2.5 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200 leading-relaxed"></div>
+              <div class="relative h-56 w-full bg-[#0d1117] rounded-xl border border-gray-800 p-2">
                 <canvas id="exportMonthlyTrendChart"></canvas>
               </div>
             </div>
-            <div id="exp-selected-stocks" class="pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-xs"></div>
+            <div id="exp-selected-stocks" class="pt-1.5 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5 text-xs"></div>
           </div>
         </div>
       </div>
 
-      <div id="exp-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="exp-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
     </div>
 
     <div id="view-macro" class="hidden space-y-5">
@@ -9937,7 +9937,7 @@
               }).join('')
             : '<span class="text-[11px] text-gray-500">현재 초입·진행 매칭 종목 없음</span>';
           return `
-            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectExportItem('${it.id}', true)" class="p-3.5 rounded-xl bg-[#161b22] border cursor-pointer space-y-2 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
+            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectExportItem('${it.id}', true)" class="p-3 rounded-xl bg-[#161b22] border cursor-pointer space-y-1.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="flex items-center gap-1.5 flex-wrap">
@@ -17119,7 +17119,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.52</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.53</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
