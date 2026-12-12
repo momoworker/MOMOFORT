@@ -9986,6 +9986,7 @@
       if (mpTSub) mpTSub.textContent = _thView.label;
       const mpA = document.getElementById('mp-align');
       if (mpA) mpA.textContent = alignR.toFixed(1) + '%';
+      const mpAM = document.getElementById('mp-align-m'); if (mpAM && mpA) mpAM.textContent = mpA.textContent;
       const mpM20 = document.getElementById('mp-ma20-sub');
       if (mpM20) mpM20.textContent = `20일선 상회 ${ma20.toFixed(1)}%`;
       const mpN = document.getElementById('mp-nhl');
