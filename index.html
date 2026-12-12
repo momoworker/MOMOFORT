@@ -677,6 +677,7 @@
     html.day-mode .screener-table thead { background: #f1f5f9 !important; }
     html.day-mode .screener-table tbody tr:hover { background: #eff6ff !important; }
     html.day-mode .screener-table { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.12) !important; }
+    html.day-mode .signal-alloc-line { background: #eff6ff !important; border-color: #bfdbfe !important; color: #1e40af !important; font-weight: 600; }
 
     /* [v80.35] 모바일 360~430px 터치 영역(최소 44px) 및 숫자 줄바꿈 보호 */
     @media (max-width: 480px) {
@@ -8120,7 +8121,7 @@
           </div>
           <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/35 text-xs font-mono font-bold text-blue-300">통합 권장 비중 ${_uAlloc.stockPct}%</span>
         </div>
-        <div class="text-[11px] font-mono text-blue-300/90 bg-blue-950/25 border border-blue-500/20 rounded-lg px-2.5 py-1.5">${escapeHtml(_allocDetailLine)}</div>
+        <div class="signal-alloc-line text-[11px] font-mono text-blue-300 bg-blue-950/25 border border-blue-500/25 rounded-lg px-2.5 py-1.5 font-medium">${escapeHtml(_allocDetailLine)}</div>
         <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(ov.comment)}</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           ${idxCard(firstIdx)}
@@ -16894,7 +16895,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.44</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.45</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
