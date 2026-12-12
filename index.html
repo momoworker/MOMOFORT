@@ -4324,32 +4324,34 @@
               <div class="text-[12px] sm:text-[13px] font-mono text-gray-400 leading-snug">${midLine}</div>
             </div>
 
-            <!-- [v80.35] 핵심 3지표(점수 · 방어선 거리 · 수급) 기본 표시 + 나머지 상세 펼침 -->
-            <div class="mt-2.5 pt-2 border-t border-gray-800/60 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-gray-400">
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span class="inline-flex items-center gap-1"><span class="text-gray-500">방어선</span><strong class="text-gray-200 font-semibold">${fmtStrComma(cleanStop)}</strong>${(_sP > 0 && _cP > 0) ? `<span class="${_sP > _cP ? 'text-rose-400' : 'text-emerald-400'}">(${((_cP - _sP) / _cP * 100).toFixed(1)}%)</span>` : ''}</span>
-                ${cleanSupply ? `<span class="inline-flex items-center gap-1"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
-                <span class="inline-flex items-center gap-1"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong></span>
-              </div>
-              <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
-            </div>
-            <div id="card-extra-${stock.id}" class="hidden mt-2 pt-2 border-t border-gray-800/50 space-y-2">
-              ${buildLatestNewsRowHtml(stock)}
-              ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
-              ${stock.stage === 'onset' ? (() => {
-                const bp = computeOnsetBuyPlan(stock);
-                if (!bp) return '';
-                const sig = computeTimingSignal(stock);
-                return `<div class="buy-band-box px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-mono">
-                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-semibold shrink-0 ${bp.statusCls}" title="${escapeHtml(sig.reason || '')}">${bp.statusBadge}</span>
+            <!-- [v80.41] 초입 매수 밴드·방어선 상시 통합 표시 (중복 제거) + 수급·실적 · 상세 펼침 -->
+            ${(() => {
+              const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
+              const sig = bp ? computeTimingSignal(stock) : null;
+              const bandStrip = bp ? `
+                <div class="buy-band-box mt-2.5 px-3 py-2 rounded-lg bg-blue-950/30 border border-blue-500/25 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-mono">
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-semibold shrink-0 ${bp.statusCls}" title="${escapeHtml((sig && sig.reason) || '')}">${bp.statusBadge}</span>
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-200">
                     <span class="text-blue-300 font-sans font-bold">🎯 매수 밴드</span>
                     <strong class="text-white">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</strong>
                     <span class="text-gray-400">1차 ${formatStockPrice(bp.entry1, stock)} · 2차눌림 ${formatStockPrice(bp.entry2, stock)}</span>
-                    <span class="text-blue-400">손절 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
+                    <span class="text-blue-400">방어선 ${formatStockPrice(bp.stopP, stock)} (-${bp.stopPct.toFixed(1)}%)</span>
                   </div>
-                </div>`;
-              })() : ''}
+                </div>` : '';
+              const stopItem = bp ? '' : `<span class="inline-flex items-center gap-1"><span class="text-gray-500">방어선</span><strong class="text-gray-200 font-semibold">${fmtStrComma(cleanStop)}</strong>${(_sP > 0 && _cP > 0) ? `<span class="${_sP > _cP ? 'text-rose-400' : 'text-emerald-400'}">(${((_cP - _sP) / _cP * 100).toFixed(1)}%)</span>` : ''}</span>`;
+              return `${bandStrip}
+              <div class="${bp ? 'mt-2 pt-1.5' : 'mt-2.5 pt-2 border-t border-gray-800/60'} flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-gray-400">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  ${stopItem}
+                  ${cleanSupply ? `<span class="inline-flex items-center gap-1"><span class="text-gray-500">수급</span><strong class="text-gray-200 font-semibold">${cleanSupply}</strong></span>` : ''}
+                  <span class="inline-flex items-center gap-1"><span class="text-gray-500">실적</span><strong class="${opTextColor} font-semibold">${stock.opBadge}</strong></span>
+                </div>
+                <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
+              </div>`;
+            })()}
+            <div id="card-extra-${stock.id}" class="hidden mt-2 pt-2 border-t border-gray-800/50 space-y-2">
+              ${buildLatestNewsRowHtml(stock)}
+              ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-400">
                 <span>시총 <strong class="text-gray-200">${fmtStrComma(stock.marketCap)}</strong></span>
                 ${stock.opmBadge ? `<span>마진 <strong class="text-gray-200">${stock.opmBadge}</strong></span>` : ''}
@@ -7845,14 +7847,19 @@
       };
       const firstIdx = isUsM ? (msl.sp500 || msl.kospi) : (msl.kospi || msl.sp500);
       const secondIdx = isUsM ? (msl.nasdaq || msl.kosdaq) : (msl.kosdaq || msl.nasdaq);
+      const _uAlloc = computeUnifiedEquityAllocation();
+      const _allocDetailLine = _uAlloc.cappedBySignal
+        ? `시장 폭 ${_uAlloc.breadthPct}% · 지수 신호등 브레이크(상한 ${_uAlloc.signalCap}%) → 최종 권장 ${_uAlloc.stockPct}% 적용`
+        : `지수 허용 상한 ${_uAlloc.signalRange || (_uAlloc.signalCap + '%')} · 현재 시장 폭 기준 ${_uAlloc.breadthPct}% → 최종 권장 ${_uAlloc.stockPct}% 적용`;
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-sm sm:text-base font-bold text-white">🚦 ${mktLabel} 시장 신호등 (분배일 · FTD)</h3>
             <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold ${badgeCls}">${escapeHtml(ov.label)}</span>
           </div>
-          <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/35 text-xs font-mono font-bold text-blue-300">${escapeHtml(ov.equityGuide)}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/35 text-xs font-mono font-bold text-blue-300">통합 권장 비중 ${_uAlloc.stockPct}%</span>
         </div>
+        <div class="text-[11px] font-mono text-blue-300/90 bg-blue-950/25 border border-blue-500/20 rounded-lg px-2.5 py-1.5">${escapeHtml(_allocDetailLine)}</div>
         <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(ov.comment)}</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           ${idxCard(firstIdx)}
@@ -10142,26 +10149,71 @@
 
 
     // =========================================================================
-    // [TRADING OS #1] 시장 국면 연동 오늘의 권장 주식·현금 비중 게이지
+    // [v80.40] 통합 권장 주식 비중 단일 공식: min(시장 폭 비중, 지수 신호등 허용 상한)
     // =========================================================================
-    function renderExposureGauge() {
+    function computeUnifiedEquityAllocation() {
       const ma20 = Number((PARTICIPATION && PARTICIPATION.aboveMa20Ratio) || 40);
       const alignR = Number((PARTICIPATION && PARTICIPATION.weeklyAlignedRatio) || 12);
       const krFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score) || 45);
-      // [v70.20] 미국 모드에서는 권장 비중 계산의 심리 축도 미국 공탐지수를 사용
-      const _isUsGauge = state.marketCountry === 'US';
-      const _usFgVal = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
-      const fgForGauge = _isUsGauge ? _usFgVal : krFg;
+      const isUs = state.marketCountry === 'US';
+      const usFgVal = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
+      const fgForGauge = isUs ? usFgVal : krFg;
       const vixItem = (MACRO_YIELDS || []).find(m => m.id === 'macro-vix');
       const vix = Number((vixItem && vixItem.val) || 18);
 
-      // 0~100 시장 체력 점수 -> 권장 주식 비중 (20% ~ 85%)
+      // 1) 시장 폭·심리 기반 비중 (20% ~ 85%, 5% 단위)
       let score = ma20 * 0.45 + Math.min(40, alignR * 1.8) * 0.25 + fgForGauge * 0.30;
       if (vix >= 25) score -= 15;
       else if (vix >= 20) score -= 7;
-      const stockPct = Math.round(Math.max(20, Math.min(85, score)) / 5) * 5;
+      const breadthPct = Math.round(Math.max(20, Math.min(85, score)) / 5) * 5;
+
+      // 2) 지수 신호등(분배일·FTD) 기반 허용 상한
+      const ov = (typeof MARKET_SIGNAL_LIGHT !== 'undefined' && MARKET_SIGNAL_LIGHT && MARKET_SIGNAL_LIGHT.overall)
+        ? MARKET_SIGNAL_LIGHT.overall
+        : null;
+      let signalCap = 90;
+      let signalRange = '';
+      let signalLight = '';
+      if (ov) {
+        signalLight = ov.light || '';
+        const rawGuide = String(ov.equityGuide || '');
+        const mRange = rawGuide.match(/(\d+\s*~\s*\d+%)/);
+        signalRange = mRange ? mRange[1].replace(/\s+/g, '') : (signalLight === 'GREEN' ? '70~90%' : (signalLight === 'YELLOW' ? '40~60%' : '0~30%'));
+        if (signalLight === 'GREEN') signalCap = 90;
+        else if (signalLight === 'YELLOW') signalCap = 60;
+        else if (signalLight === 'RED') signalCap = 30;
+        else {
+          const nums = rawGuide.match(/\d+/g);
+          if (nums && nums.length) signalCap = Number(nums[nums.length - 1]);
+        }
+      }
+
+      // 3) 최종 통합 권장 비중 = min(시장 폭 비중, 지수 신호등 상한)
+      const stockPct = Math.min(breadthPct, signalCap);
       const cashPct = 100 - stockPct;
       const maxSingle = stockPct >= 70 ? 15 : (stockPct >= 45 ? 10 : 7);
+      const regimeLabel = stockPct >= 65 ? '공격적 주도주 확장' : (stockPct >= 45 ? '선별적 분할 대응' : '방어적 현금 확보');
+      const cappedBySignal = Boolean(ov && signalCap < breadthPct);
+      const signalDot = signalLight === 'GREEN' ? '🟢' : (signalLight === 'YELLOW' ? '🟡' : (signalLight === 'RED' ? '🔴' : ''));
+      const basisSummary = cappedBySignal
+        ? `지수 신호등(${signalDot} 상한 ${signalCap}%) 제한 적용 · 시장 폭 ${breadthPct}%`
+        : (ov
+          ? `시장 폭 ${breadthPct}% 적용 (지수 신호등 허용 상한 ${signalRange})`
+          : `20일선 상회 ${ma20.toFixed(1)}% · 주봉정배열 ${alignR.toFixed(1)}% · ${isUs ? '美' : '韓'}공탐 ${fgForGauge.toFixed(1)} · VIX ${vix.toFixed(1)}`);
+
+      return {
+        stockPct, cashPct, maxSingle, regimeLabel,
+        breadthPct, signalCap, signalRange, signalLight, signalDot,
+        cappedBySignal, basisSummary, ma20, alignR, fgForGauge, vix, isUs
+      };
+    }
+
+    // =========================================================================
+    // [TRADING OS #1] 시장 국면 연동 오늘의 권장 주식·현금 비중 게이지
+    // =========================================================================
+    function renderExposureGauge() {
+      const alloc = computeUnifiedEquityAllocation();
+      const { stockPct, cashPct, maxSingle, regimeLabel, basisSummary, ma20, alignR } = alloc;
 
       const pill = document.getElementById('exp-regime-pill');
       const basis = document.getElementById('exp-basis-text');
@@ -10176,10 +10228,10 @@
       if (bar) bar.style.width = stockPct + '%';
       if (msEl) msEl.textContent = `최대 ${maxSingle}%`;
       if (pill) {
-        pill.textContent = stockPct >= 65 ? '공격적 주도주 확장' : (stockPct >= 45 ? '선별적 분할 대응' : '방어적 현금 확보');
+        pill.textContent = regimeLabel;
       }
       if (basis) {
-        basis.textContent = `20일선 상회 ${ma20.toFixed(1)}% · 주봉정배열 ${alignR.toFixed(1)}% · ${_isUsGauge ? '美' : '韓'}공탐 ${fgForGauge.toFixed(1)} · VIX ${vix.toFixed(1)}`;
+        basis.textContent = basisSummary;
       }
 
       // [v70.20] 데이터 상태 바 & Market Pulse 타일 갱신
@@ -16567,7 +16619,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.38</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.41</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
