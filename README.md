@@ -1,3 +1,9 @@
+## v80.63 (2026-12-13) — 미국·국내 전체검색 밸류에이션 4지표(Fwd PER·PBR·ROE·배당수익률) 보강
+- **미국·국내 실시간 밸류에이션 확장 (`worker.js`)**:
+  - `fetchYahooUsFinancials` 단일 호출에 `forwardPeRatio`·`trailingPeRatio`·`trailingPbRatio`·`quarterlyNetIncome`·`quarterlyStockholdersEquity`를 추가해 미국 종목 `12M Fwd PER`, `PBR`, `ROE`(4분기 순이익/자본총계)를 추가 네트워크 지연 없이 산출.
+  - `fetchYahooDailyQuote`에 `range=1y&events=div`를 적용해 최근 1년 배당금 기반 `예상 배당수익률(divYield)` 실측 계산.
+  - 네이버 `integration.totalInfos` + `basic.stockItemTotalInfos` 통합 탐색 및 `roe`·`divYield` 필드 연결로 국내·미국 전체검색 종목의 컨센서스 4칸 카드가 모두 채워지도록 개선.
+
 ## v80.62 (2026-12-13) — 신호 검증 3건 정밀 보완
 - **ATR 방어선 근사 표시 (`update_data.py`, `index.html`)**: ATR 방어선 값이 없어 종가의 90%로 대체된 이벤트에 `atrStopApprox: true`, `atrStopSource: "approx_90pct"`를 기록하고, 화면 손절 태그(`손절 D+N (근사)`) 및 상세 행(`근사·종가90%` 배지)에 명시 표시.
 - **동일일·동일종목 B/W 충돌 방지 (`update_data.py`)**: 이벤트 고유 키를 `ticker_date`에서 `ticker_date_grade`로 확장하고 중복 판정도 `(ticker, date, grade)` 기준으로 변경해 같은 날 같은 종목의 B·W 이벤트가 누락되지 않도록 수정.
