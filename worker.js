@@ -2064,7 +2064,7 @@ export default {
 
         async function fetchYahooDailyQuote(ticker) {
           try {
-            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=5d&interval=1d`;
+            const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1y&interval=1d&events=div`;
             const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) return null;
             const j = await r.json();
@@ -2087,10 +2087,30 @@ export default {
                 prev = lastC;
               }
             }
+            // [v80.63] TTM 배당수익률 실측 계산 (최근 365일 배당 합계 / 현재가)
+            let divYieldPct = null;
+            try {
+              const divs = res.events?.dividends;
+              if (divs && typeof divs === "object" && Number.isFinite(cur) && cur > 0) {
+                const cutoffSec = Math.floor(Date.now() / 1000) - (366 * 86400);
+                let ttmDiv = 0;
+                for (const d of Object.values(divs)) {
+                  const amt = Number(d?.amount);
+                  const dt = Number(d?.date || 0);
+                  if (Number.isFinite(amt) && amt > 0 && (dt === 0 || dt >= cutoffSec)) {
+                    ttmDiv += amt;
+                  }
+                }
+                if (ttmDiv > 0) {
+                  divYieldPct = Number(((ttmDiv / cur) * 100).toFixed(2));
+                }
+              }
+            } catch (e) {}
             return {
               price: Number.isFinite(cur) ? Number(cur.toFixed(2)) : NaN,
               prevClose: Number.isFinite(prev) ? Number(prev.toFixed(2)) : NaN,
               exchangeName: String(meta.exchangeName || ""),
+              divYieldPct,
             };
           } catch (e) {
             sectionErrors.push("yDaily:" + String(e));
@@ -2102,7 +2122,7 @@ export default {
           try {
             const nowSec = Math.floor(Date.now() / 1000) + 86400;
             const startSec = nowSec - Math.floor(4.5 * 365 * 86400);
-            const yUrl = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(ticker)}?type=quarterlyTotalRevenue,quarterlyOperatingIncome&period1=${startSec}&period2=${nowSec}`;
+            const yUrl = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(ticker)}?type=quarterlyTotalRevenue,quarterlyOperatingIncome,quarterlyNetIncome,quarterlyStockholdersEquity,forwardPeRatio,trailingPeRatio,trailingPbRatio&period1=${startSec}&period2=${nowSec}`;
             const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) {
               sectionErrors.push(`yFin:HTTP${r.status}`);
@@ -2111,6 +2131,22 @@ export default {
             const j = await r.json();
             const results = Array.isArray(j?.timeseries?.result) ? j.timeseries.result : [];
             const byDate = new Map();
+            const netIncByDate = new Map();
+            const equityByDate = new Map();
+            let fwdPeNum = null;
+            let trailPeNum = null;
+            let pbNum = null;
+            const pickLatestRaw = (arr, minV, maxV) => {
+              if (!Array.isArray(arr) || !arr.length) return null;
+              const sorted = arr
+                .filter(it => it && Number.isFinite(it?.reportedValue?.raw))
+                .sort((a, b) => String(a.asOfDate || "").localeCompare(String(b.asOfDate || "")));
+              for (let i = sorted.length - 1; i >= 0; i--) {
+                const v = Number(sorted[i].reportedValue.raw);
+                if (Number.isFinite(v) && v > minV && v < maxV) return v;
+              }
+              return null;
+            };
             for (const block of results) {
               if (!block || typeof block !== "object") continue;
               const revArr = Array.isArray(block.quarterlyTotalRevenue) ? block.quarterlyTotalRevenue : [];
@@ -2131,7 +2167,34 @@ export default {
                 entry.op = Math.round(raw / 1e6);
                 byDate.set(dt, entry);
               }
+              const niArr = Array.isArray(block.quarterlyNetIncome) ? block.quarterlyNetIncome : [];
+              for (const item of niArr) {
+                const dt = String(item?.asOfDate || "").slice(0, 10);
+                const raw = item?.reportedValue?.raw;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && Number.isFinite(raw)) netIncByDate.set(dt, raw);
+              }
+              const eqArr = Array.isArray(block.quarterlyStockholdersEquity) ? block.quarterlyStockholdersEquity : [];
+              for (const item of eqArr) {
+                const dt = String(item?.asOfDate || "").slice(0, 10);
+                const raw = item?.reportedValue?.raw;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && Number.isFinite(raw) && raw > 0) equityByDate.set(dt, raw);
+              }
+              if (fwdPeNum == null) fwdPeNum = pickLatestRaw(block.forwardPeRatio, 0, 1000);
+              if (trailPeNum == null) trailPeNum = pickLatestRaw(block.trailingPeRatio, 0, 1000);
+              if (pbNum == null) pbNum = pickLatestRaw(block.trailingPbRatio, 0, 500);
             }
+            let roePct = null;
+            try {
+              const niDates = Array.from(netIncByDate.keys()).sort();
+              const eqDates = Array.from(equityByDate.keys()).sort();
+              if (niDates.length >= 4 && eqDates.length >= 1) {
+                const ttmNi = niDates.slice(-4).reduce((s, d) => s + netIncByDate.get(d), 0);
+                const latestEq = equityByDate.get(eqDates[eqDates.length - 1]);
+                if (latestEq > 0) {
+                  roePct = Number(((ttmNi / latestEq) * 100).toFixed(1));
+                }
+              }
+            } catch (e) {}
             const rows = Array.from(byDate.values())
               .filter(x => x.rev !== null || x.op !== null)
               .sort((a, b) => a.time.localeCompare(b.time))
@@ -2147,7 +2210,10 @@ export default {
                   isEstimate: false,
                 };
               });
-            return rows.length ? rows : null;
+            if (!rows.length && fwdPeNum == null && trailPeNum == null && pbNum == null && roePct == null) return null;
+            const out = rows.slice();
+            out.valuation = { fwdPeNum, trailPeNum, pbNum, roePct };
+            return out;
           } catch (e) {
             sectionErrors.push("yFin:" + String(e));
             return null;
@@ -2274,59 +2340,113 @@ export default {
         let marketCapStr = "—";
         let consensusData = null;
         try {
-          if (integ && typeof integ === "object") {
-            const infos = Array.isArray(integ.totalInfos) ? integ.totalInfos : [];
-            const findInfo = (code) => {
-              const hit = infos.find(x => x && x.code === code);
-              return hit ? String(hit.value || "").trim() : "";
-            };
-            marketCapStr = findInfo("marketValue") || "—";
-            const cnsPerStr = findInfo("cnsPer") || "";
-            const perStr = findInfo("per") || "";
-            const bestPerStr = (cnsPerStr && cnsPerStr !== "N/A" && cnsPerStr !== "-") ? cnsPerStr : perStr;
-            const pbrStr = findInfo("pbr") || "";
-            const cons = integ.consensusInfo || {};
-            const tp = toNum(cons.priceTargetMean);
-            const hasTp = Number.isFinite(tp) && tp > 0;
-            const hasPer = Boolean(bestPerStr && bestPerStr !== "N/A" && bestPerStr !== "-");
-            const hasPbr = Boolean(pbrStr && pbrStr !== "N/A" && pbrStr !== "-");
-            // Compute peer/sector PER if industryCompareInfo exists
-            let sectorPerStr = "—";
-            let perDiffText = "";
-            try {
-              const peers = Array.isArray(integ.industryCompareInfo) ? integ.industryCompareInfo : [];
-              const peerPers = peers.map(p => toNum(p?.per)).filter(v => Number.isFinite(v) && v > 0 && v < 200);
-              if (peerPers.length) {
-                const avgPeerPer = peerPers.reduce((a, b) => a + b, 0) / peerPers.length;
-                sectorPerStr = `${avgPeerPer.toFixed(1)}배`;
-                const myPerNum = toNum(bestPerStr);
-                if (Number.isFinite(myPerNum) && myPerNum > 0) {
-                  const diffPct = ((myPerNum / avgPeerPer) - 1) * 100;
-                  perDiffText = diffPct <= -10 ? `업종 대비 ${Math.abs(diffPct).toFixed(0)}% 저평가`
-                    : (diffPct >= 10 ? `업종 대비 +${diffPct.toFixed(0)}% 프리미엄` : "업종 평균 수준");
-                }
-              }
-            } catch (e) {}
-            if (hasTp || hasPer || hasPbr) {
-              const upside = (hasTp && lastCloseNum > 0) ? (((tp / lastCloseNum) - 1) * 100) : 0;
-              const recNum = toNum(cons.recommMean);
-              const ratingLbl = Number.isFinite(recNum)
-                ? (recNum >= 4.0 ? "매수(BUY)" : (recNum >= 3.0 ? "중립(HOLD)" : "매도(SELL)"))
-                : "";
-              consensusData = {
-                targetPrice: hasTp ? fmtPx(tp) : "—",
-                targetPriceNum: hasTp ? (isUs ? Number(tp.toFixed(2)) : Math.round(tp)) : 0,
-                upsideText: hasTp ? `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%` : "—",
-                upsidePct: hasTp ? Number(upside.toFixed(1)) : 0,
-                rating: ratingLbl,
-                ratingText: cons.recommMean ? `투자의견 ${cons.recommMean}` : (hasTp ? "컨센서스" : "밸류에이션"),
-                fwdPer: hasPer ? bestPerStr : "—",
-                pbr: hasPbr ? pbrStr : "—",
-                sectorPer: sectorPerStr,
-                perDiffText,
-                analystCount: cons.analystCount || "",
-              };
+          const infos = [
+            ...(Array.isArray(integ?.totalInfos) ? integ.totalInfos : []),
+            ...(Array.isArray(basic?.stockItemTotalInfos) ? basic.stockItemTotalInfos : []),
+          ];
+          const isValidMetricStr = (s) => {
+            const t = String(s || "").trim();
+            return Boolean(t && t !== "N/A" && t !== "-" && t !== "—" && t !== "0" && t !== "0.00배" && t !== "0배");
+          };
+          const findInfo = (codes, keyRegex = null) => {
+            const codeList = Array.isArray(codes) ? codes : [codes];
+            for (const code of codeList) {
+              const hit = infos.find(x => x && x.code === code && isValidMetricStr(x.value));
+              if (hit) return String(hit.value).trim();
             }
+            if (keyRegex) {
+              const hit = infos.find(x => x && keyRegex.test(String(x.key || "")) && isValidMetricStr(x.value));
+              if (hit) return String(hit.value).trim();
+            }
+            return "";
+          };
+          const fmtRatioVal = (raw, suffix) => {
+            const s = String(raw || "").trim();
+            if (!s) return "";
+            if (s.endsWith(suffix)) return s;
+            const n = toNum(s);
+            return Number.isFinite(n) ? `${n.toFixed(suffix === "배" ? 1 : 2)}${suffix}` : s;
+          };
+          const yVal = (isUs && usYFin && usYFin.valuation) ? usYFin.valuation : {};
+          marketCapStr = findInfo(["marketValue", "marketValueHangeul"], /시가총액/) || "—";
+          const cnsPerStr = findInfo(["cnsPer", "forwardPer", "fwdPer"], /추정\s*PER|선행\s*PER|Fwd\s*PER/i);
+          const perStr = findInfo(["per", "trailingPer"], /^PER(\(|$|\s)/i);
+          let bestPerStr = cnsPerStr || "";
+          if (!bestPerStr && Number.isFinite(yVal.fwdPeNum)) {
+            bestPerStr = `${yVal.fwdPeNum.toFixed(1)}배`;
+          } else if (!bestPerStr && perStr) {
+            bestPerStr = fmtRatioVal(perStr, "배");
+          } else if (!bestPerStr && Number.isFinite(yVal.trailPeNum)) {
+            bestPerStr = `${yVal.trailPeNum.toFixed(1)}배 (TTM)`;
+          } else if (bestPerStr) {
+            bestPerStr = fmtRatioVal(bestPerStr, "배");
+          }
+
+          let pbrStr = findInfo(["pbr", "trailingPbr"], /^PBR(\(|$|\s)/i);
+          if (pbrStr) pbrStr = fmtRatioVal(pbrStr, "배");
+          else if (Number.isFinite(yVal.pbNum)) pbrStr = `${yVal.pbNum.toFixed(2)}배`;
+
+          let roeStr = findInfo(["roe"], /^ROE(\(|$|\s)/i);
+          if (roeStr) {
+            const rn = toNum(roeStr);
+            roeStr = Number.isFinite(rn) ? `${rn.toFixed(1)}%` : roeStr;
+          } else if (Number.isFinite(yVal.roePct)) {
+            roeStr = `${yVal.roePct.toFixed(1)}%`;
+          }
+
+          let divStr = findInfo(["dividendYieldRatio", "dividendYield", "divYield"], /배당수익률/);
+          if (divStr) {
+            const dn = toNum(divStr);
+            divStr = Number.isFinite(dn) ? `${dn.toFixed(2)}%` : divStr;
+          } else if (isUs && Number.isFinite(usDaily?.divYieldPct)) {
+            divStr = `${usDaily.divYieldPct.toFixed(2)}%`;
+          }
+
+          const cons = (integ && typeof integ === "object" && integ.consensusInfo) ? integ.consensusInfo : {};
+          const tp = toNum(cons.priceTargetMean);
+          const hasTp = Number.isFinite(tp) && tp > 0;
+          const hasPer = Boolean(bestPerStr && bestPerStr !== "N/A" && bestPerStr !== "-");
+          const hasPbr = Boolean(pbrStr && pbrStr !== "N/A" && pbrStr !== "-");
+          const hasRoe = Boolean(roeStr && roeStr !== "N/A" && roeStr !== "-");
+          const hasDiv = Boolean(divStr && divStr !== "N/A" && divStr !== "-");
+          // Compute peer/sector PER if industryCompareInfo exists
+          let sectorPerStr = "—";
+          let perDiffText = "";
+          try {
+            const peers = Array.isArray(integ?.industryCompareInfo) ? integ.industryCompareInfo : [];
+            const peerPers = peers.map(p => toNum(p?.per)).filter(v => Number.isFinite(v) && v > 0 && v < 200);
+            if (peerPers.length) {
+              const avgPeerPer = peerPers.reduce((a, b) => a + b, 0) / peerPers.length;
+              sectorPerStr = `${avgPeerPer.toFixed(1)}배`;
+              const myPerNum = toNum(bestPerStr);
+              if (Number.isFinite(myPerNum) && myPerNum > 0) {
+                const diffPct = ((myPerNum / avgPeerPer) - 1) * 100;
+                perDiffText = diffPct <= -10 ? `업종 대비 ${Math.abs(diffPct).toFixed(0)}% 저평가`
+                  : (diffPct >= 10 ? `업종 대비 +${diffPct.toFixed(0)}% 프리미엄` : "업종 평균 수준");
+              }
+            }
+          } catch (e) {}
+          if (hasTp || hasPer || hasPbr || hasRoe || hasDiv) {
+            const upside = (hasTp && lastCloseNum > 0) ? (((tp / lastCloseNum) - 1) * 100) : 0;
+            const recNum = toNum(cons.recommMean);
+            const ratingLbl = Number.isFinite(recNum)
+              ? (recNum >= 4.0 ? "매수(BUY)" : (recNum >= 3.0 ? "중립(HOLD)" : "매도(SELL)"))
+              : "";
+            consensusData = {
+              targetPrice: hasTp ? fmtPx(tp) : "—",
+              targetPriceNum: hasTp ? (isUs ? Number(tp.toFixed(2)) : Math.round(tp)) : 0,
+              upsideText: hasTp ? `${upside >= 0 ? "+" : ""}${upside.toFixed(1)}%` : "—",
+              upsidePct: hasTp ? Number(upside.toFixed(1)) : 0,
+              rating: ratingLbl,
+              ratingText: cons.recommMean ? `투자의견 ${cons.recommMean}` : (hasTp ? "컨센서스" : "밸류에이션"),
+              fwdPer: hasPer ? bestPerStr : "—",
+              pbr: hasPbr ? pbrStr : "—",
+              roe: hasRoe ? roeStr : "—",
+              divYield: hasDiv ? divStr : "—",
+              sectorPer: sectorPerStr,
+              perDiffText,
+              analystCount: cons.analystCount || "",
+            };
           }
         } catch (e) { sectionErrors.push("integ:" + String(e)); }
 
