@@ -842,18 +842,47 @@
     html.day-mode .m-dot-yellow { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
     html.day-mode .m-dot-red { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
     html.day-mode .m-dot-blue { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+
+    /* [v80.72] 슬림 상단 헤더 & 컴팩트 메뉴 바 높이 최적화 */
+    header .t1-btn {
+      padding-top: 0.25rem !important;
+      padding-bottom: 0.25rem !important;
+      padding-left: 0.65rem !important;
+      padding-right: 0.65rem !important;
+      line-height: 1.25 !important;
+      font-size: 12px !important;
+    }
+    header .t2-btn {
+      padding-top: 0.18rem !important;
+      padding-bottom: 0.18rem !important;
+      padding-left: 0.55rem !important;
+      padding-right: 0.55rem !important;
+      line-height: 1.25 !important;
+      font-size: 12px !important;
+    }
+    header .hdr-pill {
+      height: 28px !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      font-size: 11.5px !important;
+    }
+    header #market-switch-seg button {
+      padding-top: 0.18rem !important;
+      padding-bottom: 0.18rem !important;
+      font-size: 11px !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
 
   <!-- Sticky Top Header (leader.starfolio.io 스타일) -->
   <header class="sticky top-0 z-30 bg-[#0d1117]/95 backdrop-blur border-b border-gray-800">
-    <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-2">
+    <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-1 sm:py-1.5">
       <!-- Modern Clean Top Bar -->
-      <div class="flex flex-wrap items-center justify-between gap-2.5 py-1 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 py-0.5 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
           <button type="button" onclick="resetToKoreaMain()" class="flex items-center gap-2.5 group">
-            <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-8 h-8 rounded-[10px] shadow-sm ring-1 ring-blue-500/20 shrink-0 object-cover" />
+            <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-7 h-7 rounded-[8px] shadow-sm ring-1 ring-blue-500/20 shrink-0 object-cover" />
             <div class="flex items-baseline gap-1.5 text-left">
               <h1 class="text-[16px] sm:text-[18px] font-black text-white tracking-[-0.03em] group-hover:opacity-85 transition">MOMOFORT</h1>
               <span class="font-semibold text-gray-400 text-[11px] sm:text-xs tracking-tight">주도주 탐색기</span>
@@ -878,7 +907,7 @@
               oninput="onGlobalSearchInput(this.value)"
               onfocus="onGlobalSearchFocus()"
               onkeydown="onGlobalSearchKeydown(event)"
-              class="w-full pl-9 pr-8 py-1.5 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-400 transition"
+              class="w-full pl-8 pr-7 py-1 rounded-full bg-[#161b22] border border-gray-800 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-400 transition"
             />
           </div>
           <div id="global-stock-search-dropdown" class="hidden absolute left-0 sm:min-w-[350px] w-full mt-1.5 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-gray-800/70"></div>
@@ -916,7 +945,7 @@
       </div>
 
       <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 · 배지 없는 미니멀 1줄 배치) -->
-      <nav id="tier1-nav-bar" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1" aria-label="메인 네비게이션">
+      <nav id="tier1-nav-bar" class="mt-1 flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5" aria-label="메인 네비게이션">
         <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           주도주·매매
         </button>
@@ -946,7 +975,7 @@
       </nav>
 
       <!-- [v74.0] 주도주·매매 통합 하위 탭 바 (초입·진행·이탈 | 보유 감시·매매 복기·성적표) -->
-      <nav id="hub-sub-nav-bar" class="mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
+      <nav id="hub-sub-nav-bar" class="mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
         <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
           초입
         </button>
@@ -967,7 +996,7 @@
       </nav>
 
       <!-- [v74.0] 시장 진단 통합 3축 하위 탭 바 (체온·공탐·신호등 첫 화면 통합) -->
-      <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
+      <nav id="market-sub-nav-bar" class="hidden mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
         <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
           체온 · 공탐 · 신호등 <span class="text-[11px] opacity-65 ml-0.5">종합</span>
         </button>
@@ -980,7 +1009,7 @@
       </nav>
 
       <!-- 매크로 하위 탭 바 (매크로 탭 활성화 시만 표시 · 섹션별 필터링) -->
-      <nav id="macro-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="매크로 하위 탭"></nav>
+      <nav id="macro-sub-nav-bar" class="hidden mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="매크로 하위 탭"></nav>
     </div>
   </header>
 
@@ -17783,7 +17812,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.71</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.72</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
