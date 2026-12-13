@@ -2404,11 +2404,15 @@ def fetch_memory_spot_data(prev_data: dict = None) -> dict:
     }
 
 def fetch_ai_token_index(prev_data: dict = None) -> dict:
-    """[v77.1] 글로벌 AI 토큰 소비량 지수 수집 (OpenRouter Live Rankings + 365일 히스토리)"""
+    """[v80.65] 글로벌 AI 토큰 소비량 & 일별 모델·개발사 점유율 추이 수집 (OpenRouter 공식 Data API + HTML 폴백)"""
     prev_data = prev_data if isinstance(prev_data, dict) else {}
     history = list(prev_data.get("history") or [])
+    share_trend = prev_data.get("shareTrend") if isinstance(prev_data.get("shareTrend"), dict) else None
     top_models = []
     market_share = []
+    as_of = str(prev_data.get("asOf") or "")
+    source_label = "OpenRouter Live Rankings (openrouter.ai/rankings)"
+    api_mode = "html"
 
     def _to_trillion(val_str: str) -> float:
         m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([TBMK])", str(val_str or "").replace(",", ""), re.I)
@@ -2417,106 +2421,305 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         v, u = float(m.group(1)), m.group(2).upper()
         return v if u == "T" else (v / 1000.0 if u == "B" else (v / 1e6 if u == "M" else v / 1e9))
 
-    try:
-        req = urllib.request.Request("https://openrouter.ai/rankings", headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-        clean = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
-        clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
-        plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " ").replace("&amp;", "&"))
-        seen = set()
+    def _pretty_provider(slug_prefix: str) -> str:
+        p = str(slug_prefix or "").strip().lower()
+        mapping = {
+            "anthropic": "Anthropic",
+            "openai": "OpenAI",
+            "google": "Google",
+            "deepseek": "DeepSeek",
+            "x-ai": "xAI",
+            "qwen": "Qwen",
+            "meta-llama": "Meta",
+            "z-ai": "Z.ai (GLM)",
+            "mistralai": "Mistral",
+            "xiaomi": "Xiaomi",
+            "tencent": "Tencent",
+            "moonshotai": "Moonshot",
+            "minimax": "MiniMax",
+            "bytedance": "ByteDance",
+            "cohere": "Cohere",
+            "nvidia": "NVIDIA",
+        }
+        return mapping.get(p, p.capitalize() if p else "Other")
 
-        def _norm_chg(raw_chg: str, html_tail: str = "") -> str:
-            s = re.sub(r"\s+", "", str(raw_chg or "")).strip()
-            if not s:
-                return ""
-            if s.startswith("↑"):
-                return "+" + s[1:]
-            if s.startswith("↓"):
-                return "-" + s[1:]
-            if s.startswith(("+", "-")):
+    def _pretty_model_name(permaslug: str) -> str:
+        raw = str(permaslug or "").split("/", 1)[-1]
+        variant = ""
+        if ":" in raw:
+            raw, v = raw.split(":", 1)
+            if v:
+                variant = f" ({v})"
+        raw = re.sub(r"-202\d{5}$", "", raw)
+        parts = [seg for seg in raw.split("-") if seg]
+        out = []
+        for seg in parts:
+            lo = seg.lower()
+            if lo in ("gpt", "glm", "ai", "vl", "r1"):
+                out.append(lo.upper())
+            elif re.match(r"^[vV]\d", seg):
+                out.append(seg.upper())
+            else:
+                out.append(seg.capitalize())
+        return (" ".join(out) + variant).strip() or permaslug
+
+    # 1) OpenRouter 공식 Data API (/api/v1/datasets/rankings-daily, CC BY 4.0)
+    or_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if or_key:
+        try:
+            end_dt = NOW_KST.date()
+            start_dt = end_dt - timedelta(days=34)
+            api_url = (
+                f"https://openrouter.ai/api/v1/datasets/rankings-daily"
+                f"?start_date={start_dt.isoformat()}&end_date={end_dt.isoformat()}"
+            )
+            req_api = urllib.request.Request(
+                api_url,
+                headers={
+                    "Authorization": f"Bearer {or_key}",
+                    "Accept": "application/json",
+                    "User-Agent": HEADERS.get("User-Agent", "MOMOFORT/1.0"),
+                },
+            )
+            with urllib.request.urlopen(req_api, timeout=20) as resp_api:
+                api_json = json.loads(resp_api.read().decode("utf-8", errors="ignore"))
+            rows = api_json.get("data") or []
+            meta_obj = api_json.get("meta") or {}
+            if meta_obj.get("as_of"):
+                as_of = str(meta_obj.get("as_of"))
+
+            # 일별 총 토큰, 개발사별 토큰, 모델별 토큰 집계
+            day_totals = {}
+            day_prov = {}
+            day_model = {}
+            for r in rows:
+                dt = str(r.get("date") or "")[:10]
+                slug = str(r.get("model_permaslug") or "").strip()
+                try:
+                    tok = float(r.get("total_tokens") or 0)
+                except Exception:
+                    tok = 0.0
+                if not dt or not slug or tok <= 0:
+                    continue
+                day_totals[dt] = day_totals.get(dt, 0.0) + tok
+                if slug == "other":
+                    continue
+                prov = _pretty_provider(slug.split("/", 1)[0])
+                day_prov.setdefault(dt, {})
+                day_prov[dt][prov] = day_prov[dt].get(prov, 0.0) + tok
+                day_model.setdefault(dt, {})
+                day_model[dt][slug] = day_model[dt].get(slug, 0.0) + tok
+
+            dates_all = sorted(day_totals.keys())
+            # 최근 30일 추이 구성
+            dates_30 = dates_all[-30:]
+            if dates_30:
+                recent7 = dates_all[-7:]
+                prev7 = dates_all[-14:-7]
+                recent3 = dates_all[-3:]
+
+                # 개발사별 최근 7일 합산 → 상위 6개 개발사 선정
+                prov_7d = {}
+                for dt in recent7:
+                    for p, v in (day_prov.get(dt) or {}).items():
+                        prov_7d[p] = prov_7d.get(p, 0.0) + v
+                top_provs = [p for p, _ in sorted(prov_7d.items(), key=lambda kv: -kv[1])[:6]]
+
+                by_provider = []
+                for p in top_provs:
+                    series = []
+                    for dt in dates_30:
+                        denom = day_totals.get(dt, 0.0)
+                        val = (day_prov.get(dt) or {}).get(p, 0.0)
+                        series.append(round((val / denom) * 100.0, 2) if denom > 0 else 0.0)
+                    latest_pct = series[-1] if series else 0.0
+                    ref_idx = max(0, len(series) - 8)
+                    delta_7d = round(latest_pct - series[ref_idx], 1) if len(series) >= 2 else 0.0
+                    by_provider.append({
+                        "id": p.lower().replace(" ", "-"),
+                        "name": p,
+                        "series": series,
+                        "latestPct": round(latest_pct, 1),
+                        "delta7dPct": delta_7d,
+                    })
+
+                # 개별 모델별 최근 3일 합산 → 상위 5개 모델 선정
+                mod_3d = {}
+                for dt in recent3:
+                    for m_slug, v in (day_model.get(dt) or {}).items():
+                        mod_3d[m_slug] = mod_3d.get(m_slug, 0.0) + v
+                top_mod_slugs = [m for m, _ in sorted(mod_3d.items(), key=lambda kv: -kv[1])[:5]]
+
+                by_model = []
+                for m_slug in top_mod_slugs:
+                    series = []
+                    for dt in dates_30:
+                        denom = day_totals.get(dt, 0.0)
+                        val = (day_model.get(dt) or {}).get(m_slug, 0.0)
+                        series.append(round((val / denom) * 100.0, 2) if denom > 0 else 0.0)
+                    latest_pct = series[-1] if series else 0.0
+                    ref_idx = max(0, len(series) - 8)
+                    delta_7d = round(latest_pct - series[ref_idx], 1) if len(series) >= 2 else 0.0
+                    by_model.append({
+                        "id": m_slug,
+                        "name": _pretty_model_name(m_slug),
+                        "provider": _pretty_provider(m_slug.split("/", 1)[0]),
+                        "series": series,
+                        "latestPct": round(latest_pct, 1),
+                        "delta7dPct": delta_7d,
+                    })
+
+                share_trend = {
+                    "dates": dates_30,
+                    "byProvider": by_provider,
+                    "byModel": by_model,
+                    "asOf": as_of or NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+                    "mode": "official_api",
+                }
+
+                # 주간 TOP 10 모델 & 개발사 점유율도 공식 API 기준으로 채움
+                mod_7d = {}
+                mod_prev7 = {}
+                for dt in recent7:
+                    for m_slug, v in (day_model.get(dt) or {}).items():
+                        mod_7d[m_slug] = mod_7d.get(m_slug, 0.0) + v
+                for dt in prev7:
+                    for m_slug, v in (day_model.get(dt) or {}).items():
+                        mod_prev7[m_slug] = mod_prev7.get(m_slug, 0.0) + v
+
+                for rank_i, (m_slug, v7) in enumerate(sorted(mod_7d.items(), key=lambda kv: -kv[1])[:10], 1):
+                    tok_t = round(v7 / 1e12, 3)
+                    pv = mod_prev7.get(m_slug, 0.0)
+                    chg_str = ""
+                    if pv > 0:
+                        pct = round(((v7 / pv) - 1.0) * 100.0)
+                        chg_str = f"{'+' if pct >= 0 else ''}{pct}%"
+                    tok_text = f"{tok_t:.2f}T" if tok_t >= 1.0 else f"{round(v7 / 1e9):.0f}B"
+                    top_models.append({
+                        "rank": rank_i,
+                        "model": _pretty_model_name(m_slug),
+                        "author": m_slug.split("/", 1)[0],
+                        "tokensText": tok_text,
+                        "tokensT": tok_t,
+                        "change": chg_str,
+                    })
+
+                tot_7d_all = sum(day_totals.get(dt, 0.0) for dt in recent7)
+                if tot_7d_all > 0:
+                    for p, v7 in sorted(prov_7d.items(), key=lambda kv: -kv[1])[:8]:
+                        vt = round(v7 / 1e12, 2)
+                        market_share.append({
+                            "provider": p,
+                            "volumeText": f"{vt:.1f}T" if vt >= 1.0 else f"{round(v7 / 1e9):.0f}B",
+                            "sharePct": round((v7 / tot_7d_all) * 100.0, 1),
+                        })
+
+                source_label = "OpenRouter Data API (openrouter.ai/rankings)"
+                api_mode = "official_api"
+                print(f"[AI Token Index] OpenRouter 공식 API 수집 완료: {len(dates_30)}일, 개발사 {len(by_provider)}개, 모델 {len(by_model)}개")
+        except Exception as e_api:
+            print(f"[AI Token Index] OpenRouter 공식 API 경고 (HTML 폴백 진행): {e_api}")
+
+    # 2) 공식 API 미설정 또는 실패 시 기존 HTML 스크래핑 폴백
+    if not top_models:
+        try:
+            req = urllib.request.Request("https://openrouter.ai/rankings", headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+            clean = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
+            clean = re.sub(r"<style[\s\S]*?</style>", " ", clean, flags=re.I)
+            plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", clean).replace("&nbsp;", " ").replace("&amp;", "&"))
+            seen = set()
+
+            def _norm_chg(raw_chg: str, html_tail: str = "") -> str:
+                s = re.sub(r"\s+", "", str(raw_chg or "")).strip()
+                if not s:
+                    return ""
+                if s.startswith("↑"):
+                    return "+" + s[1:]
+                if s.startswith("↓"):
+                    return "-" + s[1:]
+                if s.startswith(("+", "-")):
+                    return s
+                if re.search(r"text-red|text-rose|arrow-down|chevron-down|↓", html_tail, re.I):
+                    return "-" + s
+                if re.search(r"text-green|text-emerald|arrow-up|chevron-up|↑", html_tail, re.I):
+                    return "+" + s
                 return s
-            if re.search(r"text-red|text-rose|arrow-down|chevron-down|↓", html_tail, re.I):
-                return "-" + s
-            if re.search(r"text-green|text-emerald|arrow-up|chevron-up|↑", html_tail, re.I):
-                return "+" + s
-            return s
 
-        def _push_row(model: str, author: str, tok_str: str, chg: str):
-            m_clean = re.sub(r"\s+", " ", str(model or "").replace("&amp;", "&").replace("&nbsp;", " ")).strip()
-            a_clean = str(author or "").strip()
-            key = f"{m_clean.lower()}|{a_clean.lower()}"
-            if not m_clean or len(m_clean) < 2 or not a_clean or key in seen:
-                return
-            if re.search(r"market share|leaderboard|rankings|tokens processed|all models|this week|this month|today", m_clean, re.I):
-                return
-            tok_t = round(_to_trillion(tok_str), 3)
-            if tok_t > 0:
-                seen.add(key)
-                top_models.append({
-                    "rank": len(top_models) + 1,
-                    "model": m_clean,
-                    "author": a_clean,
-                    "tokensText": re.sub(r"\s+", "", tok_str),
-                    "tokensT": tok_t,
-                    "change": chg,
-                })
+            def _push_row(model: str, author: str, tok_str: str, chg: str):
+                m_clean = re.sub(r"\s+", " ", str(model or "").replace("&amp;", "&").replace("&nbsp;", " ")).strip()
+                a_clean = str(author or "").strip()
+                key = f"{m_clean.lower()}|{a_clean.lower()}"
+                if not m_clean or len(m_clean) < 2 or not a_clean or key in seen:
+                    return
+                if re.search(r"market share|leaderboard|rankings|tokens processed|all models|this week|this month|today", m_clean, re.I):
+                    return
+                tok_t = round(_to_trillion(tok_str), 3)
+                if tok_t > 0:
+                    seen.add(key)
+                    top_models.append({
+                        "rank": len(top_models) + 1,
+                        "model": m_clean,
+                        "author": a_clean,
+                        "tokensText": re.sub(r"\s+", "", tok_str),
+                        "tokensT": tok_t,
+                        "change": chg,
+                    })
 
-        # Layer 1: HTML anchor-based extraction (preserves full model names)
-        for am in re.finditer(r'<a[^>]+href=["\x27]/([a-z0-9_-]{2,28})/[a-z0-9._:@-]+["\x27][^>]*>([^<]{2,72})</a>', clean, re.I):
-            if len(top_models) >= 10:
-                break
-            slug_auth, raw_name = am.group(1).strip(), am.group(2).strip()
-            if re.match(r"^(models|rankings|docs|apps|chat|keys|credits|settings|enterprise|pricing|about|blog)$", slug_auth, re.I):
-                continue
-            sl = clean[am.end():am.end() + 900]
-            tm = re.search(r"by\s*(?:<[^>]+>\s*)*([a-z0-9_-]{2,28})[\s\S]{0,450}?([0-9]+(?:\.[0-9]+)?\s*[TBM])\s*(?:<[^>]+>\s*)*tokens?(?:[\s\S]{0,220}?([↑↓+-]?\s*[0-9]+%))?", sl, re.I)
-            if not tm:
-                continue
-            tail = sl[tm.start():tm.end() + 120]
-            _push_row(raw_name, tm.group(1) or slug_auth, tm.group(2), _norm_chg(tm.group(3) or "", tail))
-
-        # Layer 2: Backward-bounded plain-text fallback
-        if len(top_models) < 5:
-            top_models.clear()
-            seen.clear()
-            prev_end = 0
-            for bm in re.finditer(r"\bby\s+([a-z0-9_-]{2,28})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([↑↓+-]?\s*[0-9]+%))?", plain, re.I):
+            for am in re.finditer(r'<a[^>]+href=["\x27]/([a-z0-9_-]{2,28})/[a-z0-9._:@-]+["\x27][^>]*>([^<]{2,72})</a>', clean, re.I):
                 if len(top_models) >= 10:
                     break
-                win_start = max(prev_end, bm.start() - 110)
-                seg = plain[win_start:bm.start()].strip()
-                seg = re.sub(r"^.*(?:Tokens\s+processed|LLM\s+Leaderboard|All\s+models|This\s+Week|This\s+Month|Today|Rankings|Change)\s*", "", seg, flags=re.I)
-                seg = re.sub(r"^\d{1,2}\.\s*", "", seg)
-                seg = re.sub(r"^\d{1,2}\s+(?=[A-Za-z])", "", seg).strip()
-                if len(seg) > 64:
-                    tm2 = re.search(r"(?:^|\s)\d{1,2}\.\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,56})$", seg)
-                    if tm2:
-                        seg = tm2.group(1).strip()
-                _push_row(seg, bm.group(1), bm.group(2), _norm_chg(bm.group(3) or ""))
-                prev_end = bm.end()
-
-        ms_match = re.search(r"Market\s+Share", plain, re.I)
-        if ms_match:
-            ms_slice = plain[ms_match.start():ms_match.start() + 2000]
-            for mm in re.finditer(r"\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%", ms_slice):
-                if len(market_share) >= 8:
-                    break
-                prov = mm.group(1).strip()
-                if re.search(r"share|other|rank", prov, re.I):
+                slug_auth, raw_name = am.group(1).strip(), am.group(2).strip()
+                if re.match(r"^(models|rankings|docs|apps|chat|keys|credits|settings|enterprise|pricing|about|blog)$", slug_auth, re.I):
                     continue
-                market_share.append({"provider": prov, "volumeText": mm.group(2), "sharePct": float(mm.group(3))})
-        if not market_share and top_models:
-            tot_t = sum(float(x.get("tokensT") or 0) for x in top_models)
-            if tot_t > 0:
-                by_auth = {}
-                for x in top_models:
-                    a = x.get("author") or "unknown"
-                    by_auth[a] = by_auth.get(a, 0.0) + float(x.get("tokensT") or 0)
-                for prov, vt in sorted(by_auth.items(), key=lambda kv: -kv[1])[:8]:
-                    market_share.append({"provider": prov, "volumeText": f"{round(vt, 1)}T", "sharePct": round((vt / tot_t) * 100.0, 1)})
-    except Exception as e:
-        print(f"[AI Token Index] OpenRouter 수집 경고: {e}")
+                sl = clean[am.end():am.end() + 900]
+                tm = re.search(r"by\s*(?:<[^>]+>\s*)*([a-z0-9_-]{2,28})[\s\S]{0,450}?([0-9]+(?:\.[0-9]+)?\s*[TBM])\s*(?:<[^>]+>\s*)*tokens?(?:[\s\S]{0,220}?([↑↓+-]?\s*[0-9]+%))?", sl, re.I)
+                if not tm:
+                    continue
+                tail = sl[tm.start():tm.end() + 120]
+                _push_row(raw_name, tm.group(1) or slug_auth, tm.group(2), _norm_chg(tm.group(3) or "", tail))
+
+            if len(top_models) < 5:
+                top_models.clear()
+                seen.clear()
+                prev_end = 0
+                for bm in re.finditer(r"\bby\s+([a-z0-9_-]{2,28})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s*tokens?(?:\s*([↑↓+-]?\s*[0-9]+%))?", plain, re.I):
+                    if len(top_models) >= 10:
+                        break
+                    win_start = max(prev_end, bm.start() - 110)
+                    seg = plain[win_start:bm.start()].strip()
+                    seg = re.sub(r"^.*(?:Tokens\s+processed|LLM\s+Leaderboard|All\s+models|This\s+Week|This\s+Month|Today|Rankings|Change)\s*", "", seg, flags=re.I)
+                    seg = re.sub(r"^\d{1,2}\.\s*", "", seg)
+                    seg = re.sub(r"^\d{1,2}\s+(?=[A-Za-z])", "", seg).strip()
+                    if len(seg) > 64:
+                        tm2 = re.search(r"(?:^|\s)\d{1,2}\.\s+([A-Za-z0-9][A-Za-z0-9 ._:/()-]{1,56})$", seg)
+                        if tm2:
+                            seg = tm2.group(1).strip()
+                    _push_row(seg, bm.group(1), bm.group(2), _norm_chg(bm.group(3) or ""))
+                    prev_end = bm.end()
+
+            ms_match = re.search(r"Market\s+Share", plain, re.I)
+            if ms_match:
+                ms_slice = plain[ms_match.start():ms_match.start() + 2000]
+                for mm in re.finditer(r"\b([A-Za-z][A-Za-z0-9 ._-]{1,20})\s+([0-9]+(?:\.[0-9]+)?[TBM])\s+([0-9]+(?:\.[0-9]+)?)%", ms_slice):
+                    if len(market_share) >= 8:
+                        break
+                    prov = mm.group(1).strip()
+                    if re.search(r"share|other|rank", prov, re.I):
+                        continue
+                    market_share.append({"provider": prov, "volumeText": mm.group(2), "sharePct": float(mm.group(3))})
+            if not market_share and top_models:
+                tot_t = sum(float(x.get("tokensT") or 0) for x in top_models)
+                if tot_t > 0:
+                    by_auth = {}
+                    for x in top_models:
+                        a = _pretty_provider(x.get("author") or "unknown")
+                        by_auth[a] = by_auth.get(a, 0.0) + float(x.get("tokensT") or 0)
+                    for prov, vt in sorted(by_auth.items(), key=lambda kv: -kv[1])[:8]:
+                        market_share.append({"provider": prov, "volumeText": f"{round(vt, 1)}T", "sharePct": round((vt / tot_t) * 100.0, 1)})
+        except Exception as e:
+            print(f"[AI Token Index] OpenRouter 수집 경고: {e}")
 
     if not top_models and prev_data.get("topModels"):
         top_models = prev_data.get("topModels")
@@ -2531,11 +2734,14 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         history = [by_d[d] for d in sorted(by_d.keys())[-365:]]
     return {
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
-        "source": "OpenRouter Live Rankings (openrouter.ai/rankings)",
+        "asOf": as_of or NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "source": source_label,
+        "apiMode": api_mode,
         "weeklyTotalT": weekly_total_t,
         "dailyTotalT": daily_total_t,
         "topModels": top_models,
         "marketShare": market_share,
+        "shareTrend": share_trend,
         "history": history,
     }
 
