@@ -1022,40 +1022,43 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px 12px;
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: var(--bg-subtle);
-      border: 1px solid var(--border-hairline);
-      font-size: 11px;
-      color: var(--text-secondary);
-      line-height: 1.45;
+      gap: 4px 10px;
+      margin-top: 10px;
+      padding: 8px 2px 2px;
+      background: transparent;
+      border: none;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      opacity: 0.78;
+      line-height: 1.4;
+    }
+    .tab-meta-bar:hover {
+      opacity: 1;
     }
     .tab-meta-bar .meta-source-chip {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      padding: 1px 7px;
-      border-radius: 9999px;
-      background: rgba(49, 130, 246, 0.10);
-      border: 1px solid rgba(49, 130, 246, 0.28);
-      color: #93c5fd;
-      font-weight: 600;
-      text-decoration: none;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      gap: 2px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: rgba(148, 163, 184, 0.35);
+      text-underline-offset: 2px;
+      transition: color 0.15s ease;
     }
     .tab-meta-bar .meta-source-chip:hover {
-      background: rgba(49, 130, 246, 0.22);
-      color: #ffffff;
+      color: var(--text-primary);
     }
     html.day-mode .tab-meta-bar .meta-source-chip {
-      background: rgba(37, 99, 235, 0.08);
-      border-color: rgba(37, 99, 235, 0.28);
-      color: #1d4ed8;
+      color: #64748b;
+      text-decoration-color: rgba(100, 116, 139, 0.35);
     }
     html.day-mode .tab-meta-bar .meta-source-chip:hover {
-      background: rgba(37, 99, 235, 0.16);
-      color: #1e3a8a;
+      color: #0f172a;
     }
     .tab-meta-bar .meta-stale-warn {
       display: inline-flex;
@@ -1551,8 +1554,6 @@
 
       <!-- [v31 A] 데이터 신뢰성 상태 바 + 30초 MARKET PULSE 대시보드 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 sm:p-3 space-y-2">
-        <!-- [v80.76] 데이터 기준시각 · 출처 현장 표기 바 -->
-        <div id="tab-meta-screener" class="tab-meta-bar"></div>
         
 
         <!-- 30초 MARKET PULSE 핵심 4대 지표 + 참고 비중 -->
@@ -1690,6 +1691,7 @@
           </div>
         </div>
       </div>
+          <div id="tab-meta-screener" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -2176,7 +2178,6 @@
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
     <div id="view-calendar" class="hidden space-y-4">
-      <div id="tab-meta-calendar" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2211,6 +2212,7 @@
       </div>
 
 
+          <div id="tab-meta-calendar" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -2220,7 +2222,6 @@
     <!-- [v80.75] 2트랙 수급 대시보드: 한눈에 보기 그리드 + 개별 차트 + 주목 종목/연속 순매수 소탭 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
-      <div id="tab-meta-derivatives" class="tab-meta-bar"></div>
       <!-- 상단 서브탭: 한눈에 보기 | 코스피 · 코스닥 · 콜옵션 · 풋옵션 · 지수선물 · 주식선물 | 주목 종목 · 연속 순매수 TOP10 -->
       <div class="border-b border-gray-800 flex items-center gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar px-1">
         <button type="button" id="deriv-sub-all" onclick="setDerivSubTab('all')" class="deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">한눈에 보기</button>
@@ -2269,10 +2270,10 @@
 
       <!-- [v80.75] 소탭 전환: 연속 순매수 시그널 TOP10 + 사후 수익률 검증 -->
       <div id="flow-streaks-v77-card" class="hidden v77-card bg-[#161b22] rounded-2xl border border-gray-800 p-4 space-y-3"></div>
+          <div id="tab-meta-derivatives" class="tab-meta-bar"></div>
     </div>
 
     <div id="view-etf" class="hidden space-y-4">
-      <div id="tab-meta-etf" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2327,10 +2328,10 @@
           <tbody id="etf-table-body" class="divide-y divide-gray-800/60"></tbody>
         </table>
       </div>
+          <div id="tab-meta-etf" class="tab-meta-bar"></div>
     </div>
 
     <div id="view-credit" class="hidden space-y-3">
-      <div id="tab-meta-credit" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div>
           <h2 id="credit-view-title" class="text-base font-bold text-white">신용잔고</h2>
@@ -2367,6 +2368,7 @@
           </table>
         </div>
       </div>
+          <div id="tab-meta-credit" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -2398,7 +2400,6 @@
     <!-- 5-B. FEAR & GREED INDEX TAB (공포·탐욕 지수: 🇰🇷 국내장 & 🇺🇸 미국장 동시 비교) -->
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
-      <div id="tab-meta-feargreed" class="tab-meta-bar"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
@@ -2468,13 +2469,13 @@
           </div>
         </div>
       </div>
+          <div id="tab-meta-feargreed" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
     <!-- 6. MARKET PARTICIPATION & 52W HIGH/LOW TAB (시장 참여도·신고가 통합 고도화) -->
     <!-- =================================================================== -->
     <div id="view-participation" class="hidden space-y-4">
-      <div id="tab-meta-participation" class="tab-meta-bar"></div>
       <!-- 상단: 시장 참여도(Market Breadth) 개념 안내 & 현재 장세 종합 신호등 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
@@ -2587,13 +2588,13 @@
           </div>
         </div>
       </div>
+          <div id="tab-meta-participation" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
     <div id="view-industry" class="hidden space-y-4">
-      <div id="tab-meta-industry" class="tab-meta-bar"></div>
       <!-- [v77.1 Part 2] 자금 흐름 (%p 순환매 2칸 요약 카드) -->
       <div id="sector-flow-v77-card" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
 
@@ -2810,6 +2811,7 @@
           <span id="ind-ai-share-note">※ 각 제공사 토크나이저 기준 집계</span>
         </div>
       </div>
+          <div id="tab-meta-industry" class="tab-meta-bar"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -3382,7 +3384,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.78</span>
+            <span>내부 빌드 확인용: v80.79</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -3452,7 +3454,6 @@
 
 
     <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
-      <div id="tab-meta-export" class="tab-meta-bar"></div>
       <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
       <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3531,10 +3532,10 @@
       </div>
 
       <div id="exp-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+          <div id="tab-meta-export" class="tab-meta-bar"></div>
     </div>
 
     <div id="view-macro" class="hidden space-y-5">
-      <div id="tab-meta-macro" class="tab-meta-bar"></div>
       <!-- 매크로 탭 상단 바 (주봉 차트 탭에서만 표시) -->
       <div id="macro-chart-range-bar" class="bg-[#161b22] rounded-xl border border-gray-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
@@ -3638,6 +3639,7 @@
 
 
 
+          <div id="tab-meta-macro" class="tab-meta-bar"></div>
     </div>
 
     <!-- TAB: BLOG (모모포트 자체 시황 & 생각 노트 리더) -->
@@ -19689,16 +19691,16 @@ document.addEventListener('keydown', (e) => {
       const srcHtml = (o.sources || []).map(function (k) {
         const s = window.MOMOFORT_SOURCES[k];
         if (!s) return '';
-        return '<a href="' + s.url + '" target="_blank" rel="noopener noreferrer" class="meta-source-chip" title="' + escapeHtml(s.name) + ' 원본 출처로 이동 (새 탭)">' + escapeHtml(s.name) + ' ↗</a>';
-      }).filter(Boolean).join(' ');
+        return '<a href="' + s.url + '" target="_blank" rel="noopener noreferrer" class="meta-source-chip" title="' + escapeHtml(s.name) + ' 원본 출처로 이동 (새 탭)">' + escapeHtml(s.name) + '</a>';
+      }).filter(Boolean).join('<span class="opacity-45 mx-1">·</span>');
       el.innerHTML =
         '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<span class="font-mono"><strong class="text-gray-200">기준:</strong> ' + asOfTxt + '</span>' +
+          '<span class="font-mono">기준 ' + asOfTxt + '</span>' +
           staleHtml +
           extraHtml +
         '</div>' +
-        '<div class="flex flex-wrap items-center gap-1.5">' +
-          '<span class="text-gray-400">출처:</span>' +
+        '<div class="flex flex-wrap items-center gap-1">' +
+          '<span>출처</span>' +
           srcHtml +
         '</div>';
     };
