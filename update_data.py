@@ -2413,6 +2413,7 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
     as_of = str(prev_data.get("asOf") or "")
     source_label = "OpenRouter Live Rankings (openrouter.ai/rankings)"
     api_mode = "html"
+    api_status = "no_env_key"
 
     def _to_trillion(val_str: str) -> float:
         m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([TBMK])", str(val_str or "").replace(",", ""), re.I)
@@ -2467,22 +2468,21 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
     or_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if or_key:
         try:
-            end_dt = NOW_KST.date()
-            start_dt = end_dt - timedelta(days=34)
-            api_url = (
-                f"https://openrouter.ai/api/v1/datasets/rankings-daily"
-                f"?start_date={start_dt.isoformat()}&end_date={end_dt.isoformat()}"
-            )
-            req_api = urllib.request.Request(
-                api_url,
-                headers={
-                    "Authorization": f"Bearer {or_key}",
-                    "Accept": "application/json",
-                    "User-Agent": HEADERS.get("User-Agent", "MOMOFORT/1.0"),
-                },
-            )
-            with urllib.request.urlopen(req_api, timeout=20) as resp_api:
-                api_json = json.loads(resp_api.read().decode("utf-8", errors="ignore"))
+            api_url = "https://openrouter.ai/api/v1/datasets/rankings-daily"
+            api_hdrs = {
+                "Authorization": f"Bearer {or_key}",
+                "Accept": "application/json",
+                "User-Agent": HEADERS.get("User-Agent", "Mozilla/5.0"),
+            }
+            if "_req_lib" in globals() and _req_lib is not None:
+                _r = _req_lib.get(api_url, headers=api_hdrs, timeout=25)
+                if _r.status_code != 200:
+                    raise RuntimeError(f"HTTP {_r.status_code}: {(_r.text or '')[:120]}")
+                api_json = _r.json()
+            else:
+                req_api = urllib.request.Request(api_url, headers=api_hdrs)
+                with urllib.request.urlopen(req_api, timeout=25) as resp_api:
+                    api_json = json.loads(resp_api.read().decode("utf-8", errors="ignore"))
             rows = api_json.get("data") or []
             meta_obj = api_json.get("meta") or {}
             if meta_obj.get("as_of"):
@@ -2616,8 +2616,10 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
 
                 source_label = "OpenRouter Data API (openrouter.ai/rankings)"
                 api_mode = "official_api"
+                api_status = "ok"
                 print(f"[AI Token Index] OpenRouter 공식 API 수집 완료: {len(dates_30)}일, 개발사 {len(by_provider)}개, 모델 {len(by_model)}개")
         except Exception as e_api:
+            api_status = f"err:{str(e_api)[:100]}"
             print(f"[AI Token Index] OpenRouter 공식 API 경고 (HTML 폴백 진행): {e_api}")
 
     # 2) 공식 API 미설정 또는 실패 시 기존 HTML 스크래핑 폴백
@@ -2737,6 +2739,7 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         "asOf": as_of or NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
         "source": source_label,
         "apiMode": api_mode,
+        "apiStatus": api_status,
         "weeklyTotalT": weekly_total_t,
         "dailyTotalT": daily_total_t,
         "topModels": top_models,
