@@ -1,3 +1,6 @@
+## v80.68 (2026-12-13)
+- **AI 모델 점유율 차트 핵심 4사 고정 포함 (`update_data.py`)**: OpenRouter 토큰량 기준 상위 6개 외에 `Google`·`OpenAI`·`Anthropic`·`DeepSeek` 핵심 4사가 7위권 밖으로 밀려도 차트에 항상 포함되도록 보강했습니다.
+
 ## v80.67 (2026-12-13)
 - **OpenRouter 공식 Data API 안정화 (`update_data.py`)**: `urllib` 대신 `requests` 세션과 기본 30일 윈도우(`/api/v1/datasets/rankings-daily`)로 호출하도록 개선해 시간대 날짜 오류·WAF 차단을 방지하고, 대기 화면에 실시간 API 상태 진단(`apiStatus`)을 표시하도록 보강했습니다.
 
