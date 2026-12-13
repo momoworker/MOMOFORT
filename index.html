@@ -860,10 +860,12 @@
     .m-dot-yellow { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.65); }
     .m-dot-red { background: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.65); }
     .m-dot-blue { background: #3b82f6; box-shadow: 0 0 8px rgba(59, 130, 246, 0.65); }
+    .m-dot-gray { background: #9ca3af; box-shadow: 0 0 6px rgba(156, 163, 175, 0.45); }
     html.day-mode .m-dot-green { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
     html.day-mode .m-dot-yellow { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
     html.day-mode .m-dot-red { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
     html.day-mode .m-dot-blue { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+    html.day-mode .m-dot-gray { box-shadow: 0 0 0 2px rgba(156, 163, 175, 0.25); }
 
     /* [v80.72] 슬림 상단 헤더 & 컴팩트 메뉴 바 높이 최적화 */
     header .t1-btn {
@@ -3410,7 +3412,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.87</span>
+            <span>내부 빌드 확인용: v80.88</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -4523,16 +4525,16 @@
         symbols: state.marketCountry === 'US' ? [
           { proName: 'FOREXCOM:SPXUSD', title: '🇺🇸 S&P 500' },
           { proName: 'FOREXCOM:NSXUSD', title: '🇺🇸 Nasdaq 100' },
-          { proName: 'NASDAQ:SOXX', title: '💾 필라델피아 반도체(SOXX)' },
-          { proName: 'TVC:VIX', title: '⚡ VIX 변동성' },
-          { proName: 'TVC:US10Y', title: '🏦 미 10년 국채금리' },
-          { proName: 'TVC:USOIL', title: '🛢️ WTI 유가' }
+          { proName: 'NASDAQ:SOXX', title: '필라델피아 반도체(SOXX)' },
+          { proName: 'TVC:VIX', title: 'VIX 변동성' },
+          { proName: 'TVC:US10Y', title: '미 10년 국채금리' },
+          { proName: 'TVC:USOIL', title: 'WTI 유가' }
         ] : [
-          { proName: 'AMEX:EWY', title: '🌙 한국야간(EWY·K200동조)' },
-          { proName: 'NASDAQ:SOXX', title: '💾 필반지수(SOXX)' },
-          { proName: 'AMEX:SOXL', title: '🔥 반도체3X(SOXL)' },
+          { proName: 'AMEX:EWY', title: '한국야간(EWY·K200동조)' },
+          { proName: 'NASDAQ:SOXX', title: '필반지수(SOXX)' },
+          { proName: 'AMEX:SOXL', title: '반도체3X(SOXL)' },
           { proName: 'FOREXCOM:NSXUSD', title: '🇺🇸 나스닥100선물' },
-          { proName: 'FX_IDC:USDKRW', title: '💵 원/달러 환율' },
+          { proName: 'FX_IDC:USDKRW', title: '원/달러 환율' },
           { proName: 'FOREXCOM:SPXUSD', title: '🇺🇸 S&P500선물' }
         ],
         showSymbolLogo: false,
@@ -16069,7 +16071,7 @@
         const el = document.getElementById(id); if (el) el.classList.add('hidden');
       });
       if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
-      alert('🔒 키움 관리자 PIN 세션이 잠금되었습니다. 다시 열려면 PIN 입력이 필요합니다.');
+      alert('키움 관리자 PIN 세션이 잠금되었습니다. 다시 열려면 PIN 입력이 필요합니다.');
     }
 
     async function openKiwoomWatchModal(holdingId, curPrice, stopPrice) {
@@ -16134,7 +16136,7 @@
       const trailDropPct = Math.max(0, Number(document.getElementById('kw-watch-drop')?.value || 0));
       const autoSell = Boolean(document.getElementById('kw-watch-autosell')?.checked);
       const sellRatio = Number(document.getElementById('kw-watch-ratio')?.value || 100) === 50 ? 50 : 100;
-      if (autoSell && !confirm(`⚠️ ${name}(${ticker})에 [실전 자동 시장가 매도 ${sellRatio}%]를 활성화할까요?`)) return;
+      if (autoSell && !confirm(`${name}(${ticker})에 [실전 자동 시장가 매도 ${sellRatio}%]를 활성화할까요?`)) return;
       try {
         const r = await fetch('/api/kiwoom/watch-rule', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin }, body: JSON.stringify({ action: 'save', ticker, name, enabled: true, autoSell, avgPrice, curPrice, qty, stopPrice, trailActivatePct, trailDropPct, sellRatio }) });
         const j = await r.json();
@@ -19504,6 +19506,44 @@
     '🟡': '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>',
     '🔴': '<span class="m-dot m-dot-red" aria-hidden="true"></span>',
     '🔵': '<span class="m-dot m-dot-blue" aria-hidden="true"></span>',
+    '⚪': '<span class="m-dot m-dot-gray" aria-hidden="true"></span>',
+    // [v80.88] Full codebase & backend JSON emoji coverage
+    '🔍': S('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', 'text-blue-400'),
+    '🚫': S('<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>', 'text-rose-400'),
+    '🚦': S('<rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>', 'text-amber-400'),
+    '💧': S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-blue-400'),
+    '🌱': S('<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>', 'text-emerald-400'),
+    '👀': S('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'text-sky-400'),
+    '📡': S('<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>', 'text-emerald-400'),
+    '⏰': S('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/>', 'text-amber-400'),
+    '📒': S('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>', 'text-blue-400'),
+    '✅': S('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>', 'text-emerald-400'),
+    '🖥️': S('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', 'text-blue-400'),
+    '🖥':  S('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', 'text-blue-400'),
+    '🕘': S('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 'text-gray-400'),
+    '🏛️': S('<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/>', 'text-indigo-400'),
+    '🏛':  S('<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/>', 'text-indigo-400'),
+    '⏸️': S('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', 'text-gray-400'),
+    '⏸':  S('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', 'text-gray-400'),
+    '📝': S('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>', 'text-amber-400'),
+    '💬': S('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 'text-amber-400'),
+    '🙈': S('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 'text-amber-400'),
+    '💸': S('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>', 'text-rose-400'),
+    '🚨': S('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>', 'text-rose-400'),
+    '🔗': S('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', 'text-blue-400'),
+    '⭐': S('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 'text-amber-400'),
+    '💼': S('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>', 'text-blue-400'),
+    '👤': S('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 'text-gray-400'),
+    '🙋': S('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>', 'text-blue-400'),
+    '💄': S('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>', 'text-pink-400'),
+    '🚢': S('<path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/>', 'text-sky-400'),
+    '🍜': S('<path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 21h8"/>', 'text-amber-400'),
+    '🩺': S('<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>', 'text-emerald-400'),
+    '🚗': S('<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>', 'text-blue-400'),
+    '🔋': S('<rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/><path d="M11 9l-2 3h4l-2 3"/>', 'text-emerald-400'),
+    '🛢️': S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-amber-400'),
+    '🛢':  S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-amber-400'),
+    '💵': S('<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>', 'text-emerald-400'),
   };
 
   const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);
