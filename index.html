@@ -70,18 +70,40 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
   <style>
     :root {
+      /* Surface & Border Tokens (Dark Obsidian) */
       --bg-canvas: #09090b;
       --bg-surface: #121317;
       --bg-surface-hover: #181a20;
       --bg-subtle: #191b22;
       --border-hairline: rgba(255, 255, 255, 0.07);
       --border-strong: rgba(255, 255, 255, 0.13);
+      /* Typography Color Tokens */
       --text-primary: #f4f4f5;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+      --text-secondary: #b4b4bd;
+      --text-muted: #94a3b8;
+      /* Brand & Market Semantic Tokens */
       --accent-blue: #3182f6;
       --kr-up: #f04452;
       --kr-down: #3182f6;
+      /* Status 3-Tier Tokens (적정권 / 눌림대기 / 이격과대) */
+      --status-good: #34d399;
+      --status-warn: #fbbf24;
+      --status-danger: #fb7185;
+      /* Spacing, Radius & Typography Scale */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 9999px;
+      --text-xs: 11px;
+      --text-sm: 12px;
+      --text-base: 14px;
+      --text-lg: 18px;
     }
 
     html {
@@ -313,7 +335,7 @@
     html.day-mode .v77-subbox { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
     html.day-mode .v77-badge-amber { background-color: #fef3c7 !important; border-color: #f59e0b !important; color: #92400e !important; }
     html.day-mode .v77-badge-green { background-color: #dcfce7 !important; border-color: #16a34a !important; color: #166534 !important; }
-    html.day-mode .v77-badge-blue { background-color: #dbeafe !important; border-color: #2563eb !important; color: #1e40af !important; }
+    html.day-mode .v77-badge-blue { background-color: #dbeafe !important; border-color: var(--accent-blue) !important; color: #1e40af !important; }
     html.day-mode .btn-kiwoom-sell-half { background-color: #fff1f2 !important; border-color: #f43f5e !important; color: #9f1239 !important; font-weight: 700 !important; }
     html.day-mode .btn-kiwoom-sell-half:hover { background-color: #ffe4e6 !important; border-color: #e11d48 !important; }
     html.day-mode .btn-kiwoom-sell-all { background-color: #e11d48 !important; border-color: #be123c !important; color: #ffffff !important; font-weight: 700 !important; }
@@ -371,13 +393,13 @@
     html.day-mode #pwa-install-modal-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: #f8fafc !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
     /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
-    html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: #2563eb !important; }
+    html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: #0f172a !important; border-bottom-color: var(--accent-blue) !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: #64748b !important; }
-    html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: #2563eb !important; color: #ffffff !important; }
+    html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #deriv-refresh-btn { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #334155 !important; }
 
     html.day-mode #btn-tv-log.is-log-on {
-      background-color: #2563eb !important;
+      background-color: var(--accent-blue) !important;
       border-color: #1d4ed8 !important;
       color: #ffffff !important;
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
@@ -475,7 +497,7 @@
     }
     html.day-mode #global-stock-search-input:focus {
       background-color: #ffffff !important;
-      border-color: #3182f6 !important;
+      border-color: var(--accent-blue) !important;
       box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.16) !important;
     }
     html.day-mode #market-switch-seg {
@@ -673,7 +695,7 @@
     html.day-mode .stock-card-modern .text-blue-400,
     html.day-mode .screener-table .text-blue-400 { color: #1d4ed8 !important; }
     html.day-mode .stock-card-modern .text-red-400,
-    html.day-mode .screener-table .text-red-400 { color: #dc2626 !important; }
+    html.day-mode .screener-table .text-red-400 { color: var(--kr-up) !important; }
     html.day-mode .screener-table thead { background: #f1f5f9 !important; }
     html.day-mode .screener-table tbody tr:hover { background: #eff6ff !important; }
     html.day-mode .screener-table { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.12) !important; }
@@ -987,6 +1009,211 @@
         display: block;
       }
     }
+
+    /* ===================================================================== */
+    /* [v80.76] P0~P2 상업용 신뢰 UI · 모바일 375px 대응 · 스켈레톤 · 토큰   */
+    /* ===================================================================== */
+    html, body {
+      overflow-x: clip !important;
+      max-width: 100vw;
+    }
+    .tab-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .tab-meta-bar .meta-source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      background: rgba(49, 130, 246, 0.10);
+      border: 1px solid rgba(49, 130, 246, 0.28);
+      color: #93c5fd;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .tab-meta-bar .meta-source-chip:hover {
+      background: rgba(49, 130, 246, 0.22);
+      color: #ffffff;
+    }
+    html.day-mode .tab-meta-bar .meta-source-chip {
+      background: rgba(37, 99, 235, 0.08);
+      border-color: rgba(37, 99, 235, 0.28);
+      color: #1d4ed8;
+    }
+    html.day-mode .tab-meta-bar .meta-source-chip:hover {
+      background: rgba(37, 99, 235, 0.16);
+      color: #1e3a8a;
+    }
+    .tab-meta-bar .meta-stale-warn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+      font-weight: 700;
+    }
+    html.day-mode .tab-meta-bar .meta-stale-warn {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+    .nav-group-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-strong);
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+    .nav-group-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 4px;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .t2-sub-hint {
+      font-size: 10px;
+      font-weight: 500;
+      opacity: 0.72;
+      margin-left: 3px;
+    }
+    .t1-kr-disabled {
+      opacity: 0.42 !important;
+      cursor: not-allowed !important;
+    }
+    .momo-skel {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+    html.day-mode .momo-skel {
+      background: rgba(15, 23, 42, 0.07);
+    }
+    .momo-skel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+      animation: momoShimmer 1.35s infinite;
+    }
+    html.day-mode .momo-skel::after {
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    }
+    @keyframes momoShimmer {
+      100% { transform: translateX(100%); }
+    }
+    /* 모바일 11열 표 고정 종목열 + 스크롤 힌트 */
+    .screener-table th.col-sticky-name,
+    .screener-table td.col-sticky-name {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background-color: var(--bg-surface);
+      box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.35);
+    }
+    .screener-table thead th.col-sticky-name {
+      background-color: var(--bg-subtle);
+      z-index: 3;
+    }
+    @media (max-width: 640px) {
+      html {
+        font-size: 15px;
+      }
+      .t1-btn, .t2-btn, .preset-btn,
+      #btn-mkt-kr, #btn-mkt-us,
+      #btn-home-adv-drawer,
+      #btn-rules-help-modal,
+      #btn-kiwoom-cart-open,
+      #btn-mobile-search-toggle,
+      #btn-mobile-tools-toggle,
+      footer nav button,
+      #rules-guide-modal button[onclick*="closeRulesGuideModal"] {
+        min-height: 44px !important;
+        display: inline-flex;
+        align-items: center;
+      }
+      .hdr-pill {
+        min-height: 40px;
+      }
+      .nav-group-lbl {
+        display: none;
+      }
+      .t2-sub-hint {
+        display: none;
+      }
+      .stock-card-modern {
+        padding: 12px 13px !important;
+      }
+      #strategy-preset-bar {
+        gap: 8px !important;
+      }
+    }
+
+
+    /* [v80.76] P1 타이포 위계 · 카드 펼침 강조 · 보조 텍스트 대비 향상 */
+    .stock-card-modern.is-card-expanded {
+      border-color: rgba(49, 130, 246, 0.55) !important;
+      box-shadow: 0 0 0 1px rgba(49, 130, 246, 0.25), 0 10px 24px -12px rgba(0, 0, 0, 0.55);
+    }
+    html.day-mode .text-gray-400 {
+      color: #475569 !important;
+    }
+    html.day-mode .text-gray-500 {
+      color: #64748b !important;
+    }
+    .legend-inline-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .chart-unit-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+
+    html.day-mode {
+      --status-good: #059669;
+      --status-warn: #d97706;
+      --status-danger: #dc2626;
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -1050,9 +1277,9 @@
           </div>
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
-          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="키움 영웅문 예약매수 장바구니 열기">
+          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니에 담긴 종목 수 (클릭하여 열기)" aria-label="예약매수 장바구니 종목 수">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            <span>매수</span>
+            <span>장바구니</span>
             <span id="kiwoom-cart-badge" class="font-bold text-white">0</span>
           </button>
           <button id="btn-mobile-tools-toggle" type="button" onclick="toggleMobileHeaderTools()" class="sm:hidden h-8 w-8 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition inline-flex items-center justify-center" title="화면 설정 열기/접기" aria-label="화면 설정">
@@ -1061,25 +1288,25 @@
         </div>
       </div>
 
-      <!-- 1단 통합 메인 네비게이션 (9개 핵심 메뉴 · 배지 없는 미니멀 1줄 배치) -->
+      <!-- 1단 통합 메인 네비게이션 ([v80.76] 탐색 | 시장 | 기타 그룹핑 · 미국장 비활성 고정) -->
       <nav id="tier1-nav-bar" class="mt-1 flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5" aria-label="메인 네비게이션">
+        <span class="nav-group-lbl" aria-hidden="true">탐색</span>
         <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           주도주·매매
         </button>
-        <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          시장 진단
-        </button>
-        <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          일정 · 실적
+        <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          산업 강도
         </button>
         <button id="tab-etf" type="button" onclick="switchTab('etf')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           ETF 흐름
         </button>
+        <span class="nav-group-sep" aria-hidden="true"></span>
+        <span class="nav-group-lbl" aria-hidden="true">시장</span>
+        <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          시장 진단
+        </button>
         <button id="tab-derivatives" type="button" onclick="switchTab('derivatives')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수급
-        </button>
-        <button id="tab-industry" type="button" onclick="switchTab('industry')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-          산업 강도
         </button>
         <button id="tab-export" type="button" onclick="switchTab('export')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           수출
@@ -1087,29 +1314,32 @@
         <button id="tab-macro" type="button" onclick="switchTab('macro')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           매크로
         </button>
+        <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          일정 · 실적
+        </button>
+        <span class="nav-group-sep" aria-hidden="true"></span>
         <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그</button>
-
       </nav>
 
-      <!-- [v74.0] 주도주·매매 통합 하위 탭 바 (초입·진행·이탈 | 보유 감시·매매 복기·성적표) -->
+      <!-- [v80.76] 주도주·매매 통합 하위 탭 바 (공개 탐색: 초입·진행·이탈 | 개인 영역: 보유 감시·매매 복기) -->
       <nav id="hub-sub-nav-bar" class="mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
-        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          초입
+        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 시작(1~6주) 신규 주도주 후보">
+          초입<span class="t2-sub-hint">정배열 시작</span>
         </button>
-        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          진행
+        <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 추세 유지 중인 주도주">
+          진행<span class="t2-sub-hint">추세 유지</span>
         </button>
-        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
-          이탈
+        <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 이탈·재점검 필요 종목">
+          이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
-        <span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>
-        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+        <span class="mx-1.5 h-4 w-px bg-gray-700/80 shrink-0" aria-hidden="true"></span>
+        <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400 shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
+        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 보유 종목 ATR 방어선 자동 감시 (개인 영역)">
           보유 감시
         </button>
-        <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+        <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 매매 복기 · 사후 판정 · 전략 성적표 (개인 영역)">
           매매 복기
         </button>
-
       </nav>
 
       <!-- [v74.0] 시장 진단 통합 3축 하위 탭 바 (체온·공탐·신호등 첫 화면 통합) -->
@@ -1241,9 +1471,58 @@
     <!-- 1. SCREENER 1-COLUMN CARD LIST VIEW (초입 / 진행 / 경계 / 장기 / 이탈) -->
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
+      <!-- [v80.76] P2-3-1 비로그인 신규 방문자 가치 제안 배너 (닫기 상태 localStorage 기억) -->
+      <section id="welcome-value-banner" class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-4 sm:p-5 space-y-3" aria-label="모모포트 서비스 안내">
+        <div class="flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-400">
+              <span class="px-2 py-0.5 rounded-full bg-blue-600/15 border border-blue-500/30">MOMOFORT 주도주 탐색기</span>
+              <span class="text-gray-400 font-medium">데이터 기반 진입·방어선 참고 도구</span>
+            </div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white leading-snug">
+              주봉 정배열 초입의 주도주를 12점 정량 점수로 선별하고, 매수 밴드와 ATR 추세 방어선까지 한 화면에 제시합니다.
+            </h2>
+          </div>
+          <button type="button" onclick="dismissWelcomeBanner()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 font-semibold shrink-0 transition" title="이 안내를 닫고 다시 표시하지 않음">다시 보지 않기 ✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-xs">
+          <!-- 예시 읽기 미리보기 (실제 종목과 구분되도록 '예시' 명시) -->
+          <div class="lg:col-span-7 p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold">예시</span>
+                <strong class="text-white">등급 B 카드 읽는 법</strong>
+              </div>
+              <span class="text-[11px] font-mono text-gray-400">실제 시세 아님 · 화면 안내용</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] pt-0.5">
+              <span class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 font-bold">B</span>
+              <span class="text-white font-bold">8.6점 · RS 91</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-sans font-bold">🟢 밴드 적정권</span>
+              <span class="text-gray-300">매수밴드 <strong class="text-white">48,500~51,200</strong></span>
+              <span class="text-gray-300">방어선 <strong class="text-white">44,800</strong> <span class="text-amber-300">(-7.6%)</span></span>
+            </div>
+          </div>
+
+          <!-- 공개 영역 vs 개인 영역 안내 -->
+          <div class="lg:col-span-5 p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-white">공개 범위 &amp; 개인 관리 안내</strong>
+              <button type="button" onclick="openRulesGuideModal()" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 underline underline-offset-2">규칙 가이드 보기</button>
+            </div>
+            <div class="text-[11px] text-gray-300 leading-relaxed space-y-0.5">
+              <div><strong class="text-blue-300">바로 이용(공개):</strong> 한·미 주도주 스크리너, 시장 진단, 수급, 산업 강도, ETF, 수출, 매크로</div>
+              <div><strong class="text-emerald-300">내 관리(브라우저·PIN 동기화):</strong> 보유 감시, 매매 복기, 근거 기록, 매도 4문항 게이트</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- [v31 A] 데이터 신뢰성 상태 바 + 30초 MARKET PULSE 대시보드 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 sm:p-3 space-y-2">
-        <!-- 데이터 기준일 · 출처 · 정상/지연 상태 바 -->
+        <!-- [v80.76] 데이터 기준시각 · 출처 현장 표기 바 -->
+        <div id="tab-meta-screener" class="tab-meta-bar"></div>
         
 
         <!-- 30초 MARKET PULSE 핵심 4대 지표 + 참고 비중 -->
@@ -1333,12 +1612,52 @@
       <!-- [v74.0] 종목 스캔 2D 위치 지도 (이격도 × 종합점수 산점도) -->
       <div id="screener-scatter-2d-panel" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-3.5 sm:p-4 space-y-3"></div>
 
-      <!-- 1-Column Vertical Card Stack (leader.starfolio.io 동일 구조) -->
+      <!-- [v80.76] P1-2-2 등급 · 상태 인라인 범례 바 (단일 소스 규칙 동기화) -->
+      <div id="screener-legend-bar" class="legend-inline-bar">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1" title="기술 12점 만점 중 8.0점 이상 · 주봉 정배열 1~6주 초입 매수 검토 구간">
+            <span class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 font-mono font-bold text-[10px]">B</span>
+            <span>매수 검토 <span class="text-gray-400">(8.0점↑·정배열 1~6주)</span></span>
+          </span>
+          <span class="inline-flex items-center gap-1" title="추세 관찰 구간 (조건 일부 미충족 또는 대기)">
+            <span class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-200 font-mono font-bold text-[10px]">W</span>
+            <span>관찰</span>
+          </span>
+          <span class="hidden sm:inline text-gray-600">|</span>
+          <span class="inline-flex items-center gap-1 text-emerald-300 font-semibold"><span aria-hidden="true">🟢</span>밴드 적정권</span>
+          <span class="inline-flex items-center gap-1 text-amber-300 font-semibold"><span aria-hidden="true">🟡</span>밴드 눌림대기</span>
+          <span class="inline-flex items-center gap-1 text-rose-300 font-semibold"><span aria-hidden="true">🔴</span>이격과대·눌림대기</span>
+        </div>
+        <button type="button" onclick="openRulesGuideModal('glossary')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-semibold text-blue-300 transition shrink-0">약어·용어 사전 ?</button>
+      </div>
+
+      <!-- 1-Column Vertical Card Stack ([v80.76] 레이아웃 일치형 스켈레톤) -->
       <div id="stock-cards-container" class="space-y-3">
-        <div class="animate-pulse space-y-3">
-          <div class="h-24 rounded-2xl bg-[#161b22] border border-gray-800"></div>
-          <div class="h-24 rounded-2xl bg-[#161b22] border border-gray-800"></div>
-          <div class="h-24 rounded-2xl bg-[#161b22] border border-gray-800"></div>
+        <div class="space-y-3">
+          <div class="p-4 rounded-2xl bg-[#161b22] border border-gray-800 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div class="momo-skel h-5 w-44"></div>
+              <div class="momo-skel h-6 w-28"></div>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#161b22] border border-gray-800 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div class="momo-skel h-5 w-36"></div>
+              <div class="momo-skel h-6 w-24"></div>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+              <div class="momo-skel h-12"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1827,6 +2146,7 @@
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
     <div id="view-calendar" class="hidden space-y-4">
+      <div id="tab-meta-calendar" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1870,6 +2190,7 @@
     <!-- [v80.75] 2트랙 수급 대시보드: 한눈에 보기 그리드 + 개별 차트 + 주목 종목/연속 순매수 소탭 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
+      <div id="tab-meta-derivatives" class="tab-meta-bar"></div>
       <!-- 상단 서브탭: 한눈에 보기 | 코스피 · 코스닥 · 콜옵션 · 풋옵션 · 지수선물 · 주식선물 | 주목 종목 · 연속 순매수 TOP10 -->
       <div class="border-b border-gray-800 flex items-center gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar px-1">
         <button type="button" id="deriv-sub-all" onclick="setDerivSubTab('all')" class="deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">한눈에 보기</button>
@@ -1909,7 +2230,7 @@
       <!-- 차트 카드 컨테이너 (한눈에 보기: 컴팩트 그리드 / 개별 탭: 확대 차트) -->
       <div id="deriv-cards-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         <div class="col-span-full p-8 rounded-2xl bg-[#161b22] border border-gray-800 text-center text-xs text-gray-400">
-          실시간 수급 데이터를 불러오는 중...
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-left"><div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2"><div class="momo-skel h-4 w-24"></div><div class="momo-skel h-28 w-full"></div></div><div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2"><div class="momo-skel h-4 w-24"></div><div class="momo-skel h-28 w-full"></div></div><div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2"><div class="momo-skel h-4 w-24"></div><div class="momo-skel h-28 w-full"></div></div></div>
         </div>
       </div>
 
@@ -1921,6 +2242,7 @@
     </div>
 
     <div id="view-etf" class="hidden space-y-4">
+      <div id="tab-meta-etf" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1978,6 +2300,7 @@
     </div>
 
     <div id="view-credit" class="hidden space-y-3">
+      <div id="tab-meta-credit" class="tab-meta-bar"></div>
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-4">
         <div>
           <h2 id="credit-view-title" class="text-base font-bold text-white">신용잔고</h2>
@@ -2045,6 +2368,7 @@
     <!-- 5-B. FEAR & GREED INDEX TAB (공포·탐욕 지수: 🇰🇷 국내장 & 🇺🇸 미국장 동시 비교) -->
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
+      <div id="tab-meta-feargreed" class="tab-meta-bar"></div>
 
       <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
@@ -2052,7 +2376,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-indigo-600 text-white">KR &amp; US FEAR AND GREED INDEX</span>
-              <h2 class="text-base sm:text-lg font-bold text-white">국내장(🇰🇷) · 미국장(🇺🇸) 공포·탐욕 지수 비교 대시보드</h2>
+              <h2 class="text-base sm:text-lg font-bold text-white">시장 진단 · 한·미 공포·탐욕 지수 비교</h2>
             </div>
           </div>
           
@@ -2120,6 +2444,7 @@
     <!-- 6. MARKET PARTICIPATION & 52W HIGH/LOW TAB (시장 참여도·신고가 통합 고도화) -->
     <!-- =================================================================== -->
     <div id="view-participation" class="hidden space-y-4">
+      <div id="tab-meta-participation" class="tab-meta-bar"></div>
       <!-- 상단: 시장 참여도(Market Breadth) 개념 안내 & 현재 장세 종합 신호등 -->
       <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
@@ -2238,6 +2563,7 @@
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
     <div id="view-industry" class="hidden space-y-4">
+      <div id="tab-meta-industry" class="tab-meta-bar"></div>
       <!-- [v77.1 Part 2] 자금 흐름 (%p 순환매 2칸 요약 카드) -->
       <div id="sector-flow-v77-card" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
 
@@ -2820,12 +3146,29 @@
     <!-- [v74.0] 매수·매도 규칙 및 가이드 모달 (상단 '?' 버튼) -->
     <div id="rules-guide-modal" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-6" onclick="if(event.target===this) closeRulesGuideModal()">
       <div class="max-w-4xl mx-auto bg-[#0d1117] border border-gray-700 rounded-2xl shadow-2xl overflow-hidden my-2 sm:my-6">
-        <div class="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-5 py-3 bg-[#161b22] border-b border-gray-800">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-bold inline-flex items-center justify-center">?</span>
-            <h2 class="text-sm sm:text-base font-bold text-white">매수·매도 규칙 및 모모포트 실전 가이드</h2>
+        <div class="sticky top-0 z-10 bg-[#161b22] border-b border-gray-800">
+          <div class="flex items-center justify-between px-4 sm:px-5 py-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-bold inline-flex items-center justify-center">?</span>
+              <h2 class="text-sm sm:text-base font-bold text-white">매수·매도 규칙 및 모모포트 실전 가이드</h2>
+            </div>
+            <button type="button" onclick="closeRulesGuideModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 font-semibold transition">닫기 ✕</button>
           </div>
-          <button type="button" onclick="closeRulesGuideModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 font-semibold transition">닫기 ✕</button>
+          <!-- [v80.76] P2-3-2 도움말 목차 + 실시간 검색 바 -->
+          <div class="px-4 sm:px-5 pb-3 space-y-2 border-t border-gray-800/60 pt-2.5">
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button type="button" onclick="jumpRulesSection('rules-sec-philosophy')" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">1. 핵심 철학</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-sell')" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">2. 매도 4문항</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-buy')" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">3. 매수 프레임</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-score')" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">4. 12점·등급</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-glossary')" class="px-2.5 py-1 rounded-full bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-bold transition">5. 약어 용어 사전</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-sources')" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">6. 데이터 출처</button>
+            </div>
+            <div class="relative flex items-center">
+              <input id="rules-help-search" type="text" oninput="filterRulesHelp(this.value)" placeholder="약어·규칙 검색 (예: MTT, RS, Osc, ATR, 등급 B, OPM, 쿨링오프)" class="w-full px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 focus:border-blue-500 focus:outline-none text-xs text-white placeholder-gray-400" />
+              <span id="rules-help-search-count" class="absolute right-3 text-[11px] font-mono text-gray-400"></span>
+            </div>
+          </div>
         </div>
         <div id="view-rules" class="p-4 sm:p-5 space-y-4">
       <!-- =================================================================== -->
@@ -2834,7 +3177,7 @@
       <div id="rules-content-kr" class="space-y-4">
 
         <!-- 1. 핵심 철학: 두 엔진의 역할 분리 -->
-        <div class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-3.5 text-xs text-gray-300">
+        <div id="rules-sec-philosophy" class="bg-[#161b22] rounded-xl border border-blue-500/40 p-5 space-y-3.5 text-xs text-gray-300">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
             <div>
               <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white mr-2">MOMOFORT PLAYBOOK</span>
@@ -2866,7 +3209,7 @@
         <!-- 2. 매도 전 4문항 체크리스트 (Selling Out 규율) -->
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3.5 text-xs text-gray-300">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">매도 전 4문항 체크리스트 (Sell Discipline)</h3>
+            <h3 id="rules-sec-sell" class="text-sm sm:text-base font-bold text-white">매도 전 4문항 체크리스트 (Sell Discipline)</h3>
             <span class="text-[11px] font-mono text-amber-400">매도 버튼 누르기 전 필수 점검</span>
           </div>
 
@@ -2901,7 +3244,7 @@
         <!-- 3. 매수(진입) 기준: 사이클 위치 + 4대 관찰 축 -->
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs text-gray-300">
           <div class="border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">매수 판단 프레임 — 사이클 위치와 4대 관찰 축</h3>
+            <h3 id="rules-sec-buy" class="text-sm sm:text-base font-bold text-white">매수 판단 프레임 — 사이클 위치와 4대 관찰 축</h3>
             <p class="text-gray-400 mt-0.5">구간 길이와 고점은 미리 알 수 없지만, 현재 상승의 초·중·후반 어디쯤인지 가늠해 후반부 추격 매수를 피합니다.</p>
           </div>
 
@@ -2943,7 +3286,7 @@
         <!-- 4. MOMOFORT 정량 스크리너 12점 기준표 & B/W 등급 -->
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
-            <h3 class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
+            <h3 id="rules-sec-score" class="text-sm sm:text-base font-bold text-white">MOMOFORT 정량 스크리너 12점 기준표 &amp; 단계 분류</h3>
             <span class="text-xs font-mono text-gray-400">시총 2,000억+ KRX 전 종목 자동 산출</span>
           </div>
 
@@ -2993,19 +3336,24 @@
       </div>
 
       <!-- =================================================================== -->
-        <!-- [v80.35] 핵심 약어 용어 사전 (모바일에서도 바로 확인 가능) -->
-        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3 text-xs text-gray-300">
-          <div class="border-b border-gray-800 pb-2">
-            <h3 class="text-sm sm:text-base font-bold text-white">📖 핵심 약어 용어 사전</h3>
-            <p class="text-gray-400 mt-0.5">화면 곳곳에 쓰이는 지표 약어를 한눈에 정리했습니다.</p>
+        <!-- [v80.76] 단일 소스 핵심 약어·등급 용어 사전 (화면 툴팁과 100% 동일 문구) -->
+        <div id="rules-sec-glossary" class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3 text-xs text-gray-300">
+          <div class="border-b border-gray-800 pb-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-white">📖 핵심 약어 · 등급 용어 사전</h3>
+              <p class="text-gray-400 mt-0.5">화면 범례·툴팁과 동일한 단일 기준으로 관리되는 전체 약어 설명입니다.</p>
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">MTT (Minervini Trend Template)</strong><p class="text-gray-400 mt-1">마크 미너비니의 8가지 상승 추세 조건(이평선 정배열·52주 고점 근접·RS 70 이상) 충족 점수입니다.</p></div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">RS (Relative Strength)</strong><p class="text-gray-400 mt-1">전체 상장사 대비 상대 주가 강도 백분위(1~99)입니다. 85 이상이면 시장 상위 15% 주도주입니다.</p></div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">Osc (수급 오실레이터)</strong><p class="text-gray-400 mt-1">외국인+기관 5일 누적 순매수대금의 시총 대비 비율을 MACD(12·26·9)로 변환한 수급 탄력 지표입니다.</p></div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">OPM (영업이익률)</strong><p class="text-gray-400 mt-1">매출액 대비 영업이익 비율(%)입니다. 높고 안정적일수록 본업 수익성이 탄탄합니다.</p></div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">ATR 방어선 (Trailing Stop)</strong><p class="text-gray-400 mt-1">최근 14주 평균 변동폭(ATR)을 반영해 고점 아래로 자동 추적하는 주봉 손절·경보 기준가입니다.</p></div>
-            <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800"><strong class="text-blue-400 font-mono">VCP (변동성 수축 패턴)</strong><p class="text-gray-400 mt-1">돌파 직전 주가 변동폭과 거래량이 점진적으로 줄어들며 매물이 소화되는 응축 구간입니다.</p></div>
+          <div id="rules-glossary-dynamic-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- [v80.76] 데이터 출처 안내 및 내부 빌드 정보 (공개 화면 버전 숨김 대체) -->
+        <div id="rules-sec-sources" class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-2.5 text-xs text-gray-300">
+          <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
+          <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
+          <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
+            <span>내부 빌드 확인용: v80.76</span>
+            <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
 
@@ -3074,6 +3422,7 @@
 
 
     <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
+      <div id="tab-meta-export" class="tab-meta-bar"></div>
       <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
       <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3155,6 +3504,7 @@
     </div>
 
     <div id="view-macro" class="hidden space-y-5">
+      <div id="tab-meta-macro" class="tab-meta-bar"></div>
       <!-- 매크로 탭 상단 바 (주봉 차트 탭에서만 표시) -->
       <div id="macro-chart-range-bar" class="bg-[#161b22] rounded-xl border border-gray-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
@@ -3279,7 +3629,7 @@
         </div>
 
         <div id="blog-posts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="col-span-full py-10 text-center text-xs text-gray-400">글을 불러오는 중...</div>
+          <div class="col-span-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-4/5"></div><div class="momo-skel h-10 w-full"></div></div><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-3/4"></div><div class="momo-skel h-10 w-full"></div></div><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-4/5"></div><div class="momo-skel h-10 w-full"></div></div></div>
         </div>
       </section>
 
@@ -3599,7 +3949,7 @@
           setGDriveStatus(`☁️ 드라이브 저장됨 (${hm})`, true);
           return true;
         }
-        setGDriveStatus(`⚠️ 저장 실패: ${(j && j.error) || '오류'}`, false);
+        setGDriveStatus(`⚠️ 저장 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요')}`, false);
         if (showAlert) alert('구글 드라이브 저장 실패: ' + ((j && j.error) || 'PIN 또는 URL 확인'));
       } catch (e) {
         setGDriveStatus('⚠️ 드라이브 연결 실패', false);
@@ -3652,7 +4002,7 @@
           setGDriveStatus(`☁️ 드라이브 동기화됨 (${hm})`, true);
           return hasCloudData;
         }
-        setGDriveStatus(`⚠️ 불러오기 실패: ${(j && j.error) || 'PIN 오류'}`, false);
+        setGDriveStatus(`⚠️ 불러오기 실패: ${safeErrMsg(j && j.error, 'PIN 또는 네트워크 상태를 확인해 주세요')}`, false);
         if (showAlert) alert('불러오기 실패: ' + ((j && j.error) || 'PIN을 확인해 주세요.'));
       } catch (e) {
         setGDriveStatus('⚠️ 드라이브 연결 실패', false);
@@ -3820,6 +4170,14 @@
           : 'px-2.5 py-0.5 rounded-full text-gray-400 hover:text-white transition';
       }
 
+      try {
+        const gsInp = document.getElementById('global-stock-search-input');
+        const gsDrop = document.getElementById('global-stock-search-dropdown');
+        if (gsInp) gsInp.value = '';
+        if (gsDrop) { gsDrop.innerHTML = ''; gsDrop.classList.add('hidden'); }
+        const gsWrap = document.getElementById('global-stock-search-wrap');
+        if (gsWrap && window.innerWidth < 640) gsWrap.classList.remove('mobile-search-open');
+      } catch (e) {}
       updateGlobalSearchPlaceholder();
       document.title = target === 'US' ? 'MOMOFORT · US Leaders (미국장)' : 'MOMOFORT · 주도주 탐색기 (한국장)';
       renderNightWatchStrip();
@@ -3932,6 +4290,12 @@
     }
 
     function switchTab(tabKey, skipHistory = false) {
+      if (state.marketCountry === 'US' && (tab === 'derivatives' || tab === 'export')) {
+        if (typeof showBriefToast === 'function') {
+          showBriefToast('수급·수출 메뉴는 한국 시장 전용입니다. 상단에서 🇰🇷 한국으로 전환해 주세요.');
+        }
+        return;
+      }
       if (tabKey === 'research') tabKey = 'onset';
       if (tabKey === 'scorecard' || tabKey === 'review') tabKey = 'journal';
       if (tabKey === 'rules') {
@@ -4835,69 +5199,81 @@
           ? `<span class="ml-1 text-[11px] font-mono font-bold tnum ${riskPctColor(stopDispPct)}">${stopDispPct < 0 ? '이탈' : '-' + stopDispPct.toFixed(1) + '%'}</span>`
           : '';
 
+        const dispIndustry = (typeof formatIndustryLabel === 'function') ? formatIndustryLabel(stock.industry) : stock.industry;
+        const chgDirArrow = stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : '');
+        const bandSummaryTxt = bp ? `${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}` : `${alignTag} ${stock.alignWeeks || 0}주`;
+        const statusPillHtml = bp
+          ? `<span class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${bp.statusCls}">${bp.statusBadge}</span>`
+          : `<span class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon} ${sig.label}</span>`;
+        const gradeTitle = stock.rightBadge === 'B'
+          ? '등급 B: 매수 검토 구간 (8.0점 이상 · 정배열 1~6주)'
+          : '등급 W: 추세 관찰 구간';
+
         return `
-          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${stock.id}')" class="stock-card-modern cursor-pointer px-4 sm:px-5 py-3.5">
-            <!-- 1단: 종목명·핵심 상태 vs 현재가·등락률·등급 -->
-            <div class="flex items-center justify-between gap-3">
+          <div id="stock-card-${stock.id}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${stock.id}')" class="stock-card-modern cursor-pointer px-4 sm:px-5 py-3.5 transition">
+            <!-- 1단 [최상위 위계]: 종목명·산업명 vs 현재가·등락률(부호+화살표) -->
+            <div class="flex items-start justify-between gap-3">
               <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                 ${rankPill}
-                <span class="text-[17px] sm:text-[18px] font-extrabold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-400 font-medium shrink-0">${escapeHtml(stock.industry)}</span>
-                ${!bp ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full border shrink-0 ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon} ${sig.label}</span>` : ''}
+                <span class="text-[18px] sm:text-[19px] font-extrabold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium shrink-0" title="원본 분류: ${escapeHtml(stock.industry || '')}">${escapeHtml(dispIndustry)}</span>
                 ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold shrink-0" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}">🚨 ${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
                 ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold shrink-0" title="${escapeHtml(stock.catalystTitle || stock.catalystBadge)}">🟢 ${escapeHtml(stock.catalystBadge)}</span>` : ''}
-                ${(Number(stock.alignWeeks || 0) >= lc) ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold shrink-0" title="정배열 ${stock.alignWeeks}주 경과">⏳ 후반 ${stock.alignWeeks}주</span>` : ''}
               </div>
-              <div class="flex items-center gap-2.5 shrink-0">
-                <div class="text-right font-mono tnum">
-                  <div class="text-[17px] sm:text-[18px] font-extrabold text-white tracking-tight leading-tight">${fmtStrComma(stock.lastClose || '—')}</div>
-                  <div class="text-xs font-bold ${chgColor} leading-tight mt-0.5">${stock.changeText}</div>
-                </div>
-                <span class="min-w-[34px] h-[34px] inline-flex items-center justify-center rounded-xl text-xs font-mono font-extrabold border ${badgeStyle}">
+              <div class="text-right font-mono tnum shrink-0">
+                <div class="text-[18px] sm:text-[19px] font-extrabold text-white tracking-tight leading-tight">${fmtStrComma(stock.lastClose || '—')}</div>
+                <div class="text-[13px] font-bold ${chgColor} leading-tight mt-0.5">${chgDirArrow}${stock.changeText}</div>
+              </div>
+            </div>
+
+            <!-- 2단 [핵심 판단 위계]: 등급·종합점수·RS + 매수 상태 pill -->
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span title="${gradeTitle}" class="min-w-[28px] h-[28px] px-2 inline-flex items-center justify-center rounded-lg text-xs font-mono font-extrabold border ${badgeStyle}">
                   ${stock.rightBadge}
                 </span>
+                <span class="text-[14px] font-mono font-extrabold text-white tnum" title="종합 점수(기술+수급) · 상대강도 RS 백분위">${kpiScoreMain}</span>
+                ${statusPillHtml}
               </div>
+              <button type="button" id="btn-card-extra-${stock.id}" aria-expanded="false" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-sans font-semibold text-gray-200 transition shrink-0">상세 지표 ▾</button>
             </div>
 
-            <!-- 2단: 숫자 중심 4칸 KPI 그리드 (점수/RS · 매수밴드 · 방어선/리스크 · 실적/수급) -->
-            <div class="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-2">
-              <div class="kpi-cell">
-                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">종합 점수 · RS</div>
-                <div class="text-[14px] font-mono font-extrabold text-white tnum leading-tight">${kpiScoreMain}</div>
-                <div class="text-[10px] font-mono text-gray-400 tnum truncate mt-0.5">${kpiScoreSub}</div>
-              </div>
-              ${kpiBandHtml}
-              <div class="kpi-cell">
-                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">방어선 · 손절폭</div>
-                <div class="text-[14px] font-mono font-extrabold text-white tnum leading-tight truncate">${stopDispPrice}${stopPctBadge}</div>
-                <div class="text-[10px] font-mono text-gray-400 truncate mt-0.5">${bp ? 'ATR 추세 방어선' : (stopGapPct < 0 ? '⚠️ 방어선 하회' : '추세 손절 기준')}</div>
-              </div>
-              <div class="kpi-cell">
-                <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">실적 · 수급</div>
-                <div class="text-[14px] font-mono font-extrabold ${opTextColor} tnum leading-tight truncate">${stock.opBadge || '—'}</div>
-                <div class="text-[10px] font-mono text-gray-400 truncate mt-0.5">${cleanSupply ? escapeHtml(cleanSupply) : '수급 중립'}</div>
-              </div>
+            <!-- 3단 [보조 위계]: 매수밴드 · ATR 방어선 한 줄 요약 -->
+            <div class="mt-2 pt-2 border-t border-gray-800/60 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-mono text-gray-300 tnum">
+              <span title="분할 매수 검토 밴드"><span class="text-gray-400 font-sans">매수밴드</span> <strong class="text-gray-100">${bandSummaryTxt}</strong></span>
+              <span title="주봉 ATR 기반 추세 방어선 및 현재가 대비 손절폭"><span class="text-gray-400 font-sans">방어선</span> <strong class="text-gray-100">${stopDispPrice}</strong>${stopPctBadge}</span>
+              ${stock.stage === 'onset' ? `<span class="text-[11px] text-gray-400">${alignTag} ${stock.alignWeeks}주 · 준비 ${stock.prepWeeks || 15}주</span>` : ''}
             </div>
 
-            <!-- 3단: 보조 태그 + 상세 지표 펼침 -->
-            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                ${stock.stage === 'onset' ? `<span class="font-mono text-gray-400 tnum">${alignTag} ${stock.alignWeeks}주 · 준비 ${stock.prepWeeks || 15}주</span>` : ''}
+            <!-- 펼침 상세 영역 (점수 분해 · 실적 · 수급 · MTT/이격도 · 뉴스 · AI 요약 · 기간별 RS) -->
+            <div id="card-extra-${stock.id}" class="hidden mt-2.5 pt-2.5 border-t border-gray-800/60 space-y-2.5">
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <div class="kpi-cell">
+                  <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5" title="기술적 점수(기) + 수급 점수(수) 분해">점수 분해 (기/수)</div>
+                  <div class="text-[13px] font-mono font-bold text-white tnum leading-tight">${kpiScoreSub}</div>
+                </div>
+                ${kpiBandHtml}
+                <div class="kpi-cell">
+                  <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">실적 (영업이익)</div>
+                  <div class="text-[13px] font-mono font-bold ${opTextColor} tnum leading-tight truncate">${stock.opBadge || '—'}</div>
+                </div>
+                <div class="kpi-cell">
+                  <div class="text-[10px] font-sans text-gray-400 font-medium mb-0.5">외인 · 기관 수급</div>
+                  <div class="text-[12px] font-mono font-semibold text-gray-200 truncate leading-tight">${cleanSupply ? escapeHtml(cleanSupply) : '수급 중립'}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                 ${buildMttBadgeHtml(stock)}
-                ${stock.divergenceLabel ? `<span class="font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-400'}">${stock.divergenceLabel}</span>` : ''}
+                ${stock.divergenceLabel ? `<span class="font-mono px-2 py-0.5 rounded-full ${stock.divergenceType === 'B' ? 'bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold' : 'bg-[#0d1117] border border-gray-800 text-gray-300'}">${stock.divergenceLabel}</span>` : ''}
                 ${buildSupplyStreakBadgesHtml(stock)}
+                ${(Number(stock.alignWeeks || 0) >= lc) ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold" title="정배열 ${stock.alignWeeks}주 경과">⏳ 후반 ${stock.alignWeeks}주</span>` : ''}
               </div>
-              <button type="button" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2.5 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-[11px] font-sans text-gray-300 transition shrink-0">상세 지표 ▾</button>
-            </div>
-
-            <!-- 펼침 상세 영역 (뉴스 · AI 요약 · 시총/마진/목표가 · 기간별 RS) -->
-            <div id="card-extra-${stock.id}" class="hidden mt-2.5 pt-2.5 border-t border-gray-800/50 space-y-2">
               ${buildLatestNewsRowHtml(stock)}
-              ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-300 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-400 tnum">
-                <span>시총 <strong class="text-gray-200">${fmtStrComma(stock.marketCap)}</strong></span>
-                ${stock.opmBadge ? `<span>마진 <strong class="text-gray-200">${stock.opmBadge}</strong></span>` : ''}
-                ${cleanTarget ? `<span>목표가 <strong class="text-gray-200">${cleanTarget.replace('목표가 ', '')}</strong></span>` : ''}
+              ${stock.aiBriefing && stock.aiBriefing.catalyst ? `<div class="px-3 py-1.5 rounded-lg bg-[#0d1117] text-xs text-gray-200 leading-relaxed"><span class="text-blue-400 font-semibold mr-1.5">AI 요약</span>${escapeHtml(stock.aiBriefing.catalyst)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-gray-300 tnum">
+                <span>시총 <strong class="text-white">${fmtStrComma(stock.marketCap)}</strong></span>
+                ${stock.opmBadge ? `<span title="영업이익률(OPM)">마진 <strong class="text-white">${stock.opmBadge}</strong></span>` : ''}
+                ${cleanTarget ? `<span>목표가 <strong class="text-white">${cleanTarget.replace('목표가 ', '')}</strong></span>` : ''}
                 ${buildRsMiniStripHtml(stock, true)}
               </div>
             </div>
@@ -4919,14 +5295,14 @@
           const bandTxt = bp ? `${formatStockPrice(bp.bandLow, stock)}~${formatStockPrice(bp.bandHigh, stock)}` : `정배열 ${stock.alignWeeks || 0}주`;
           const gradeCls = stock.rightBadge === 'B' ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-gray-800 text-gray-300 border-gray-700';
           return `<tr onclick="openStockDetailView('${stock.id}')" class="cursor-pointer border-b border-gray-800/70 hover:bg-blue-950/25 transition">
-            <td class="px-2.5 py-2.5 text-center font-mono text-[11px] text-gray-500 tnum">${idx + 1}</td>
-            <td class="px-2.5 py-2.5 whitespace-nowrap">
+            <td class="hidden sm:table-cell px-2.5 py-2.5 text-center font-mono text-[11px] text-gray-400 tnum">${idx + 1}</td>
+            <td class="col-sticky-name px-2.5 py-2.5 whitespace-nowrap">
               <div class="font-bold text-white text-[13px] leading-tight">${escapeHtml(stock.name)}${stock.riskDisclosureBadge ? ' <span title="' + escapeHtml(stock.riskDisclosureTitle || '') + '">🚨</span>' : ''}</div>
-              <div class="text-[10px] text-gray-400 mt-0.5">${escapeHtml(stock.industry)}</div>
+              <div class="text-[10px] text-gray-400 mt-0.5" title="${escapeHtml(stock.industry || '')}">${escapeHtml(typeof formatIndustryLabel === 'function' ? formatIndustryLabel(stock.industry) : stock.industry)}</div>
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
               <div class="font-bold text-white text-[13px]">${fmtStrComma(stock.lastClose || '—')}</div>
-              <div class="text-[11px] font-bold ${chgColor}">${stock.changeText}</div>
+              <div class="text-[11px] font-bold ${chgColor}">${stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : '')}${stock.changeText}</div>
             </td>
             <td class="px-2 py-2.5 text-center whitespace-nowrap">
               <span class="inline-block min-w-[24px] px-1.5 py-0.5 rounded-md border text-[11px] font-mono font-bold ${gradeCls}">${stock.rightBadge}</span>
@@ -4948,19 +5324,20 @@
             <td class="px-2.5 py-2.5 text-left text-[11px] text-gray-300 max-w-[150px] truncate" title="${escapeHtml(cleanSupply)}">${escapeHtml(cleanSupply)}</td>
           </tr>`;
         }).join('');
-        return `<div class="screener-table bg-[#161b22] rounded-xl border border-gray-800 overflow-x-auto">
+        return `<div class="sm:hidden text-[11px] text-gray-400 px-1 pb-1 flex items-center justify-between"><span>핵심열(종목·현재가·등급·점수·상태) 우선 표시</span><span>← 좌우 스크롤 →</span></div>
+        <div class="screener-table bg-[#161b22] rounded-xl border border-gray-800 overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-[#0d1117] border-b border-gray-800 text-[11px] font-sans text-gray-400">
               <tr>
-                <th class="px-2.5 py-2 text-center">#</th>
-                <th class="px-2.5 py-2">종목</th>
+                <th class="hidden sm:table-cell px-2.5 py-2 text-center">#</th>
+                <th class="col-sticky-name px-2.5 py-2">종목</th>
                 <th class="px-2.5 py-2 text-right">현재가</th>
-                <th class="px-2 py-2 text-center">등급</th>
-                <th class="px-2.5 py-2 text-right">점수</th>
-                <th class="px-2.5 py-2 text-right">RS</th>
-                <th class="px-2.5 py-2 text-center">매수 상태</th>
-                <th class="px-2.5 py-2 text-right">매수 밴드</th>
-                <th class="px-2.5 py-2 text-right">방어선(손절)</th>
+                <th class="px-2 py-2 text-center" title="B = 매수 검토 (8.0점↑ · 정배열 1~6주) / W = 관찰">등급</th>
+                <th class="px-2.5 py-2 text-right" title="종합 점수 = 기술(기, 12점 만점) + 수급(수, 15점 만점)">점수</th>
+                <th class="px-2.5 py-2 text-right" title="상대강도(Relative Strength): 시장 전체 종목 중 주가 강도 백분위(0~99)">RS</th>
+                <th class="px-2.5 py-2 text-center" title="현재가의 매수 밴드 대비 위치 (적정권 / 눌림대기 / 이격과대)">매수 상태</th>
+                <th class="px-2.5 py-2 text-right" title="분할 매수 검토 가격 구간">매수 밴드</th>
+                <th class="px-2.5 py-2 text-right" title="주봉 ATR 기반 추세 방어선 및 현재가 대비 손절폭">방어선(ATR)</th>
                 <th class="px-2.5 py-2 text-right">실적</th>
                 <th class="px-2.5 py-2">수급</th>
               </tr>
@@ -7982,7 +8359,7 @@
               </div>
             </div>
           `;
-        }).join('') || '<div class="p-4 text-xs text-gray-500 text-center">해당 필터의 예정 일정이 없습니다.</div>';
+        }).join('') || '<div class="p-5 rounded-xl bg-[#0d1117] border border-gray-800 text-center space-y-2.5 text-xs"><div class="text-gray-300 font-medium">선택한 조건에 등록된 예정 일정이 없습니다.</div><button type="button" onclick="setCalFilter(\'ALL\')" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold transition">전체 일정 보기</button></div>';
       }
 
       // 우측 패널: 미국 모드 = 보유/주도주 실적 발표일, 한국 모드 = 보유/주도주 최근 호재·주의 공시 + 실적 시즌
@@ -8183,7 +8560,7 @@
       const tbody = document.getElementById('etf-table-body');
       const updEl = document.getElementById('etf-updated-badge');
       if (!ETF_CACHE[mkt]) {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-400 font-sans">대표 ETF 주봉 수익률과 추세를 불러오는 중...</td></tr>';
+        if (tbody) tbody.innerHTML = Array.from({length:6}, () => '<tr><td colspan="9" class="py-2.5 px-3"><div class="momo-skel h-7 w-full"></div></td></tr>').join('');
         try {
           const resp = await fetch(`/api/etf?market=${mkt}`);
           if (resp.ok) {
@@ -8197,7 +8574,7 @@
 
       const data = ETF_CACHE[mkt];
       if (!data || !Array.isArray(data.items) || !data.items.length) {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-500 font-sans">ETF 데이터를 불러오지 못했습니다. worker.js 배포 후 새로고침해 주세요.</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-300 font-sans space-y-2"><div>ETF 흐름 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div><button type="button" onclick="renderEtfTab(true)" class="mt-2 px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">다시 시도</button></td></tr>';
         return;
       }
       if (updEl && data.updatedAt) updEl.textContent = `기준 ${data.updatedAt}`;
@@ -11331,10 +11708,12 @@
           const tList = Array.isArray(DATA_HEALTH.macroFailedTitles) && DATA_HEALTH.macroFailedTitles.length
             ? DATA_HEALTH.macroFailedTitles
             : (Array.isArray(DATA_HEALTH.macroFailedNames) ? DATA_HEALTH.macroFailedNames : []);
+          const safeMacStatus = sanitizeRatioText(DATA_HEALTH.macroStatus || '갱신');
           dhMac.textContent = tList.length
-            ? `매크로 ${DATA_HEALTH.macroStatus || '갱신'} (지연: ${tList.slice(0, 4).join(', ')}${tList.length > 4 ? ' 외 ' + (tList.length - 4) + '건' : ''})`
-            : `매크로 ${DATA_HEALTH.macroStatus || '갱신'}`;
+            ? `매크로 ${safeMacStatus} (지연: ${tList.slice(0, 4).join(', ')}${tList.length > 4 ? ' 외 ' + (tList.length - 4) + '건' : ''})`
+            : `매크로 ${safeMacStatus}`;
         }
+        try { if (typeof updateAllTabMetaBars === 'function') updateAllTabMetaBars(); } catch (e) {}
         updateSystemHealthLight();
         if (dhUpd) dhUpd.textContent = DATA_HEALTH.updatedAt ? ('마지막 갱신 ' + DATA_HEALTH.updatedAt) : '';
         const staleEl = document.getElementById('dh-stale-alert');
@@ -12560,11 +12939,14 @@
           }
         }
         if (merged.length === 0) {
-          holdBox.innerHTML = `<div class="p-5 rounded-xl bg-[#0d1117] border border-dashed border-gray-700 text-center space-y-2 text-xs">
-            <div class="font-bold text-white">등록된 보유 종목이 없습니다</div>
-            <div class="text-gray-400 leading-relaxed">
-              <span class="text-emerald-400 font-semibold">① 키움 계좌 연동 사용자:</span> 우측 상단 <strong>[🔄 키움 잔고 불러오기]</strong>를 누르면 보유 종목이 자동 동기화됩니다.<br/>
-              <span class="text-blue-400 font-semibold">② 직접 관리 사용자:</span> 위 입력창에 종목명·평단가·수량을 입력하고 <strong>[보유 추가]</strong>를 눌러주세요.
+          holdBox.innerHTML = `<div class="p-5 rounded-xl bg-[#0d1117] border border-dashed border-gray-700 text-center space-y-3 text-xs">
+            <div class="font-bold text-white text-sm">아직 등록된 보유 종목이 없습니다</div>
+            <div class="text-gray-300 leading-relaxed max-w-lg mx-auto">
+              주도주 탭에서 관심 종목을 골라 보유 등록하거나, 위 입력창에 평단가·수량을 직접 입력해 ATR 방어선 자동 감시를 시작할 수 있습니다.
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" onclick="switchTab('onset')" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition">주도주 탭에서 종목 고르기</button>
+              <button type="button" onclick="toggleGDriveConfigBox()" class="px-3.5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">동기화 PIN으로 기존 기록 불러오기</button>
             </div>
           </div>`;
         } else {
@@ -13155,7 +13537,14 @@
           </div>
         `;
       }).join('');
-      document.getElementById('journal-entries-list').innerHTML = journalRowsHtml;
+      document.getElementById('journal-entries-list').innerHTML = journalRowsHtml || `<div class="p-5 rounded-xl bg-[#0d1117] border border-dashed border-gray-700 text-center space-y-3 text-xs">
+        <div class="font-bold text-white text-sm">아직 매매 복기 기록이 없습니다</div>
+        <div class="text-gray-300 leading-relaxed max-w-lg mx-auto">보유 감시에서 매도 기록을 남기거나 위 입력창에서 첫 매매 기록을 추가하면 D+5·D+20 사후 판정과 업종별 승률이 자동 집계됩니다.</div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button type="button" onclick="switchTab('portfolio')" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition">보유 감시로 이동</button>
+          <button type="button" onclick="toggleGDriveConfigBox()" class="px-3.5 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">동기화 PIN으로 기록 불러오기</button>
+        </div>
+      </div>`;
       const wsSumEl = document.getElementById('journal-whipsaw-summary');
       if (wsSumEl) {
         const totWs = wsStats.valid + wsStats.validProfit + wsStats.whipsaw + wsStats.flat + wsStats.tracking;
@@ -13208,7 +13597,19 @@
       if (!drw) return;
       const willOpen = drw.classList.contains('hidden');
       drw.classList.toggle('hidden', !willOpen);
-      if (btn) btn.textContent = willOpen ? '🎛️ 상세 필터 · 히트맵 · 2D 지도 ▴' : '🎛️ 상세 필터 · 히트맵 · 2D 지도 ▾';
+      if (btn) {
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        btn.textContent = willOpen ? '🎛️ 상세 필터 열림 · 닫기 ▴' : '🎛️ 상세 필터 · 히트맵 · 2D 지도 ▾';
+        btn.classList.toggle('bg-blue-600/20', willOpen);
+        btn.classList.toggle('border-blue-500', willOpen);
+        btn.classList.toggle('text-blue-300', willOpen);
+        btn.classList.toggle('bg-[#0d1117]', !willOpen);
+        btn.classList.toggle('border-gray-700', !willOpen);
+        btn.classList.toggle('text-gray-300', !willOpen);
+      }
+      if (willOpen) {
+        try { drw.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
     };
 
     window.toggleJournalScorecardAccordion = function () {
@@ -14662,7 +15063,7 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          if (bar) bar.innerHTML = `<div class="text-amber-300">⚠️ ${escapeHtml(j.error || '계좌 조회 실패')}</div>`;
+          if (bar) bar.innerHTML = `<div class="text-amber-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '계좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
           return;
         }
         const sm = j.summary || {};
@@ -14797,7 +15198,7 @@
           }
         } catch (_) {}
       } catch (e) {
-        if (bar) bar.innerHTML = `<div class="text-rose-400">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
+        if (bar) bar.innerHTML = `<div class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '계좌 서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🔄 키움 잔고 불러오기'; }
       }
@@ -14821,7 +15222,7 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          drawer.innerHTML = `<div class="text-amber-300 font-mono">⚠️ ${escapeHtml(j.error || '조회 실패')}</div>`;
+          drawer.innerHTML = `<div class="text-amber-300 font-mono">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '주문 내역을 불러오지 못했습니다.'))}</div>`;
           return;
         }
         window._kiwoomOrdersCache = j;
@@ -14830,7 +15231,7 @@
         }
         renderKiwoomOrdersDrawer(j);
       } catch (e) {
-        drawer.innerHTML = `<div class="text-rose-400 font-mono">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
+        drawer.innerHTML = `<div class="text-rose-400 font-mono">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       }
     }
 
@@ -14917,13 +15318,13 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          alert(`주문 취소 실패: ${j.error || j.msg || '오류'}`);
+          alert(`주문 취소 실패: ${safeErrMsg((j && (j.error || j.msg)), '잠시 후 다시 시도해 주세요.')}`);
           return;
         }
         alert(j.msg || `${name} 주문(#${ordNo}) 취소가 접수되었습니다.`);
         toggleKiwoomOrdersDrawer(true, true);
       } catch (e) {
-        alert(`통신 오류: ${e.message || e}`);
+        alert(`통신 오류: ${safeErrMsg(e, '네트워크 상태를 확인한 뒤 다시 시도해 주세요.')}`);
       }
     }
 
@@ -15501,7 +15902,7 @@
         const r = await fetch('/api/kiwoom/watch', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
-        if (!j.ok) { if (!silent) alert(`감시 상태 조회 실패: ${j.error || '오류'}`); return null; }
+        if (!j.ok) { if (!silent) alert(`감시 상태 조회 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요.')}`); return null; }
         window._kiwoomWatchCache = j;
         const rmap = {};
         (j.rules || []).forEach(rule => { if (rule && rule.ticker) rmap[rule.ticker] = rule; });
@@ -15512,7 +15913,7 @@
           btn.textContent = j.activeCount > 0 ? `🛡️ 24h 자동감시 ${wsDot} ${j.activeCount}종목${j.autoSellCount > 0 ? ` (자동매도 ${j.autoSellCount})` : ''}` : `🛡️ 24h 자동감시 ${wsDot}`;
         }
         return j;
-      } catch (e) { if (!silent) alert(`오라클 서버 통신 오류: ${e.message || e}`); return null; }
+      } catch (e) { if (!silent) alert(`감시 서버 통신 오류: ${safeErrMsg(e, '잠시 후 다시 시도해 주세요.')}`); return null; }
     }
 
     async function toggleKiwoomWatchDrawer(forceOpen = false) {
@@ -15582,8 +15983,8 @@
       try {
         const r = await fetch('/api/kiwoom/watch-test', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin }, body: JSON.stringify({}) });
         const j = await r.json();
-        alert(j.ok ? (j.msg || '텔레그램 테스트 발송 완료!') : `텔레그램 테스트 실패: ${j.error || '오류'}`);
-      } catch (e) { alert(`통신 오류: ${e.message || e}`); }
+        alert(j.ok ? (j.msg || '텔레그램 테스트 발송 완료!') : `텔레그램 테스트 실패: ${safeErrMsg(j && j.error, '설정을 확인한 뒤 다시 시도해 주세요.')}`);
+      } catch (e) { alert(`통신 오류: ${safeErrMsg(e, '네트워크 상태를 확인한 뒤 다시 시도해 주세요.')}`); }
     }
 
     async function mutateKiwoomWatchRule(action, ticker, name) {
@@ -15593,11 +15994,11 @@
       try {
         const r = await fetch('/api/kiwoom/watch-rule', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin }, body: JSON.stringify({ action, ticker, name }) });
         const j = await r.json();
-        if (!j.ok) { alert(`처리 실패: ${j.error || '오류'}`); return; }
+        if (!j.ok) { alert(`처리 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요.')}`); return; }
         const fresh = await fetchKiwoomWatchState(true);
         if (fresh) renderKiwoomWatchDrawer(fresh);
         if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
-      } catch (e) { alert(`통신 오류: ${e.message || e}`); }
+      } catch (e) { alert(`통신 오류: ${safeErrMsg(e, '네트워크 상태를 확인한 뒤 다시 시도해 주세요.')}`); }
     }
 
     function lockKiwoomAdminSession() {
@@ -15679,12 +16080,12 @@
         const r = await fetch('/api/kiwoom/watch-rule', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin }, body: JSON.stringify({ action: 'save', ticker, name, enabled: true, autoSell, avgPrice, curPrice, qty, stopPrice, trailActivatePct, trailDropPct, sellRatio }) });
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
-        if (!j.ok) { alert(`감시 저장 실패: ${j.error || '오류'}`); return; }
+        if (!j.ok) { alert(`감시 저장 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요.')}`); return; }
         document.getElementById('kiwoom-watch-modal')?.remove();
         const fresh = await fetchKiwoomWatchState(true);
         if (fresh) { const d = document.getElementById('kiwoom-watch-drawer'); if (d) { d.classList.remove('hidden'); renderKiwoomWatchDrawer(fresh); } }
         if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
-      } catch (e) { alert(`통신 오류: ${e.message || e}`); }
+      } catch (e) { alert(`통신 오류: ${safeErrMsg(e, '네트워크 상태를 확인한 뒤 다시 시도해 주세요.')}`); }
     }
 
 
@@ -15771,7 +16172,7 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(j.error || j.msg || '매도 주문 실패')}</span>`;
+          if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(j && (j.error || j.msg), '매도 주문을 처리하지 못했습니다.'))}</span>`;
           return;
         }
         if (rBox) {
@@ -15786,7 +16187,7 @@
           setTimeout(() => { try { syncKiwoomAccountHoldings(true); } catch (_) {} }, 2500);
         }
       } catch (e) {
-        if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ 통신 오류: ${escapeHtml(e.message || e)}</span>`;
+        if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '키움 매도 전송'; }
       }
@@ -15926,7 +16327,7 @@
         const r = await fetch('/api/kiwoom/status', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
         if (!j.ok) {
-          bar.innerHTML = `<span class="text-amber-300">⚠️ ${escapeHtml(j.error || '연결 실패')}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
+          bar.innerHTML = `<span class="text-amber-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '중계 서버에 연결하지 못했습니다.'))}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
           return;
         }
         window._kiwoomOrderSession = { type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'), label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간') };
@@ -15938,7 +16339,7 @@
           submitBtn.textContent = j.orderType === 'live' ? '장중 매수 일괄 전송' : (j.orderType === 'reserve' ? '예약매수 일괄 전송' : '매수 일괄 전송');
         }
       } catch (e) {
-        if (bar) bar.innerHTML = `<span class="text-rose-400">❌ 통신 오류: ${escapeHtml(e.message || e)}</span>`;
+        if (bar) bar.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
       }
     }
 
@@ -15991,7 +16392,16 @@
     // [v80.35] 종목 카드 상세 펼침 · 프라이버시 모드 · 로컬 데이터 삭제 · 키움 2단계 주문 확인
     function toggleStockCardExtra(stockId) {
       const el = document.getElementById('card-extra-' + stockId);
-      if (el) el.classList.toggle('hidden');
+      const card = document.getElementById('stock-card-' + stockId);
+      const btn = document.getElementById('btn-card-extra-' + stockId);
+      if (!el) return;
+      const willOpen = el.classList.contains('hidden');
+      el.classList.toggle('hidden', !willOpen);
+      if (card) card.classList.toggle('is-card-expanded', willOpen);
+      if (btn) {
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        btn.textContent = willOpen ? '상세 지표 접기 ▴' : '상세 지표 ▾';
+      }
     }
 
     let _privacyIdleTimer = null;
@@ -16088,7 +16498,7 @@
         const j = await r.json();
         cancelKiwoomConfirmStep();
         if (!j.ok && (!j.results || !j.results.length)) {
-          resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">⚠️ ${escapeHtml(j.error || '전송 실패')}</div>`;
+          resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '주문 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
           return;
         }
         const trailed = _autoRegisterTrailingStopHoldings(cart, j.results || []);
@@ -16123,7 +16533,7 @@
           }
         }
       } catch (e) {
-        if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ 통신 오류: ${escapeHtml(e.message || e)}</div>`;
+        if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 매수 일괄 전송' : '매수 일괄 전송'; }
         if (cBtn) { cBtn.disabled = false; cBtn.textContent = '최종 전송 확정'; }
@@ -16277,7 +16687,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '신용잔고', derivatives: '수급', thermometer: '시장 심리', feargreed: '시장 심리', participation: '시장 참여도·신고가', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -16333,9 +16743,11 @@
       t1Tabs.forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         if (!el) return;
-        const hideTab = isUsMode && KR_ONLY_TABS.includes(t);
-        const isActive = !state.detailOpen && state.activeTab === t;
-        el.className = (hideTab ? 'hidden ' : '') + (isActive
+        const krOnlyDisabled = isUsMode && KR_ONLY_TABS.includes(t);
+        const isActive = !state.detailOpen && !krOnlyDisabled && state.activeTab === t;
+        el.setAttribute('aria-disabled', krOnlyDisabled ? 'true' : 'false');
+        el.title = krOnlyDisabled ? '한국 시장 전용 메뉴입니다 (상단에서 🇰🇷 한국으로 전환하세요)' : '';
+        el.className = (krOnlyDisabled ? 't1-kr-disabled ' : '') + (isActive
           ? 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
           : 't1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]');
       });
@@ -16376,7 +16788,9 @@
               ? STAGE_COUNTS[t]
               : (STOCKS_DATA || []).filter(s => s.stage === t).length;
           }
-          el.innerHTML = `${STAGE_LABELS[t]}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
+          const STAGE_HINTS = { onset: '정배열 시작', progress: '추세 유지', exit: '추세 이탈·점검' };
+          const hintHtml = STAGE_HINTS[t] ? `<span class="t2-sub-hint">${STAGE_HINTS[t]}</span>` : '';
+          el.innerHTML = `${STAGE_LABELS[t]}${hintHtml}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
         }
       });
 
@@ -16646,7 +17060,7 @@
     async function loadBlogPosts(force) {
       const box = document.getElementById('blog-posts-container');
       if (!box) return;
-      box.innerHTML = '<div class="col-span-full py-10 text-center text-xs text-gray-400">글을 불러오는 중...</div>';
+      box.innerHTML = '<div class="col-span-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-4/5"></div><div class="momo-skel h-10 w-full"></div></div><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-3/4"></div><div class="momo-skel h-10 w-full"></div></div><div class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"><div class="momo-skel h-4 w-20"></div><div class="momo-skel h-5 w-4/5"></div><div class="momo-skel h-10 w-full"></div></div></div>';
       try {
         const apiUrl = getCommunityApiBase('/api/blog-posts' + (force ? '?refresh=1' : ''));
         const res = await fetch(apiUrl, { cache: force ? 'no-store' : 'default' });
@@ -16658,7 +17072,7 @@
         renderBlogCatFilters();
         renderBlogPostsList();
       } catch (e) {
-        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">글을 불러오지 못했습니다. (${escapeHtml(e.message || '네트워크 오류')})</div>`;
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-300 space-y-2.5"><div>글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div><button type="button" onclick="loadBlogPosts(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold transition">다시 시도</button></div>`;
       }
     }
 
@@ -17207,16 +17621,22 @@
     // [v74.0] 화면 정리·통합 + 왕개미 핵심 4대 기능 모듈
     // =========================================================================
 
-    function openRulesGuideModal() {
+    function openRulesGuideModal(focusSection) {
       const m = document.getElementById('rules-guide-modal');
       if (!m) return;
       const isUsMode = state.marketCountry === 'US';
       const rKr = document.getElementById('rules-content-kr');
       const rUs = document.getElementById('rules-content-us');
-      if (rKr) rKr.classList.toggle('hidden', isUsMode);
-      if (rUs) rUs.classList.toggle('hidden', !isUsMode);
+      if (rKr) rKr.classList.toggle('hidden', isUsMode && focusSection !== 'glossary');
+      if (rUs) rUs.classList.toggle('hidden', !(isUsMode && focusSection !== 'glossary'));
+      try { if (typeof renderRulesGlossaryAndSources === 'function') renderRulesGlossaryAndSources(''); } catch (e) {}
+      const inp = document.getElementById('rules-help-search');
+      if (inp) inp.value = '';
       m.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
+      if (focusSection === 'glossary') {
+        setTimeout(function () { jumpRulesSection('rules-sec-glossary'); }, 60);
+      }
     }
 
     function closeRulesGuideModal() {
@@ -17980,22 +18400,23 @@
   <!-- [v32] 고정 면책 고지 푸터 -->
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 mt-8 border-t border-gray-800/60 text-[11px] text-gray-500 space-y-2">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="space-y-1 max-w-3xl">
-        <div class="flex items-center gap-2 font-bold text-gray-300">
+      <div class="space-y-1.5 max-w-3xl">
+        <div class="flex items-center gap-2 font-bold text-gray-200">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
-          <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.75</span>
+          <span>MOMOFORT · 주봉 정배열 초입 주도주 분석 및 매매 규율 지원 서비스</span>
         </div>
-        <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
-        <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
-          <button type="button" onclick="openPolicyModal('about')" class="hover:text-white underline-offset-2 hover:underline transition">서비스 안내</button>
-          <span aria-hidden="true" class="text-gray-700">·</span>
+        <p class="leading-relaxed text-gray-400">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
+        <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-gray-300">
           <button type="button" onclick="openPolicyModal('terms')" class="hover:text-white underline-offset-2 hover:underline transition">이용약관</button>
-          <span aria-hidden="true" class="text-gray-700">·</span>
+          <span aria-hidden="true" class="text-gray-600">·</span>
           <button type="button" onclick="openPolicyModal('privacy')" class="hover:text-white underline-offset-2 hover:underline transition">개인정보처리방침</button>
-          <span aria-hidden="true" class="text-gray-700">·</span>
-          <button type="button" onclick="openPolicyModal('disclaimer')" class="hover:text-white underline-offset-2 hover:underline transition">투자 유의사항(면책)</button>
+          <span aria-hidden="true" class="text-gray-600">·</span>
+          <button type="button" onclick="openPolicyModal('disclaimer')" class="hover:text-white underline-offset-2 hover:underline transition">투자 유의사항</button>
+          <span aria-hidden="true" class="text-gray-600">·</span>
+          <button type="button" onclick="openPolicyModal('about')" class="hover:text-white underline-offset-2 hover:underline transition">서비스 안내</button>
         </nav>
+        <div id="footer-operator-row" class="hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[11px] text-gray-400"></div>
+        <div class="text-[11px] text-gray-500 pt-0.5">&copy; 2026 MOMOFORT. All rights reserved.</div>
       </div>
       <div class="flex flex-col items-end gap-1.5 shrink-0">
         <div class="flex flex-wrap items-center gap-1.5">
@@ -19109,5 +19530,360 @@ document.addEventListener('keydown', (e) => {
   }
 });
 </script>
+
+  <script>
+    // =========================================================================
+    // [v80.76] P0 신뢰·오류 안전·데이터 기준시각/출처·운영자 정보 공용 런타임
+    // =========================================================================
+    // [운영자 정보 입력 위치] 아래 빈 문자열에 값을 채우면 푸터에 자동 노출됩니다.
+    // 비워 둔 항목은 방문자 화면에 전혀 표시되지 않습니다.
+    window.SITE_OPERATOR_INFO = {
+      operatorName: '',   // 운영자명 또는 상호 (예: '모모포트')
+      contactEmail: '',   // 문의 이메일 (예: 'contact@momofort.com')
+      businessReg: ''     // 사업자 정보 (해당 시, 예: '사업자등록번호 000-00-00000')
+    };
+
+    window.safeErrMsg = function (err, fallback) {
+      const fb = fallback || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      if (err != null) {
+        try { console.warn('[MOMOFORT]', err); } catch (e) {}
+      }
+      if (!err) return fb;
+      let raw = '';
+      if (typeof err === 'string') {
+        raw = err.trim();
+      } else if (typeof err === 'object') {
+        raw = String(err.userMessage || err.message || '').trim();
+      }
+      if (!raw || raw === '[object Object]' || /\[object\s+\w+\]/i.test(raw)) return fb;
+      if (/^(TypeError|SyntaxError|ReferenceError|RangeError|AbortError|DOMException):/i.test(raw)) return fb;
+      if (/Failed to fetch|NetworkError|Load failed|Unexpected token|JSON\.parse/i.test(raw)) {
+        return '네트워크 연결이 불안정합니다. 잠시 후 다시 시도해 주세요.';
+      }
+      return raw.length > 140 ? raw.slice(0, 140) + '…' : raw;
+    };
+
+    window.sanitizeRatioText = function (txt) {
+      return String(txt || '').replace(/(\d+)\s*\/\s*(\d+)/g, function (_, a, b) {
+        const na = Number(a), nb = Number(b);
+        if (Number.isFinite(na) && Number.isFinite(nb) && nb > 0 && na > nb) {
+          return nb + '/' + nb;
+        }
+        return a + '/' + b;
+      });
+    };
+
+    window.showBriefToast = function (msg) {
+      let el = document.getElementById('momo-brief-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'momo-brief-toast';
+        el.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-xl bg-[#161b22] border border-blue-500/40 text-xs font-semibold text-white shadow-2xl transition-opacity duration-200 max-w-[92vw] text-center';
+        document.body.appendChild(el);
+      }
+      el.textContent = String(msg || '');
+      el.style.opacity = '1';
+      el.classList.remove('hidden');
+      clearTimeout(window._momoToastTimer);
+      window._momoToastTimer = setTimeout(function () {
+        el.style.opacity = '0';
+        setTimeout(function () { el.classList.add('hidden'); }, 220);
+      }, 2800);
+    };
+
+    window.renderFooterOperatorInfo = function () {
+      const row = document.getElementById('footer-operator-row');
+      if (!row || !window.SITE_OPERATOR_INFO) return;
+      const info = window.SITE_OPERATOR_INFO;
+      const parts = [];
+      if (info.operatorName && String(info.operatorName).trim()) {
+        parts.push('운영: ' + escapeHtml(String(info.operatorName).trim()));
+      }
+      if (info.contactEmail && String(info.contactEmail).trim()) {
+        const em = String(info.contactEmail).trim();
+        parts.push('문의: <a href="mailto:' + escapeHtml(em) + '" class="hover:text-white underline underline-offset-2">' + escapeHtml(em) + '</a>');
+      }
+      if (info.businessReg && String(info.businessReg).trim()) {
+        parts.push(escapeHtml(String(info.businessReg).trim()));
+      }
+      if (!parts.length) {
+        row.classList.add('hidden');
+        row.innerHTML = '';
+        return;
+      }
+      row.innerHTML = parts.join('<span aria-hidden="true" class="text-gray-600">·</span>');
+      row.classList.remove('hidden');
+    };
+
+    window.MOMOFORT_SOURCES = {
+      krx: { name: '한국거래소(KRX)', url: 'https://data.krx.co.kr' },
+      dart: { name: '금융감독원 전자공시(DART)', url: 'https://opendart.fss.or.kr' },
+      kofia: { name: '금융투자협회(KOFIA)', url: 'https://freesis.kofia.or.kr' },
+      customs: { name: '관세청 수출입무역통계', url: 'https://unipass.customs.go.kr' },
+      fred: { name: '세인트루이스 연준(FRED)', url: 'https://fred.stlouisfed.org' },
+      yahoo: { name: 'Yahoo Finance', url: 'https://finance.yahoo.com' },
+      openrouter: { name: 'OpenRouter AI 트래픽', url: 'https://openrouter.ai/rankings' },
+      unitedcompute: { name: 'United Compute GPU 시세', url: 'https://www.unitedcompute.ai' },
+      dramexchange: { name: 'DRAMeXchange(TrendForce)', url: 'https://www.dramexchange.com' },
+      fed_bok: { name: '미 연준(Fed)·한국은행(BOK)', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
+      cnn: { name: 'CNN Fear & Greed Index', url: 'https://edition.cnn.com/markets/fear-and-greed' }
+    };
+
+    window.isDataDateStale = function (dateStr, maxCalDays) {
+      if (!dateStr) return false;
+      const m = String(dateStr).match(/(\d{4}-\d{2}-\d{2})/);
+      if (!m) return false;
+      const dtMs = Date.parse(m[1] + 'T00:00:00+09:00');
+      if (!Number.isFinite(dtMs)) return false;
+      const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+      const dow = nowKst.getUTCDay(); // 0=Sun, 1=Mon, 6=Sat
+      const defaultLimit = (dow === 0 || dow === 1 || dow === 6) ? 4 : 3;
+      const limit = Number.isFinite(maxCalDays) ? maxCalDays : defaultLimit;
+      const diffDays = Math.floor((Date.now() - dtMs) / 86400000);
+      return diffDays > limit;
+    };
+
+    window.renderTabMetaBar = function (elId, opts) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const o = opts || {};
+      const asOfTxt = o.asOf ? escapeHtml(String(o.asOf)) : '기준시각 확인 중';
+      const stale = o.staleDateStr && window.isDataDateStale(o.staleDateStr, o.maxCalDays);
+      const staleHtml = stale
+        ? '<span class="meta-stale-warn" title="직전 거래일 대비 기준일이 오래되었습니다">⚠️ 기준일 지연 (' + escapeHtml(String(o.staleDateStr)) + ' 기준)</span>'
+        : '';
+      const extraHtml = o.extraNote
+        ? '<span class="text-gray-400">· ' + escapeHtml(String(o.extraNote)) + '</span>'
+        : '';
+      const srcHtml = (o.sources || []).map(function (k) {
+        const s = window.MOMOFORT_SOURCES[k];
+        if (!s) return '';
+        return '<a href="' + s.url + '" target="_blank" rel="noopener noreferrer" class="meta-source-chip" title="' + escapeHtml(s.name) + ' 원본 출처로 이동 (새 탭)">' + escapeHtml(s.name) + ' ↗</a>';
+      }).filter(Boolean).join(' ');
+      el.innerHTML =
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="font-mono"><strong class="text-gray-200">기준:</strong> ' + asOfTxt + '</span>' +
+          staleHtml +
+          extraHtml +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="text-gray-400">출처:</span>' +
+          srcHtml +
+        '</div>';
+    };
+
+    window.updateAllTabMetaBars = function () {
+      const dh = (typeof DATA_HEALTH !== 'undefined' && DATA_HEALTH) ? DATA_HEALTH : {};
+      const dm = (typeof DATA_META !== 'undefined' && DATA_META) ? DATA_META : {};
+      const cd = (typeof CREDIT_DATA !== 'undefined' && CREDIT_DATA) ? CREDIT_DATA : {};
+      const mm = (typeof MACRO_META !== 'undefined' && MACRO_META) ? MACRO_META : {};
+      const isUs = (typeof state !== 'undefined' && state.marketCountry === 'US');
+
+      const priceDate = dh.krxDate || dm.priceDate || '';
+      const updatedAt = dh.updatedAt || '';
+      const mainAsOf = updatedAt ? (priceDate ? priceDate + ' 종가 · ' + updatedAt : updatedAt) : (priceDate || '');
+      const creditDate = dh.creditDate || cd.date || '';
+
+      window.renderTabMetaBar('tab-meta-screener', {
+        asOf: mainAsOf,
+        staleDateStr: priceDate,
+        sources: isUs ? ['yahoo'] : ['krx', 'dart']
+      });
+      window.renderTabMetaBar('tab-meta-feargreed', {
+        asOf: updatedAt || priceDate,
+        staleDateStr: priceDate,
+        sources: ['krx', 'cnn', 'yahoo']
+      });
+      window.renderTabMetaBar('tab-meta-credit', {
+        asOf: creditDate ? (creditDate + ' 기준 (집계 2~3거래일 지연)') : '',
+        staleDateStr: creditDate,
+        maxCalDays: 7,
+        sources: isUs ? ['fred'] : ['kofia', 'krx']
+      });
+      window.renderTabMetaBar('tab-meta-participation', {
+        asOf: mainAsOf,
+        staleDateStr: priceDate,
+        sources: isUs ? ['yahoo'] : ['krx']
+      });
+      window.renderTabMetaBar('tab-meta-calendar', {
+        asOf: updatedAt || priceDate,
+        staleDateStr: priceDate,
+        sources: isUs ? ['fed_bok', 'yahoo'] : ['fed_bok', 'dart']
+      });
+      window.renderTabMetaBar('tab-meta-etf', {
+        asOf: (document.getElementById('etf-updated-badge') && document.getElementById('etf-updated-badge').textContent && !/실시간 집계/.test(document.getElementById('etf-updated-badge').textContent))
+          ? document.getElementById('etf-updated-badge').textContent.trim()
+          : (updatedAt || priceDate),
+        staleDateStr: priceDate,
+        sources: isUs ? ['yahoo'] : ['krx', 'yahoo']
+      });
+      window.renderTabMetaBar('tab-meta-derivatives', {
+        asOf: updatedAt || priceDate,
+        staleDateStr: priceDate,
+        sources: ['krx']
+      });
+      window.renderTabMetaBar('tab-meta-industry', {
+        asOf: mainAsOf,
+        staleDateStr: priceDate,
+        sources: isUs ? ['yahoo'] : ['krx']
+      });
+      window.renderTabMetaBar('tab-meta-export', {
+        asOf: (document.getElementById('exp-10d-period') && document.getElementById('exp-10d-period').textContent.trim()) || updatedAt || priceDate,
+        staleDateStr: priceDate,
+        maxCalDays: 35,
+        sources: ['customs']
+      });
+      window.renderTabMetaBar('tab-meta-macro', {
+        asOf: updatedAt || (mm && mm.updatedAt) || priceDate,
+        staleDateStr: priceDate,
+        extraNote: dh.macroStatus ? window.sanitizeRatioText(dh.macroStatus) : '',
+        sources: ['fred', 'openrouter', 'unitedcompute', 'dramexchange']
+      });
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+      try { window.renderFooterOperatorInfo(); } catch (e) {}
+      try { window.updateAllTabMetaBars(); } catch (e) {}
+      setTimeout(function () {
+        try { window.updateAllTabMetaBars(); } catch (e) {}
+      }, 1500);
+    });
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // [v80.76] P1 산업명 표시명 매퍼 & 단일 소스 약어·등급 용어 사전
+    // =========================================================================
+    window.INDUSTRY_DISPLAY_MAP = {
+      '제약과생물공학': '제약 · 바이오',
+      '반도체와반도체장비': '반도체 · 장비',
+      '소프트웨어와서비스': '소프트웨어 · 서비스',
+      '기술하드웨어와장비': 'IT 하드웨어 · 장비',
+      '자동차와부품': '자동차 · 부품',
+      '건강관리장비와서비스': '헬스케어 · 장비',
+      '식품과기본식료품소매': '식품 · 식료품',
+      '가정용품과개인용품': '생활 · 개인용품',
+      '내구소비재와의류': '소비재 · 의류',
+      '미디어와엔터테인먼트': '미디어 · 엔터',
+      '운송인프라': '운송 인프라',
+      '상업서비스와공급품': '상업 서비스',
+      '전기통신서비스': '통신 서비스',
+      '다각화된금융': '다각화 금융',
+      '에너지장비및서비스': '에너지 · 장비',
+      '생명과학도구및서비스': '생명과학 도구',
+      '소재': '소재 · 화학',
+      '디스플레이패널': '디스플레이'
+    };
+
+    window.formatIndustryLabel = function (raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '미분류';
+      if (window.INDUSTRY_DISPLAY_MAP[s]) return window.INDUSTRY_DISPLAY_MAP[s];
+      return s.replace(/([가-힣]{2,})(과|와|및)([가-힣]{2,})/g, '$1 · $3');
+    };
+
+    // 단일 소스 용어 사전 (화면 툴팁 · 범례 · 도움말 모달 공통 참조)
+    window.MOMOFORT_GLOSSARY = [
+      { key: 'B', term: '등급 B (Buy Review)', cat: '등급', short: '매수 검토 구간 (8.0점 이상 · 주봉 정배열 1~6주)', detail: '기술 12점 만점 중 8.0점 이상이면서 주봉 완전정배열 1~6주 초입에 진입한 핵심 주도주 후보입니다.' },
+      { key: 'W', term: '등급 W (Watch)', cat: '등급', short: '추세 관찰 구간', detail: '주봉 정배열 추세는 형성됐으나 점수·주차 등 일부 조건을 추가 확인하며 관찰하는 단계입니다.' },
+      { key: 'MTT', term: 'MTT (Minervini Trend Template)', cat: '추세', short: '마크 미너비니 8단계 추세 템플릿 충족 여부', detail: '현재가·50/150/200일 이동평균선 정배열, 52주 저점 대비 반등폭, 52주 고점 근접도, RS 등 8개 추세 조건을 점검합니다.' },
+      { key: 'RS', term: 'RS (Relative Strength)', cat: '강도', short: '시장 전체 종목 대비 주가 상대강도 백분위 (0~99)', detail: '최근 3·6·9·12개월 주가 수익률을 가중 합산해 전체 상장 종목 중 상위 몇 %인지 나타냅니다. 80 이상을 강세 주도주로 봅니다.' },
+      { key: 'Osc', term: 'Osc (수급 오실레이터)', cat: '수급', short: '외인·기관 5일 누적 순매수의 시총 대비 MACD 수급 탄력 지표', detail: '외국인+기관 5일 누적 순매수대금의 시가총액 대비 비율을 MACD(12·26·9)로 변환한 수급 탄력 지표입니다.' },
+      { key: '기/수', term: '기 / 수 (기술 점수 + 수급 점수)', cat: '점수', short: '기술적 점수(12점 만점) + 수급 점수(15점 만점)', detail: '종합 점수를 차트·추세 기반의 기술 점수(기)와 외국인·기관 순매수 기반의 수급 점수(수)로 분해해 표시합니다.' },
+      { key: 'ATR', term: 'ATR (Average True Range)', cat: '리스크', short: '평균 진폭 기반 주봉 추세 방어선·손절 기준', detail: '종목 고유의 주간 변동성을 반영해 산출하는 동적 방어선입니다. 스윙 포지션은 ATR 이탈 시 재점검·손절 기준으로 활용합니다.' },
+      { key: 'VCP', term: 'VCP (Volatility Contraction Pattern)', cat: '패턴', short: '변동성 수축 패턴 (매물 소화 구간)', detail: '주가의 고점-저점 진폭이 단계적으로 줄어들며 거래량이 마르는 돌파 직전 에너지 응축 패턴입니다.' },
+      { key: 'OPM', term: 'OPM (영업이익률)', cat: '실적', short: '매출액 대비 영업이익 비율(%)', detail: '기업의 본업 수익성을 나타내는 핵심 지표로, 분기별 OPM 개선 여부는 주도주 지속력의 중요한 펀더멘털 근거입니다.' },
+      { key: 'MDD', term: 'MDD (Maximum Drawdown)', cat: '리스크', short: '특정 기간 고점 대비 최대 낙폭(%)', detail: '전략 또는 종목이 기록한 최악의 하락폭으로, 감내 가능한 변동성과 비중 조절 상한을 판단할 때 씁니다.' },
+      { key: 'ADR', term: 'ADR (Average Daily Range)', cat: '리스크', short: '일평균 고가-저가 변동폭(%)', detail: '하루 평균 주가가 움직이는 폭으로, 변동성이 큰 종목일수록 분할 매수 폭과 손절 여유를 보수적으로 잡습니다.' },
+      { key: 'Fwd PER', term: 'Fwd PER (선행 주가수익비율)', cat: '밸류', short: '향후 12개월 예상 순이익 기준 주가 배수', detail: '과거 실적이 아닌 향후 컨센서스 순이익 대비 주가 수준을 나타내며, 성장주의 현재 밸류에이션 부담을 가늠합니다.' },
+      { key: 'PBR', term: 'PBR (주가순자산비율)', cat: '밸류', short: '자기자본(순자산) 대비 주가 배수', detail: '기업의 순자산 대비 주가 수준으로, 경기민감주·금융주·자산주의 저평가 여부를 함께 점검할 때 참고합니다.' },
+      { key: 'ROE', term: 'ROE (자기자본이익률)', cat: '실적', short: '자기자본 대비 당기순이익 비율(%)', detail: '주주 자본을 얼마나 효율적으로 굴려 이익을 내는지 보여주는 지표로, 15% 이상을 고효율 우량 기업으로 평가합니다.' }
+    ];
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // [v80.76] P2 온보딩 가치 제안 배너 · 도움말 목차/검색/용어 사전 런타임
+    // =========================================================================
+    window.WELCOME_DISMISS_KEY = 'momofort_welcome_dismissed_v1';
+
+    window.initWelcomeBanner = function () {
+      const banner = document.getElementById('welcome-value-banner');
+      if (!banner) return;
+      let dismissed = false;
+      try { dismissed = localStorage.getItem(window.WELCOME_DISMISS_KEY) === '1'; } catch (e) {}
+      // 이미 보유 종목이나 복기 기록이 있는 기존 사용자는 방해하지 않음
+      const hasPersonal = (typeof state !== 'undefined') &&
+        ((Array.isArray(state.myHoldings) && state.myHoldings.length > 0) ||
+         (Array.isArray(state.journalEntries) && state.journalEntries.length > 0));
+      banner.classList.toggle('hidden', dismissed || hasPersonal);
+    };
+
+    window.dismissWelcomeBanner = function () {
+      const banner = document.getElementById('welcome-value-banner');
+      if (banner) banner.classList.add('hidden');
+      try { localStorage.setItem(window.WELCOME_DISMISS_KEY, '1'); } catch (e) {}
+    };
+
+    window.jumpRulesSection = function (secId) {
+      const el = document.getElementById(secId);
+      if (el) {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      }
+    };
+
+    window.renderRulesGlossaryAndSources = function (query) {
+      const grid = document.getElementById('rules-glossary-dynamic-grid');
+      const cntEl = document.getElementById('rules-help-search-count');
+      const q = String(query || '').trim().toLowerCase();
+      const list = Array.isArray(window.MOMOFORT_GLOSSARY) ? window.MOMOFORT_GLOSSARY : [];
+      const filtered = !q ? list : list.filter(function (g) {
+        return (g.key + ' ' + g.term + ' ' + g.cat + ' ' + g.short + ' ' + g.detail).toLowerCase().includes(q);
+      });
+      if (grid) {
+        grid.innerHTML = filtered.length
+          ? filtered.map(function (g) {
+              return '<div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800 space-y-1">' +
+                '<div class="flex items-center justify-between gap-1.5">' +
+                  '<strong class="text-blue-400 font-mono">' + escapeHtml(g.term) + '</strong>' +
+                  '<span class="px-1.5 py-0.5 rounded bg-gray-800 text-[10px] text-gray-300">' + escapeHtml(g.cat) + '</span>' +
+                '</div>' +
+                '<div class="text-gray-200 font-semibold">' + escapeHtml(g.short) + '</div>' +
+                '<p class="text-gray-400 leading-relaxed">' + escapeHtml(g.detail) + '</p>' +
+              '</div>';
+            }).join('')
+          : '<div class="col-span-full py-4 text-center text-gray-400">일치하는 용어가 없습니다. 다른 약어나 키워드로 검색해 보세요.</div>';
+      }
+      if (cntEl) {
+        cntEl.textContent = q ? (filtered.length + '건 일치') : '';
+      }
+      const srcBox = document.getElementById('rules-sources-dynamic-list');
+      if (srcBox && window.MOMOFORT_SOURCES) {
+        srcBox.innerHTML = Object.keys(window.MOMOFORT_SOURCES).map(function (k) {
+          const s = window.MOMOFORT_SOURCES[k];
+          return '<a href="' + s.url + '" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-blue-300 font-semibold transition">' + escapeHtml(s.name) + ' ↗</a>';
+        }).join('');
+      }
+    };
+
+    window.filterRulesHelp = function (val) {
+      window.renderRulesGlossaryAndSources(val);
+      const q = String(val || '').trim();
+      if (q) {
+        const gEl = document.getElementById('rules-sec-glossary');
+        if (gEl) {
+          try { gEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+        }
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+      try { window.initWelcomeBanner(); } catch (e) {}
+      try { window.renderRulesGlossaryAndSources(''); } catch (e) {}
+    });
+  </script>
+
 </body>
 </html>
