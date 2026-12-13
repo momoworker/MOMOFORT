@@ -6225,6 +6225,30 @@ def main():
     _fut_bg_dart = _bg_exec.submit(prefetch_opendart_disclosures_21d)
     print("[Parallel BG] 매크로·신용잔고·야간전광판·DART 공시 백그라운드 병렬 수집 시작...")
 
+    # [v80.94] 직전 실행 스냅샷 보존 (초입 신규 진입 · 진행 전환 · 이탈 사유 리포트 산출용)
+    prev_stage_by_ticker = {}
+    prev_onset_snapshot = {}
+    for _pst in (payload.get("STOCKS_DATA") or []):
+        if not isinstance(_pst, dict):
+            continue
+        _ptk = str(_pst.get("ticker") or "").zfill(6)
+        if not _ptk:
+            continue
+        _pstg = str(_pst.get("stage") or "")
+        prev_stage_by_ticker[_ptk] = _pstg
+        if _pstg == "onset":
+            prev_onset_snapshot[_ptk] = {
+                "ticker": _ptk,
+                "name": str(_pst.get("name") or _ptk),
+                "rightBadge": str(_pst.get("rightBadge") or ""),
+                "score": _pst.get("score"),
+                "alignWeeks": _pst.get("alignWeeks"),
+                "prepWeeks": _pst.get("prepWeeks"),
+                "lastClose": str(_pst.get("lastClose") or ""),
+                "rsPercentile": _pst.get("rsPercentile"),
+                "trailingStopPrice": str(_pst.get("trailingStopPrice") or ""),
+            }
+
     # 기존 활성 종목만 유지 (이탈 종목은 매 실행 시 전 종목 기준으로 신선하게 재구축)
     active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit" and not re.search(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", str(st.get("name") or ""), re.I)]
     existing_by_ticker = {str(st.get("ticker", "")).zfill(6): st for st in active_stocks}
@@ -6938,6 +6962,12 @@ def main():
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
 
+    # [v80.94] 주도주 초입 변동(신규 진입 · 진행 전환 · 이탈/경계) 사유 분석 및 저장
+    onset_transitions = build_onset_transition_summary(
+        prev_onset_snapshot, prev_stage_by_ticker, active_stocks, scan_results, PRICE_SESSION["priceDate"]
+    )
+    payload["ONSET_TRANSITIONS"] = onset_transitions
+
     # [v80.61] 신호 성과 검증 파이프라인 (payload["SIGNAL_VERIFY"] 임베드 + signal_history.json 동기화)
     try:
         payload["SIGNAL_VERIFY"] = build_signal_verification_pipeline(active_stocks, payload, PRICE_SESSION["priceDate"])
@@ -6960,6 +6990,7 @@ def main():
         f.write(serialized)
 
     send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status)
+    send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"])
     send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status)
     # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
     save_full_krx_search_index()
@@ -6968,6 +6999,299 @@ def main():
     final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
     print(f"[Timer] 전체 파이프라인 총 소요시간: {time.time() - t0:.1f}s")
     print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
+
+
+def build_onset_transition_summary(
+    prev_onset_snapshot: dict,
+    prev_stage_by_ticker: dict,
+    active_stocks: list,
+    scan_results: list,
+    price_date: str,
+) -> dict:
+    """
+    [v80.94] 직전 실행 대비 '초입(onset)' 변동 종목과 사유를 3분류로 정리합니다.
+    - entered: 초입 신규 진입 (또는 이탈/진행에서 초입 재편입)
+    - toProgress: 초입 -> 진행(progress) / 장기주도(longterm) 전환
+    - exited: 초입 -> 이탈(exit) / 건강도 경계(warning) / 추적 제외
+    """
+    cur_by_tk = {}
+    for st in (active_stocks or []):
+        if not isinstance(st, dict):
+            continue
+        tk = str(st.get("ticker") or "").zfill(6)
+        if tk:
+            cur_by_tk[tk] = st
+
+    scan_by_tk = {}
+    for sr in (scan_results or []):
+        if not isinstance(sr, dict):
+            continue
+        tk = str(sr.get("ticker") or "").zfill(6)
+        if tk:
+            scan_by_tk[tk] = sr
+
+    stage_kr = {
+        "onset": "초입",
+        "progress": "진행",
+        "longterm": "장기주도",
+        "warning": "건강도 경계",
+        "exit": "이탈",
+    }
+
+    entered = []
+    to_progress = []
+    exited = []
+
+    # 1) 초입 신규 진입 / 재편입
+    for st in (active_stocks or []):
+        if not isinstance(st, dict) or st.get("stage") != "onset":
+            continue
+        tk = str(st.get("ticker") or "").zfill(6)
+        if not tk or tk in prev_onset_snapshot:
+            continue
+        prev_stg = prev_stage_by_ticker.get(tk, "")
+        origin_tag = f"{stage_kr.get(prev_stg, prev_stg)}→초입 재편입" if prev_stg else "신규 초입 진입"
+
+        badge = str(st.get("rightBadge") or "").strip()
+        score_txt = str(st.get("totalScore27") or "").strip()
+        if not score_txt and st.get("score") is not None:
+            score_txt = f"{st.get('score')}/12"
+        align_w = st.get("alignWeeks")
+        prep_w = st.get("prepWeeks")
+        rs_val = st.get("rsPercentile")
+        sup = str(st.get("supplyLine") or "").strip()
+        op_b = str(st.get("opBadge") or "").strip()
+        cat_b = str(st.get("catalystBadge") or "").strip()
+
+        parts = [origin_tag]
+        if badge:
+            parts.append(f"{badge}등급")
+        if score_txt:
+            parts.append(f"점수 {score_txt}")
+        if align_w is not None:
+            w_txt = f"정배열 {align_w}주"
+            if prep_w:
+                w_txt += f"(준비 {prep_w}주)"
+            parts.append(w_txt)
+        if rs_val is not None:
+            parts.append(f"RS {rs_val}")
+        if sup and sup != "수급결측":
+            parts.append(sup)
+        if op_b and "데이터 없음" not in op_b:
+            parts.append(op_b)
+        if cat_b:
+            parts.append(f"촉매: {cat_b}")
+
+        entered.append({
+            "ticker": tk,
+            "name": str(st.get("name") or tk),
+            "lastClose": str(st.get("lastClose") or ""),
+            "changeText": str(st.get("changeText") or ""),
+            "rightBadge": badge,
+            "score": float(st.get("score") or 0) if st.get("score") is not None else 0.0,
+            "rsPercentile": int(rs_val or 0) if rs_val is not None else 0,
+            "trailingStopPrice": str(st.get("trailingStopPrice") or ""),
+            "reason": " · ".join(parts),
+        })
+    entered.sort(key=lambda x: (-x["score"], -x["rsPercentile"]))
+
+    # 2) 직전 초입 종목의 진행/장기 전환 및 이탈/경계 분석
+    for tk, prev_st in (prev_onset_snapshot or {}).items():
+        cur_st = cur_by_tk.get(tk)
+        prev_align = prev_st.get("alignWeeks")
+        if cur_st is not None:
+            cur_stg = str(cur_st.get("stage") or "")
+            if cur_stg == "onset":
+                continue
+
+            cur_align = cur_st.get("alignWeeks")
+            verdict = str(cur_st.get("verdict") or "").strip()
+            status_lbl = str(cur_st.get("statusLabel") or "").strip()
+            last_close = str(cur_st.get("lastClose") or prev_st.get("lastClose") or "")
+            chg_txt = str(cur_st.get("changeText") or "")
+
+            if cur_stg in ("progress", "longterm"):
+                r_parts = []
+                if cur_stg == "longterm":
+                    mid_w = cur_st.get("midAlignWeeks") or cur_align
+                    r_parts.append(f"장기 주도 승격(중기정배열 {mid_w}주)" if mid_w else "장기 주도 승격")
+                else:
+                    if prev_align is not None and cur_align is not None:
+                        r_parts.append(f"정배열 {prev_align}주→{cur_align}주(10주 초과 진행 구간 진입)")
+                    elif cur_align is not None:
+                        r_parts.append(f"정배열 {cur_align}주(진행 구간 진입)")
+                    else:
+                        r_parts.append("진행 구간 전환")
+                if verdict:
+                    r_parts.append(verdict)
+                elif status_lbl:
+                    r_parts.append(status_lbl)
+                to_progress.append({
+                    "ticker": tk,
+                    "name": str(cur_st.get("name") or prev_st.get("name") or tk),
+                    "toStage": cur_stg,
+                    "toStageLabel": stage_kr.get(cur_stg, cur_stg),
+                    "lastClose": last_close,
+                    "changeText": chg_txt,
+                    "trailingStopPrice": str(cur_st.get("trailingStopPrice") or ""),
+                    "reason": " · ".join(dict.fromkeys([p for p in r_parts if p])),
+                })
+            elif cur_stg in ("exit", "warning"):
+                r_parts = []
+                if verdict:
+                    r_parts.append(verdict)
+                if status_lbl and status_lbl not in verdict:
+                    r_parts.append(status_lbl)
+                if not r_parts:
+                    r_parts.append("주봉 4선 정배열 이탈 또는 복합 이탈 신호 발생" if cur_stg == "exit" else "건강도 경계(MDD ≥ 12%) 전환")
+                exited.append({
+                    "ticker": tk,
+                    "name": str(cur_st.get("name") or prev_st.get("name") or tk),
+                    "toStage": cur_stg,
+                    "toStageLabel": "경계 전환" if cur_stg == "warning" else ("주의 이탈(WATCH)" if str(cur_st.get("rightBadge") or "") == "WATCH" else "초입 이탈"),
+                    "lastClose": last_close,
+                    "changeText": chg_txt,
+                    "trailingStopPrice": str(cur_st.get("trailingStopPrice") or prev_st.get("trailingStopPrice") or ""),
+                    "reason": " · ".join(r_parts),
+                })
+        else:
+            # active_stocks에서 제외된 경우 scan_results에서 구체적 사유 보강
+            sr = scan_by_tk.get(tk)
+            last_close = prev_st.get("lastClose") or ""
+            chg_txt = ""
+            if sr:
+                cp = int(sr.get("close_p") or 0)
+                pc = int(sr.get("prev_c") or 0)
+                if cp > 0:
+                    last_close = f"{cp:,}원"
+                if cp > 0 and pc > 0:
+                    pct = round((cp / pc - 1.0) * 100.0, 1)
+                    chg_txt = f"{'▲' if pct > 0 else ('▼' if pct < 0 else '')}{abs(pct):.1f}%"
+                reasons = []
+                if not sr.get("is_aligned"):
+                    reasons.append("주봉 4선 정배열 깨짐")
+                if sr.get("mdd_abs") is not None and float(sr.get("mdd_abs") or 0) >= 20:
+                    reasons.append(f"MDD {sr.get('mdd_abs')}%")
+                if not reasons:
+                    reasons.append("초입 편입 기준(정배열·유동성·추세) 미달로 추적 제외")
+                reason_txt = " · ".join(reasons)
+            else:
+                reason_txt = "추적 목록 제외(정배열 이탈·거래정지 또는 시총/유동성 기준 미달)"
+
+            exited.append({
+                "ticker": tk,
+                "name": prev_st.get("name") or tk,
+                "toStage": "dropped",
+                "toStageLabel": "추적 제외",
+                "lastClose": last_close,
+                "changeText": chg_txt,
+                "trailingStopPrice": prev_st.get("trailingStopPrice") or "",
+                "reason": reason_txt,
+            })
+
+    return {
+        "date": str(price_date or ""),
+        "entered": entered,
+        "toProgress": to_progress,
+        "exited": exited,
+    }
+
+
+def _send_telegram_text_chunks(token: str, chat_id: str, lines: list, max_len: int = 3800) -> int:
+    """텔레그램 4,096자 제한을 넘지 않도록 줄 단위로 안전 분할 전송합니다."""
+    chunks = []
+    cur = []
+    cur_len = 0
+    for ln in lines:
+        ln_s = str(ln)
+        add_len = len(ln_s) + (1 if cur else 0)
+        if cur and cur_len + add_len > max_len:
+            chunks.append("\n".join(cur))
+            cur = [ln_s]
+            cur_len = len(ln_s)
+        else:
+            cur.append(ln_s)
+            cur_len += add_len
+    if cur:
+        chunks.append("\n".join(cur))
+
+    sent = 0
+    api_url = f"https://api.telegram.org/bot{token}/sendMessage"
+    for idx, text_msg in enumerate(chunks):
+        prefix = f"({idx + 1}/{len(chunks)})\n" if len(chunks) > 1 else ""
+        try:
+            body = json.dumps({
+                "chat_id": chat_id,
+                "text": prefix + text_msg,
+                "disable_web_page_preview": True,
+            }).encode("utf-8")
+            req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if resp.status == 200:
+                    sent += 1
+        except Exception as e:
+            print(f"[Telegram Transition Warn] chunk {idx + 1}: {e}")
+    return sent
+
+
+def send_telegram_onset_transition_report(transitions: dict, price_date: str):
+    """
+    [v80.94] 주도주 초입 변동 리포트(신규 진입 · 진행 전환 · 이탈/경계 사유)를 텔레그램으로 발송합니다.
+    변동 종목이 0건이면 불필요한 알림을 생략합니다.
+    """
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return
+
+    entered = (transitions or {}).get("entered") or []
+    to_progress = (transitions or {}).get("toProgress") or []
+    exited = (transitions or {}).get("exited") or []
+    total_cnt = len(entered) + len(to_progress) + len(exited)
+    if total_cnt == 0:
+        print("[Telegram] 주도주 초입 변동 없음 (진입 0 · 진행전환 0 · 이탈 0) -> 변동 리포트 생략")
+        return
+
+    now_cur = datetime.now(KST)
+    hm_int = now_cur.hour * 100 + now_cur.minute
+    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (900 <= hm_int < 1530))
+    session_tag = f"장중 {now_cur.strftime('%H:%M')}" if is_intraday else "정규장 마감"
+
+    lines = [
+        f"[모모포트] {price_date} 주도주 초입 변동 리포트 ({session_tag})",
+        f"• 신규 진입 {len(entered)}건 · 진행 전환 {len(to_progress)}건 · 이탈/경계 {len(exited)}건",
+        "",
+    ]
+
+    if entered:
+        lines.append(f"[초입 신규 진입] {len(entered)}건")
+        for it in entered:
+            px = f"{it['lastClose']} ({it['changeText']})" if it.get("changeText") else it.get("lastClose", "")
+            stop_s = f" · 방어선 {it['trailingStopPrice']}" if it.get("trailingStopPrice") else ""
+            lines.append(f"• {it['name']}({it['ticker']}) | {px}{stop_s}")
+            lines.append(f"  사유: {it['reason']}")
+        lines.append("")
+
+    if to_progress:
+        lines.append(f"[초입 → 진행 전환] {len(to_progress)}건")
+        for it in to_progress:
+            px = f"{it['lastClose']} ({it['changeText']})" if it.get("changeText") else it.get("lastClose", "")
+            lines.append(f"• {it['name']}({it['ticker']}) [{it['toStageLabel']}] | {px}")
+            lines.append(f"  사유: {it['reason']}")
+        lines.append("")
+
+    if exited:
+        lines.append(f"[초입 이탈 · 경계] {len(exited)}건")
+        for it in exited:
+            px = f"{it['lastClose']} ({it['changeText']})" if it.get("changeText") else it.get("lastClose", "")
+            lines.append(f"• {it['name']}({it['ticker']}) [{it['toStageLabel']}] | {px}")
+            lines.append(f"  사유: {it['reason']}")
+        lines.append("")
+
+    lines.append("바로가기: https://momofort.com/")
+    sent = _send_telegram_text_chunks(token, chat_id, lines)
+    if sent > 0:
+        print(f"[Telegram] 주도주 초입 변동 리포트 발송 완료! (진입 {len(entered)} · 진행전환 {len(to_progress)} · 이탈/경계 {len(exited)}, {sent}건 분할)")
 
 
 def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: str, added_onsets: int = 0, my_pf_status: list = None):
