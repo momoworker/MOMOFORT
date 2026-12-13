@@ -976,20 +976,15 @@
       border-color: rgba(255, 255, 255, 0.12) !important;
     }
 
-    /* 4) 모바일 스크롤 시 검색창 자동 접힘 (화면 90%를 차트·콘텐츠에 양보) */
+    /* 4) 모바일 검색창: 스크롤 흔들림 없는 돋보기 토글 방식 (데스크톱은 상시 노출) */
     @media (max-width: 639px) {
       #global-stock-search-wrap {
-        transition: max-height 0.2s ease, opacity 0.18s ease, margin 0.2s ease;
-        max-height: 44px;
-        opacity: 1;
-        overflow: visible;
+        display: none;
+        width: 100%;
+        padding-top: 0.25rem;
       }
-      header.header-compact-mobile #global-stock-search-wrap {
-        max-height: 0 !important;
-        opacity: 0 !important;
-        margin: 0 !important;
-        overflow: hidden !important;
-        pointer-events: none;
+      #global-stock-search-wrap.mobile-search-open {
+        display: block;
       }
     }
   </style>
@@ -1053,6 +1048,7 @@
             </button>
             <button type="button" id="font-size-label" onclick="cycleRootFontSize()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-blue-400 hover:text-white transition leading-none" title="글자 크기 조절 (클릭 시 단계 순환)">가</button>
           </div>
+          <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="키움 영웅문 예약매수 장바구니 열기">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -17933,7 +17929,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.73</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.74</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
@@ -19039,28 +19035,24 @@
 </script>
 
 <script>
-// [v80.73] 모바일 스크롤 다운 시 상단 검색창 자동 접힘 (차트 영역 최대 확보)
-(function () {
-  const hdr = document.querySelector('header');
-  if (!hdr) return;
-  let lastY = 0, ticking = false;
-  window.addEventListener('scroll', () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      const y = window.scrollY || 0;
-      const searchFocused = document.activeElement && document.activeElement.id === 'global-stock-search-input';
-      if (window.innerWidth < 640 && !searchFocused) {
-        if (y > 60 && y > lastY + 6) hdr.classList.add('header-compact-mobile');
-        else if (y < 30 || y < lastY - 10) hdr.classList.remove('header-compact-mobile');
-      } else {
-        hdr.classList.remove('header-compact-mobile');
-      }
-      lastY = y;
-      ticking = false;
-    });
-  }, { passive: true });
-})();
+// [v80.74] 모바일 돋보기 버튼 토글 검색창 (스크롤 흔들림 제거)
+function toggleMobileSearchBar() {
+  const wrap = document.getElementById('global-stock-search-wrap');
+  const inp = document.getElementById('global-stock-search-input');
+  const btn = document.getElementById('btn-mobile-search-toggle');
+  if (!wrap) return;
+  const opened = wrap.classList.toggle('mobile-search-open');
+  if (btn) btn.classList.toggle('text-blue-400', opened);
+  if (opened && inp) {
+    setTimeout(() => inp.focus(), 30);
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const wrap = document.getElementById('global-stock-search-wrap');
+    if (wrap) wrap.classList.remove('mobile-search-open');
+  }
+});
 </script>
 </body>
 </html>
