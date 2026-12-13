@@ -871,6 +871,127 @@
       padding-bottom: 0.18rem !important;
       font-size: 11px !important;
     }
+
+    /* ===================================================================== */
+    /* [v80.73] Commercial-Grade Fintech Restraint (Toss / TradingView / Linear) */
+    /* ===================================================================== */
+
+    /* 1) 1단 메인 네비게이션: 파란 알약 제거 → 깔끔한 하단 2px 언더라인 탭 바 */
+    html:not(.day-mode) #tier1-nav-bar {
+      gap: 0.25rem !important;
+      padding-bottom: 0 !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    html:not(.day-mode) #tier1-nav-bar .t1-btn {
+      position: relative;
+      border-radius: 6px 6px 0 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      border: none !important;
+      padding: 0.42rem 0.7rem !important;
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      color: #8b949e !important;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    html:not(.day-mode) #tier1-nav-bar .t1-btn:hover {
+      color: #e6edf3 !important;
+      background: rgba(255, 255, 255, 0.04) !important;
+    }
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.bg-blue-600,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.text-white.bg-blue-600 {
+      color: #ffffff !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.bg-blue-600::after {
+      content: '';
+      position: absolute;
+      left: 0.45rem;
+      right: 0.45rem;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: #3b82f6;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.75);
+    }
+
+    /* 2) 2단 소탭 & 세그먼트 필터: 과한 파란 알약 → 절제된 모노크롬 슬레이트-화이트 */
+    html:not(.day-mode) #hub-sub-nav-bar,
+    html:not(.day-mode) #market-sub-nav-bar,
+    html:not(.day-mode) #macro-sub-nav-bar {
+      border-top: none !important;
+      margin-top: 0.35rem !important;
+      padding-top: 0.1rem !important;
+      padding-bottom: 0.1rem !important;
+    }
+    html:not(.day-mode) header .t2-btn {
+      border-radius: 6px !important;
+      color: #8b949e !important;
+      font-weight: 500 !important;
+    }
+    html:not(.day-mode) header .t2-btn.bg-blue-600,
+    html:not(.day-mode) header .t2-btn.bg-gray-800,
+    html:not(.day-mode) header .t2-btn.text-white {
+      background: rgba(255, 255, 255, 0.10) !important;
+      color: #f8fafc !important;
+      font-weight: 600 !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+    }
+    html:not(.day-mode) #market-switch-seg {
+      background: rgba(255, 255, 255, 0.04) !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html:not(.day-mode) #market-switch-seg button.bg-blue-600 {
+      background: rgba(255, 255, 255, 0.14) !important;
+      color: #ffffff !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+    }
+    /* 본문 내 세그먼트 토글(4사분면/세부업종/트리맵/AI, 5일/20일/60일, 개발사별/모델별) 모노크롬 절제 */
+    html:not(.day-mode) main .inline-flex.rounded-lg button.bg-blue-600 {
+      background: rgba(255, 255, 255, 0.12) !important;
+      color: #ffffff !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+    }
+    html:not(.day-mode) main .inline-flex.rounded-lg {
+      background: rgba(8, 12, 20, 0.9) !important;
+      border-color: rgba(255, 255, 255, 0.07) !important;
+    }
+
+    /* 3) 박스-인-박스 피로감 해소: 테두리 최소화 + 여백 호흡감 */
+    html:not(.day-mode) main .rounded-xl {
+      border-radius: 14px;
+    }
+    html:not(.day-mode) .bg-\[\#161b22\] {
+      background-color: #0d121c !important;
+      border-color: rgba(255, 255, 255, 0.06) !important;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.75) !important;
+    }
+    html:not(.day-mode) .bg-\[\#0d1117\] {
+      background-color: rgba(255, 255, 255, 0.025) !important;
+      border-color: rgba(255, 255, 255, 0.045) !important;
+    }
+    html:not(.day-mode) #global-stock-search-dropdown {
+      background-color: #0f1522 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+
+    /* 4) 모바일 스크롤 시 검색창 자동 접힘 (화면 90%를 차트·콘텐츠에 양보) */
+    @media (max-width: 639px) {
+      #global-stock-search-wrap {
+        transition: max-height 0.2s ease, opacity 0.18s ease, margin 0.2s ease;
+        max-height: 44px;
+        opacity: 1;
+        overflow: visible;
+      }
+      header.header-compact-mobile #global-stock-search-wrap {
+        max-height: 0 !important;
+        opacity: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
@@ -17812,7 +17933,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.72</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.73</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
@@ -18914,6 +19035,31 @@
   } else {
     initCommercialIcons();
   }
+})();
+</script>
+
+<script>
+// [v80.73] 모바일 스크롤 다운 시 상단 검색창 자동 접힘 (차트 영역 최대 확보)
+(function () {
+  const hdr = document.querySelector('header');
+  if (!hdr) return;
+  let lastY = 0, ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = window.scrollY || 0;
+      const searchFocused = document.activeElement && document.activeElement.id === 'global-stock-search-input';
+      if (window.innerWidth < 640 && !searchFocused) {
+        if (y > 60 && y > lastY + 6) hdr.classList.add('header-compact-mobile');
+        else if (y < 30 || y < lastY - 10) hdr.classList.remove('header-compact-mobile');
+      } else {
+        hdr.classList.remove('header-compact-mobile');
+      }
+      lastY = y;
+      ticking = false;
+    });
+  }, { passive: true });
 })();
 </script>
 </body>
