@@ -3429,7 +3429,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.92</span>
+            <span>내부 빌드 확인용: v80.93</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -12059,9 +12059,10 @@
       ).join('');
     }
 
-    function savePendingSellReason(ticker, reason) {
+    function savePendingSellReason(ticker, reason, gateMeta = null) {
       const clean = String(reason || '').trim().slice(0, 140);
-      if (!clean) return;
+      const hasMeta = gateMeta && typeof gateMeta === 'object' && (gateMeta.replacementTicker != null || gateMeta.replacementThesisPass != null || gateMeta.gateBypassReason != null);
+      if (!clean && !hasMeta) return;
       const tk = String(ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
       const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const key = `${todayKst}:${tk}`;
@@ -12070,9 +12071,16 @@
         const map = (raw && typeof raw === 'object') ? raw : {};
         const cutoff = Date.now() - 30 * 86400000;
         Object.keys(map).forEach(k => { if (!map[k] || Number(map[k].ts || 0) < cutoff) delete map[k]; });
-        const prev = map[key] && map[key].reason ? String(map[key].reason).trim() : '';
-        const merged = prev && !prev.includes(clean) ? `${prev} · ${clean}`.slice(0, 140) : clean;
-        map[key] = { reason: merged, ts: Date.now() };
+        const prevObj = (map[key] && typeof map[key] === 'object') ? map[key] : {};
+        const prev = prevObj.reason ? String(prevObj.reason).trim() : '';
+        const merged = clean ? (prev && !prev.includes(clean) ? `${prev} · ${clean}`.slice(0, 140) : clean) : prev;
+        map[key] = {
+          reason: merged,
+          ts: Date.now(),
+          replacementTicker: hasMeta ? (gateMeta.replacementTicker ?? null) : (prevObj.replacementTicker ?? null),
+          replacementThesisPass: hasMeta ? (gateMeta.replacementThesisPass ?? null) : (prevObj.replacementThesisPass ?? null),
+          gateBypassReason: hasMeta ? (gateMeta.gateBypassReason ?? null) : (prevObj.gateBypassReason ?? null)
+        };
         localStorage.setItem(PENDING_SELL_REASON_KEY, JSON.stringify(map));
       } catch (_) {}
     }
@@ -12082,6 +12090,19 @@
         const raw = JSON.parse(localStorage.getItem(PENDING_SELL_REASON_KEY) || '{}');
         return (raw && raw[key] && raw[key].reason) ? String(raw[key].reason).trim() : '';
       } catch (_) { return ''; }
+    }
+
+    function readPendingSellMeta(key) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PENDING_SELL_REASON_KEY) || '{}');
+        const entry = raw && raw[key];
+        if (!entry || typeof entry !== 'object') return { replacementTicker: null, replacementThesisPass: null, gateBypassReason: null };
+        return {
+          replacementTicker: entry.replacementTicker ?? null,
+          replacementThesisPass: typeof entry.replacementThesisPass === 'boolean' ? entry.replacementThesisPass : null,
+          gateBypassReason: entry.gateBypassReason ?? null
+        };
+      } catch (_) { return { replacementTicker: null, replacementThesisPass: null, gateBypassReason: null }; }
     }
 
     function toggleHoldingChecklist(id) {
@@ -12665,11 +12686,76 @@
       openSellGateModal(h.id, hit.ratio || 1, h.currentPrice || h.avgPrice || 0, coolId);
     }
 
+    const SELL_GATE_REASON_LABELS = {
+      atr_approach: 'ATR 접근/이탈',
+      anxiety: '불안·심리',
+      thesis_broken: '근거 훼손',
+      profit_take: '목표가 도달·익절',
+      rebalance: '비중 조절',
+      other: '기타'
+    };
+
+    function getGradeBCandidatesForSellGate(excludeTicker = '') {
+      const ex = String(excludeTicker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '');
+      const pool = [
+        ...(typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA) ? STOCKS_DATA : []),
+        ...(typeof KR_STOCKS_CACHE !== 'undefined' && Array.isArray(KR_STOCKS_CACHE) ? KR_STOCKS_CACHE : []),
+        ...(typeof US_STOCKS_CACHE !== 'undefined' && Array.isArray(US_STOCKS_CACHE) ? US_STOCKS_CACHE : [])
+      ];
+      const seen = new Set();
+      const out = [];
+      for (const s of pool) {
+        if (!s || String(s.rightBadge || '').toUpperCase() !== 'B') continue;
+        const tk = String(s.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '');
+        if (!tk || tk === ex || seen.has(tk)) continue;
+        seen.add(tk);
+        out.push({
+          ticker: tk,
+          name: String(s.name || tk),
+          score: Number(s.score || 0),
+          rsPercentile: Number(s.rsPercentile || 0),
+          totalScore27: String(s.totalScore27 || '')
+        });
+      }
+      out.sort((a, b) => (b.score - a.score) || (b.rsPercentile - a.rsPercentile));
+      return out;
+    }
+
+    function populateSellGateReplacementSelect(excludeTicker = '') {
+      const sel = document.getElementById('sg-rep-select');
+      if (!sel) return;
+      const list = getGradeBCandidatesForSellGate(excludeTicker);
+      const opts = [
+        `<option value="">${list.length ? `B등급 후보 선택 (${list.length}종목)` : '현재 B등급 후보 없음 — 아래 직접 입력 선택'}</option>`,
+        ...list.map(s => {
+          const meta = s.totalScore27 ? ` · ${s.totalScore27}` : (s.score > 0 ? ` · ${s.score}점` : '');
+          const rs = s.rsPercentile > 0 ? ` · RS ${s.rsPercentile}` : '';
+          return `<option value="${escapeHtml(s.ticker)}">${escapeHtml(s.name)} (${escapeHtml(s.ticker)})${escapeHtml(meta + rs)}</option>`;
+        }),
+        '<option value="__manual__">목록 외 종목 직접 입력</option>'
+      ];
+      sel.innerHTML = opts.join('');
+      sel.value = list.length ? '' : '__manual__';
+    }
+
     function openSellGateModal(holdingId, ratio, curPrice, fromCoolingOffId = '') {
       const h = (state.myHoldings || []).find(x => String(x.id) === String(holdingId));
       if (!h) { alert('보유 종목을 찾을 수 없습니다.'); return; }
       const role = (h.role === 'core') ? 'core' : 'swing';
-      window._sellGateCtx = { holdingId: h.id, ticker: String(h.ticker || ''), name: h.name, role, ratio: Number(ratio) || 1, curPrice: Number(curPrice) || Number(h.avgPrice) || 0, fromCoolingOffId };
+      const curP = Number(curPrice) || Number(h.currentPrice) || Number(h.avgPrice) || 0;
+      const stopP = Number(h.stopPrice || 0);
+      const stopGapPct = (stopP > 0 && curP > 0) ? ((curP - stopP) / stopP) * 100 : null;
+      window._sellGateCtx = {
+        holdingId: h.id,
+        ticker: String(h.ticker || ''),
+        name: h.name,
+        role,
+        ratio: Number(ratio) || 1,
+        curPrice: curP,
+        stopPrice: stopP,
+        stopGapPct,
+        fromCoolingOffId
+      };
 
       const roleEl = document.getElementById('sg-role-pill');
       if (roleEl) {
@@ -12704,11 +12790,30 @@
         }
       }
 
+      // Auto-select default sell reason category from holding state
+      let defaultReasonCat = 'profit_take';
+      if (h.thesisStatus === 'broken') defaultReasonCat = 'thesis_broken';
+      else if (role === 'core' && ratio < 1) defaultReasonCat = 'rebalance';
+      else if (stopGapPct !== null && stopGapPct <= 5) defaultReasonCat = 'atr_approach';
+      else if (fromCoolingOffId) defaultReasonCat = 'anxiety';
+
+      const reasonCatEl = document.getElementById('sg-sell-reason-cat');
+      if (reasonCatEl) reasonCatEl.value = defaultReasonCat;
+
       // Reset inputs
       document.querySelectorAll('input[name="sg-q1"]').forEach(el => { el.checked = (el.value === 'no'); });
       document.querySelectorAll('input[name="sg-q2"]').forEach(el => { el.checked = (el.value === (h.thesisStatus === 'broken' ? 'yes' : 'no')); });
       document.querySelectorAll('input[name="sg-q3"]').forEach(el => { el.checked = (el.value === 'cash'); });
-      ['sg-q1-memo', 'sg-q2-memo', 'sg-q3-memo', 'sg-q3-alt', 'sg-override-reason'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      document.querySelectorAll('input[name="sg-rep-choice"]').forEach(el => { el.checked = false; });
+      const thesisPassEl = document.getElementById('sg-rep-thesis-pass');
+      if (thesisPassEl) thesisPassEl.checked = false;
+      const emoEl = document.getElementById('sg-emotion');
+      if (emoEl) emoEl.value = '차분함';
+      ['sg-q1-memo', 'sg-q2-memo', 'sg-q3-memo', 'sg-q3-alt', 'sg-override-reason', 'sg-rep-manual', 'sg-gate-bypass-reason'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      populateSellGateReplacementSelect(h.ticker);
       evaluateSellGateUi();
       const modal = document.getElementById('sell-gate-modal');
       if (modal) modal.classList.remove('hidden');
@@ -12724,13 +12829,64 @@
       const q2 = document.querySelector('input[name="sg-q2"]:checked')?.value || 'no';
       const q3 = document.querySelector('input[name="sg-q3"]:checked')?.value || 'cash';
       const q4 = document.querySelector('input[name="sg-q4"]:checked')?.value || 'full';
+      const sellReasonCat = document.getElementById('sg-sell-reason-cat')?.value || 'profit_take';
+      const emotion = document.getElementById('sg-emotion')?.value || '차분함';
       const ctx = window._sellGateCtx || {};
+      const role = ctx.role === 'core' ? 'core' : 'swing';
+
+      // [v80.93] 교체 후보 게이트 예외 경로: 근거 훼손 확정 / 스윙 기계적 손절 / 코어 비중 조절
+      const isGateExempt = (q2 === 'yes')
+        || (role === 'swing' && q4 === 'mechanical_stop')
+        || (role === 'core' && q4 === 'rebalance');
+      // [v80.93] ATR 접근·이탈 또는 불안·심리 사유 시 교체 후보 게이트 활성
+      const isAtrOrPsychReason = (sellReasonCat === 'atr_approach')
+        || (sellReasonCat === 'anxiety')
+        || (q1 === 'yes')
+        || (emotion === '불안')
+        || (emotion === '조급함');
+      const isReplacementGateActive = isAtrOrPsychReason && !isGateExempt;
+
+      const repChoice = document.querySelector('input[name="sg-rep-choice"]:checked')?.value || '';
+      const repSelectVal = String(document.getElementById('sg-rep-select')?.value || '').trim();
+      const repManualVal = String(document.getElementById('sg-rep-manual')?.value || '').trim();
+      const repThesisPass = Boolean(document.getElementById('sg-rep-thesis-pass')?.checked);
+      const gateBypassReason = String(document.getElementById('sg-gate-bypass-reason')?.value || '').trim();
+
+      let replacementTicker = null;
+      let replacementThesisPass = null;
+      let resolvedBypassReason = null;
+
+      if (isReplacementGateActive) {
+        if (repChoice === 'has') {
+          const picked = repSelectVal === '__manual__' ? repManualVal : repSelectVal;
+          replacementTicker = picked || null;
+          replacementThesisPass = repThesisPass;
+          resolvedBypassReason = null;
+        } else if (repChoice === 'none') {
+          replacementTicker = null;
+          replacementThesisPass = null;
+          resolvedBypassReason = gateBypassReason || null;
+        }
+      } else {
+        const legacyAlt = String(document.getElementById('sg-q3-alt')?.value || '').trim();
+        replacementTicker = (q3 === 'alt' && legacyAlt) ? legacyAlt : null;
+        replacementThesisPass = null;
+        resolvedBypassReason = null;
+      }
+
       const isFullSell = (q4 === 'full') || (ctx.ratio >= 1 && q4 !== 'rebalance' && q4 !== 'mechanical_stop');
       const isEmotionalWarning = (q1 === 'yes') || (q2 === 'no' && isFullSell && q4 !== 'mechanical_stop');
+      const sellReasonLabel = SELL_GATE_REASON_LABELS[sellReasonCat] || sellReasonCat;
+
       return {
         q1, q2, q3, q4, isEmotionalWarning,
+        sellReasonCat, sellReasonLabel,
+        isGateExempt, isAtrOrPsychReason, isReplacementGateActive,
+        repChoice, repSelectVal, repManualVal,
+        replacementTicker, replacementThesisPass,
+        gateBypassReason: resolvedBypassReason,
         q3Alt: String(document.getElementById('sg-q3-alt')?.value || '').trim(),
-        emotion: document.getElementById('sg-emotion')?.value || '차분함',
+        emotion,
         memos: {
           q1: String(document.getElementById('sg-q1-memo')?.value || '').trim(),
           q2: String(document.getElementById('sg-q2-memo')?.value || '').trim(),
@@ -12741,12 +12897,63 @@
 
     function evaluateSellGateUi() {
       const f = readSellGateForm();
+      const gateBox = document.getElementById('sg-replacement-gate-box');
+      const legacyQ3 = document.getElementById('sg-q3-legacy-wrap');
+      const exemptBadge = document.getElementById('sg-gate-exempt-badge');
+      if (gateBox) gateBox.classList.toggle('hidden', !f.isReplacementGateActive);
+      if (legacyQ3) legacyQ3.classList.toggle('hidden', f.isReplacementGateActive);
+      if (exemptBadge) {
+        const showExempt = f.isGateExempt && f.isAtrOrPsychReason;
+        exemptBadge.classList.toggle('hidden', !showExempt);
+      }
+
+      const hasBox = document.getElementById('sg-rep-has-box');
+      const noneBox = document.getElementById('sg-rep-none-box');
+      const manualEl = document.getElementById('sg-rep-manual');
+      if (hasBox) hasBox.classList.toggle('hidden', !(f.isReplacementGateActive && f.repChoice === 'has'));
+      if (noneBox) noneBox.classList.toggle('hidden', !(f.isReplacementGateActive && f.repChoice === 'none'));
+      if (manualEl) manualEl.classList.toggle('hidden', !(f.isReplacementGateActive && f.repChoice === 'has' && f.repSelectVal === '__manual__'));
+
       const altEl = document.getElementById('sg-q3-alt');
-      if (altEl) altEl.classList.toggle('hidden', f.q3 !== 'alt');
+      if (altEl) altEl.classList.toggle('hidden', f.isReplacementGateActive || f.q3 !== 'alt');
+
+      const errEl = document.getElementById('sg-gate-error');
+      if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+
+      const overrideEl = document.getElementById('sg-override-reason');
+      if (overrideEl) {
+        overrideEl.placeholder = (f.isReplacementGateActive && f.repChoice === 'none')
+          ? '추가 우회 메모 (선택 — 위 교체 후보 없음 사유로 대체 가능)'
+          : '그래도 매도(규칙 우회) 시 사유 1줄 필수 입력';
+      }
+
       const warnBox = document.getElementById('sg-warning-box');
       const normBox = document.getElementById('sg-normal-actions');
       if (warnBox) warnBox.classList.toggle('hidden', !f.isEmotionalWarning);
       if (normBox) normBox.classList.toggle('hidden', f.isEmotionalWarning);
+    }
+
+    function validateReplacementGate(f) {
+      if (!f.isReplacementGateActive) return { ok: true };
+      const errEl = document.getElementById('sg-gate-error');
+      const showErr = (msg, focusId) => {
+        if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+        if (focusId) document.getElementById(focusId)?.focus();
+        return { ok: false, message: msg };
+      };
+      if (!f.repChoice) {
+        return showErr('교체 후보 있음 / 없음 중 하나를 선택해 주세요.', 'sg-rep-choice-has');
+      }
+      if (f.repChoice === 'has' && !f.replacementTicker) {
+        return showErr(
+          f.repSelectVal === '__manual__' ? '교체 후보 종목명 또는 티커를 입력해 주세요.' : '교체 후보 B등급 종목을 선택해 주세요.',
+          f.repSelectVal === '__manual__' ? 'sg-rep-manual' : 'sg-rep-select'
+        );
+      }
+      if (f.repChoice === 'none' && !f.gateBypassReason) {
+        return showErr('교체 후보 없이 매도하려면 이유를 한 줄 입력해 주세요.', 'sg-gate-bypass-reason');
+      }
+      return { ok: true };
     }
 
     function buildSellDecisionRecord(outcome, overrideReason = '') {
@@ -12754,6 +12961,9 @@
       const f = readSellGateForm();
       const nowIso = new Date().toISOString();
       const decisionId = `dec_${Date.now()}_${String(ctx.ticker || '000000')}`;
+      const effectiveQ3Plan = f.isReplacementGateActive
+        ? (f.repChoice === 'has' ? 'alt' : (f.repChoice === 'none' ? 'none' : f.q3))
+        : f.q3;
       return {
         decisionId,
         createdAt: nowIso,
@@ -12762,10 +12972,15 @@
         holdingId: ctx.holdingId,
         role: ctx.role || 'swing',
         ratio: ctx.ratio || 1,
+        sellReason: f.sellReasonLabel,
+        sellReasonCategory: f.sellReasonCat,
+        replacementTicker: f.replacementTicker,
+        replacementThesisPass: f.replacementThesisPass,
+        gateBypassReason: f.gateBypassReason,
         q1PriceDriven: f.q1,
         q2Invalidation: f.q2,
-        q3FundingPlan: f.q3,
-        q3AlternativeStock: f.q3Alt,
+        q3FundingPlan: effectiveQ3Plan,
+        q3AlternativeStock: f.replacementTicker || f.q3Alt || '',
         q4ActionType: f.q4,
         memos: f.memos,
         emotion: f.emotion,
@@ -12789,12 +13004,19 @@
         renderCoolingOffBanner();
       }
       window._activeSellDecisionId = rec.decisionId;
+      window._activeSellGateMeta = {
+        replacementTicker: rec.replacementTicker ?? null,
+        replacementThesisPass: rec.replacementThesisPass ?? null,
+        gateBypassReason: rec.gateBypassReason ?? null
+      };
       closeSellGateModal();
       openKiwoomSellModalDirect(ctx.holdingId, ctx.ratio, ctx.curPrice);
       const rEl = document.getElementById('kiwoom-sell-reason');
       if (rEl) {
-        const tags = [rec.emotion];
-        if (rec.outcome === 'override') tags.push(`규칙우회: ${rec.overrideReason}`);
+        const tags = [rec.sellReason, rec.emotion];
+        if (rec.replacementTicker) tags.push(`교체후보: ${rec.replacementTicker}${rec.replacementThesisPass === true ? '(근거통과)' : ''}`);
+        if (rec.gateBypassReason) tags.push(`게이트우회: ${rec.gateBypassReason}`);
+        else if (rec.outcome === 'override' && rec.overrideReason) tags.push(`규칙우회: ${rec.overrideReason}`);
         if (rec.afterCoolingOff) tags.push('쿨링오프 후 매도');
         if (rec.q4ActionType === 'mechanical_stop') tags.push('방어선 이탈 손절');
         rEl.value = tags.filter(Boolean).join(' · ').slice(0, 140);
@@ -12802,12 +13024,19 @@
     }
 
     function confirmSellGateProceed() {
+      const f = readSellGateForm();
+      const chk = validateReplacementGate(f);
+      if (!chk.ok) { alert(chk.message); return; }
       const rec = buildSellDecisionRecord('proceed', '');
       finalizeSellGateToKiwoom(rec);
     }
 
     function confirmSellGateOverride() {
-      const reason = String(document.getElementById('sg-override-reason')?.value || '').trim();
+      const f = readSellGateForm();
+      const chk = validateReplacementGate(f);
+      if (!chk.ok) { alert(chk.message); return; }
+      const typedOverride = String(document.getElementById('sg-override-reason')?.value || '').trim();
+      const reason = typedOverride || f.gateBypassReason || '';
       if (!reason) {
         alert('규칙 우회 매도 시 사유를 1줄 이상 입력해 주세요.');
         document.getElementById('sg-override-reason')?.focus();
@@ -13595,6 +13824,12 @@
               <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800/90 text-[11px] text-amber-200/90 flex items-start gap-1.5">
                 <span class="shrink-0 text-amber-400 font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>매도사유</span>
                 <span class="text-gray-200 break-words">${escapeHtml(reasonTxt)}</span>
+              </div>
+            ` : ''}
+            ${!isEditing && (item.replacementTicker || item.gateBypassReason) ? `
+              <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800/80 text-[11px] text-gray-300 flex flex-wrap items-center gap-x-3 gap-y-1">
+                ${item.replacementTicker ? `<span><span class="text-sky-400 font-semibold">교체 후보:</span> <strong class="text-white font-mono">${escapeHtml(String(item.replacementTicker))}</strong>${item.replacementThesisPass === true ? ' <span class="text-emerald-400">(실적·근거 통과)</span>' : (item.replacementThesisPass === false ? ' <span class="text-amber-300">(근거 미확인)</span>' : '')}</span>` : ''}
+                ${item.gateBypassReason ? `<span><span class="text-amber-300 font-semibold">교체 없이 매도 사유:</span> <span class="text-gray-200">${escapeHtml(String(item.gateBypassReason))}</span></span>` : ''}
               </div>
             ` : ''}
             ${isEditing ? `
@@ -15501,6 +15736,7 @@
           : (plAmt >= 0 ? '익절' : '손절');
         const noteTxt = `[키움 자동이관${stillHeld ? ' · 분할매도' : ''}] ${qty.toLocaleString()}주 · 실현손익 ${plAmt >= 0 ? '+' : ''}${plAmt.toLocaleString()}원`;
         const pendingReason = readPendingSellReason(key);
+        const pendingMeta = (typeof readPendingSellMeta === 'function') ? readPendingSellMeta(key) : { replacementTicker: null, replacementThesisPass: null, gateBypassReason: null };
         const exist = state.journalEntries.find(e => e.kiwoomImportKey === key);
         if (exist) {
           let changed = false;
@@ -15517,6 +15753,9 @@
             exist.sellReason = exist.sellReason ? `${exist.sellReason} · ${pendingReason}`.slice(0, 140) : pendingReason;
             changed = true;
           }
+          if (pendingMeta.replacementTicker != null && exist.replacementTicker == null) { exist.replacementTicker = pendingMeta.replacementTicker; changed = true; }
+          if (pendingMeta.replacementThesisPass != null && exist.replacementThesisPass == null) { exist.replacementThesisPass = pendingMeta.replacementThesisPass; changed = true; }
+          if (pendingMeta.gateBypassReason != null && exist.gateBypassReason == null) { exist.gateBypassReason = pendingMeta.gateBypassReason; changed = true; }
           if (changed) updated++;
           return;
         }
@@ -15534,6 +15773,9 @@
           sellPrice: sellP,
           qty,
           sellReason: pendingReason,
+          replacementTicker: pendingMeta.replacementTicker,
+          replacementThesisPass: pendingMeta.replacementThesisPass,
+          gateBypassReason: pendingMeta.gateBypassReason,
           note: noteTxt,
           kiwoomImportKey: key
         });
@@ -16330,7 +16572,9 @@
         }
         if (!j.dryRun) {
           const sellReason = String(document.getElementById('kiwoom-sell-reason')?.value || '').trim();
-          if (sellReason) savePendingSellReason(t.ticker, sellReason);
+          const gateMeta = window._activeSellGateMeta || null;
+          if (sellReason || gateMeta) savePendingSellReason(t.ticker, sellReason, gateMeta);
+          window._activeSellGateMeta = null;
           setTimeout(() => { try { syncKiwoomAccountHoldings(true); } catch (_) {} }, 2500);
         }
       } catch (e) {
@@ -18599,28 +18843,40 @@
   </footer>
 
   <!-- [v71.11] 키움 영웅문 원클릭 예약매수 장바구니 모달 (kt03311) -->
-  <!-- [v80.37] 매도 4문항 게이트 & 감정 매도 쿨링오프 모달 -->
-<div id="sell-gate-modal" class="hidden fixed inset-0 z-[105] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto" onclick="if(event.target===this) closeSellGateModal()">
-  <div class="w-full max-w-lg rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-4 sm:p-5 space-y-3.5 text-xs font-sans my-auto">
+  <!-- [v80.93] 매도 4문항 게이트 (교체 후보 게이트 통합) & 감정 매도 쿨링오프 모달 -->
+<div id="sell-gate-modal" class="hidden fixed inset-0 z-[105] bg-black/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-3 overflow-y-auto" onclick="if(event.target===this) closeSellGateModal()">
+  <div class="w-full max-w-lg max-h-[calc(100vh-1.25rem)] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-3.5 sm:p-5 space-y-3 text-xs font-sans my-auto">
     <div class="flex items-start justify-between gap-2 border-b border-gray-800 pb-2.5">
-      <div>
-        <div class="flex items-center gap-2">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>매도 전 4문항 판단 게이트</h3>
-          <span id="sg-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 border border-blue-500/40 text-blue-300">스윙</span>
+          <span id="sg-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 border border-blue-500/40 text-blue-300 shrink-0">스윙</span>
         </div>
-        <p id="sg-subtitle" class="text-[11px] font-mono text-gray-400 mt-0.5"></p>
+        <p id="sg-subtitle" class="text-[11px] font-mono text-gray-400 mt-0.5 truncate"></p>
       </div>
-      <button type="button" onclick="closeSellGateModal()" class="text-gray-400 hover:text-white text-base px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <button type="button" onclick="closeSellGateModal()" class="text-gray-400 hover:text-white text-base px-1 shrink-0"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
 
-    <div id="sg-thesis-box" class="rounded-xl bg-[#0d1117] border border-gray-800 p-3 space-y-1 text-[11px]"></div>
+    <div id="sg-thesis-box" class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 sm:p-3 space-y-1 text-[11px]"></div>
+
+    <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+      <label for="sg-sell-reason-cat" class="text-[11px] font-bold text-gray-200 shrink-0">매도 사유 구분:</label>
+      <select id="sg-sell-reason-cat" onchange="evaluateSellGateUi()" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white text-[11px]">
+        <option value="atr_approach">ATR 접근/이탈</option>
+        <option value="anxiety">불안·심리</option>
+        <option value="thesis_broken">근거 훼손</option>
+        <option value="profit_take">목표가 도달·익절</option>
+        <option value="rebalance">비중 조절</option>
+        <option value="other">기타</option>
+      </select>
+    </div>
 
     <div class="space-y-2.5">
       <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 space-y-1.5">
         <div class="font-bold text-gray-200">1. 심리 배제 — 지금 파는 이유가 가격 움직임(공포·조급함) 때문인가요?</div>
-        <div class="flex gap-2">
-          <label class="flex-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q1" value="no" checked onchange="evaluateSellGateUi()" class="accent-emerald-500" /><span>아니오 (근거·규칙)</span></label>
-          <label class="flex-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q1" value="yes" onchange="evaluateSellGateUi()" class="accent-rose-500" /><span>예 (가격 움직임)</span></label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q1" value="no" checked onchange="evaluateSellGateUi()" class="accent-emerald-500" /><span>아니오 (근거·규칙)</span></label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q1" value="yes" onchange="evaluateSellGateUi()" class="accent-rose-500" /><span>예 (가격 움직임)</span></label>
         </div>
         <input id="sg-q1-memo" type="text" maxlength="100" placeholder="한 줄 메모 (선택)" class="w-full px-2.5 py-1 rounded-lg bg-[#161b22] border border-gray-800 text-gray-200 text-[11px]" />
       </div>
@@ -18635,23 +18891,60 @@
         <input id="sg-q2-memo" type="text" maxlength="100" placeholder="근거 훼손 판단 메모 (선택)" class="w-full px-2.5 py-1 rounded-lg bg-[#161b22] border border-gray-800 text-gray-200 text-[11px]" />
       </div>
 
-      <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 space-y-1.5">
-        <div class="font-bold text-gray-200">3. 대안·기회비용 — 매도 후 자금 계획이 있나요?</div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="alt" onchange="evaluateSellGateUi()" class="accent-blue-500" /><span>대안 종목</span></label>
-          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="cash" checked onchange="evaluateSellGateUi()" class="accent-blue-500" /><span>현금 확보</span></label>
-          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="none" onchange="evaluateSellGateUi()" class="accent-gray-400" /><span>계획 없음</span></label>
+      <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="font-bold text-gray-200">3. 대안·기회비용 — 교체 후보 및 자금 계획</div>
+          <span id="sg-gate-exempt-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 border border-emerald-500/35 text-emerald-300">교체 후보 게이트 예외 경로</span>
         </div>
-        <input id="sg-q3-alt" type="text" maxlength="60" placeholder="대안 종목명 입력" class="hidden w-full px-2.5 py-1 rounded-lg bg-[#161b22] border border-blue-500/40 text-white text-[11px]" />
+
+        <!-- [v80.93] 교체 후보 게이트 (ATR 접근/이탈 · 불안·심리 사유 시 활성) -->
+        <div id="sg-replacement-gate-box" class="hidden space-y-2 rounded-lg bg-[#161b22] border border-sky-500/35 p-2.5">
+          <div class="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
+            <svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+            <span>교체 후보 게이트 (필수 선택)</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0d1117] border border-gray-700 cursor-pointer"><input id="sg-rep-choice-has" type="radio" name="sg-rep-choice" value="has" onchange="evaluateSellGateUi()" class="accent-sky-500" /><span class="font-semibold text-gray-100">교체 후보 있음</span></label>
+            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0d1117] border border-gray-700 cursor-pointer"><input id="sg-rep-choice-none" type="radio" name="sg-rep-choice" value="none" onchange="evaluateSellGateUi()" class="accent-amber-500" /><span class="font-semibold text-gray-100">교체 후보 없음</span></label>
+          </div>
+
+          <div id="sg-rep-has-box" class="hidden space-y-1.5 pt-1">
+            <select id="sg-rep-select" onchange="evaluateSellGateUi()" class="w-full px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-sky-500/40 text-white text-[11px]"></select>
+            <input id="sg-rep-manual" type="text" maxlength="60" placeholder="목록 외 교체 후보 종목명 또는 티커 입력" class="hidden w-full px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-sky-500/40 text-white text-[11px]" />
+            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800 cursor-pointer text-[11px] text-gray-200">
+              <input id="sg-rep-thesis-pass" type="checkbox" class="accent-emerald-500" />
+              <span>실적·근거 통과 확인</span>
+            </label>
+          </div>
+
+          <div id="sg-rep-none-box" class="hidden space-y-2 pt-1">
+            <div class="rounded-lg bg-amber-500/10 border border-amber-500/35 p-2.5 text-[11px] text-amber-100 leading-relaxed flex items-start gap-2">
+              <svg class="m-ico text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>교체 후보가 없으면 자금 회전 효과는 0입니다. 소급 백테스트에서 ATR 이탈 매도는 12주 보유(+7.32%)보다 평균 수익이 낮았습니다(+3.94%). 그래도 팔려면 이유를 한 줄 남기세요.</span>
+            </div>
+            <input id="sg-gate-bypass-reason" type="text" maxlength="140" placeholder="교체 후보 없이 매도하는 이유를 한 줄로 입력 (필수)" class="w-full px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-amber-500/45 text-white text-[11px]" />
+          </div>
+
+          <div id="sg-gate-error" class="hidden text-[11px] font-semibold text-rose-400"></div>
+        </div>
+
+        <div id="sg-q3-legacy-wrap" class="space-y-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="alt" onchange="evaluateSellGateUi()" class="accent-blue-500" /><span>대안 종목</span></label>
+            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="cash" checked onchange="evaluateSellGateUi()" class="accent-blue-500" /><span>현금 확보</span></label>
+            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 cursor-pointer"><input type="radio" name="sg-q3" value="none" onchange="evaluateSellGateUi()" class="accent-gray-400" /><span>계획 없음</span></label>
+          </div>
+          <input id="sg-q3-alt" type="text" maxlength="60" placeholder="대안 종목명 입력" class="hidden w-full px-2.5 py-1 rounded-lg bg-[#161b22] border border-blue-500/40 text-white text-[11px]" />
+        </div>
         <input id="sg-q3-memo" type="text" maxlength="100" placeholder="자금 계획 메모 (선택)" class="w-full px-2.5 py-1 rounded-lg bg-[#161b22] border border-gray-800 text-gray-200 text-[11px]" />
       </div>
 
       <div class="rounded-xl bg-[#0d1117] border border-gray-800 p-2.5 space-y-1.5">
         <div id="sg-q4-title" class="font-bold text-gray-200">4. 구분 확인 — 매도 성격 선택</div>
-        <div id="sg-q4-options" class="grid grid-cols-2 gap-1.5"></div>
+        <div id="sg-q4-options" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
         <div class="flex items-center gap-2 pt-1">
           <span class="text-[11px] text-gray-400 shrink-0">현재 감정:</span>
-          <select id="sg-emotion" class="flex-1 px-2.5 py-1 rounded-lg bg-[#161b22] border border-gray-700 text-white text-[11px]">
+          <select id="sg-emotion" onchange="evaluateSellGateUi()" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-white text-[11px]">
             <option value="차분함">차분함</option>
             <option value="확신">확신</option>
             <option value="불안">불안</option>
