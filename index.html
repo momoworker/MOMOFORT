@@ -134,7 +134,7 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     /* ===================================================================== */
-    /* 🌙 모던 옵시디언 다크 테마 (Toss Securities / Linear 스타일)          */
+    /* 모던 옵시디언 다크 테마 (Toss Securities / Linear 스타일) */
     /* ===================================================================== */
     header {
       background-color: rgba(9, 9, 11, 0.82) !important;
@@ -209,7 +209,7 @@
     }
 
     /* ===================================================================== */
-    /* ☀️ 모던 데이 모드 (Toss / Apple Clean White 스타일)                   */
+    /* 모던 데이 모드 (Toss / Apple Clean White 스타일) */
     /* ===================================================================== */
     html.day-mode {
       --bg-canvas: #f4f6f9;
@@ -406,7 +406,7 @@
     }
 
     /* ===================================================================== */
-    /* ✨ [v73.9] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
+    /* [v73.9] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
       --bg-canvas: #080a0f;
@@ -466,7 +466,7 @@
       transition: background-color 0.14s ease;
     }
 
-    /* ☀️ 데이 모드: 토스증권·애플주식 스타일 에어리 서피스 & 2중 앰비언트 섀도우 */
+    /* 데이 모드: 토스증권·애플주식 스타일 에어리 서피스 & 2중 앰비언트 섀도우 */
     html.day-mode {
       --bg-canvas: #f5f7fa;
       --bg-surface: #ffffff;
@@ -1283,6 +1283,22 @@
     .status-dot-danger { background-color: var(--status-danger); }
 
   </style>
+<script>
+// [v80.89] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
+(function(){
+  const D = {"shield": ["<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>", "text-blue-400"], "alert-triangle": ["<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>", "text-amber-400"], "alert-danger": ["<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>", "text-rose-400"], "refresh-cw": ["<path d=\"M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16\"/><path d=\"M16 16h5v5\"/>", "text-sky-400"], "target": ["<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>", "text-blue-400"], "flame": ["<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>", "text-rose-400"], "snowflake": ["<path d=\"M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07\"/>", "text-sky-400"], "zap": ["<polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\"/>", "text-amber-400"], "rocket": ["<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"/><path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"/>", "text-emerald-400"], "bar-chart-3": ["<path d=\"M3 3v18h18\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>", "text-blue-400"], "trending-up": ["<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>", "text-red-400"], "trending-down": ["<polyline points=\"22 17 13.5 8.5 8.5 13.5 2 7\"/><polyline points=\"16 17 22 17 22 11\"/>", "text-blue-400"], "landmark": ["<path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/><path d=\"M10 18v-7\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><polygon points=\"12 2 20 7 4 7\"/>", "text-indigo-400"], "sun": ["<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"/>", "text-amber-400"], "moon": ["<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>", "text-indigo-300"], "cpu": ["<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\"/><path d=\"M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2\"/>", "text-blue-400"], "pin": ["<line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"22\"/><path d=\"M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z\"/>", "text-sky-400"], "cloud": ["<path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/>", "text-sky-400"], "settings": ["<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"/>", "text-gray-400"], "lock": ["<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "text-amber-400"], "eye": ["<path d=\"M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "text-gray-300"], "eye-sky": ["<path d=\"M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "text-sky-400"], "eye-off": ["<path d=\"M9.88 9.88a3 3 0 1 0 4.24 4.24\"/><path d=\"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68\"/><path d=\"M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61\"/><line x1=\"2\" y1=\"2\" x2=\"22\" y2=\"22\"/>", "text-amber-400"], "clipboard-list": ["<rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/>", "text-blue-400"], "sparkles": ["<path d=\"m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z\"/>", "text-purple-400"], "compass": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"/>", "text-sky-400"], "sliders": ["<line x1=\"4\" y1=\"21\" x2=\"4\" y2=\"14\"/><line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"3\"/><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"3\"/><line x1=\"20\" y1=\"21\" x2=\"20\" y2=\"16\"/><line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"3\"/><line x1=\"2\" y1=\"14\" x2=\"6\" y2=\"14\"/><line x1=\"10\" y1=\"8\" x2=\"14\" y2=\"8\"/><line x1=\"18\" y1=\"16\" x2=\"22\" y2=\"16\"/>", "text-blue-400"], "map": ["<polygon points=\"3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21\"/><line x1=\"9\" y1=\"3\" x2=\"9\" y2=\"18\"/><line x1=\"15\" y1=\"6\" x2=\"15\" y2=\"21\"/>", "text-blue-400"], "package": ["<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/>", "text-sky-400"], "building-2": ["<rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/><path d=\"M9 22v-4h6v4\"/><path d=\"M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01\"/>", "text-slate-300"], "shopping-cart": ["<circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/>", "text-emerald-400"], "pencil": ["<path d=\"M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z\"/>", "text-gray-300"], "x-circle": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"15\" y1=\"9\" x2=\"9\" y2=\"15\"/><line x1=\"9\" y1=\"9\" x2=\"15\" y2=\"15\"/>", "text-rose-400"], "x": ["<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/>", ""], "check": ["<polyline points=\"20 6 9 17 4 12\"/>", ""], "check-circle": ["<path d=\"M22 11.08V12a10 10 0 1 1-5.93-9.14\"/><polyline points=\"22 4 12 14.01 9 11.01\"/>", "text-emerald-400"], "star": ["<polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/>", "text-amber-400"], "check-square": ["<polyline points=\"9 11 12 14 22 4\"/><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"/>", "text-emerald-400"], "square": ["<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/>", "text-gray-500"], "search": ["<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>", "text-blue-400"], "ban": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.9 4.9 14.2 14.2\"/>", "text-rose-400"], "gauge": ["<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>", "text-amber-400"], "droplet": ["<path d=\"M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z\"/>", "text-blue-400"], "sprout": ["<path d=\"M7 20h10\"/><path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/><path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/><path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>", "text-emerald-400"], "radio": ["<path d=\"M4.9 19.1C1 15.2 1 8.8 4.9 4.9\"/><path d=\"M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5\"/><path d=\"M19.1 4.9C23 8.8 23 15.1 19.1 19\"/>", "text-emerald-400"], "alarm-clock": ["<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/>", "text-amber-400"], "book-open": ["<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/>", "text-blue-400"], "monitor": ["<rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/><line x1=\"8\" y1=\"21\" x2=\"16\" y2=\"21\"/><line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"21\"/>", "text-blue-400"], "clock": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>", "text-gray-400"], "pause-circle": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"10\" y1=\"15\" x2=\"10\" y2=\"9\"/><line x1=\"14\" y1=\"15\" x2=\"14\" y2=\"9\"/>", "text-gray-400"], "file-pen": ["<path d=\"M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z\"/>", "text-amber-400"], "message-square": ["<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>", "text-amber-400"], "banknote": ["<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>", "text-rose-400"], "hourglass": ["<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", "text-amber-400"], "bell": ["<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>", "text-amber-400"], "flask-conical": ["<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/><path d=\"M8.5 2h7\"/><path d=\"M7 16h10\"/>", "text-amber-400"], "send": ["<path d=\"m22 2-7 20-4-9-9-4Z\"/><path d=\"M22 2 11 13\"/>", "text-sky-400"], "globe": ["<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>", "text-sky-400"], "pen-line": ["<path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z\"/>", "text-blue-400"], "link": ["<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "text-blue-400"], "briefcase": ["<rect x=\"2\" y=\"7\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/>", "text-blue-400"], "user": ["<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "text-gray-400"], "user-check": ["<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><polyline points=\"16 11 18 13 22 9\"/>", "text-blue-400"], "ship": ["<path d=\"M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/><path d=\"M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76\"/><path d=\"M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6\"/><path d=\"M12 10v4\"/>", "text-sky-400"], "bowl": ["<path d=\"M3 11h18\"/><path d=\"M5 11a7 7 0 0 0 14 0\"/><path d=\"M8 21h8\"/>", "text-amber-400"], "activity": ["<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/>", "text-emerald-400"], "car": ["<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>", "text-blue-400"], "battery": ["<rect x=\"1\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><line x1=\"23\" y1=\"13\" x2=\"23\" y2=\"11\"/><path d=\"M11 9l-2 3h4l-2 3\"/>", "text-emerald-400"], "fuel": ["<path d=\"M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z\"/>", "text-amber-400"], "dollar-sign": ["<line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"/><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"/>", "text-emerald-400"]};
+  window.mIco = function(name, cls) {
+    const e = D[name];
+    if (!e) return '';
+    const c = ('m-ico ' + (cls !== undefined ? cls : e[1])).trim();
+    return '<svg class="' + c + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + e[0] + '</svg>';
+  };
+  window.mDot = function(color) {
+    return '<span class="m-dot m-dot-' + (color || 'gray') + '" aria-hidden="true"></span>';
+  };
+})();
+</script>
+
 </head>
 <body class="min-h-screen flex flex-col pb-4 selection:bg-blue-600 selection:text-white">
 
@@ -1327,7 +1343,7 @@
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <div id="header-tools-group" class="hidden sm:flex flex-wrap items-center gap-1.5">
             <button id="btn-theme-toggle" type="button" onclick="toggleDayNightTheme()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 transition" title="데이/나이트 전환">
-              <span id="theme-toggle-icon" class="text-[13px] leading-none">☀️</span>
+              <span id="theme-toggle-icon" class="text-[13px] leading-none"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
               <span id="theme-toggle-text">데이 모드</span>
             </button>
             <button id="btn-live-quotes" type="button" onclick="toggleLiveQuotesMode()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 transition" title="초입·보유 종목 장중 실시간 시세 (평일 09:00~15:30 자동)">
@@ -1429,7 +1445,7 @@
   </header>
 
   <!-- ===================================================================== -->
-  <!-- 🟢 상단 1줄 실시간(LIVE) 나이트워치 전광판                            -->
+  <!-- 상단 1줄 실시간(LIVE) 나이트워치 전광판 -->
   <!-- ① 브라우저 실시간 시세 폴링(20초 주기) + ② TradingView 실시간 웹소켓 티커바 -->
   <!-- ③ 배지 클릭 시 TradingView 실시간 스트리밍 차트 + 1년 추세 차트 동시 지원 -->
   <!-- ===================================================================== -->
@@ -1455,7 +1471,7 @@
       <div id="night-watch-drawer" class="hidden pt-2.5 pb-2 border-t border-gray-800/90 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <span id="nw-det-title" class="text-sm font-bold text-white">💾 필라델피아 반도체 (SOX)</span>
+            <span id="nw-det-title" class="text-sm font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>필라델피아 반도체 (SOX)</span>
             <span id="nw-det-price" class="text-sm font-mono font-bold text-blue-400">9,610.65 (▼ 5.28%)</span>
             <span id="nw-det-extra" class="px-2 py-0.5 rounded bg-[#161b22] border border-gray-800 text-xs font-mono text-gray-300">SOXX $141.22</span>
           </div>
@@ -1471,7 +1487,7 @@
               <button type="button" onclick="setNightWatchRange('3M')" id="btn-nw-3m" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">3개월</button>
             </div>
             <button type="button" onclick="closeNightWatchDrawer()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold transition">
-              ✕ 닫기
+              <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>닫기
             </button>
           </div>
         </div>
@@ -1487,13 +1503,13 @@
           <div class="bg-[#161b22] rounded-xl border border-gray-800 p-3.5 flex flex-col justify-between space-y-2 text-xs">
             <div class="space-y-1.5">
               <div class="font-bold text-indigo-300 flex items-center justify-between">
-                <span>📌 한국장 시초 연동 핵심 포인트</span>
+                <span><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>한국장 시초 연동 핵심 포인트</span>
                 <span id="nw-updated-at" class="text-[11px] font-mono text-emerald-400"></span>
               </div>
               <p id="nw-det-guide" class="text-gray-200 leading-relaxed"></p>
             </div>
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800 space-y-1">
-              <div class="font-bold text-amber-300">🧭 실시간 시초가 동조화 판정</div>
+              <div class="font-bold text-amber-300"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>실시간 시초가 동조화 판정</div>
               <p id="nw-det-overall-comment" class="text-gray-300 leading-relaxed"></p>
             </div>
           </div>
@@ -1551,7 +1567,7 @@
               주봉 정배열 초입의 주도주를 12점 정량 점수로 선별하고, 매수 밴드와 ATR 추세 방어선까지 한 화면에 제시합니다.
             </h2>
           </div>
-          <button type="button" onclick="dismissWelcomeBanner()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 font-semibold shrink-0 transition" title="이 안내를 닫고 다시 표시하지 않음">다시 보지 않기 ✕</button>
+          <button type="button" onclick="dismissWelcomeBanner()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300 font-semibold shrink-0 transition" title="이 안내를 닫고 다시 표시하지 않음">다시 보지 않기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-xs">
@@ -1795,13 +1811,13 @@
               <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-800/70">
                 <div class="inline-flex flex-wrap rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold gap-0.5">
                   <button type="button" id="btn-fnd-tab-earnings" onclick="switchFundamentalSubTab('earnings')" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-bold transition">
-                    📊 12분기 실적 · 향후전망(E)
+                    <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>12분기 실적 · 향후전망(E)
                   </button>
                   <button type="button" id="btn-fnd-tab-consensus" onclick="switchFundamentalSubTab('consensus')" class="px-3 py-1.5 rounded-md text-gray-300 hover:text-white transition">
-                    🎯 컨센서스 · 목표주가 · 밸류
+                    <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>컨센서스 · 목표주가 · 밸류
                   </button>
                   <button type="button" id="btn-fnd-tab-supply" onclick="switchFundamentalSubTab('supply')" class="px-3 py-1.5 rounded-md text-gray-300 hover:text-white transition">
-                    🏦 연기금 · 사모 · 투신 · 외인지분
+                    <svg class="m-ico text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/></svg>연기금 · 사모 · 투신 · 외인지분
                   </button>
                 </div>
                 <div id="det-fnd-quick-pills" class="flex flex-wrap items-center gap-1.5 text-xs font-mono"></div>
@@ -1829,7 +1845,7 @@
                       <strong class="text-white font-bold">12분기 추이</strong>
                       <span class="text-gray-400 text-xs">(단순분기, 좌→우 과거→최근 · 우측 보라색 막대는 향후 4분기 컨센서스 E)</span>
                       <button type="button" id="btn-toggle-4qe" onclick="toggleShowFuture4QE()" class="px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-mono font-semibold transition">
-                        🔮 +4분기 전망(E) 포함 중
+                        <svg class="m-ico text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>+4분기 전망(E) 포함 중
                       </button>
                     </div>
                     <div id="det-12q-hover-legend" class="text-xs font-mono text-gray-300"></div>
@@ -1847,11 +1863,11 @@
               <!-- [서브탭 2] 미래 컨센서스 · 증권사 목표주가 괴리율 · 밸류에이션 (PER/PBR/ROE) -->
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
-                <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white">📦 이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
+                <div id="det-reverse-etf-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
                 <!-- [v71.7] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
                 <div id="det-peer-compare-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-xs sm:text-sm font-bold text-white">🏢 동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
+                    <h3 class="text-xs sm:text-sm font-bold text-white"><svg class="m-ico text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg>동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
                   </div>
                   <div id="det-peer-compare-table" class="overflow-x-auto text-xs"></div>
                 </div>
@@ -2000,7 +2016,7 @@
               <span class="flex items-center gap-1 text-orange-400"><span class="w-3 h-0.5 bg-orange-400 inline-block"></span> 13주선</span>
               <span class="flex items-center gap-1 text-blue-400"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> 26주선</span>
               <span class="flex items-center gap-1 text-purple-400"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span> 52주선</span>
-              <span class="flex items-center gap-1 text-cyan-400"><span class="w-3 h-0.5 border-b border-dashed border-cyan-400 inline-block"></span> 🛡️주봉 ATR방어선</span>
+              <span class="flex items-center gap-1 text-cyan-400"><span class="w-3 h-0.5 border-b border-dashed border-cyan-400 inline-block"></span> <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>주봉 ATR방어선</span>
               <span class="flex items-center gap-1 text-emerald-400 font-bold">↑ 돌파(Onset)</span>
               <span class="flex items-center gap-1 text-rose-400 font-bold">↓ EXIT(이탈)</span>
             </div>
@@ -2120,8 +2136,8 @@
             <button type="button" onclick="applyCalcStopPreset('ATR')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">주봉 ATR 방어선</button>
             <button type="button" onclick="applyCalcStopPreset('PCT7')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-7% 손절</button>
             <button type="button" onclick="applyCalcStopPreset('PCT10')" class="px-2 py-0.5 rounded bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">-10% 손절</button>
-            <button type="button" onclick="saveCalcPlanToHoldings()" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-semibold text-white transition">🛡️ 보유감시에 등록</button>
-            <button id="btn-calc-kiwoom-add" type="button" onclick="addCalcPlanToKiwoomCart()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition" title="계산된 진입가·수량으로 키움 영웅문 예약매수 장바구니에 담기">🛒 매수 담기</button>
+            <button type="button" onclick="saveCalcPlanToHoldings()" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-semibold text-white transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>보유감시에 등록</button>
+            <button id="btn-calc-kiwoom-add" type="button" onclick="addCalcPlanToKiwoomCart()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition" title="계산된 진입가·수량으로 키움 영웅문 예약매수 장바구니에 담기"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>매수 담기</button>
           </div>
         </div>
         <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
@@ -2521,7 +2537,7 @@
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-mono text-gray-400">현재 시장 체력 판정:</span>
-              <span id="part-regime-badge" class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">⚠️ 소수 종목 쏠림 · 하락 우위 장세</span>
+              <span id="part-regime-badge" class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>소수 종목 쏠림 · 하락 우위 장세</span>
             </div>
             <p id="part-regime-summary" class="text-xs text-gray-300 leading-relaxed"></p>
           </div>
@@ -2603,15 +2619,15 @@
         <div class="font-bold text-white text-sm">시장 참여도(Breadth) 구간별 실전 매매 활용 가이드</div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div class="p-3 rounded-lg bg-[#0d1117] border border-emerald-500/30 space-y-1">
-            <div class="font-bold text-emerald-400">🟢 전면 확산 강세장 (20일선 상회 50%↑ · 순신고가 +)</div>
+            <div class="font-bold text-emerald-400"><span class="m-dot m-dot-green" aria-hidden="true"></span>전면 확산 강세장 (20일선 상회 50%↑ · 순신고가 +)</div>
             <p class="text-gray-300 leading-relaxed">돌파 매매 성공률이 가장 높은 구간입니다. 초입(B등급) 돌파 타점과 진행(확산) 주도주 비중을 적극 확대합니다.</p>
           </div>
           <div class="p-3 rounded-lg bg-[#0d1117] border border-amber-500/40 space-y-1">
-            <div class="font-bold text-amber-300">⚠️ 소수 종목 쏠림장 (20일선 상회 25~45% · 순신고가 -)</div>
+            <div class="font-bold text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>소수 종목 쏠림장 (20일선 상회 25~45% · 순신고가 -)</div>
             <p class="text-gray-300 leading-relaxed">어설픈 테마주 돌파는 윗꼬리 후 밀리기 쉽습니다. 12점 만점 상위 B등급 및 실적(OPM)·수급 동행 종목의 눌림목만 선별합니다.</p>
           </div>
           <div class="p-3 rounded-lg bg-[#0d1117] border border-blue-500/30 space-y-1">
-            <div class="font-bold text-blue-400">🔵 극단적 과매도 투매장 (20일선 상회 20%↓ · ADR 70%↓)</div>
+            <div class="font-bold text-blue-400"><span class="m-dot m-dot-blue" aria-hidden="true"></span>극단적 과매도 투매장 (20일선 상회 20%↓ · ADR 70%↓)</div>
             <p class="text-gray-300 leading-relaxed">시장 전체 투매가 나온 바닥 임박 구간입니다. 지수 반등 시 가장 먼저 52주 신고가 근처에서 버틴 정배열 초입 후보를 최우선 매수합니다.</p>
           </div>
         </div>
@@ -2705,7 +2721,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h3 id="ind-sub-title" class="text-sm font-bold text-white">세부 업종 비교</h3>
-            <button type="button" id="btn-ind-reset-filter" onclick="clearIndSelection()" class="hidden px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[11px] font-semibold hover:bg-blue-600/30">전체 산업 보기 ✕</button>
+            <button type="button" id="btn-ind-reset-filter" onclick="clearIndSelection()" class="hidden px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[11px] font-semibold hover:bg-blue-600/30">전체 산업 보기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
           </div>
           
         </div>
@@ -2854,10 +2870,10 @@
             <span id="unrecorded-thesis-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-sans font-bold"></span>
           </div>
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
-            <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition">🔄 키움 잔고 불러오기</button>
-            <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 font-semibold transition">📋 미체결 · 당일매매</button>
-            <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">🛡️ 24h 자동감시</button>
-            <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">⚙️ 규율 설정</button>
+            <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>키움 잔고 불러오기</button>
+            <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>미체결 · 당일매매</button>
+            <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>24h 자동감시</button>
+            <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>규율 설정</button>
           </div>
         </div>
         <!-- [v80.37] 쿨링오프 재판단 알림 배너 -->
@@ -2895,11 +2911,11 @@
         <!-- [v80.35] 로컬 저장 안내 · 프라이버시 모드 · 이 기기 데이터 삭제 -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800/90 text-[11px] font-sans">
           <div class="flex items-center gap-1.5 text-gray-400">
-            <span class="text-amber-400">🔒</span>
+            <span class="text-amber-400"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
             <span>보유·복기 기록은 <strong class="text-gray-200">이 기기 브라우저</strong>에 저장됩니다. 공용 PC에서는 사용 후 삭제하세요.</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-privacy-mode-toggle" onclick="togglePrivacyMode()" class="px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">👁️ 금액 가리기</button>
+            <button type="button" id="btn-privacy-mode-toggle" onclick="togglePrivacyMode()" class="px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>금액 가리기</button>
             <button type="button" onclick="clearAllLocalPersonalData()" class="px-2.5 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/40 text-rose-300 font-semibold transition"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>이 기기 기록 삭제</button>
           </div>
         </div>
@@ -3021,7 +3037,7 @@
         <!-- [v78.1 Part 1] 기존 전략 성적표 아코디언 (기본 접힘 · 데이터 무손실 통합) -->
         <div id="journal-scorecard-accordion-wrap" class="pt-2 border-t border-gray-800/80">
           <button type="button" id="btn-toggle-scorecard-acc" onclick="toggleJournalScorecardAccordion()" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-gray-800/70 border border-gray-800 flex items-center justify-between text-xs font-semibold text-gray-200 transition">
-            <span>📊 상세 성적표 보기 <span class="text-[11px] font-normal text-gray-400 ml-1">(주도주 탐색기 가상 추적 통계)</span></span>
+            <span><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>상세 성적표 보기 <span class="text-[11px] font-normal text-gray-400 ml-1">(주도주 탐색기 가상 추적 통계)</span></span>
             <span id="scorecard-acc-arrow" class="font-mono text-gray-400">▾ 펼치기</span>
           </button>
           <div id="journal-scorecard-body" class="hidden mt-3 space-y-3">
@@ -3035,7 +3051,7 @@
             <button type="button" onclick="setScorecardFilter('ALL')" id="sc-btn-all" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold">전체 통합(생존편향 제거)</button>
             <button type="button" onclick="setScorecardFilter('ACTIVE')" id="sc-btn-active" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 font-semibold">보유 진행중</button>
             <button type="button" onclick="setScorecardFilter('EXIT')" id="sc-btn-exit" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 font-semibold">이탈 확정</button>
-            <button type="button" onclick="toggleScorecardExcludeEtf()" id="sc-btn-noetf" class="px-2.5 py-1 rounded-md bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-semibold" title="KODEX·TIGER·ACE 등 ETF/ETN을 제외하고 순수 개별주만 집계">✓ ETF 제외</button>
+            <button type="button" onclick="toggleScorecardExcludeEtf()" id="sc-btn-noetf" class="px-2.5 py-1 rounded-md bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-semibold" title="KODEX·TIGER·ACE 등 ETF/ETN을 제외하고 순수 개별주만 집계"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>ETF 제외</button>
           </div>
         </div>
 
@@ -3058,7 +3074,7 @@
           </div>
         </div>
         <div id="sc-stoploss-compare" class="p-3 rounded-lg bg-[#0d1117] border border-blue-500/25 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-          <span class="text-gray-300 font-sans">🛡️ <strong class="text-white">주봉 ATR 손절 규칙 적용 시 가상 비교</strong> (종가 기준 방어선 이탈 시 청산 가정)</span>
+          <span class="text-gray-300 font-sans"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><strong class="text-white">주봉 ATR 손절 규칙 적용 시 가상 비교</strong> (종가 기준 방어선 이탈 시 청산 가정)</span>
           <span id="sc-stoploss-metrics" class="text-blue-300 font-bold">계산 중...</span>
         </div>
 
@@ -3212,7 +3228,7 @@
               <span class="w-6 h-6 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-bold inline-flex items-center justify-center">?</span>
               <h2 class="text-sm sm:text-base font-bold text-white">매수·매도 규칙 및 모모포트 실전 가이드</h2>
             </div>
-            <button type="button" onclick="closeRulesGuideModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 font-semibold transition">닫기 ✕</button>
+            <button type="button" onclick="closeRulesGuideModal()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300 font-semibold transition">닫기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
           </div>
           <!-- [v80.76] P2-3-2 도움말 목차 + 실시간 검색 바 -->
           <div class="px-4 sm:px-5 pb-3 space-y-2 border-t border-gray-800/60 pt-2.5">
@@ -3412,7 +3428,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.88</span>
+            <span>내부 빌드 확인용: v80.89</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -3486,7 +3502,7 @@
       <div id="exp-10d-card" class="hidden bg-[#161b22] rounded-xl border border-blue-500/35 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[11px] font-bold">⚡ 10일 속보</span>
+            <span class="px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[11px] font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>10일 속보</span>
             <h3 class="text-sm font-bold text-white">관세청 10일 단위 수출 잠정치 (전월비 가속·둔화)</h3>
             <span id="exp-10d-period" class="text-xs font-mono text-gray-400"></span>
           </div>
@@ -3599,10 +3615,10 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-bold text-white">🖥️ AI GPU 클라우드 시간당 임대료 (USD/hr)</h3>
+              <h3 class="text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>AI GPU 클라우드 시간당 임대료 (USD/hr)</h3>
               <p id="gpu-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">United Compute 59+ 클라우드 실시간 중앙값 · AI 인프라 수요 선행지표</p>
             </div>
-            <button type="button" id="btn-gpu-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
+            <button type="button" id="btn-gpu-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>실시간 갱신</button>
           </div>
           <div id="gpu-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono"></div>
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
@@ -3641,10 +3657,10 @@
         <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-bold text-white">💾 글로벌 메모리 현물가 (DRAM · 모듈 · NAND)</h3>
+              <h3 class="text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 메모리 현물가 (DRAM · 모듈 · NAND)</h3>
               <p id="memory-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">DRAMeXchange(TrendForce) 일간 현물가 · FRED 반도체 생산자물가(PPI)</p>
             </div>
-            <button type="button" id="btn-mem-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
+            <button type="button" id="btn-mem-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>실시간 갱신</button>
           </div>
           <div id="memory-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
           <div id="memory-chart-wrap" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
@@ -3934,11 +3950,12 @@
       }
     }
 
-    function setGDriveStatus(text, ok) {
+    function setGDriveStatus(text, ok, icoName) {
       _gdriveSyncOk = (ok === true);
       const el = document.getElementById('dh-gdrive');
       if (el) {
-        el.textContent = text;
+        const ic = icoName ? window.mIco(icoName) : (ok === false ? window.mIco('alert-triangle') : window.mIco('cloud'));
+        el.innerHTML = ic + escapeHtml(text);
         el.className = ok === true ? 'text-emerald-300' : (ok === false ? 'text-red-400' : 'text-gray-400');
       }
       updateSystemHealthLight();
@@ -3988,7 +4005,7 @@
         if (showAlert) { toggleGDriveConfigBox(); alert('먼저 구글 드라이브 웹앱 URL과 PIN을 연결해 주세요.'); }
         return false;
       }
-      setGDriveStatus('☁️ 드라이브 저장 중...', null);
+      setGDriveStatus('드라이브 저장 중...', null, 'cloud');
       try {
         const res = await fetch(cfg.url, {
           method: 'POST',
@@ -4006,13 +4023,13 @@
         const j = await res.json().catch(() => ({ ok: false, error: 'HTTP ' + res.status }));
         if (res.ok && j && j.ok) {
           const hm = new Date().toTimeString().slice(0, 5);
-          setGDriveStatus(`☁️ 드라이브 저장됨 (${hm})`, true);
+          setGDriveStatus(`드라이브 저장됨 (${hm})`, true, 'cloud');
           return true;
         }
-        setGDriveStatus(`⚠️ 저장 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요')}`, false);
+        setGDriveStatus(`저장 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요')}`, false, 'alert-triangle');
         if (showAlert) alert('구글 드라이브 저장 실패: ' + ((j && j.error) || 'PIN 또는 URL 확인'));
       } catch (e) {
-        setGDriveStatus('⚠️ 드라이브 연결 실패', false);
+        setGDriveStatus('드라이브 연결 실패', false, 'alert-triangle');
         if (showAlert) alert('구글 드라이브 연결에 실패했습니다. 배포 권한(모든 사용자)을 확인해 주세요.');
       }
       return false;
@@ -4024,7 +4041,7 @@
         if (showAlert) { toggleGDriveConfigBox(); alert('먼저 구글 드라이브 웹앱 URL과 PIN을 연결해 주세요.'); }
         return false;
       }
-      setGDriveStatus('☁️ 드라이브 동기화 중...', null);
+      setGDriveStatus('드라이브 동기화 중...', null, 'cloud');
       try {
         // [v80.35] 보안 정책: PIN은 URL 쿼리(?pin=) 대신 요청 헤더(X-Sync-Pin)로만 전송
         const syncEndpoint = (cfg.url && cfg.url.includes('script.google.com')) ? getDefaultSyncUrl() : cfg.url;
@@ -4059,13 +4076,13 @@
             if (typeof renderJournalTab === 'function') renderJournalTab();
           }
           const hm = new Date().toTimeString().slice(0, 5);
-          setGDriveStatus(`☁️ 드라이브 동기화됨 (${hm})`, true);
+          setGDriveStatus(`드라이브 동기화됨 (${hm})`, true, 'cloud');
           return hasCloudData;
         }
-        setGDriveStatus(`⚠️ 불러오기 실패: ${safeErrMsg(j && j.error, 'PIN 또는 네트워크 상태를 확인해 주세요')}`, false);
+        setGDriveStatus(`불러오기 실패: ${safeErrMsg(j && j.error, 'PIN 또는 네트워크 상태를 확인해 주세요')}`, false, 'alert-triangle');
         if (showAlert) alert('불러오기 실패: ' + ((j && j.error) || 'PIN을 확인해 주세요.'));
       } catch (e) {
-        setGDriveStatus('⚠️ 드라이브 연결 실패', false);
+        setGDriveStatus('드라이브 연결 실패', false, 'alert-triangle');
         if (showAlert) alert('구글 드라이브 연결에 실패했습니다.');
       }
       return false;
@@ -4444,7 +4461,7 @@
       if (tc) tc.setAttribute('content', isDay ? '#ffffff' : '#09090b');
       const iconEl = document.getElementById('theme-toggle-icon');
       const txtEl = document.getElementById('theme-toggle-text');
-      if (iconEl) iconEl.textContent = isDay ? '🌙' : '☀️';
+      if (iconEl) iconEl.innerHTML = isDay ? mIco('moon') : mIco('sun');
       if (txtEl) txtEl.textContent = isDay ? '나이트 모드' : '데이 모드';
 
       // Re-render active charts so canvas backgrounds/grids match Day or Night theme immediately
@@ -4493,7 +4510,7 @@
       const btn = document.getElementById('btn-nw-visibility');
       if (sec) sec.classList.toggle('hidden', !state.nwVisible);
       if (btn) {
-        btn.innerHTML = state.nwVisible ? '<span>🟢 LIVE 전광판</span>' : '<span>⚪ 전광판 켜기</span>';
+        btn.innerHTML = state.nwVisible ? '<span><span class="m-dot m-dot-green" aria-hidden="true"></span>LIVE 전광판</span>' : '<span><span class="m-dot m-dot-gray" aria-hidden="true"></span>전광판 켜기</span>';
         btn.className = state.nwVisible
           ? 'px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-emerald-300 font-semibold transition flex items-center gap-1'
           : 'px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-400 font-semibold transition flex items-center gap-1';
@@ -4800,7 +4817,7 @@
       const cls = pass
         ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 font-bold'
         : (sc >= 6 ? 'bg-amber-500/15 border-amber-500/35 text-amber-300 font-semibold' : 'bg-[#0d1117] border-gray-700 text-gray-400');
-      return `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${cls}" title="미너비니 트렌드 템플릿(MTT) 8대 조건 충족 점수 (${sc}/8)">${pass ? '✓ ' : ''}MTT ${sc}/8</span>`;
+      return `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${cls}" title="미너비니 트렌드 템플릿(MTT) 8대 조건 충족 점수 (${sc}/8)">${pass ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ''}MTT ${sc}/8</span>`;
     }
 
     function renderNightWatchStrip() {
@@ -4810,7 +4827,7 @@
       if (!pillsEl) return;
 
       if (badgeEl && NIGHT_WATCH_DATA.overallBadge) {
-        const cleanBadge = String(NIGHT_WATCH_DATA.overallBadge).replace(/[🟢⚠️🔵]/g, '').trim();
+        const cleanBadge = String(NIGHT_WATCH_DATA.overallBadge).replace(/[\u{1F7E2}\u26A0\uFE0F\u{1F535}]/gu, '').trim();
         badgeEl.textContent = cleanBadge;
         badgeEl.className = 'px-2.5 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 text-[12px] font-medium transition';
       }
@@ -5098,7 +5115,7 @@
       const mttBtn = document.getElementById('btn-mtt-pass');
       if (mttBtn) {
         const mttCnt = stageAll.filter(s => s.mttPass || Number(s.mttScore || 0) >= 8).length;
-        mttBtn.textContent = mttCnt > 0 ? `✓ MTT 충족 (${mttCnt})` : '✓ MTT 충족'; mttBtn.title = '미너비니 트렌드 템플릿(MTT 6/8 이상) 충족 종목 필터';
+        mttBtn.innerHTML = mIco('check') + (mttCnt > 0 ? `MTT 충족 (${mttCnt})` : 'MTT 충족'); mttBtn.title = '미너비니 트렌드 템플릿(MTT 6/8 이상) 충족 종목 필터';
         mttBtn.className = state.mttPassOnly
           ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white border border-emerald-400 text-[11px] font-bold shadow transition inline-flex items-center gap-1'
           : 'px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition inline-flex items-center gap-1';
@@ -5212,7 +5229,7 @@
         const stopGapPct = (_sP > 0 && _cP > 0) ? ((_cP - _sP) / _cP * 100) : NaN;
         const rawSup = (stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '';
         const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup)))
-          ? String(rawSup).replace(/🏦\s*/g, '')
+          ? String(rawSup).replace(/\u{1F3E6}\s*/gu, '')
           : '';
         const cleanTarget = (stock.consensusData && stock.consensusData.targetPrice)
           ? `목표가 ${stock.consensusData.targetPrice}${stock.consensusData.upside ? ' (' + stock.consensusData.upside + ')' : ''}`
@@ -5352,7 +5369,7 @@
           const stopPct = bp ? bp.stopPct : ((_sP > 0 && _cP > 0) ? ((_cP - _sP) / _cP * 100) : NaN);
           const stopPriceTxt = bp ? formatStockPrice(bp.stopP, stock) : fmtStrComma(stock.trailingStopPrice || '—');
           const rawSup = (stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '';
-          const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup))) ? String(rawSup).replace(/🏦\s*/g, '') : '—';
+          const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup))) ? String(rawSup).replace(/\u{1F3E6}\s*/gu, '') : '—';
           const bandTxt = bp ? `${formatStockPrice(bp.bandLow, stock)}~${formatStockPrice(bp.bandHigh, stock)}` : `정배열 ${stock.alignWeeks || 0}주`;
           const gradeCls = stock.rightBadge === 'B' ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-gray-800 text-gray-300 border-gray-700';
           return `<tr onclick="openStockDetailView('${stock.id}')" class="cursor-pointer border-b border-gray-800/70 hover:bg-blue-950/25 transition">
@@ -5539,7 +5556,7 @@
         : 'text-gray-500 hover:text-gray-200 font-normal transition';
       const header = `
         <div class="${hdrCls}">
-          <span>🕘 최근 검색</span>
+          <span><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>최근 검색</span>
           <button type="button" onclick="clearRecentSearches(event)" class="${clrCls}">전체 삭제</button>
         </div>`;
       const rowHoverCls = isDayMode ? 'hover:bg-slate-100' : 'hover:bg-[#0d1117]';
@@ -5562,7 +5579,7 @@
               <strong class="${nameCls} truncate">${escapeHtml(it.n)}</strong>
               <span class="font-mono text-[11px] ${codeCls} shrink-0">${escapeHtml(it.t)}</span>
             </button>
-            <button type="button" onclick="removeRecentSearchItem('${safeTk}', event)" aria-label="최근 검색 삭제" class="px-3 py-2 ${delCls} text-xs shrink-0 transition">✕</button>
+            <button type="button" onclick="removeRecentSearchItem('${safeTk}', event)" aria-label="최근 검색 삭제" class="px-3 py-2 ${delCls} text-xs shrink-0 transition"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
           </div>`;
       }).join('');
       dd.innerHTML = header + rows;
@@ -5753,7 +5770,7 @@
         toast.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xl flex items-center gap-2';
         document.body.appendChild(toast);
       }
-      toast.textContent = `🔍 ${name || tk} 실시간 주봉·실적·수급 불러오는 중...`;
+      toast.innerHTML = mIco('search', 'text-white') + escapeHtml(`${name || tk} 실시간 주봉·실적·수급 불러오는 중...`);
       toast.classList.remove('hidden');
 
       try {
@@ -5771,10 +5788,10 @@
             return;
           }
         }
-        toast.textContent = `⚠️ ${name || tk} 실시간 데이터를 불러오지 못했습니다.`;
+        toast.innerHTML = mIco('alert-triangle', 'text-amber-300') + escapeHtml(`${name || tk} 실시간 데이터를 불러오지 못했습니다.`);
         setTimeout(() => toast.classList.add('hidden'), 2600);
       } catch (e) {
-        toast.textContent = `⚠️ 네트워크 오류로 조회하지 못했습니다.`;
+        toast.innerHTML = mIco('alert-triangle', 'text-amber-300') + '네트워크 오류로 조회하지 못했습니다.';
         setTimeout(() => toast.classList.add('hidden'), 2600);
       }
     }
@@ -6213,7 +6230,7 @@
       state.tvLogScale = !state.tvLogScale;
       const btn = document.getElementById('btn-tv-log');
       if (btn) {
-        btn.textContent = state.tvLogScale ? '✓ 로그 ON' : '로그 OFF';
+        btn.innerHTML = state.tvLogScale ? (mIco('check') + '로그 ON') : '로그 OFF';
         btn.className = state.tvLogScale
           ? 'is-log-on px-2.5 py-1 rounded-lg bg-blue-600 text-white border border-blue-400 text-xs font-mono font-bold transition shrink-0'
           : 'px-2.5 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 transition shrink-0';
@@ -7150,7 +7167,7 @@
 
       const shieldEl = document.getElementById('det-shields-strip');
       if (shieldEl) {
-        const cleanText = s => String(s || '').replace(/[🎯🚀⚡⚠️🚫🛡️🤝📈🧱]/g, '').trim();
+        const cleanText = s => String(s || '').replace(/[\u{1F3AF}\u{1F680}\u26A1\u26A0\uFE0F\u{1F6AB}\u{1F6E1}\u{1F91D}\u{1F4C8}\u{1F9F1}]/gu, '').trim();
         shieldEl.innerHTML = [
           buildMttBadgeHtml(stock),
           buildRsMiniStripHtml(stock, false),
@@ -7170,7 +7187,7 @@
           : '';
         document.getElementById('det-score-grid').innerHTML = reasonBanner + stock.scoreBreakdown.map(item => `
           <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
-            <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '✓ ' : '· '}${item.label}</span>
+            <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '· '}${item.label}</span>
             <span class="text-blue-400 font-bold">${item.score}</span>
           </div>
         `).join('');
@@ -7222,7 +7239,7 @@
       if (quickPillsEl) {
         const cd = stock.consensusData || {};
         const idet = stock.investorDetail || {};
-        const cleanSup = idet.summaryBadge ? String(idet.summaryBadge).replace(/🏦\s*/g, '') : '';
+        const cleanSup = idet.summaryBadge ? String(idet.summaryBadge).replace(/\u{1F3E6}\s*/gu, '') : '';
         quickPillsEl.innerHTML = `
           ${cd.targetPrice ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-300">목표가 <strong class="text-white">${cd.targetPrice}</strong> (${cd.upsideText})</span>` : ''}
           ${cd.fwdPer ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] border border-gray-800 text-gray-300">Fwd PER <strong class="text-white">${cd.fwdPer}</strong></span>` : ''}
@@ -7253,7 +7270,7 @@
 
 
       const bmBtn = document.getElementById('btn-det-bookmark');
-      if (bmBtn) bmBtn.textContent = state.watchlist.has(stock.id) ? '★ 관심등록됨' : '★ 관심등록';
+      if (bmBtn) bmBtn.innerHTML = mIco('star', state.watchlist.has(stock.id) ? 'text-amber-400 fill-current' : 'text-amber-400') + (state.watchlist.has(stock.id) ? '관심등록됨' : '관심등록');
 
       renderTradingViewCharts(stock);
       scheduleDetailCanvasWatchdog(stock);
@@ -7291,7 +7308,7 @@
       state.showFuture4QE = !state.showFuture4QE;
       const btn = document.getElementById('btn-toggle-4qe');
       if (btn) {
-        btn.textContent = state.showFuture4QE ? '🔮 +4분기 전망(E) 포함 중' : '🔮 +4분기 전망(E) 켜기';
+        btn.innerHTML = mIco('sparkles') + (state.showFuture4QE ? '+4분기 전망(E) 포함 중' : '+4분기 전망(E) 켜기');
         btn.className = state.showFuture4QE
           ? 'px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-mono font-semibold transition'
           : 'px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-400 text-xs font-mono transition';
@@ -7304,7 +7321,7 @@
       const isUsStock = Boolean(stock && (stock.country === 'US' || stock.currency === 'USD'));
       const supBtn = document.getElementById('btn-fnd-tab-supply');
       if (supBtn) {
-        supBtn.textContent = isUsStock ? '🏛️ 기관 매집 · 거래대금 수급' : '🏦 연기금 · 사모 · 투신 · 외인지분';
+        supBtn.innerHTML = mIco('landmark') + (isUsStock ? '기관 매집 · 거래대금 수급' : '연기금 · 사모 · 투신 · 외인지분');
       }
       const supTitle = document.getElementById('det-supply-chart-title');
       if (supTitle) {
@@ -8126,7 +8143,7 @@
             if (grid) {
               grid.innerHTML = checks.map(ch => `
                 <div class="px-2.5 py-1.5 rounded-lg border ${ch.hit ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 font-bold' : 'bg-[#0d1117] border-gray-800 text-gray-500'}">
-                  ${ch.hit ? '☑' : '☐'} ${ch.label}
+                  ${ch.hit ? '<svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' : '<svg class="m-ico text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>'} ${ch.label}
                 </div>
               `).join('');
             }
@@ -8805,8 +8822,8 @@
       const gPill = document.getElementById('credit-gauge-pill');
       if (pBar) pBar.style.width = ratioPct + '%';
       if (gPill) {
-        const zone = ratioPct >= 85 ? '🔴 과열 경계' : (ratioPct >= 70 ? '🟡 중립~주의' : '🟢 레버리지 안정');
-        gPill.textContent = isUs
+        const zone = ratioPct >= 85 ? (mDot('red') + '과열 경계') : (ratioPct >= 70 ? (mDot('yellow') + '중립~주의') : (mDot('green') + '레버리지 안정'));
+        gPill.innerHTML = isUs
           ? `전고점($${peakTot.toLocaleString('en-US', { maximumFractionDigits: 1 })}B) 대비 ${ratioPct}% · ${zone}`
           : `전고점(${peakTot.toFixed(1)}조) 대비 ${ratioPct}% · ${zone}`;
       }
@@ -8993,7 +9010,7 @@
         el.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm sm:text-base font-bold text-white">🚦 ${mktLabel} 시장 신호등 · 분배일(Distribution Day) &amp; FTD</h3>
+              <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>${mktLabel} 시장 신호등 · 분배일(Distribution Day) &amp; FTD</h3>
               <p class="text-xs text-gray-400 mt-0.5">다음 GitHub Actions 데이터 갱신 후 ${idxHint} 최근 25거래일 분배일과 권장 주식 비중이 자동 표시됩니다.</p>
             </div>
             <span class="px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-700 text-xs font-mono text-gray-400">갱신 대기중</span>
@@ -9006,7 +9023,7 @@
         : (ov.light === 'YELLOW' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300');
       const idxCard = (obj) => {
         if (!obj) return '';
-        const dot = obj.light === 'GREEN' ? '🟢' : (obj.light === 'YELLOW' ? '🟡' : '🔴');
+        const dot = obj.light === 'GREEN' ? '<span class="m-dot m-dot-green" aria-hidden="true"></span>' : (obj.light === 'YELLOW' ? '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>' : '<span class="m-dot m-dot-red" aria-hidden="true"></span>');
         const datesTxt = (obj.dates && obj.dates.length) ? obj.dates.join(' · ') : '최근 25거래일 분배일 없음';
         return `
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5 text-xs">
@@ -9027,7 +9044,7 @@
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
           <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-sm sm:text-base font-bold text-white">🚦 ${mktLabel} 시장 신호등 (분배일 · FTD)</h3>
+            <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>${mktLabel} 시장 신호등 (분배일 · FTD)</h3>
             <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold ${badgeCls}">${escapeHtml(ov.label)}</span>
           </div>
           <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/35 text-xs font-mono font-bold text-blue-300">통합 권장 비중 ${_uAlloc.stockPct}%</span>
@@ -9193,7 +9210,7 @@
       const _pmEl = document.getElementById('part-meta-summary'); if (_pmEl) _pmEl.textContent = `${total.toLocaleString()}종목`;
       const regBadge = document.getElementById('part-regime-badge');
       const regSum = document.getElementById('part-regime-summary');
-      if (regBadge) regBadge.textContent = p.regimeBadge || (ma20R >= 50 ? '🟢 전면 확산 강세장' : '⚠️ 소수 종목 쏠림 · 하락 우위 장세');
+      if (regBadge) regBadge.innerHTML = p.regimeBadge ? escapeHtml(p.regimeBadge) : (ma20R >= 50 ? (mDot('green') + '전면 확산 강세장') : (mIco('alert-triangle') + '소수 종목 쏠림 · 하락 우위 장세'));
       if (regSum) regSum.textContent = p.regimeSummary || `전체 ${total.toLocaleString()}종목 중 상승 종목이 ${upR}%에 그치고 20일선 상회 비율이 ${ma20R}%로 낮아 소수 주도주 압축 대응이 유리한 구간입니다.`;
       const adrEl = document.getElementById('part-adr-val');
       if (adrEl) adrEl.textContent = `${adr}%`;
@@ -9258,8 +9275,8 @@
             <span class="text-xs font-mono ${netHL >= 0 ? 'text-red-400' : 'text-blue-400'} font-bold">순신고가 ${netHL >= 0 ? '+' : ''}${netHL}%p</span>
           </div>
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-red-400 font-bold">🚀 52주 신고가권 ${nhR}%</span>
-            <span class="text-blue-400 font-bold">💧 52주 신저가권 ${nlR}%</span>
+            <span class="text-red-400 font-bold"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>52주 신고가권 ${nhR}%</span>
+            <span class="text-blue-400 font-bold"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>52주 신저가권 ${nlR}%</span>
           </div>
           <div class="w-full h-3 rounded-full bg-gray-800 overflow-hidden flex">
             <div class="h-full bg-rose-500" style="width:${nhShare}%"></div>
@@ -9895,7 +9912,7 @@
             <td class="py-2 px-2 font-sans text-gray-400">${escapeHtml(r.s)}</td>
             <td class="py-2 px-2 text-right text-white font-semibold">${state.marketCountry === 'US' ? ('$' + Number(r.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(r.c).toLocaleString('ko-KR') + '원')}</td>
             <td class="py-2 px-2 text-right font-bold ${rCol}">${rTxt}</td>
-            <td class="py-2 px-2 text-right ${r.h5 > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.h5}회${r.th ? ' 🔥' : ''}</td>
+            <td class="py-2 px-2 text-right ${r.h5 > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.h5}회${r.th ? ' <svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>' : ''}</td>
             <td class="py-2 px-2 text-right font-sans"><span class="text-blue-400 hover:underline">차트 ↗</span></td>
           </tr>
         `;
@@ -9912,8 +9929,8 @@
       if (metaEl) metaEl.textContent = `${perKo} 비교`;
       const slEl = document.getElementById('ind-strong-label');
       const wlEl = document.getElementById('ind-weak-label');
-      if (slEl) slEl.textContent = `🔥 힘이 강해진 산업 · ${perKo} 비교`;
-      if (wlEl) wlEl.textContent = `❄️ 힘이 약해진 산업 · ${perKo} 비교`;
+      if (slEl) slEl.innerHTML = mIco('flame') + escapeHtml(`힘이 강해진 산업 · ${perKo} 비교`);
+      if (wlEl) wlEl.innerHTML = mIco('snowflake') + escapeHtml(`힘이 약해진 산업 · ${perKo} 비교`);
 
       const byDeltaDesc = groups.slice().sort((a, b) => b.delta - a.delta);
       const topStrong = byDeltaDesc.filter(x => x.delta > 0).slice(0, 3);
@@ -10413,13 +10430,13 @@
           it.phaseLabel = 'API 승인 대기';
         } else if (it.yoyPct >= 15) {
           it.phase = 'ACCEL';
-          it.phaseLabel = '🚀 가속 확장';
+          it.phaseLabel = '가속 확장'; it.phaseIcon = mIco('rocket');
         } else if (it.yoyPct > 0) {
           it.phase = (it.momPct != null && it.momPct < -10) ? 'PEAK' : 'ACCEL';
-          it.phaseLabel = it.phase === 'PEAK' ? '⚠️ 고점 둔화' : '🚀 가속 확장';
+          it.phaseLabel = it.phase === 'PEAK' ? '고점 둔화' : '가속 확장'; it.phaseIcon = it.phase === 'PEAK' ? mIco('alert-triangle') : mIco('rocket');
         } else {
           it.phase = (it.momPct != null && it.momPct >= 10) ? 'TURN' : 'DOWN';
-          it.phaseLabel = it.phase === 'TURN' ? '🌱 바닥 턴어라운드' : '❄️ 역성장 지속';
+          it.phaseLabel = it.phase === 'TURN' ? '바닥 턴어라운드' : '역성장 지속'; it.phaseIcon = it.phase === 'TURN' ? mIco('sprout') : mIco('snowflake');
         }
       }
       if (it.peakRatio == null && ser.length >= 2 && it.expM != null) {
@@ -10433,11 +10450,11 @@
         const rsList = ms.map(x => x.rs).filter(v => v != null && !isNaN(Number(v))).map(Number);
         const avgRs = rsList.length ? Math.round((rsList.reduce((a, b) => a + b, 0) / rsList.length) * 10) / 10 : null;
         const strongExp = (it.phase === 'ACCEL' || it.phase === 'TURN');
-        let quadrant = 'WAIT', quadrantLabel = '⏸️ 관망 구간';
-        if (strongExp && onsetCount >= 1) { quadrant = 'PRIME'; quadrantLabel = '🎯 최우선 관심 · 초입 포착'; }
-        else if (strongExp && ((avgRs != null && avgRs >= 80) || progressCount >= 1)) { quadrant = 'LEAD'; quadrantLabel = '🔥 주도 구간 · 눌림 대기'; }
-        else if ((it.phase === 'PEAK' || it.phase === 'DOWN') && ((avgRs != null && avgRs >= 80) || ms.length >= 1)) { quadrant = 'DIVERGE'; quadrantLabel = '⚠️ 괴리 경계 · 선반영 주의'; }
-        else if (strongExp) { quadrant = 'WATCH'; quadrantLabel = '👀 수출 선행 · 종목 탐색'; }
+        let quadrant = 'WAIT', quadrantLabel = '관망 구간';
+        if (strongExp && onsetCount >= 1) { quadrant = 'PRIME'; quadrantLabel = '최우선 관심 · 초입 포착'; }
+        else if (strongExp && ((avgRs != null && avgRs >= 80) || progressCount >= 1)) { quadrant = 'LEAD'; quadrantLabel = '주도 구간 · 눌림 대기'; }
+        else if ((it.phase === 'PEAK' || it.phase === 'DOWN') && ((avgRs != null && avgRs >= 80) || ms.length >= 1)) { quadrant = 'DIVERGE'; quadrantLabel = '괴리 경계 · 선반영 주의'; }
+        else if (strongExp) { quadrant = 'WATCH'; quadrantLabel = '수출 선행 · 종목 탐색'; }
         it.stockStats = { onsetCount, progressCount, avgRs, quadrant, quadrantLabel };
         it.quadrant = quadrant;
         it.quadrantLabel = quadrantLabel;
@@ -10547,10 +10564,10 @@
         };
         const defs = [
           ['ALL', `전체 (${counts.ALL})`],
-          ['ACCEL', `🚀 가속 (${counts.ACCEL})`],
-          ['TURN', `🌱 턴어라운드 (${counts.TURN})`],
-          ['PEAK', `⚠️ 둔화 (${counts.PEAK})`],
-          ['DOWN', `❄️ 역성장 (${counts.DOWN})`],
+          ['ACCEL', `<svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>가속 (${counts.ACCEL})`],
+          ['TURN', `<svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>턴어라운드 (${counts.TURN})`],
+          ['PEAK', `<svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>둔화 (${counts.PEAK})`],
+          ['DOWN', `<svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/></svg>역성장 (${counts.DOWN})`],
         ];
         pfEl.innerHTML = defs.map(([k, lbl]) => {
           const active = _expPhaseFilter === k;
@@ -10570,11 +10587,11 @@
             <div class="text-base font-bold text-white mt-0.5">${er.okCount > 0 ? `${accelTurnCnt} / ${er.okCount}개` : 'API 승인 대기'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">🎯 최우선 관심 (수출↑+초입)</div>
+            <div class="text-[11px] text-gray-400 font-sans"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>최우선 관심 (수출↑+초입)</div>
             <div class="text-sm font-bold text-emerald-400 mt-0.5 truncate">${primeItems.length > 0 ? primeItems.map(x => x.name.split(' ')[0]).slice(0, 3).join(', ') : '없음'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-            <div class="text-[11px] text-gray-400 font-sans">⚠️ 고점 둔화 · 괴리 주의</div>
+            <div class="text-[11px] text-gray-400 font-sans"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>고점 둔화 · 괴리 주의</div>
             <div class="text-sm font-bold text-amber-400 mt-0.5 truncate">${warnItems.length > 0 ? `${warnItems.length}개 (${warnItems.map(x => x.name.split(' ')[0]).slice(0, 2).join(', ')})` : '주의 품목 없음'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
@@ -10590,7 +10607,7 @@
         const quads = [
           {
             key: 'PRIME',
-            title: '🎯 최우선 관심',
+            title: '<svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>최우선 관심',
             sub: '수출 확장·반등 + 초입 포착',
             border: 'border-emerald-500/40 bg-emerald-500/5',
             titleCls: 'text-emerald-400',
@@ -10598,7 +10615,7 @@
           },
           {
             key: 'LEAD',
-            title: '🔥 주도 구간 (눌림 대기)',
+            title: '<svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>주도 구간 (눌림 대기)',
             sub: '수출 확장 + 고RS 진행 주도',
             border: 'border-red-500/35 bg-red-500/5',
             titleCls: 'text-red-400',
@@ -10606,7 +10623,7 @@
           },
           {
             key: 'WATCH',
-            title: '👀 수출 선행 (종목 탐색)',
+            title: '<svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>수출 선행 (종목 탐색)',
             sub: '수출 강세 · 추세 초입 전',
             border: 'border-blue-500/35 bg-blue-500/5',
             titleCls: 'text-blue-400',
@@ -10614,7 +10631,7 @@
           },
           {
             key: 'DIVERGE',
-            title: '⚠️ 둔화 · 괴리 경계',
+            title: '<svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>둔화 · 괴리 경계',
             sub: '고점 둔화 또는 역성장 구간',
             border: 'border-amber-500/35 bg-amber-500/5',
             titleCls: 'text-amber-400',
@@ -10713,7 +10730,7 @@
       const trendPhase = document.getElementById('exp-trend-phase');
       if (trendPhase && selItem) {
         trendPhase.className = `px-2 py-0.5 rounded-full border text-[11px] font-semibold ${_phaseBadgeClass(selItem.phase)}`;
-        trendPhase.textContent = selItem.phaseLabel || selItem.signalLabel || '';
+        trendPhase.innerHTML = (selItem.phaseIcon || '') + escapeHtml(selItem.phaseLabel || selItem.signalLabel || '');
       }
       const trendKpi = document.getElementById('exp-trend-kpi');
       if (trendKpi && selItem) {
@@ -10850,7 +10867,7 @@
                     ${accTxt}${peakTxt}
                   </div>
                 </div>
-                <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${sigCls}">${escapeHtml(it.phaseLabel || it.signalLabel || '')}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ${sigCls}">${it.phaseIcon || ''}${escapeHtml(it.phaseLabel || it.signalLabel || '')}</span>
               </div>
               <div class="text-[11px] text-gray-400 leading-snug">${escapeHtml(it.insight || '')}</div>
               <div class="pt-2 border-t border-gray-800/70 flex flex-wrap items-center gap-1.5">
@@ -10923,7 +10940,7 @@
             ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">${m.extraBadge}</span>`
             : '';
           const staleBadgeHtml = m.stale
-            ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40" title="수집처 응답 지연으로 최신값이 아닙니다">⚠ ${m.dataDate || ''} 기준 지연</span>`
+            ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40" title="수집처 응답 지연으로 최신값이 아닙니다"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${m.dataDate || ''} 기준 지연</span>`
             : '';
           const descHtml = m.desc
             ? `<p class="text-[13px] text-gray-400 leading-relaxed">${m.desc}</p>`
@@ -11087,17 +11104,17 @@
         if (verdictBanner) {
           let vCls = 'border-amber-500/35 bg-amber-500/5';
           let vBadge = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
-          let vTitle = `🟡 매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
+          let vTitle = `<span class="m-dot m-dot-yellow" aria-hidden="true"></span>매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
           let vSub = '거시 신호가 엇갈려 지수 추격보다 실적·RS 최상위 주도주만 선별 대응하는 구간입니다.';
           if (greenCnt >= 3 && redCnt === 0) {
             vCls = 'border-emerald-500/40 bg-emerald-500/5';
             vBadge = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
-            vTitle = `🟢 주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
+            vTitle = `<span class="m-dot m-dot-green" aria-hidden="true"></span>주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
             vSub = '물가·금리·신용 부담이 낮아 초입 돌파 매수와 추세 보유에 우호적인 거시 환경입니다.';
           } else if (redCnt >= 2) {
             vCls = 'border-rose-500/40 bg-rose-500/5';
             vBadge = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
-            vTitle = `🔴 매크로 역풍 경계 (경계 ${redCnt}/4)`;
+            vTitle = `<span class="m-dot m-dot-red" aria-hidden="true"></span>매크로 역풍 경계 (경계 ${redCnt}/4)`;
             vSub = '금리·변동성·유동성 압력이 겹쳐 신규 돌파 추격보다 현금 비중과 방어선 관리가 우선입니다.';
           }
           verdictBanner.className = `p-3 rounded-xl border ${vCls} flex flex-wrap items-center justify-between gap-2`;
@@ -11111,9 +11128,9 @@
         }
 
         const stMeta = {
-          GREEN: { pill: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', border: 'border-emerald-500/25 hover:border-emerald-500/60', text: '🟢 우호' },
-          YELLOW: { pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', border: 'border-gray-800 hover:border-amber-500/50', text: '🟡 중립' },
-          RED: { pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', border: 'border-rose-500/30 hover:border-rose-500/60', text: '🔴 경계' }
+          GREEN: { pill: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', border: 'border-emerald-500/25 hover:border-emerald-500/60', text: '<span class="m-dot m-dot-green" aria-hidden="true"></span>우호' },
+          YELLOW: { pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', border: 'border-gray-800 hover:border-amber-500/50', text: '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>중립' },
+          RED: { pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', border: 'border-rose-500/30 hover:border-rose-500/60', text: '<span class="m-dot m-dot-red" aria-hidden="true"></span>경계' }
         };
         sigGrid.innerHTML = axes.map(a => {
           const sm = stMeta[a.st] || stMeta.YELLOW;
@@ -11341,9 +11358,9 @@
       const b1 = document.getElementById('btn-gpu-refresh');
       const b2 = document.getElementById('btn-mem-refresh');
       const b3Start = document.getElementById('btn-aitoken-refresh');
-      if (b1) { b1.disabled = true; b1.textContent = '🔄 불러오는 중...'; }
-      if (b2) { b2.disabled = true; b2.textContent = '🔄 불러오는 중...'; }
-      if (b3Start) { b3Start.disabled = true; b3Start.textContent = '🔄 불러오는 중...'; }
+      if (b1) { b1.disabled = true; b1.innerHTML = mIco('refresh-cw') + '불러오는 중...'; }
+      if (b2) { b2.disabled = true; b2.innerHTML = mIco('refresh-cw') + '불러오는 중...'; }
+      if (b3Start) { b3Start.disabled = true; b3Start.innerHTML = mIco('refresh-cw') + '불러오는 중...'; }
       let gotGpu = false;
       try {
         const apiUrl = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl('/api/macro/ai-hw') : '/api/macro/ai-hw')
@@ -11384,10 +11401,10 @@
         _aiHwFetching = false;
         _aiHwMetaOk = true;
         _aiHwFailed = !gotGpu;
-        if (b1) { b1.disabled = false; b1.textContent = '🔄 실시간 갱신'; }
-        if (b2) { b2.disabled = false; b2.textContent = '🔄 실시간 갱신'; }
+        if (b1) { b1.disabled = false; b1.innerHTML = mIco('refresh-cw') + '실시간 갱신'; }
+        if (b2) { b2.disabled = false; b2.innerHTML = mIco('refresh-cw') + '실시간 갱신'; }
         const b3 = document.getElementById('btn-aitoken-refresh');
-        if (b3) { b3.disabled = false; b3.textContent = '🔄 실시간 갱신'; }
+        if (b3) { b3.disabled = false; b3.innerHTML = mIco('refresh-cw') + '실시간 갱신'; }
         if (state.macroSubTab === 'GPU') renderMacroGpuPanel(true);
         if (state.macroSubTab === 'MEMORY') renderMacroMemoryPanel(true);
         if (state.macroSubTab === 'AI_TOKEN') renderMacroAiTokenPanel(true);
@@ -11411,7 +11428,7 @@
       const models = (GPU_RENTAL_DATA && Array.isArray(GPU_RENTAL_DATA.models)) ? GPU_RENTAL_DATA.models : [];
       if (!models.length) {
         kpiEl.innerHTML = (_aiHwMetaOk && _aiHwFailed)
-          ? '<div class="col-span-full py-5 px-2 text-center text-xs text-amber-300/90 leading-relaxed">GPU 임대료 원천(unitedcompute.ai) 응답에서 시세를 받지 못했습니다.<br><span class="text-gray-400">우측 <b class="text-gray-200">🔄 실시간 갱신</b>으로 재시도할 수 있고, 계속 비어 있으면 원천 지수 공개가 중단된 상태입니다.</span></div>'
+          ? '<div class="col-span-full py-5 px-2 text-center text-xs text-amber-300/90 leading-relaxed">GPU 임대료 원천(unitedcompute.ai) 응답에서 시세를 받지 못했습니다.<br><span class="text-gray-400">우측 <b class="text-gray-200"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>실시간 갱신</b>으로 재시도할 수 있고, 계속 비어 있으면 원천 지수 공개가 중단된 상태입니다.</span></div>'
           : '<div class="col-span-full py-6 text-center text-xs text-gray-400">실시간 GPU 임대료 데이터를 불러오는 중입니다...</div>';
         tbody.innerHTML = '';
         if (!skipAutoFetch) fetchLiveAiHwMacro(false);
@@ -11695,7 +11712,7 @@
       const maxSingle = stockPct >= 70 ? 15 : (stockPct >= 45 ? 10 : 7);
       const regimeLabel = stockPct >= 65 ? '공격적 주도주 확장' : (stockPct >= 45 ? '선별적 분할 대응' : '방어적 현금 확보');
       const cappedBySignal = Boolean(ov && signalCap < breadthPct);
-      const signalDot = signalLight === 'GREEN' ? '🟢' : (signalLight === 'YELLOW' ? '🟡' : (signalLight === 'RED' ? '🔴' : ''));
+      const signalDot = signalLight === 'GREEN' ? '우호' : (signalLight === 'YELLOW' ? '중립' : (signalLight === 'RED' ? '경계' : ''));
       const basisSummary = cappedBySignal
         ? `지수 신호등(${signalDot} 상한 ${signalCap}%) 제한 적용 · 시장 폭 ${breadthPct}%`
         : (ov
@@ -12444,8 +12461,8 @@
 
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <strong class="text-white text-xs">⚙️ 투자 규율 문턱값 설정 (변경 이력 자동 기록)</strong>
-          <button type="button" onclick="toggleDisciplineConfigDrawer()" class="text-gray-400 hover:text-white text-xs">닫기 ✕</button>
+          <strong class="text-white text-xs"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>투자 규율 문턱값 설정 (변경 이력 자동 기록)</strong>
+          <button type="button" onclick="toggleDisciplineConfigDrawer()" class="text-gray-400 hover:text-white text-xs">닫기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 font-mono">
           <div>
@@ -12522,29 +12539,29 @@
       const roleTxt = h.role === 'core' ? '코어 (실적·비중 관리)' : '스윙 (기계적 손절)';
       const tgtWt = Number(h.targetWeightPct || 0);
       const brokenHtml = (Array.isArray(h.thesisBrokenLog) && h.thesisBrokenLog.length)
-        ? `<div class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-1.5">⚠️ 훼손 판정 (${escapeHtml(h.thesisBrokenLog[0].date)}): ${escapeHtml(h.thesisBrokenLog[0].note)}</div>`
+        ? `<div class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-1.5"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>훼손 판정 (${escapeHtml(h.thesisBrokenLog[0].date)}): ${escapeHtml(h.thesisBrokenLog[0].note)}</div>`
         : '';
       return `
         <div class="rounded-xl bg-[#111722] border border-gray-800 p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <strong class="text-xs text-white">🔍 매수 근거 점검 (매수 당시 vs 현재 상태)</strong>
+            <strong class="text-xs text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>매수 근거 점검 (매수 당시 vs 현재 상태)</strong>
             <div class="flex items-center gap-1.5">
               ${h.thesisStatus === 'broken'
                 ? `<button type="button" onclick="restoreThesisIntact('${String(h.id).replace(/'/g, '')}')" class="px-2 py-1 rounded-md bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">근거 유지 복원</button>`
-                : `<button type="button" onclick="recordThesisBroken('${String(h.id).replace(/'/g, '')}')" class="px-2 py-1 rounded-md bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/45 text-rose-300 text-[11px] font-bold">⚠️ 근거 훼손 판정 기록</button>`}
+                : `<button type="button" onclick="recordThesisBroken('${String(h.id).replace(/'/g, '')}')" class="px-2 py-1 rounded-md bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/45 text-rose-300 text-[11px] font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>근거 훼손 판정 기록</button>`}
             </div>
           </div>
           ${brokenHtml}
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
             <div class="rounded-lg bg-[#0d1117] border border-gray-800 p-2.5 space-y-1">
-              <div class="text-[10px] font-bold text-blue-300">📌 매수 당시 기록 · 스냅샷</div>
+              <div class="text-[10px] font-bold text-blue-300"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>매수 당시 기록 · 스냅샷</div>
               <div class="text-gray-300">구분: <strong class="text-white">${roleTxt}</strong> · 목표비중 <strong class="text-white">${tgtWt > 0 ? tgtWt + '%' : '미설정'}</strong></div>
-              <div class="text-gray-300">투자 근거: <strong class="text-emerald-300">${escapeHtml(h.thesis || '미기록 (✏️ 수정에서 입력)')}</strong></div>
+              <div class="text-gray-300">투자 근거: <strong class="text-emerald-300">${escapeHtml(h.thesis || '미기록 (<svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>수정에서 입력)')}</strong></div>
               <div class="text-gray-300">무효화 조건: <strong class="text-amber-300">${escapeHtml(h.invalidationRule || '미기록')}</strong></div>
               ${snap ? `<div class="font-mono text-[10px] text-gray-400 pt-1 border-t border-gray-800/80">스냅샷(${String(snap.capturedAt || '').slice(0, 10)}): 점수 ${escapeHtml(snap.totalScore27 || (snap.techScore != null ? snap.techScore + '/12' : '—'))} · 등급 ${escapeHtml(snap.grade || '—')} · 정배열 ${snap.alignWeeks ?? '—'}주 · RS ${snap.rsPercentile ?? '—'} · 체온 ${snap.marketTemp ?? '—'}° · 종가 ${snap.closePrice ? fmtCurMoney(snap.closePrice) : '—'}</div>` : '<div class="text-[10px] text-gray-500">매수 당시 스냅샷 없음 (기존 보유 종목)</div>'}
             </div>
             <div class="rounded-lg bg-[#0d1117] border border-gray-800 p-2.5 space-y-1">
-              <div class="text-[10px] font-bold text-emerald-300">📡 현재 상태 비교</div>
+              <div class="text-[10px] font-bold text-emerald-300"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>현재 상태 비교</div>
               <div class="font-mono text-gray-300">점수 <strong class="text-white">${st ? escapeHtml(st.totalScore27 || (st.score + '/12')) : '—'}</strong> · 등급 <strong class="text-white">${st ? escapeHtml(st.rightBadge || '—') : '—'}</strong> · 정배열 <strong class="text-white">${st && st.alignWeeks != null ? st.alignWeeks + '주' : '—'}</strong></div>
               <div class="font-mono text-gray-300">방어선 거리: <strong class="${stopGap <= 0 ? 'text-rose-400' : (stopGap <= 4 ? 'text-amber-300' : 'text-emerald-400')}">${stopGap >= 0 ? '+' : ''}${stopGap.toFixed(1)}%</strong> (방어선 ${fmtCurMoney(stopP)})</div>
               <div class="text-gray-300">최근 실적: <strong class="text-white">${st ? escapeHtml(st.opBadge || '—') : '—'}</strong></div>
@@ -12605,7 +12622,7 @@
       box.classList.remove('hidden');
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <strong class="text-amber-300">⏰ 쿨링오프 재판단 알림 (${pending.length}건)</strong>
+          <strong class="text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>쿨링오프 재판단 알림 (${pending.length}건)</strong>
           <span class="text-[10px] text-gray-400">감정 매도 보류 종목 · 냉정하게 다시 점검하세요</span>
         </div>
         <div class="space-y-1.5">
@@ -12666,8 +12683,8 @@
       const tBox = document.getElementById('sg-thesis-box');
       if (tBox) {
         tBox.innerHTML = `
-          <div class="text-gray-300">📌 투자 근거: <strong class="text-emerald-300">${escapeHtml(h.thesis || '미기록')}</strong></div>
-          <div class="text-gray-300">🚫 무효화 조건: <strong class="text-amber-300">${escapeHtml(h.invalidationRule || '미기록')}</strong></div>`;
+          <div class="text-gray-300"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>투자 근거: <strong class="text-emerald-300">${escapeHtml(h.thesis || '미기록')}</strong></div>
+          <div class="text-gray-300"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>무효화 조건: <strong class="text-amber-300">${escapeHtml(h.invalidationRule || '미기록')}</strong></div>`;
       }
 
       const q4Title = document.getElementById('sg-q4-title');
@@ -12931,7 +12948,7 @@
         const _unrecBadge = document.getElementById('unrecorded-thesis-badge');
         if (_unrecBadge) {
           if (_unrecCnt > 0) {
-            _unrecBadge.textContent = `📝 근거 미기록 ${_unrecCnt}종목`;
+            _unrecBadge.innerHTML = mIco('file-pen') + `근거 미기록 ${_unrecCnt}종목`;
             _unrecBadge.classList.remove('hidden');
           } else {
             _unrecBadge.classList.add('hidden');
@@ -12994,7 +13011,7 @@
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">최대 업종 집중도</div>
-                <div class="text-sm font-bold ${topSecPct >= 45 ? 'text-amber-400' : 'text-white'} mt-0.5">${topSec ? topSec[0] : '—'} ${topSecPct.toFixed(0)}%${topSecPct >= 45 ? ' ⚠️쏠림' : ''}</div>
+                <div class="text-sm font-bold ${topSecPct >= 45 ? 'text-amber-400' : 'text-white'} mt-0.5">${topSec ? topSec[0] : '—'} ${topSecPct.toFixed(0)}%${topSecPct >= 45 ? ' <svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>쏠림' : ''}</div>
               </div>
             `;
           }
@@ -13051,7 +13068,7 @@
                 ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>[코어] 방어선 근접 · 점검</span>'
                 : '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 font-bold"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>[스윙] 방어선 근접</span>';
             } else if (curP >= tp1) {
-              alertBadge = '<span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 font-bold">🎯 1차 익절(1:2) 도달</span>';
+              alertBadge = '<span class="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 font-bold"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>1차 익절(1:2) 도달</span>';
             }
             const pnlCol = pnlPct > 0 ? 'text-red-400' : (pnlPct < 0 ? 'text-blue-400' : 'text-gray-300');
             const safeTk = String(h.ticker || '').replace(/'/g, '');
@@ -13077,7 +13094,7 @@
                       ${linkPill}
                     </div>
                     <div class="text-gray-400 leading-relaxed">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (여유 ${stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
-                    ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans">📌 ${escapeHtml(h.thesis)}</div>` : ''}
+                    ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>${escapeHtml(h.thesis)}</div>` : ''}
                   </div>
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-end gap-2 sm:gap-3 pt-2 lg:pt-0 border-t border-gray-800/60 lg:border-t-0 shrink-0">
                     <div class="flex items-baseline justify-between sm:block sm:text-right gap-2">
@@ -13089,7 +13106,7 @@
                         <div class="flex flex-wrap items-center gap-1">
                         ${(!isUsHold && tk6) ? (() => {
                           const wr = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || null;
-                          const wrLabel = wr && wr.enabled ? (wr.autoSell ? '⚡감시ON' : '🛡️알림ON') : '🛡️ 감시';
+                          const wrLabel = wr && wr.enabled ? (wr.autoSell ? '<svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>감시ON' : '<svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>알림ON') : '<svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>감시';
                           const wrCls = wr && wr.enabled
                             ? (wr.autoSell ? 'bg-amber-600 hover:bg-amber-500 border-amber-400 text-white' : 'btn-kiwoom-watch-item bg-amber-500/25 hover:bg-amber-500/40 border-amber-400/70 text-amber-200')
                             : 'btn-kiwoom-watch-item bg-amber-500/15 hover:bg-amber-500/30 border-amber-500/45 text-amber-200';
@@ -13100,8 +13117,8 @@
                         })() : ''}
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
-                          <button type="button" title="매수 근거 · 매도 4문항 체크 &amp; 복기 이관" onclick="event.stopPropagation(); toggleHoldingChecklist('${String(h.id).replace(/'/g, '')}')" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition" aria-label="체크리스트">📋</button>
-                          <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem('${String(h.id).replace(/'/g, '')}')" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
+                          <button type="button" title="매수 근거 · 매도 4문항 체크 &amp; 복기 이관" onclick="event.stopPropagation(); toggleHoldingChecklist('${String(h.id).replace(/'/g, '')}')" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition" aria-label="체크리스트"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button>
+                          <button type="button" title="평단·수량·손절가 수정" onclick="event.stopPropagation(); startEditHoldingItem('${String(h.id).replace(/'/g, '')}')" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정"><svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
                           <button type="button" title="삭제" onclick="event.stopPropagation(); deleteHoldingItem('${String(h.id).replace(/'/g, '')}', '${safeTk}')" class="px-1.5 py-1 rounded text-sm text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제"><svg class="w-4 h-4 inline-block align-[-2px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
                         </div>
                       </div>
@@ -13568,14 +13585,14 @@
                 <span class="text-gray-400 ml-2">${escapeHtml(item.note || '')}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 ml-2">
-                <button type="button" onclick="startEditJournalEntry('${sid.replace(/'/g, '')}')" title="매도 사유 및 복기 메모 입력·수정" class="px-2 py-1 rounded-md ${reasonTxt ? 'bg-gray-800 hover:bg-gray-700 border-gray-700 text-gray-300' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'} border font-semibold text-[11px] transition">${isEditing ? '닫기' : (reasonTxt ? '✏️ 사유 수정' : '✏️ 매도사유')}</button>
+                <button type="button" onclick="startEditJournalEntry('${sid.replace(/'/g, '')}')" title="매도 사유 및 복기 메모 입력·수정" class="px-2 py-1 rounded-md ${reasonTxt ? 'bg-gray-800 hover:bg-gray-700 border-gray-700 text-gray-300' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'} border font-semibold text-[11px] transition">${isEditing ? '닫기' : (reasonTxt ? '<svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>사유 수정' : '<svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>매도사유')}</button>
                 <button type="button" onclick="restoreJournalToHolding(${item.id})" title="이 기록을 매매 복기에서 빼고 보유 감시판으로 되돌리기" class="btn-journal-restore px-2 py-1 rounded-md bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 font-semibold text-[11px] transition">↩ 보유감시 복원</button>
                 <button type="button" onclick="deleteJournalEntry(${item.id})" class="px-1.5 py-1 text-gray-500 hover:text-red-400 transition">삭제</button>
               </div>
             </div>
             ${reasonTxt && !isEditing ? `
               <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800/90 text-[11px] text-amber-200/90 flex items-start gap-1.5">
-                <span class="shrink-0 text-amber-400 font-bold">💬 매도사유</span>
+                <span class="shrink-0 text-amber-400 font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>매도사유</span>
                 <span class="text-gray-200 break-words">${escapeHtml(reasonTxt)}</span>
               </div>
             ` : ''}
@@ -13612,7 +13629,7 @@
         if (totWs > 0) {
           wsSumEl.classList.remove('hidden');
           wsSumEl.innerHTML = `
-            <span title="매도가 대비 5거래일·20거래일 후 주가로 자동 계산됩니다 (직접 입력 불필요)" class="px-2 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-300 font-sans font-semibold">🔍 사후 자동판정 (D+5·D+20)</span>
+            <span title="매도가 대비 5거래일·20거래일 후 주가로 자동 계산됩니다 (직접 입력 불필요)" class="px-2 py-1 rounded-lg bg-[#0d1117] border border-gray-800 text-gray-300 font-sans font-semibold"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>사후 자동판정 (D+5·D+20)</span>
             ${wsStats.valid > 0 ? `<span class="v77-badge-green px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">손절 유효 ${wsStats.valid}건</span>` : ''}
             ${wsStats.validProfit > 0 ? `<span class="v77-badge-green px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">익절 유효 ${wsStats.validProfit}건</span>` : ''}
             ${wsStats.valid === 0 && wsStats.validProfit === 0 ? `<span class="v77-badge-green px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">매도 유효 0건</span>` : ''}
@@ -14006,12 +14023,12 @@
     }
 
     function computeTimingSignal(stock) {
-      if (!stock) return { level: 'YELLOW', icon: '🟡', label: '눌림대기', reason: '', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
+      if (!stock) return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '눌림대기', reason: '', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
       if (stock.stage === 'exit') {
-        return { level: 'RED', icon: '🔴', label: '추세이탈', reason: '이탈 종목 · 신규 진입 금지', badgeCls: 'bg-[#0d1117] border-gray-700 text-blue-400' };
+        return { level: 'RED', icon: '<span class="status-dot status-dot-danger" aria-hidden="true"></span>', label: '추세이탈', reason: '이탈 종목 · 신규 진입 금지', badgeCls: 'bg-[#0d1117] border-gray-700 text-blue-400' };
       }
       if (stock.stage === 'warning') {
-        return { level: 'YELLOW', icon: '🟡', label: '경계점검', reason: '고점 -20% 이상 조정 · 지지 확인 필요', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
+        return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '경계점검', reason: '고점 -20% 이상 조정 · 지지 확인 필요', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
       }
       const curP = parsePriceNum(stock.lastClose || stock.price);
       const stopP = parsePriceNum(stock.trailingStopPrice);
@@ -14088,7 +14105,7 @@
         if (upd) {
           const prevTxt = upd.dataset.prevTs || upd.textContent;
           upd.dataset.prevTs = prevTxt;
-          upd.textContent = `✓ 진입가 ${p.toLocaleString('ko-KR')}원 반영`;
+          upd.innerHTML = mIco('check') + `진입가 ${p.toLocaleString('ko-KR')}원 반영`;
           upd.classList.add('text-emerald-400');
           clearTimeout(upd._fbTimer);
           upd._fbTimer = setTimeout(() => {
@@ -14365,7 +14382,7 @@
           bpBox.innerHTML = `
             <div class="bg-[#0d1117] rounded-lg p-2 border border-gray-800">
               <div class="text-[10px] text-blue-300 font-sans font-semibold flex items-center justify-between">
-                <span>🎯 ${stock.stage === 'onset' ? '초입 적정 매수 밴드' : '추세 눌림 매수 밴드'}</span>
+                <span><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>${stock.stage === 'onset' ? '초입 적정 매수 밴드' : '추세 눌림 매수 밴드'}</span>
                 <span class="px-1 py-0.2 rounded border text-[9px] ${bp.statusCls}">${bp.statusBadge}</span>
               </div>
               <div class="text-sm font-bold text-white mt-0.5">${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}</div>
@@ -15112,7 +15129,7 @@
       if (!pin) return;
       const btn = document.getElementById('btn-kiwoom-sync-acnt');
       const bar = document.getElementById('kiwoom-account-summary-bar');
-      if (btn) { btn.disabled = true; btn.textContent = '🔄 잔고 조회 중...'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = mIco('refresh-cw') + '잔고 조회 중...'; }
       if (bar) {
         bar.classList.remove('hidden');
         bar.innerHTML = '<div class="text-gray-400">키움 계좌평가잔고(kt00018) · 예수금(kt00001) 조회 중...</div>';
@@ -15124,15 +15141,15 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          if (bar) bar.innerHTML = `<div class="text-amber-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '계좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
+          if (bar) bar.innerHTML = `<div class="text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '계좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
           return;
         }
         const sm = j.summary || {};
         const modeBadge = j.dryRun
           ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN</span>'
           : (j.mode === 'real'
-            ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">🔴 실전계좌</span>'
-            : '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300">🟡 모의계좌</span>');
+            ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300"><span class="m-dot m-dot-red" aria-hidden="true"></span>실전계좌</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300"><span class="m-dot m-dot-yellow" aria-hidden="true"></span>모의계좌</span>');
         const plCol = (Number(sm.totEvltPl) || 0) >= 0 ? 'text-red-400' : 'text-blue-400';
         const plSign = (Number(sm.totEvltPl) || 0) >= 0 ? '+' : '';
         if (bar) {
@@ -15253,15 +15270,15 @@
                 const parts = [];
                 if (autoRes.added > 0) parts.push(`신규 ${autoRes.added}건`);
                 if (autoRes.updated > 0) parts.push(`수량갱신 ${autoRes.updated}건`);
-                bar.insertAdjacentHTML('beforeend', `<div class="text-[11px] text-blue-300 font-sans">📒 당일 키움 매도 체결 → 매매복기 자동 반영 완료 (${parts.join(' · ')})</div>`);
+                bar.insertAdjacentHTML('beforeend', `<div class="text-[11px] text-blue-300 font-sans"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>당일 키움 매도 체결 → 매매복기 자동 반영 완료 (${parts.join(' · ')})</div>`);
               }
             }
           }
         } catch (_) {}
       } catch (e) {
-        if (bar) bar.innerHTML = `<div class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '계좌 서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
+        if (bar) bar.innerHTML = `<div class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '계좌 서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔄 키움 잔고 불러오기'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = mIco('refresh-cw') + '키움 잔고 불러오기'; }
       }
     }
 
@@ -15283,7 +15300,7 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          drawer.innerHTML = `<div class="text-amber-300 font-mono">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '주문 내역을 불러오지 못했습니다.'))}</div>`;
+          drawer.innerHTML = `<div class="text-amber-300 font-mono"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '주문 내역을 불러오지 못했습니다.'))}</div>`;
           return;
         }
         window._kiwoomOrdersCache = j;
@@ -15292,7 +15309,7 @@
         }
         renderKiwoomOrdersDrawer(j);
       } catch (e) {
-        drawer.innerHTML = `<div class="text-rose-400 font-mono">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
+        drawer.innerHTML = `<div class="text-rose-400 font-mono"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       }
     }
 
@@ -15357,7 +15374,7 @@
         <div class="space-y-1.5 pt-2 border-t border-gray-800/80">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-bold text-gray-300">
-              📒 당일 매매일지 · 총 실현손익 <span class="font-mono ${plCol}">${plSign}${Number(ds.totPlAmt || 0).toLocaleString('ko-KR')}원 (${plSign}${Number(ds.totPrftRt || 0).toFixed(2)}%)</span>
+              <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>당일 매매일지 · 총 실현손익 <span class="font-mono ${plCol}">${plSign}${Number(ds.totPlAmt || 0).toLocaleString('ko-KR')}원 (${plSign}${Number(ds.totPrftRt || 0).toFixed(2)}%)</span>
             </div>
             ${sellDiary.length > 0 ? `<button type="button" onclick="importKiwoomDailyJournal()" class="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px]">매매복기로 일괄 이관 (${sellDiary.length}건)</button>` : ''}
           </div>
@@ -15561,7 +15578,7 @@
     window._indAiShareState = { mode: 'provider', win: 30 };
     async function reloadAiShareDataV8066() {
       const btn = document.getElementById('btn-ind-ai-reload');
-      if (btn) { btn.disabled = true; btn.textContent = '🔄 갱신 중...'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = mIco('refresh-cw') + '갱신 중...'; }
       try {
         const r = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
         if (r.ok) {
@@ -15573,7 +15590,7 @@
       } catch (e) {
         console.warn('[AI Share] reload failed:', e);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔄 새로고침'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = mIco('refresh-cw') + '새로고침'; }
         renderIndustryAiShareV8065(true);
       }
     }
@@ -15808,7 +15825,7 @@
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold text-white">🔥 연속 순매수 시그널 TOP10</h3>
+            <h3 class="text-sm font-bold text-white"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>연속 순매수 시그널 TOP10</h3>
             <p class="text-[11px] text-gray-400 font-mono">기준일 ${escapeHtml((fs && fs.asOf) || '수집 대기')} · 연속일수 순 · 금액은 최근 5거래일 누적</p>
           </div>
           <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
@@ -15819,7 +15836,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           <div class="lg:col-span-7">${listHtml}</div>
           <div class="lg:col-span-5 v77-subbox rounded-xl bg-[#0d1117] border border-gray-800 p-3 space-y-2">
-            <div class="text-xs font-bold text-gray-200">📊 이 신호 사후 수익률 검증</div>
+            <div class="text-xs font-bold text-gray-200"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>이 신호 사후 수익률 검증</div>
             <div class="overflow-x-auto">
               <table class="w-full text-[11px] font-mono border-collapse">
                 <thead><tr class="border-b border-gray-800 text-gray-400 text-left"><th class="py-1.5 pr-2">연속 신호</th><th class="py-1.5 px-1 text-right">D+5</th><th class="py-1.5 px-1 text-right">D+10</th><th class="py-1.5 pl-1 text-right">D+20</th></tr></thead>
@@ -15881,14 +15898,14 @@
       el.innerHTML = `
         <div class="v77-card bg-[#161b22] rounded-xl border border-red-500/30 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
-            <strong class="text-xs font-bold text-red-400">🔥 돈이 몰린 곳 ▲ (자금 유입 TOP3)</strong>
+            <strong class="text-xs font-bold text-red-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>돈이 몰린 곳 ▲ (자금 유입 TOP3)</strong>
             <span class="text-[10px] font-mono text-gray-500">${escapeHtml(sf.asOf || '')}</span>
           </div>
           <div class="space-y-1.5">${sf.inflowTop3.map(x => mkRow(x, true)).join('')}</div>
         </div>
         <div class="v77-card bg-[#161b22] rounded-xl border border-blue-500/30 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
-            <strong class="text-xs font-bold text-blue-400">💧 돈이 빠진 곳 ▼ (자금 유출 TOP3)</strong>
+            <strong class="text-xs font-bold text-blue-400"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>돈이 빠진 곳 ▼ (자금 유출 TOP3)</strong>
             <span class="text-[10px] text-gray-500 truncate max-w-[180px]" title="${escapeHtml(basisFull)}">${escapeHtml(basisShort)}</span>
           </div>
           <div class="space-y-1.5">${(sf.outflowTop3 || []).map(x => mkRow(x, false)).join('')}</div>
@@ -15903,7 +15920,7 @@
       if (!list.length) {
         el.innerHTML = `
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">🏦 진행 중인 자사주 매입</h3>
+            <h3 class="text-sm font-bold text-white"><svg class="m-ico text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/></svg>진행 중인 자사주 매입</h3>
             <span class="text-[11px] font-mono text-gray-500">DART 공시 자동 추적</span>
           </div>
           <div class="text-xs text-gray-400">현재 추적된 진행 중 자사주 매입 공시가 없습니다. (GitHub Secrets에 DART_API_KEY가 있으면 매일 자동 수집됩니다.)</div>`;
@@ -15911,7 +15928,7 @@
       }
       el.innerHTML = `
         <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white">🏦 진행 중인 자사주 매입 (${list.length}건)</h3>
+          <h3 class="text-sm font-bold text-white"><svg class="m-ico text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/></svg>진행 중인 자사주 매입 (${list.length}건)</h3>
           <span class="text-[11px] font-mono text-emerald-400">DART 공시 기반</span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">${list.map(b => {
@@ -15947,7 +15964,7 @@
       const pctTxt = (bb.progressPct !== null && bb.progressPct !== undefined) ? `${Number(bb.progressPct).toFixed(0)}% 진행` : '진행 중';
       const badge = document.createElement('span');
       badge.className = 'v77-badge-green px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-bold';
-      badge.textContent = `🏦 자사주 매입 ${pctTxt} · ~${endMmDd}`;
+      badge.innerHTML = mIco('landmark') + escapeHtml(`자사주 매입 ${pctTxt} · ~${endMmDd}`);
       tagsEl.appendChild(badge);
     }
 
@@ -15970,8 +15987,8 @@
         window._kiwoomWatchRulesMap = rmap;
         const btn = document.getElementById('btn-kiwoom-watch-drawer');
         if (btn) {
-          const wsDot = j.wsConnected ? '🟢' : '🟡';
-          btn.textContent = j.activeCount > 0 ? `🛡️ 24h 자동감시 ${wsDot} ${j.activeCount}종목${j.autoSellCount > 0 ? ` (자동매도 ${j.autoSellCount})` : ''}` : `🛡️ 24h 자동감시 ${wsDot}`;
+          const wsDot = j.wsConnected ? mDot('green') : mDot('yellow');
+          btn.innerHTML = j.activeCount > 0 ? `${mIco('shield')}24h 자동감시 ${wsDot} ${j.activeCount}종목${j.autoSellCount > 0 ? ` (자동매도 ${j.autoSellCount})` : ''}` : `${mIco('shield')}24h 자동감시 ${wsDot}`;
         }
         return j;
       } catch (e) { if (!silent) alert(`감시 서버 통신 오류: ${safeErrMsg(e, '잠시 후 다시 시도해 주세요.')}`); return null; }
@@ -16007,17 +16024,17 @@
       const rules = Array.isArray(j.rules) ? j.rules : [];
       const events = Array.isArray(j.events) ? j.events : [];
       const wsBadge = j.wsConnected
-        ? `<span class="v77-badge-green px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">🟢 WebSocket 실시간 연결</span>`
-        : `<span class="v77-badge-amber px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold" title="${escapeHtml(j.wsError || '')}">🟡 장외/대기 (장중 폴백 감시 활성)</span>`;
+        ? `<span class="v77-badge-green px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold"><span class="m-dot m-dot-green" aria-hidden="true"></span>WebSocket 실시간 연결</span>`
+        : `<span class="v77-badge-amber px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold" title="${escapeHtml(j.wsError || '')}"><span class="m-dot m-dot-yellow" aria-hidden="true"></span>장외/대기 (장중 폴백 감시 활성)</span>`;
       const tgBadge = j.telegramConfigured
         ? `<span class="v77-badge-blue px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 font-semibold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 연결됨</span>`
         : `<span class="px-2 py-0.5 rounded bg-gray-700/60 border border-gray-600 text-gray-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 미설정 (.env)</span>`;
       const rulesHtml = !rules.length
-        ? '<div class="text-[11px] text-gray-400 py-2">등록된 감시 종목이 없습니다. 아래 보유 종목 카드의 <strong class="text-amber-300">🛡️ 감시</strong> 버튼을 눌러 설정하세요.</div>'
+        ? '<div class="text-[11px] text-gray-400 py-2">등록된 감시 종목이 없습니다. 아래 보유 종목 카드의 <strong class="text-amber-300"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>감시</strong> 버튼을 눌러 설정하세요.</div>'
         : `<div class="space-y-1.5 font-mono">${rules.map(r => {
             const safeNm = String(r.name || r.ticker).replace(/'/g, '');
-            const modeBadge = r.autoSell ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-sans font-bold text-[10px]">⚡ 자동매도 ${r.sellRatio || 100}%</span>` : `<span class="v77-badge-amber px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-sans font-bold text-[10px]"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>알림만</span>`;
-            const trigBadge = r.triggered ? `<span class="px-1.5 py-0.5 rounded bg-purple-600/30 border border-purple-400/50 text-purple-200 font-sans text-[10px]">발동완료</span>` : (r.trailingArmed ? `<span class="v77-badge-green px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-sans text-[10px]">🎯 트레일링 무장</span>` : '');
+            const modeBadge = r.autoSell ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-sans font-bold text-[10px]"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>자동매도 ${r.sellRatio || 100}%</span>` : `<span class="v77-badge-amber px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-sans font-bold text-[10px]"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>알림만</span>`;
+            const trigBadge = r.triggered ? `<span class="px-1.5 py-0.5 rounded bg-purple-600/30 border border-purple-400/50 text-purple-200 font-sans text-[10px]">발동완료</span>` : (r.trailingArmed ? `<span class="v77-badge-green px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-sans text-[10px]"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>트레일링 무장</span>` : '');
             const trailStopPx = (r.highWaterMark > 0 && r.trailDropPct > 0) ? Math.round(r.highWaterMark * (1 - r.trailDropPct / 100)) : 0;
             return `<div class="v77-subbox flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#161b22] border border-gray-800"><div class="space-y-0.5"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-white font-sans">${escapeHtml(r.name)}</strong>${modeBadge}${trigBadge}</div><div class="text-[11px] text-gray-400">현재 ${Number(r.lastPrice || 0).toLocaleString()}원 · 고점 ${Number(r.highWaterMark || 0).toLocaleString()}원 · 방어선 <strong class="text-gray-200">${Number(r.stopPrice || 0).toLocaleString()}원</strong>${r.trailActivatePct > 0 ? ` · 트레일링 +${r.trailActivatePct}% / -${r.trailDropPct}%${trailStopPx > 0 ? ` (기준 ${trailStopPx.toLocaleString()}원)` : ''}` : ''}</div></div><div class="flex items-center gap-1.5 font-sans">${r.triggered ? `<button type="button" onclick="mutateKiwoomWatchRule('rearm', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">재무장</button>` : ''}<button type="button" onclick="mutateKiwoomWatchRule('delete', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-rose-600 text-gray-200 hover:text-white font-bold text-[11px]">해제</button></div></div>`;
           }).join('')}</div>`;
@@ -16026,15 +16043,15 @@
         : `<div class="max-h-48 overflow-y-auto space-y-1 font-mono text-[11px]">${events.slice(0, 20).map(ev => `<div class="v77-subbox flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#161b22] border border-gray-800/70"><div class="text-gray-200 font-sans">${escapeHtml(ev.message)}${ev.detail ? ` <span class="text-gray-500 font-mono">(${escapeHtml(ev.detail)})</span>` : ''}</div><span class="text-[10px] text-gray-500 shrink-0">${escapeHtml(ev.at || '')}</span></div>`).join('')}</div>`;
       drawer.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2">
-          <div class="flex flex-wrap items-center gap-2"><strong class="text-amber-300">🛡️ 24시간 실시간 감시 · 트레일링 스탑 · 체결 알림</strong>${wsBadge}${tgBadge}</div>
+          <div class="flex flex-wrap items-center gap-2"><strong class="text-amber-300"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>24시간 실시간 감시 · 트레일링 스탑 · 체결 알림</strong>${wsBadge}${tgBadge}</div>
           <div class="flex items-center gap-1.5">
             <button type="button" onclick="testKiwoomWatchTelegram()" class="btn-kiwoom-tg-test px-2 py-1 rounded bg-sky-600/25 hover:bg-sky-600/45 border border-sky-500/40 text-sky-200 text-[11px] font-semibold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 테스트</button>
-            <button type="button" onclick="lockKiwoomAdminSession()" title="관리자 PIN 잠금 (다른 사람 사용 전)" class="px-2 py-1 rounded bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-[11px] font-semibold">🔒 잠금</button>
+            <button type="button" onclick="lockKiwoomAdminSession()" title="관리자 PIN 잠금 (다른 사람 사용 전)" class="px-2 py-1 rounded bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-[11px] font-semibold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>잠금</button>
             <button type="button" onclick="toggleKiwoomWatchDrawer(true)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[11px]">새로고침</button>
             <button type="button" onclick="toggleKiwoomWatchDrawer(false)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 text-[11px]">닫기</button>
           </div>
         </div>
-        <div class="space-y-1.5"><div class="text-[11px] font-bold text-gray-300">📡 감시 중인 종목 (${rules.length}건 · 기본 알림모드, 종목별 자동매도 ON/OFF)</div>${rulesHtml}</div>
+        <div class="space-y-1.5"><div class="text-[11px] font-bold text-gray-300"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>감시 중인 종목 (${rules.length}건 · 기본 알림모드, 종목별 자동매도 ON/OFF)</div>${rulesHtml}</div>
         <div class="space-y-1.5 pt-2 border-t border-gray-800/80"><div class="text-[11px] font-bold text-gray-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>실시간 감시 · 체결 알림 로그 (20초 자동갱신)</div>${eventsHtml}</div>`;
     }
 
@@ -16101,8 +16118,8 @@
       modal.innerHTML = `
         <div class="v77-card w-full max-w-md rounded-2xl bg-[#161b22] border border-amber-500/50 p-5 space-y-4 text-sm text-gray-200 shadow-2xl">
           <div class="flex items-center justify-between border-b border-gray-800 pb-3">
-            <div><div class="text-base font-bold text-white">🛡️ 24h 자동감시 · 트레일링 스탑 설정</div><div class="text-xs text-gray-400 font-mono mt-1">${escapeHtml(h.name)} (${tk6}) · 평단 ${Number(h.avgPrice || 0).toLocaleString()}원 · ${Number(h.qty || 0).toLocaleString()}주</div></div>
-            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" aria-label="자동감시 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
+            <div><div class="text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>24h 자동감시 · 트레일링 스탑 설정</div><div class="text-xs text-gray-400 font-mono mt-1">${escapeHtml(h.name)} (${tk6}) · 평단 ${Number(h.avgPrice || 0).toLocaleString()}원 · ${Number(h.qty || 0).toLocaleString()}주</div></div>
+            <button type="button" onclick="document.getElementById('kiwoom-watch-modal')?.remove()" aria-label="자동감시 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
           </div>
           <div class="grid grid-cols-1 gap-3 font-mono">
             <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(defStop, false)}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
@@ -16112,11 +16129,11 @@
             </div>
             <div class="v77-subbox p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5 font-sans">
               <label class="flex items-center justify-between gap-2 cursor-pointer">
-                <div><div class="text-sm font-bold text-white">⚡ 조건 도달 시 자동 시장가 매도</div><div class="text-xs text-gray-400 mt-0.5">OFF(기본값)면 텔레그램·화면 알림만 발송합니다.</div></div>
+                <div><div class="text-sm font-bold text-white"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>조건 도달 시 자동 시장가 매도</div><div class="text-xs text-gray-400 mt-0.5">OFF(기본값)면 텔레그램·화면 알림만 발송합니다.</div></div>
                 <input id="kw-watch-autosell" type="checkbox" ${defAuto ? 'checked' : ''} onchange="document.getElementById('kw-watch-autosell-warn').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-rose-500 shrink-0" />
               </label>
               <div id="kw-watch-autosell-warn" class="${defAuto ? '' : 'hidden'} pt-2.5 border-t border-rose-500/30 space-y-2">
-                <div class="text-xs text-rose-300 font-semibold leading-relaxed">⚠️ 정규장(09:00~15:20) 중 조건 도달 시 실전 계좌로 시장가 매도가 자동 전송됩니다 (1회 발동 후 자동 잠금).</div>
+                <div class="text-xs text-rose-300 font-semibold leading-relaxed"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>정규장(09:00~15:20) 중 조건 도달 시 실전 계좌로 시장가 매도가 자동 전송됩니다 (1회 발동 후 자동 잠금).</div>
                 <div class="flex items-center gap-2 text-xs"><span class="text-gray-400">자동매도 비율:</span><select id="kw-watch-ratio" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-700 text-xs text-white font-mono"><option value="100" ${defRatio === 100 ? 'selected' : ''}>전량 (100%)</option><option value="50" ${defRatio === 50 ? 'selected' : ''}>절반 (50%)</option></select></div>
               </div>
             </div>
@@ -16233,11 +16250,11 @@
         const j = await r.json();
         if (r.status === 401) window._kiwoomSessionPin = '';
         if (!j.ok) {
-          if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(j && (j.error || j.msg), '매도 주문을 처리하지 못했습니다.'))}</span>`;
+          if (rBox) rBox.innerHTML = `<span class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(j && (j.error || j.msg), '매도 주문을 처리하지 못했습니다.'))}</span>`;
           return;
         }
         if (rBox) {
-          rBox.innerHTML = `<span class="text-emerald-300">✅ ${escapeHtml(j.msg || '접수 완료')} ${j.ordNo ? `(주문번호 ${escapeHtml(j.ordNo)})` : ''}${!j.dryRun ? ' · 2.5초 후 잔고·매매복기 자동 동기화' : ''}</span>`;
+          rBox.innerHTML = `<span class="text-emerald-300"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>${escapeHtml(j.msg || '접수 완료')} ${j.ordNo ? `(주문번호 ${escapeHtml(j.ordNo)})` : ''}${!j.dryRun ? ' · 2.5초 후 잔고·매매복기 자동 동기화' : ''}</span>`;
         }
         if (window._activeSellDecisionId && typeof linkSellDecisionToOrder === 'function') {
           linkSellDecisionToOrder(window._activeSellDecisionId, j.ordNo || (j.dryRun ? 'DRY_RUN' : ''), Boolean(j.dryRun));
@@ -16248,7 +16265,7 @@
           setTimeout(() => { try { syncKiwoomAccountHoldings(true); } catch (_) {} }, 2500);
         }
       } catch (e) {
-        if (rBox) rBox.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
+        if (rBox) rBox.innerHTML = `<span class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '키움 매도 전송'; }
       }
@@ -16330,7 +16347,7 @@
                 <div class="text-xs text-gray-400 mt-0.5">예상 ${amt.toLocaleString('ko-KR')}원</div>
               </div>
               <div class="col-span-1 sm:hidden text-right">
-                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold">✕</button>
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
               </div>
               <div class="col-span-4 sm:col-span-2">
                 <select onchange="updateKiwoomCartItem(${idx},'trdeTp',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-sans text-white">
@@ -16345,7 +16362,7 @@
                 <input type="text" inputmode="numeric" value="${_fmtCommaInt(it.qty)}" onchange="updateKiwoomCartItem(${idx},'qty',this.value)" class="w-full bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm text-right text-white" placeholder="수량(주)" title="총 주문수량(주)" />
               </div>
               <div class="hidden sm:block sm:col-span-1 text-right">
-                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold">✕</button>
+                <button type="button" onclick="removeKiwoomCartItem(${idx})" class="text-gray-500 hover:text-rose-400 text-base font-bold"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-gray-800/70 text-xs">
@@ -16383,24 +16400,24 @@
       const bar = document.getElementById('kiwoom-relay-status-bar');
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (!pin) { alert('관리자 PIN을 먼저 입력해 주세요.'); return; }
-      if (bar) bar.innerHTML = '<span>🔄 중계 서버 상태 확인 중...</span>';
+      if (bar) bar.innerHTML = '<span><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>중계 서버 상태 확인 중...</span>';
       try {
         const r = await fetch('/api/kiwoom/status', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
         if (!j.ok) {
-          bar.innerHTML = `<span class="text-amber-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '중계 서버에 연결하지 못했습니다.'))}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
+          bar.innerHTML = `<span class="text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '중계 서버에 연결하지 못했습니다.'))}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
           return;
         }
         window._kiwoomOrderSession = { type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'), label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간') };
-        const modeTxt = j.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN(테스트)' : (j.mode === 'real' ? '🔴 실전투자' : '🟡 모의투자');
+        const modeTxt = j.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN(테스트)' : (j.mode === 'real' ? '<span class="m-dot m-dot-red" aria-hidden="true"></span>실전투자' : '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>모의투자');
         const winTxt = j.orderLabel || (j.withinWindow ? '주문가능시간' : '주문 대기시간(08:30·16:00 개시)');
-        bar.innerHTML = `<span class="text-emerald-300">🟢 중계서버 연결됨 · ${modeTxt} · ${escapeHtml(winTxt)} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
+        bar.innerHTML = `<span class="text-emerald-300"><span class="m-dot m-dot-green" aria-hidden="true"></span>중계서버 연결됨 · ${modeTxt} · ${escapeHtml(winTxt)} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
         const submitBtn = document.getElementById('btn-kiwoom-submit');
         if (submitBtn && !submitBtn.disabled) {
           submitBtn.textContent = j.orderType === 'live' ? '장중 매수 일괄 전송' : (j.orderType === 'reserve' ? '예약매수 일괄 전송' : '매수 일괄 전송');
         }
       } catch (e) {
-        if (bar) bar.innerHTML = `<span class="text-rose-400">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
+        if (bar) bar.innerHTML = `<span class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
       }
     }
 
@@ -16480,7 +16497,7 @@
       document.body.classList.toggle('privacy-masked', Boolean(state.privacyMode));
       const btn = document.getElementById('btn-privacy-mode-toggle');
       if (btn) {
-        btn.textContent = state.privacyMode ? '🙈 금액 가림 ON' : '👁️ 금액 가리기';
+        btn.innerHTML = state.privacyMode ? (mIco('eye-off') + '금액 가림 ON') : (mIco('eye') + '금액 가리기');
         btn.className = state.privacyMode
           ? 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/45 text-amber-300 font-bold transition'
           : 'px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition';
@@ -16559,17 +16576,17 @@
         const j = await r.json();
         cancelKiwoomConfirmStep();
         if (!j.ok && (!j.results || !j.results.length)) {
-          resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">⚠️ ${escapeHtml(safeErrMsg(j && j.error, '주문 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
+          resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '주문 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
           return;
         }
         const trailed = _autoRegisterTrailingStopHoldings(cart, j.results || []);
         const rows = (j.results || []).map(it => {
           const okCls = it.ok ? 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300' : 'bg-rose-950/35 border-rose-500/35 text-rose-300';
-          const icon = it.ok ? (it.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>' : '✅') : '❌';
+          const icon = it.ok ? (it.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>' : '<svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>') : '<svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
           return `<div class="p-2 rounded-lg border ${okCls}">${icon} <strong>${escapeHtml(it.name || it.ticker)}</strong>(${escapeHtml(it.ticker)}) — ${escapeHtml(it.msg || '')}${it.ordNo ? ` [주문번호 ${escapeHtml(it.ordNo)}]` : ''}</div>`;
         }).join('');
         const trailNote = trailed > 0
-          ? `<div class="p-2 rounded-lg border bg-blue-950/35 border-blue-500/35 text-blue-300">🛡️ ${trailed}종목의 ATR 트레일링 스탑 감시가 보유 감시판에 자동 등록되었습니다.</div>`
+          ? `<div class="p-2 rounded-lg border bg-blue-950/35 border-blue-500/35 text-blue-300"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>${trailed}종목의 ATR 트레일링 스탑 감시가 보유 감시판에 자동 등록되었습니다.</div>`
           : '';
         resBox.innerHTML = rows + trailNote;
         const resArr = j.results || [];
@@ -16594,7 +16611,7 @@
           }
         }
       } catch (e) {
-        if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">❌ ${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
+        if (resBox) resBox.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 매수 일괄 전송' : '매수 일괄 전송'; }
         if (cBtn) { cBtn.disabled = false; cBtn.textContent = '최종 전송 확정'; }
@@ -16628,7 +16645,7 @@
       if (state.scorecardExcludeEtf === undefined) state.scorecardExcludeEtf = true;
       const bNoEtf = document.getElementById('sc-btn-noetf');
       if (bNoEtf) {
-        bNoEtf.textContent = state.scorecardExcludeEtf ? '✓ ETF 제외' : 'ETF 포함';
+        bNoEtf.innerHTML = state.scorecardExcludeEtf ? (mIco('check') + 'ETF 제외') : 'ETF 포함';
         bNoEtf.className = state.scorecardExcludeEtf
           ? 'px-2.5 py-1 rounded-md bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-semibold'
           : 'px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-400 border border-gray-700 font-semibold';
@@ -17217,7 +17234,7 @@
               </div>
               <div class="flex items-center gap-1.5 shrink-0 text-[11px] text-gray-500 font-mono">
                 <span>${escapeHtml(p.createdAt || '')}${p.updatedAt ? ' (수정됨)' : ''}</span>
-                <button type="button" title="수정" onclick="startEditGuestbookPost('${safeId}')" class="px-1 py-0.5 rounded text-xs text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정">✏️</button>
+                <button type="button" title="수정" onclick="startEditGuestbookPost('${safeId}')" class="px-1 py-0.5 rounded text-xs text-gray-400 hover:text-blue-400 hover:bg-blue-500/10 transition" aria-label="수정"><svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
                 <button type="button" title="삭제" onclick="deleteGuestbookPost('${safeId}')" class="px-1 py-0.5 rounded text-xs text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition" aria-label="삭제"><svg class="w-4 h-4 inline-block align-[-2px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
               </div>
             </div>
@@ -18078,7 +18095,7 @@
       panel.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="text-xs sm:text-sm font-bold text-white">🗺️ 종목 스캔 2D 위치 지도</span>
+            <span class="text-xs sm:text-sm font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>종목 스캔 2D 위치 지도</span>
             <span class="text-[11px] font-mono text-gray-400">${pts.length}종목</span>
           </div>
           <div class="flex flex-wrap items-center gap-1">
@@ -18486,14 +18503,14 @@
             <span id="system-health-label">확인중</span>
           </button>
           <span id="gdrive-sync-status" class="hidden"></span>
-          <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition">⚙️ 동기화 PIN</button>
+          <button type="button" onclick="toggleGDriveConfigBox()" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>동기화 PIN</button>
         </div>
       </div>
     </div>
     <div id="system-health-detail-bar" class="hidden pt-2 border-t border-gray-800/70 space-y-1.5 text-[11px] font-mono text-gray-400">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">⚠️ 24시간 이상 미갱신</span>
+          <span id="dh-stale-alert" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>24시간 이상 미갱신</span>
           <span id="dh-krx">KRX종가 확인중</span>
           <span id="dh-supply">수급 확인중</span>
           <span id="dh-credit">신용잔고 확인중</span>
@@ -18519,12 +18536,12 @@
     <div class="flex items-start justify-between gap-2 border-b border-gray-800 pb-2.5">
       <div>
         <div class="flex items-center gap-2">
-          <h3 class="text-sm sm:text-base font-bold text-white">🛡️ 매도 전 4문항 판단 게이트</h3>
+          <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>매도 전 4문항 판단 게이트</h3>
           <span id="sg-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 border border-blue-500/40 text-blue-300">스윙</span>
         </div>
         <p id="sg-subtitle" class="text-[11px] font-mono text-gray-400 mt-0.5"></p>
       </div>
-      <button type="button" onclick="closeSellGateModal()" class="text-gray-400 hover:text-white text-base px-1">✕</button>
+      <button type="button" onclick="closeSellGateModal()" class="text-gray-400 hover:text-white text-base px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
 
     <div id="sg-thesis-box" class="rounded-xl bg-[#0d1117] border border-gray-800 p-3 space-y-1 text-[11px]"></div>
@@ -18577,11 +18594,11 @@
     </div>
 
     <div id="sg-warning-box" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/45 p-3 space-y-2">
-      <div class="font-bold text-rose-300">⚠️ 규칙상 감정 매도 가능성이 높습니다.</div>
+      <div class="font-bold text-rose-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>규칙상 감정 매도 가능성이 높습니다.</div>
       <p class="text-[11px] text-gray-300 leading-relaxed">가격 흔들림에 따른 매도이거나, 무효화 조건에 해당하지 않는 전량 매도입니다. 쿨링오프 후 내일 다시 판단하거나, 우회 시 사유를 남겨주세요.</p>
       <input id="sg-override-reason" type="text" maxlength="140" placeholder="그래도 매도(규칙 우회) 시 사유 1줄 필수 입력" class="w-full px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-rose-500/40 text-white text-[11px]" />
       <div class="grid grid-cols-3 gap-1.5 pt-0.5">
-        <button type="button" onclick="confirmSellGateCoolingOff()" class="px-2.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition">⏰ 내일 재판단</button>
+        <button type="button" onclick="confirmSellGateCoolingOff()" class="px-2.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>내일 재판단</button>
         <button type="button" onclick="confirmSellGateOverride()" class="px-2.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition">그래도 매도</button>
         <button type="button" onclick="cancelSellGateModal()" class="px-2.5 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold text-[11px] transition">취소</button>
       </div>
@@ -18598,10 +18615,10 @@
   <div class="w-full max-w-md rounded-2xl bg-[#161b22] border border-rose-500/40 shadow-2xl overflow-hidden">
     <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between bg-[#0d1117]">
       <div>
-        <h3 class="text-base font-bold text-white">💸 키움 원클릭 매도 주문</h3>
+        <h3 class="text-base font-bold text-white"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>키움 원클릭 매도 주문</h3>
         <div id="kiwoom-sell-subtitle" class="text-xs font-mono text-gray-400 mt-1">—</div>
       </div>
-      <button type="button" onclick="closeKiwoomSellModal()" aria-label="매도 주문 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
+      <button type="button" onclick="closeKiwoomSellModal()" aria-label="매도 주문 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="p-5 space-y-3.5 text-sm">
       <div class="grid grid-cols-2 gap-2.5 font-mono">
@@ -18654,8 +18671,8 @@
 <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
-        <h3 class="text-base font-bold text-white">🛒 키움 매수 장바구니</h3>
-        <button type="button" onclick="closeKiwoomCartModal()" aria-label="매수 장바구니 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1">✕</button>
+        <h3 class="text-base font-bold text-white"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>키움 매수 장바구니</h3>
+        <button type="button" onclick="closeKiwoomCartModal()" aria-label="매수 장바구니 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
 
       <div id="kiwoom-relay-status-bar" class="px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
@@ -18679,7 +18696,7 @@
 
       <!-- [v80.35] 2단계 최종 주문 확인 패널 -->
       <div id="kiwoom-confirm-panel" class="hidden p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/45 space-y-2.5 text-xs">
-        <div class="font-bold text-amber-300">⚠️ 최종 주문 내역 확인 (전송 전 한 번 더 확인하세요)</div>
+        <div class="font-bold text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>최종 주문 내역 확인 (전송 전 한 번 더 확인하세요)</div>
         <div id="kiwoom-confirm-summary" class="space-y-1 font-mono text-gray-200 max-h-40 overflow-y-auto"></div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-amber-500/25">
           <button type="button" onclick="cancelKiwoomConfirmStep()" class="px-3 py-2 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 font-semibold">취소</button>
@@ -18696,7 +18713,7 @@
     <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-[#161b22] border border-gray-700/80 shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between gap-3 bg-[#0d1117]">
         <h3 id="policy-modal-title" class="text-sm sm:text-base font-bold text-white">서비스 안내 및 정책</h3>
-        <button type="button" onclick="closePolicyModal()" aria-label="정책 창 닫기" class="px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 ✕</button>
+        <button type="button" onclick="closePolicyModal()" aria-label="정책 창 닫기" class="px-2.5 py-1 rounded-lg bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
       <div class="px-5 pt-3 pb-2 border-b border-gray-800/80 flex flex-wrap gap-1.5 text-xs bg-[#0d1117]/60">
         <button type="button" id="policy-tab-about" onclick="openPolicyModal('about')" class="px-3 py-1.5 rounded-lg font-semibold transition">서비스 안내</button>
@@ -18801,7 +18818,7 @@
             <div class="text-[11px] text-gray-400">주소창 없이 전체화면 앱으로 실행</div>
           </div>
         </div>
-        <button type="button" onclick="closePwaInstallModal()" class="text-gray-400 hover:text-white text-lg px-1.5">✕</button>
+        <button type="button" onclick="closePwaInstallModal()" class="text-gray-400 hover:text-white text-lg px-1.5"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
       <div id="pwa-install-steps" class="space-y-2 text-xs text-gray-200"></div>
       <button type="button" onclick="closePwaInstallModal()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">확인</button>
@@ -18979,7 +18996,7 @@
       const itemsHtml = (d.checks || []).map(c => `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-800/80 text-xs">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="shrink-0 font-bold ${c.met ? 'text-emerald-400' : 'text-gray-500'}">${c.met ? '✓' : '·'}</span>
+            <span class="shrink-0 font-bold ${c.met ? 'text-emerald-400' : 'text-gray-500'}">${c.met ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '·'}</span>
             <span class="truncate ${c.met ? 'text-white font-semibold' : 'text-gray-400'}">${escapeHtml(c.name)}</span>
           </div>
           <span class="shrink-0 font-mono text-[11px] ${c.met ? 'text-emerald-400 font-bold' : 'text-gray-500'}">${escapeHtml(c.detail || '')}</span>
@@ -19461,89 +19478,100 @@
   </script>
 
 <script>
-// [v80.71] Commercial Fintech Line SVG Icon System (Lucide-style 1.9px stroke + glowing status dots)
+// [v80.89] Commercial Fintech Line SVG Icon System (Safety-Net Runtime Converter with Unicode-Escaped Keys)
 (function () {
-  const S = (inner, cls = '') =>
-    `<svg class="m-ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
-
   const MAP = {
-    '🛡️': S('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 'text-blue-400'),
-    '🛡':  S('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 'text-blue-400'),
-    '⚠️': S('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>', 'text-amber-400'),
-    '⚠':  S('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>', 'text-amber-400'),
-    '🔄': S('<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>', 'text-sky-400'),
-    '🎯': S('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>', 'text-blue-400'),
-    '🔥': S('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', 'text-rose-400'),
-    '❄️': S('<path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/>', 'text-sky-400'),
-    '⚡': S('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', 'text-amber-400'),
-    '🚀': S('<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>', 'text-emerald-400'),
-    '📊': S('<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>', 'text-blue-400'),
-    '📈': S('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>', 'text-red-400'),
-    '📉': S('<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>', 'text-blue-400'),
-    '🏦': S('<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/>', 'text-indigo-400'),
-    '☀️': S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 'text-amber-400'),
-    '☀':  S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 'text-amber-400'),
-    '🌙': S('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>', 'text-indigo-300'),
-    '💾': S('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>', 'text-blue-400'),
-    '📌': S('<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>', 'text-sky-400'),
-    '☁️': S('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>', 'text-sky-400'),
-    '⚙️': S('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', 'text-gray-400'),
-    '🔒': S('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 'text-amber-400'),
-    '👁️': S('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'text-gray-300'),
-    '📋': S('<rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>', 'text-blue-400'),
-    '✨': S('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>', 'text-blue-400'),
-    '🧭': S('<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>', 'text-sky-400'),
-    '🎛️': S('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>', 'text-blue-400'),
-    '🗺️': S('<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>', 'text-blue-400'),
-    '🔮': S('<circle cx="12" cy="12" r="9"/><path d="M8 12a4 4 0 0 1 4-4"/>', 'text-purple-400'),
-    '📦': S('<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>', 'text-sky-400'),
-    '🏢': S('<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>', 'text-slate-300'),
-    '🛒': S('<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>', 'text-emerald-400'),
-    '✏️': S('<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>', 'text-gray-300'),
-    '❌': S('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 'text-rose-400'),
-    '🤖': S('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>', 'text-blue-400'),
-    '🟢': '<span class="m-dot m-dot-green" aria-hidden="true"></span>',
-    '🟡': '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>',
-    '🔴': '<span class="m-dot m-dot-red" aria-hidden="true"></span>',
-    '🔵': '<span class="m-dot m-dot-blue" aria-hidden="true"></span>',
-    '⚪': '<span class="m-dot m-dot-gray" aria-hidden="true"></span>',
-    // [v80.88] Full codebase & backend JSON emoji coverage
-    '🔍': S('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', 'text-blue-400'),
-    '🚫': S('<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>', 'text-rose-400'),
-    '🚦': S('<rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>', 'text-amber-400'),
-    '💧': S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-blue-400'),
-    '🌱': S('<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>', 'text-emerald-400'),
-    '👀': S('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'text-sky-400'),
-    '📡': S('<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>', 'text-emerald-400'),
-    '⏰': S('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/>', 'text-amber-400'),
-    '📒': S('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>', 'text-blue-400'),
-    '✅': S('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>', 'text-emerald-400'),
-    '🖥️': S('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', 'text-blue-400'),
-    '🖥':  S('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', 'text-blue-400'),
-    '🕘': S('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 'text-gray-400'),
-    '🏛️': S('<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/>', 'text-indigo-400'),
-    '🏛':  S('<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/>', 'text-indigo-400'),
-    '⏸️': S('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', 'text-gray-400'),
-    '⏸':  S('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', 'text-gray-400'),
-    '📝': S('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>', 'text-amber-400'),
-    '💬': S('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 'text-amber-400'),
-    '🙈': S('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 'text-amber-400'),
-    '💸': S('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>', 'text-rose-400'),
-    '🚨': S('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>', 'text-rose-400'),
-    '🔗': S('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', 'text-blue-400'),
-    '⭐': S('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 'text-amber-400'),
-    '💼': S('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>', 'text-blue-400'),
-    '👤': S('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 'text-gray-400'),
-    '🙋': S('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>', 'text-blue-400'),
-    '💄': S('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>', 'text-pink-400'),
-    '🚢': S('<path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/>', 'text-sky-400'),
-    '🍜': S('<path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 21h8"/>', 'text-amber-400'),
-    '🩺': S('<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>', 'text-emerald-400'),
-    '🚗': S('<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>', 'text-blue-400'),
-    '🔋': S('<rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/><path d="M11 9l-2 3h4l-2 3"/>', 'text-emerald-400'),
-    '🛢️': S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-amber-400'),
-    '🛢':  S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>', 'text-amber-400'),
-    '💵': S('<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>', 'text-emerald-400'),
+    '\u{1F6E1}\u{FE0F}': window.mIco('shield'),
+    '\u{1F6E1}': window.mIco('shield'),
+    '\u{26A0}\u{FE0F}': window.mIco('alert-triangle'),
+    '\u{26A0}': window.mIco('alert-triangle'),
+    '\u{1F6A8}': window.mIco('alert-danger'),
+    '\u{1F504}': window.mIco('refresh-cw'),
+    '\u{1F3AF}': window.mIco('target'),
+    '\u{1F525}': window.mIco('flame'),
+    '\u{2744}\u{FE0F}': window.mIco('snowflake'),
+    '\u{2744}': window.mIco('snowflake'),
+    '\u{26A1}': window.mIco('zap'),
+    '\u{1F680}': window.mIco('rocket'),
+    '\u{1F4CA}': window.mIco('bar-chart-3'),
+    '\u{1F4C8}': window.mIco('trending-up'),
+    '\u{1F4C9}': window.mIco('trending-down'),
+    '\u{1F3E6}': window.mIco('landmark'),
+    '\u{1F3DB}\u{FE0F}': window.mIco('landmark'),
+    '\u{1F3DB}': window.mIco('landmark'),
+    '\u{2600}\u{FE0F}': window.mIco('sun'),
+    '\u{2600}': window.mIco('sun'),
+    '\u{1F319}': window.mIco('moon'),
+    '\u{1F4BE}': window.mIco('cpu'),
+    '\u{1F916}': window.mIco('cpu'),
+    '\u{1F4CC}': window.mIco('pin'),
+    '\u{2601}\u{FE0F}': window.mIco('cloud'),
+    '\u{2601}': window.mIco('cloud'),
+    '\u{2699}\u{FE0F}': window.mIco('settings'),
+    '\u{2699}': window.mIco('settings'),
+    '\u{1F512}': window.mIco('lock'),
+    '\u{1F441}\u{FE0F}': window.mIco('eye'),
+    '\u{1F441}': window.mIco('eye'),
+    '\u{1F440}': window.mIco('eye-sky'),
+    '\u{1F648}': window.mIco('eye-off'),
+    '\u{1F4CB}': window.mIco('clipboard-list'),
+    '\u{2728}': window.mIco('sparkles'),
+    '\u{1F52E}': window.mIco('sparkles'),
+    '\u{1F9ED}': window.mIco('compass'),
+    '\u{1F39B}\u{FE0F}': window.mIco('sliders'),
+    '\u{1F39B}': window.mIco('sliders'),
+    '\u{1F5FA}\u{FE0F}': window.mIco('map'),
+    '\u{1F5FA}': window.mIco('map'),
+    '\u{1F4E6}': window.mIco('package'),
+    '\u{1F3E2}': window.mIco('building-2'),
+    '\u{1F6D2}': window.mIco('shopping-cart'),
+    '\u{270F}\u{FE0F}': window.mIco('pencil'),
+    '\u{270F}': window.mIco('pencil'),
+    '\u{274C}': window.mIco('x-circle'),
+    '\u{2705}': window.mIco('check-circle'),
+    '\u{1F50D}': window.mIco('search'),
+    '\u{1F6AB}': window.mIco('ban'),
+    '\u{1F6A6}': window.mIco('gauge'),
+    '\u{1F4A7}': window.mIco('droplet'),
+    '\u{1F331}': window.mIco('sprout'),
+    '\u{1F4E1}': window.mIco('radio'),
+    '\u{23F0}': window.mIco('alarm-clock'),
+    '\u{1F4D2}': window.mIco('book-open'),
+    '\u{1F4D6}': window.mIco('book-open'),
+    '\u{1F5A5}\u{FE0F}': window.mIco('monitor'),
+    '\u{1F5A5}': window.mIco('monitor'),
+    '\u{1F558}': window.mIco('clock'),
+    '\u{23F8}\u{FE0F}': window.mIco('pause-circle'),
+    '\u{23F8}': window.mIco('pause-circle'),
+    '\u{1F4DD}': window.mIco('file-pen'),
+    '\u{1F4AC}': window.mIco('message-square'),
+    '\u{1F4B8}': window.mIco('banknote'),
+    '\u{23F3}': window.mIco('hourglass'),
+    '\u{1F514}': window.mIco('bell'),
+    '\u{1F9EA}': window.mIco('flask-conical'),
+    '\u{1F4E8}': window.mIco('send'),
+    '\u{1F310}': window.mIco('globe'),
+    '\u{270D}\u{FE0F}': window.mIco('pen-line'),
+    '\u{270D}': window.mIco('pen-line'),
+    '\u{1F517}': window.mIco('link'),
+    '\u{2B50}': window.mIco('star'),
+    '\u{1F4BC}': window.mIco('briefcase'),
+    '\u{1F464}': window.mIco('user'),
+    '\u{1F64B}': window.mIco('user-check'),
+    '\u{1F484}': window.mIco('sparkles'),
+    '\u{1F6A2}': window.mIco('ship'),
+    '\u{1F35C}': window.mIco('bowl'),
+    '\u{1FA7A}': window.mIco('activity'),
+    '\u{1F697}': window.mIco('car'),
+    '\u{1F50B}': window.mIco('battery'),
+    '\u{1F6E2}\u{FE0F}': window.mIco('fuel'),
+    '\u{1F6E2}': window.mIco('fuel'),
+    '\u{1F4B5}': window.mIco('dollar-sign'),
+    '\u{1F7E2}': window.mDot('green'),
+    '\u{1F7E1}': window.mDot('yellow'),
+    '\u{1F534}': window.mDot('red'),
+    '\u{1F535}': window.mDot('blue'),
+    '\u{26AA}': window.mDot('gray'),
   };
 
   const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);
