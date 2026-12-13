@@ -1498,14 +1498,14 @@
   </section>
 
   <!-- Main Viewport-Wide Container -->
-  <main class="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5">
+  <main class="flex-1 w-full max-w-[1360px] mx-auto px-3 sm:px-6 pt-2 pb-5 sm:py-4">
 
     <!-- =================================================================== -->
     <!-- 1. SCREENER 1-COLUMN CARD LIST VIEW (초입 / 진행 / 경계 / 장기 / 이탈) -->
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
       <!-- [v80.76] P2-3-1 비로그인 신규 방문자 가치 제안 배너 (닫기 상태 localStorage 기억) -->
-      <section id="welcome-value-banner" class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-4 sm:p-5 space-y-3" aria-label="모모포트 서비스 안내">
+      <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-4 sm:p-5 space-y-3" aria-label="모모포트 서비스 안내">
         <div class="flex items-start justify-between gap-3">
           <div class="space-y-1">
             <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-400">
@@ -1557,7 +1557,7 @@
         
 
         <!-- 30초 MARKET PULSE 핵심 4대 지표 + 참고 비중 -->
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 font-mono">
+        <div class="grid grid-cols-3 lg:grid-cols-5 gap-2 font-mono">
           <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('feargreed')" class="cursor-pointer bg-[#0d1117] hover:bg-[#181a20] border border-gray-800 rounded-xl p-2.5 transition">
             <div class="text-[11px] text-gray-400">시장 체온</div>
             <div id="mp-temp" class="text-base font-extrabold text-white mt-0.5">—</div>
@@ -1573,7 +1573,7 @@
             <div id="mp-nhl" class="text-base font-extrabold text-white mt-0.5">—</div>
             <div id="mp-fg-sub" class="text-[10px] text-gray-500 truncate">공탐 韓/美</div>
           </div>
-          <div class="col-span-2 bg-[#0d1117] border border-gray-800 rounded-xl p-2.5 flex items-center justify-between gap-3">
+          <div class="col-span-3 lg:col-span-2 bg-[#0d1117] border border-gray-800 rounded-xl p-2.5 flex items-center justify-between gap-3">
             <div class="min-w-0 space-y-1 flex-1">
               <div class="flex items-center gap-1.5">
                 <span class="text-[11px] text-gray-400">참고 비중</span>
@@ -3384,7 +3384,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.79</span>
+            <span>내부 빌드 확인용: v80.80</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -19851,12 +19851,14 @@ document.addEventListener('keydown', (e) => {
       const hasPersonal = (typeof state !== 'undefined') &&
         ((Array.isArray(state.myHoldings) && state.myHoldings.length > 0) ||
          (Array.isArray(state.journalEntries) && state.journalEntries.length > 0));
-      banner.classList.toggle('hidden', dismissed || hasPersonal);
+      const hideBanner = dismissed || hasPersonal;
+      banner.hidden = hideBanner;
+      banner.classList.toggle('hidden', hideBanner);
     };
 
     window.dismissWelcomeBanner = function () {
       const banner = document.getElementById('welcome-value-banner');
-      if (banner) banner.classList.add('hidden');
+      if (banner) { banner.hidden = true; banner.classList.add('hidden'); }
       try { localStorage.setItem(window.WELCOME_DISMISS_KEY, '1'); } catch (e) {}
     };
 
