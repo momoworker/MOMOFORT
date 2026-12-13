@@ -1137,23 +1137,53 @@
     }
     @media (max-width: 640px) {
       html {
-        font-size: 15px;
+        font-size: 14.5px;
       }
-      .t1-btn, .t2-btn, .preset-btn,
-      #btn-mkt-kr, #btn-mkt-us,
-      #btn-home-adv-drawer,
+      /* 모바일 상단 고정 헤더 슬림화 (화면 점유율 최소화) */
+      header .py-1 {
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+      }
+      #btn-mkt-kr, #btn-mkt-us {
+        min-height: 28px !important;
+        padding: 3px 9px !important;
+        font-size: 11px !important;
+      }
+      .hdr-pill,
       #btn-rules-help-modal,
       #btn-kiwoom-cart-open,
       #btn-mobile-search-toggle,
-      #btn-mobile-tools-toggle,
-      footer nav button,
-      #rules-guide-modal button[onclick*="closeRulesGuideModal"] {
-        min-height: 44px !important;
+      #btn-mobile-tools-toggle {
+        min-height: 30px !important;
+        height: 30px !important;
         display: inline-flex;
         align-items: center;
       }
-      .hdr-pill {
-        min-height: 40px;
+      .t1-btn {
+        min-height: 32px !important;
+        padding: 4px 10px !important;
+        display: inline-flex;
+        align-items: center;
+      }
+      .t2-btn {
+        min-height: 30px !important;
+        padding: 3px 9px !important;
+        display: inline-flex;
+        align-items: center;
+      }
+      /* 본문 필터·푸터·모달 닫기 버튼은 넉넉한 터치 영역 유지 */
+      .preset-btn,
+      #btn-home-adv-drawer,
+      footer nav button,
+      #rules-guide-modal button[onclick*="closeRulesGuideModal"] {
+        min-height: 36px !important;
+        display: inline-flex;
+        align-items: center;
+      }
+      .legend-inline-bar {
+        padding: 6px 9px !important;
+        gap: 4px 8px !important;
+        font-size: 10.5px !important;
       }
       .nav-group-lbl {
         display: none;
@@ -1165,7 +1195,7 @@
         padding: 12px 13px !important;
       }
       #strategy-preset-bar {
-        gap: 8px !important;
+        gap: 6px !important;
       }
     }
 
@@ -3352,7 +3382,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.77</span>
+            <span>내부 빌드 확인용: v80.78</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -5200,7 +5230,8 @@
           : '';
 
         const dispIndustry = (typeof formatIndustryLabel === 'function') ? formatIndustryLabel(stock.industry) : stock.industry;
-        const chgDirArrow = stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : '');
+        const _rawChgTxt = String(stock.changeText || '').trim();
+        const chgDirArrow = /^[▲▼+-]/.test(_rawChgTxt) ? '' : (stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : ''));
         const bandSummaryTxt = bp ? `${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}` : `${alignTag} ${stock.alignWeeks || 0}주`;
         const statusPillHtml = bp
           ? `<span class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${bp.statusCls}">${bp.statusBadge}</span>`
@@ -5302,7 +5333,7 @@
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
               <div class="font-bold text-white text-[13px]">${fmtStrComma(stock.lastClose || '—')}</div>
-              <div class="text-[11px] font-bold ${chgColor}">${stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : '')}${stock.changeText}</div>
+              <div class="text-[11px] font-bold ${chgColor}">${/^[▲▼+-]/.test(String(stock.changeText || '').trim()) ? '' : (stock.changePct > 0 ? '▲ ' : (stock.changePct < 0 ? '▼ ' : ''))}${stock.changeText}</div>
             </td>
             <td class="px-2 py-2.5 text-center whitespace-nowrap">
               <span class="inline-block min-w-[24px] px-1.5 py-0.5 rounded-md border text-[11px] font-mono font-bold ${gradeCls}">${stock.rightBadge}</span>
