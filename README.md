@@ -1,3 +1,6 @@
+## v80.64 (2026-12-13)
+- **카카오톡/SNS 공유 배너(`og-image.png`) 새 로고 교체 & 캐시 갱신**: 기존 `M` 아이콘 대신 새 파란 방패+화살표 로고로 `og-image.png`(1200×630)를 교체하고, `index.html`의 `og:image` / `twitter:image`에 `?v=8064` 버전 쿼리를 추가해 카카오톡 캐시를 즉시 갱신하도록 반영했습니다.
+
 ## v80.63 (2026-12-13) — 미국·국내 전체검색 밸류에이션 4지표(Fwd PER·PBR·ROE·배당수익률) 보강
 - **미국·국내 실시간 밸류에이션 확장 (`worker.js`)**:
   - `fetchYahooUsFinancials` 단일 호출에 `forwardPeRatio`·`trailingPeRatio`·`trailingPbRatio`·`quarterlyNetIncome`·`quarterlyStockholdersEquity`를 추가해 미국 종목 `12M Fwd PER`, `PBR`, `ROE`(4분기 순이익/자본총계)를 추가 네트워크 지연 없이 산출.
