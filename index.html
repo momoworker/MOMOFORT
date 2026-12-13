@@ -2141,6 +2141,17 @@
           </div>
           <div id="ind-ai-share-legend" class="lg:col-span-4 flex flex-col justify-center gap-2 bg-[#0d1117] rounded-xl border border-gray-800 p-3"></div>
         </div>
+        <!-- [v80.69] 매크로 AI 토큰 탭 통합: 주간/일간 총 소비량 KPI + TOP 10 모델 순위표 -->
+        <div class="pt-1 border-t border-gray-800/80 space-y-3">
+          <div id="aitoken-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+          <div class="bg-[#0d1117] rounded-xl border border-gray-800 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">주간 TOP 10 AI 모델 토큰 소비량</span>
+              <span id="aitoken-panel-meta" class="text-[10px] font-mono text-gray-500">OpenRouter Live Rankings</span>
+            </div>
+            <div id="aitoken-models-table" class="overflow-x-auto"></div>
+          </div>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-gray-500">
           <span id="ind-ai-share-source">Source: OpenRouter (openrouter.ai/rankings) · Licensed under CC BY 4.0</span>
           <span id="ind-ai-share-note">※ 각 제공사 토크나이저 기준 집계</span>
@@ -2948,36 +2959,7 @@
 
 
 
-      <!-- [v77.1] 글로벌 AI 토큰 지수 패널 (OpenRouter 실시간 LLM 토큰 소비량) -->
-      <div id="macro-aitoken-panel" class="hidden space-y-4">
-        <div class="v77-card bg-[#161b22] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-bold text-white">⚡ 글로벌 AI 토큰 지수 (실제 LLM 토큰 소비량)</h3>
-              <p id="aitoken-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">OpenRouter Live Rankings · 전 세계 개발자·서비스 실사용 토큰 집계 (1T = 1조 토큰)</p>
-            </div>
-            <button type="button" id="btn-aitoken-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition">🔄 실시간 갱신</button>
-          </div>
-          <div id="aitoken-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            <div class="v77-subbox bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-gray-200">📈 누적 AI 토큰 소비 추이 (주간 TOP10 합계 · T)</span>
-                <span id="aitoken-hist-caption" class="text-[11px] font-mono text-gray-400"></span>
-              </div>
-              <div class="relative h-56 w-full"><canvas id="macroAiTokenHistChart"></canvas></div>
-            </div>
-            <div class="v77-subbox bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-gray-200">🏢 AI 모델 공급사 점유율 (Market Share)</span>
-                <span class="hidden text-[11px] font-mono text-gray-400">OpenRouter 기준</span>
-              </div>
-              <div id="aitoken-share-bars" class="space-y-2 pt-1"></div>
-            </div>
-          </div>
-          <div id="aitoken-models-table" class="overflow-x-auto"></div>
-        </div>
-      </div>
+
 
     </div>
 
@@ -10549,8 +10531,7 @@
       }).join('');
       const aiHwBtns = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`
         + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
-        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
-        + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>⚡ AI 토큰</span></button>`;
+        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`;
       const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button><span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`;
       bar.innerHTML = sigBtn + secBtns + allBtn + aiHwBtns;
     }
@@ -10597,6 +10578,11 @@
     }
 
     function setMacroSubTab(secId) {
+      if (secId === 'AI_TOKEN') {
+        if (typeof switchTab === 'function') switchTab('industry');
+        if (typeof setIndViewTab === 'function') setIndViewTab('ai');
+        return;
+      }
       state.macroSubTab = secId || 'ALL';
       applyMacroSubTabFilter();
       try { window.scrollTo(0, 0); } catch (e) {}
@@ -14920,6 +14906,7 @@
             </div>`;
           }).join('');
         }
+        try { if (typeof renderMacroAiTokenPanel === 'function') renderMacroAiTokenPanel(true); } catch (e) {}
         return;
       }
 
@@ -14953,6 +14940,7 @@
               </div>`;
             }).join('');
       }
+      try { if (typeof renderMacroAiTokenPanel === 'function') renderMacroAiTokenPanel(true); } catch (e) {}
     }
 
     // [v77.8_fix] KR·US 통합 종목 풀 조회 — 기존 코드가 존재하지 않는 전역 STOCKS를 참조해 클릭 이동이 죽어 있던 문제 수정
@@ -17648,7 +17636,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.68</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.69</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
