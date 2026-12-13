@@ -3398,7 +3398,7 @@
         <div id="rules-sec-glossary" class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-3 text-xs text-gray-300">
           <div class="border-b border-gray-800 pb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm sm:text-base font-bold text-white">📖 핵심 약어 · 등급 용어 사전</h3>
+              <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-4 h-4 inline-block align-[-2.5px] mr-1.5 shrink-0 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>핵심 약어 · 등급 용어 사전</h3>
               <p class="text-gray-400 mt-0.5">화면 범례·툴팁과 동일한 단일 기준으로 관리되는 전체 약어 설명입니다.</p>
             </div>
           </div>
@@ -3407,10 +3407,10 @@
 
         <!-- [v80.76] 데이터 출처 안내 및 내부 빌드 정보 (공개 화면 버전 숨김 대체) -->
         <div id="rules-sec-sources" class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-2.5 text-xs text-gray-300">
-          <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
+          <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.86</span>
+            <span>내부 빌드 확인용: v80.87</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -3673,7 +3673,7 @@
       <section id="blog-list-section" class="p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
-            <span>✍️ 모모포트 블로그 · 시황 &amp; 생각 노트</span>
+            <span><svg class="w-4 h-4 inline-block align-[-2.5px] mr-1.5 shrink-0 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>모모포트 블로그 · 시황 &amp; 생각 노트</span>
           </h2>
         </div>
 
@@ -12611,7 +12611,7 @@
             const dueMs = new Date(c.reviewAt).getTime();
             const isDue = !Number.isFinite(dueMs) || now >= dueMs;
             const statusPill = isDue
-              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[10px] font-bold">🔔 재판단 시점 도래</span>'
+              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[10px] font-bold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>재판단 시점 도래</span>'
               : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[10px] font-mono">예정 ${String(c.reviewAt || '').slice(5, 16).replace('T', ' ')}</span>`;
             return `
               <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0d1117] border border-gray-800 px-2.5 py-2">
@@ -13034,7 +13034,7 @@
             const isUnrecorded = !String(h.thesis || '').trim() || !String(h.invalidationRule || '').trim();
             const unrecPill = isUnrecorded ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-sans font-semibold">근거 미기록</span>' : '';
             const brokenPill = h.thesisStatus === 'broken' ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 text-rose-300 text-[10px] font-sans font-bold"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>근거 훼손</span>' : '';
-            const lateCyclePill = (st && Number(st.alignWeeks || 0) >= (_dCfg.lateCycleWeeks || 12)) ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-sans font-semibold">⏳ 후반 ${st.alignWeeks}주</span>` : '';
+            const lateCyclePill = (st && Number(st.alignWeeks || 0) >= (_dCfg.lateCycleWeeks || 12)) ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-sans font-semibold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>후반 ${st.alignWeeks}주</span>` : '';
 
             let alertBadge = '<span class="px-2 py-0.5 rounded-full bg-[#161b22] border border-gray-700 text-gray-300">정상 보유</span>';
             if (curP <= stopP) {
@@ -14200,11 +14200,11 @@
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="space-y-1">
               <div class="text-xs font-bold text-red-400">매수 상위 창구</div>
-              ${buyers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '🌐 ' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
+              ${buyers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
             </div>
             <div class="space-y-1">
               <div class="text-xs font-bold text-blue-400">매도 상위 창구</div>
-              ${sellers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '🌐 ' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
+              ${sellers.map(x => `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0d1117] border border-gray-800/70"><span class="truncate ${x.isForeign ? 'text-purple-300 font-bold' : 'text-gray-200'}">${x.isForeign ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>' : ''}${escapeHtml(x.name)}</span><span class="font-mono text-gray-300 shrink-0">${Number(x.qty || 0).toLocaleString('ko-KR')}</span></div>`).join('')}
             </div>
           </div>` : '<div class="py-4 text-center text-gray-500 text-[11px]">거래원 데이터가 없습니다.</div>';
 
@@ -14233,7 +14233,7 @@
               ${obRowsHtml}
             </div>
             <div class="space-y-1.5">
-              <div class="text-xs font-bold text-gray-300">당일 주요 거래원 TOP 5 <span class="text-[11px] font-normal text-purple-300">(🌐 외국계 창구)</span></div>
+              <div class="text-xs font-bold text-gray-300">당일 주요 거래원 TOP 5 <span class="text-[11px] font-normal text-purple-300">(<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>외국계 창구)</span></div>
               ${brokerHtml}
             </div>
           </div>`;
@@ -15127,7 +15127,7 @@
         }
         const sm = j.summary || {};
         const modeBadge = j.dryRun
-          ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">🧪 DRY-RUN</span>'
+          ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN</span>'
           : (j.mode === 'real'
             ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">🔴 실전계좌</span>'
             : '<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300">🟡 모의계좌</span>');
@@ -15349,7 +15349,7 @@
         </div>
         ${j.notice ? `<div class="text-[11px] text-amber-300/90">${escapeHtml(j.notice)}</div>` : ''}
         <div class="space-y-1.5">
-          <div class="text-[11px] font-bold text-gray-300">⏳ 미체결 주문 (${unfilled.length}건)</div>
+          <div class="text-[11px] font-bold text-gray-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>미체결 주문 (${unfilled.length}건)</div>
           ${unfilledHtml}
         </div>
         <div class="space-y-1.5 pt-2 border-t border-gray-800/80">
@@ -15490,7 +15490,7 @@
       if (!kpiEl) return;
       const d = AI_TOKEN_INDEX;
       if (!d || !Array.isArray(d.topModels) || !d.topModels.length) {
-        kpiEl.innerHTML = `<div class="col-span-2 lg:col-span-4 p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400">⏳ 실시간 글로벌 AI 토큰 소비량(OpenRouter)을 불러오는 중입니다...</div>`;
+        kpiEl.innerHTML = `<div class="col-span-2 lg:col-span-4 p-4 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>실시간 글로벌 AI 토큰 소비량(OpenRouter)을 불러오는 중입니다...</div>`;
         if (!skipAutoFetch) fetchLiveAiHwMacro(false);
         return;
       }
@@ -15609,7 +15609,7 @@
         if (!skipAutoFetch && typeof fetchLiveAiHwMacro === 'function') fetchLiveAiHwMacro(false);
         if (emptyEl) {
           emptyEl.classList.remove('hidden');
-          emptyEl.innerHTML = '<span>⏳ OpenRouter 글로벌 AI 트래픽 데이터를 불러오는 중입니다...</span>';
+          emptyEl.innerHTML = '<span><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>OpenRouter 글로벌 AI 트래픽 데이터를 불러오는 중입니다...</span>';
         }
         return;
       }
@@ -15729,7 +15729,7 @@
           : '';
         emptyEl.innerHTML = shares.length
           ? `<div class="max-w-sm space-y-1.5"><div class="text-sm font-bold text-white">일별 점유율 추이 차트 준비 완료</div><div class="text-[11px] text-gray-400 leading-relaxed">GitHub Actions에 <code class="px-1 py-0.5 rounded bg-gray-800 text-blue-300">OPENROUTER_API_KEY</code>가 연결되면 최근 30일 개발사·개별 모델별 일간 점유율 곡선이 자동 표시됩니다.</div>${stHint}</div>`
-          : '<span>⏳ OpenRouter 점유율 데이터 집계 중입니다.</span>';
+          : '<span><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>OpenRouter 점유율 데이터 집계 중입니다.</span>';
       }
       if (legEl) {
         legEl.innerHTML = !shares.length
@@ -15984,7 +15984,7 @@
         return;
       }
       drawer.classList.remove('hidden');
-      drawer.innerHTML = '<div class="text-amber-300 font-mono">⏳ 오라클 서버 24시간 감시 상태 · 실시간 알림을 불러오는 중...</div>';
+      drawer.innerHTML = '<div class="text-amber-300 font-mono"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>오라클 서버 24시간 감시 상태 · 실시간 알림을 불러오는 중...</div>';
       const j = await fetchKiwoomWatchState(false);
       if (!j) { drawer.innerHTML = '<div class="text-rose-400">감시 상태를 불러오지 못했습니다. 오라클 서버가 v77.0 이상인지 확인해 주세요.</div>'; return; }
       renderKiwoomWatchDrawer(j);
@@ -16008,13 +16008,13 @@
         ? `<span class="v77-badge-green px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">🟢 WebSocket 실시간 연결</span>`
         : `<span class="v77-badge-amber px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold" title="${escapeHtml(j.wsError || '')}">🟡 장외/대기 (장중 폴백 감시 활성)</span>`;
       const tgBadge = j.telegramConfigured
-        ? `<span class="v77-badge-blue px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 font-semibold">📨 텔레그램 연결됨</span>`
-        : `<span class="px-2 py-0.5 rounded bg-gray-700/60 border border-gray-600 text-gray-300">📨 텔레그램 미설정 (.env)</span>`;
+        ? `<span class="v77-badge-blue px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 font-semibold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 연결됨</span>`
+        : `<span class="px-2 py-0.5 rounded bg-gray-700/60 border border-gray-600 text-gray-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 미설정 (.env)</span>`;
       const rulesHtml = !rules.length
         ? '<div class="text-[11px] text-gray-400 py-2">등록된 감시 종목이 없습니다. 아래 보유 종목 카드의 <strong class="text-amber-300">🛡️ 감시</strong> 버튼을 눌러 설정하세요.</div>'
         : `<div class="space-y-1.5 font-mono">${rules.map(r => {
             const safeNm = String(r.name || r.ticker).replace(/'/g, '');
-            const modeBadge = r.autoSell ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-sans font-bold text-[10px]">⚡ 자동매도 ${r.sellRatio || 100}%</span>` : `<span class="v77-badge-amber px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-sans font-bold text-[10px]">🔔 알림만</span>`;
+            const modeBadge = r.autoSell ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-sans font-bold text-[10px]">⚡ 자동매도 ${r.sellRatio || 100}%</span>` : `<span class="v77-badge-amber px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-sans font-bold text-[10px]"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>알림만</span>`;
             const trigBadge = r.triggered ? `<span class="px-1.5 py-0.5 rounded bg-purple-600/30 border border-purple-400/50 text-purple-200 font-sans text-[10px]">발동완료</span>` : (r.trailingArmed ? `<span class="v77-badge-green px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-sans text-[10px]">🎯 트레일링 무장</span>` : '');
             const trailStopPx = (r.highWaterMark > 0 && r.trailDropPct > 0) ? Math.round(r.highWaterMark * (1 - r.trailDropPct / 100)) : 0;
             return `<div class="v77-subbox flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#161b22] border border-gray-800"><div class="space-y-0.5"><div class="flex flex-wrap items-center gap-1.5"><strong class="text-white font-sans">${escapeHtml(r.name)}</strong>${modeBadge}${trigBadge}</div><div class="text-[11px] text-gray-400">현재 ${Number(r.lastPrice || 0).toLocaleString()}원 · 고점 ${Number(r.highWaterMark || 0).toLocaleString()}원 · 방어선 <strong class="text-gray-200">${Number(r.stopPrice || 0).toLocaleString()}원</strong>${r.trailActivatePct > 0 ? ` · 트레일링 +${r.trailActivatePct}% / -${r.trailDropPct}%${trailStopPx > 0 ? ` (기준 ${trailStopPx.toLocaleString()}원)` : ''}` : ''}</div></div><div class="flex items-center gap-1.5 font-sans">${r.triggered ? `<button type="button" onclick="mutateKiwoomWatchRule('rearm', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">재무장</button>` : ''}<button type="button" onclick="mutateKiwoomWatchRule('delete', '${escapeHtml(r.ticker)}', '${safeNm}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-rose-600 text-gray-200 hover:text-white font-bold text-[11px]">해제</button></div></div>`;
@@ -16026,14 +16026,14 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2">
           <div class="flex flex-wrap items-center gap-2"><strong class="text-amber-300">🛡️ 24시간 실시간 감시 · 트레일링 스탑 · 체결 알림</strong>${wsBadge}${tgBadge}</div>
           <div class="flex items-center gap-1.5">
-            <button type="button" onclick="testKiwoomWatchTelegram()" class="btn-kiwoom-tg-test px-2 py-1 rounded bg-sky-600/25 hover:bg-sky-600/45 border border-sky-500/40 text-sky-200 text-[11px] font-semibold">📨 텔레그램 테스트</button>
+            <button type="button" onclick="testKiwoomWatchTelegram()" class="btn-kiwoom-tg-test px-2 py-1 rounded bg-sky-600/25 hover:bg-sky-600/45 border border-sky-500/40 text-sky-200 text-[11px] font-semibold"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>텔레그램 테스트</button>
             <button type="button" onclick="lockKiwoomAdminSession()" title="관리자 PIN 잠금 (다른 사람 사용 전)" class="px-2 py-1 rounded bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-[11px] font-semibold">🔒 잠금</button>
             <button type="button" onclick="toggleKiwoomWatchDrawer(true)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[11px]">새로고침</button>
             <button type="button" onclick="toggleKiwoomWatchDrawer(false)" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 text-[11px]">닫기</button>
           </div>
         </div>
         <div class="space-y-1.5"><div class="text-[11px] font-bold text-gray-300">📡 감시 중인 종목 (${rules.length}건 · 기본 알림모드, 종목별 자동매도 ON/OFF)</div>${rulesHtml}</div>
-        <div class="space-y-1.5 pt-2 border-t border-gray-800/80"><div class="text-[11px] font-bold text-gray-300">🔔 실시간 감시 · 체결 알림 로그 (20초 자동갱신)</div>${eventsHtml}</div>`;
+        <div class="space-y-1.5 pt-2 border-t border-gray-800/80"><div class="text-[11px] font-bold text-gray-300"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>실시간 감시 · 체결 알림 로그 (20초 자동갱신)</div>${eventsHtml}</div>`;
     }
 
     async function testKiwoomWatchTelegram() {
@@ -16390,7 +16390,7 @@
           return;
         }
         window._kiwoomOrderSession = { type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'), label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간') };
-        const modeTxt = j.dryRun ? '🧪 DRY-RUN(테스트)' : (j.mode === 'real' ? '🔴 실전투자' : '🟡 모의투자');
+        const modeTxt = j.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN(테스트)' : (j.mode === 'real' ? '🔴 실전투자' : '🟡 모의투자');
         const winTxt = j.orderLabel || (j.withinWindow ? '주문가능시간' : '주문 대기시간(08:30·16:00 개시)');
         bar.innerHTML = `<span class="text-emerald-300">🟢 중계서버 연결됨 · ${modeTxt} · ${escapeHtml(winTxt)} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
         const submitBtn = document.getElementById('btn-kiwoom-submit');
@@ -16563,7 +16563,7 @@
         const trailed = _autoRegisterTrailingStopHoldings(cart, j.results || []);
         const rows = (j.results || []).map(it => {
           const okCls = it.ok ? 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300' : 'bg-rose-950/35 border-rose-500/35 text-rose-300';
-          const icon = it.ok ? (it.dryRun ? '🧪' : '✅') : '❌';
+          const icon = it.ok ? (it.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>' : '✅') : '❌';
           return `<div class="p-2 rounded-lg border ${okCls}">${icon} <strong>${escapeHtml(it.name || it.ticker)}</strong>(${escapeHtml(it.ticker)}) — ${escapeHtml(it.msg || '')}${it.ordNo ? ` [주문번호 ${escapeHtml(it.ordNo)}]` : ''}</div>`;
         }).join('');
         const trailNote = trailed > 0
