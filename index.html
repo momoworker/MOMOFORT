@@ -1125,18 +1125,23 @@
     @keyframes momoShimmer {
       100% { transform: translateX(100%); }
     }
-    /* 모바일 11열 표 고정 종목열 + 스크롤 힌트 */
-    .screener-table th.col-sticky-name,
-    .screener-table td.col-sticky-name {
-      position: sticky;
-      left: 0;
-      z-index: 2;
-      background-color: var(--bg-surface);
-      box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.35);
-    }
-    .screener-table thead th.col-sticky-name {
-      background-color: var(--bg-subtle);
-      z-index: 3;
+    /* 모바일(767px 이하) 전용 11열 표 고정 종목열 (데스크톱 호버 끊김·그림자 방지) */
+    @media (max-width: 767px) {
+      .screener-table th.col-sticky-name,
+      .screener-table td.col-sticky-name {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background-color: var(--bg-surface);
+        box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.35);
+      }
+      .screener-table thead th.col-sticky-name {
+        background-color: var(--bg-subtle);
+        z-index: 3;
+      }
+      .screener-table tbody tr:hover td.col-sticky-name {
+        background-color: var(--bg-surface-hover);
+      }
     }
     @media (max-width: 640px) {
       html {
@@ -3405,7 +3410,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.85</span>
+            <span>내부 빌드 확인용: v80.86</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
