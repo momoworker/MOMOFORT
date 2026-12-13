@@ -3352,7 +3352,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.76</span>
+            <span>내부 빌드 확인용: v80.77</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -4290,7 +4290,7 @@
     }
 
     function switchTab(tabKey, skipHistory = false) {
-      if (state.marketCountry === 'US' && (tab === 'derivatives' || tab === 'export')) {
+      if (state.marketCountry === 'US' && (tabKey === 'derivatives' || tabKey === 'export')) {
         if (typeof showBriefToast === 'function') {
           showBriefToast('수급·수출 메뉴는 한국 시장 전용입니다. 상단에서 🇰🇷 한국으로 전환해 주세요.');
         }
