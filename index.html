@@ -6,7 +6,7 @@
   <title>모모포트(MOMOFORT) · 한국·미국 주도주 탐색기 | 주봉 정배열·수급·신용잔고</title>
   <link rel="manifest" href="/manifest.webmanifest?v=8030" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8030" />
-  <meta name="theme-color" id="meta-theme-color" content="#09090b" />
+  <meta name="theme-color" id="meta-theme-color" content="#070a10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -694,6 +694,122 @@
       .stock-card-modern .font-mono {
         word-break: keep-all;
       }
+    }
+
+    /* ===================================================================== */
+    /* [v80.70] Pro Dark Commercial Fintech Design System (TradingView/Koyfin) */
+    /* ===================================================================== */
+    html:not(.day-mode) body {
+      background-color: #070a10 !important;
+      background-image:
+        radial-gradient(ellipse 85% 420px at 50% -120px, rgba(37, 99, 235, 0.13), transparent 72%),
+        radial-gradient(ellipse 50% 300px at 85% 0%, rgba(14, 165, 233, 0.06), transparent 65%);
+      background-attachment: fixed;
+      color: #e6edf3;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Glassmorphic Sticky Header */
+    html:not(.day-mode) header {
+      background-color: rgba(7, 10, 16, 0.80) !important;
+      backdrop-filter: blur(18px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.075) !important;
+      box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.75);
+    }
+
+    /* 3-Tier Surface Depth: Elevated Cards & Recessed Wells */
+    html:not(.day-mode) .bg-\[\#161b22\] {
+      background-color: rgba(15, 20, 30, 0.88) !important;
+      border-color: rgba(255, 255, 255, 0.075) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 10px 28px -14px rgba(0, 0, 0, 0.7);
+    }
+    html:not(.day-mode) .bg-\[\#0d1117\] {
+      background-color: rgba(8, 12, 20, 0.88) !important;
+      border-color: rgba(255, 255, 255, 0.055) !important;
+    }
+    html:not(.day-mode) .stock-card-modern {
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    html:not(.day-mode) .stock-card-modern:hover {
+      border-color: rgba(96, 165, 250, 0.28) !important;
+      background-color: rgba(19, 26, 39, 0.94) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 32px -12px rgba(0, 0, 0, 0.82);
+    }
+    html:not(.day-mode) .kpi-cell,
+    html:not(.day-mode) .v77-subbox {
+      background: rgba(8, 12, 20, 0.82) !important;
+      border-color: rgba(255, 255, 255, 0.06) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    /* Typography & Tabular Numbers */
+    h1, h2, h3 {
+      letter-spacing: -0.02em;
+    }
+    .font-mono, table, td, th, .kpi-cell {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Recessed Search Input & Header Pills */
+    html:not(.day-mode) #global-stock-search-input {
+      background-color: rgba(13, 18, 29, 0.92) !important;
+      border-color: rgba(255, 255, 255, 0.09) !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+    html:not(.day-mode) #global-stock-search-input:focus {
+      border-color: rgba(59, 130, 246, 0.65) !important;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+    html:not(.day-mode) .hdr-pill {
+      background-color: rgba(17, 23, 36, 0.85) !important;
+      border-color: rgba(255, 255, 255, 0.085) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    html:not(.day-mode) .hdr-pill:hover {
+      background-color: rgba(28, 37, 56, 0.95) !important;
+      border-color: rgba(148, 163, 184, 0.22) !important;
+    }
+
+    /* Navigation & Active Segmented Controls */
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.bg-blue-600,
+    html:not(.day-mode) #market-switch-seg button.bg-blue-600 {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
+      box-shadow: 0 2px 12px -2px rgba(37, 99, 235, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    html:not(.day-mode) #hub-sub-nav-bar,
+    html:not(.day-mode) #market-sub-nav-bar,
+    html:not(.day-mode) #macro-sub-nav-bar {
+      border-top-color: rgba(255, 255, 255, 0.06) !important;
+    }
+
+    /* Refined Pro Tables */
+    html:not(.day-mode) table thead tr {
+      border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html:not(.day-mode) table tbody tr {
+      border-color: rgba(255, 255, 255, 0.045) !important;
+      transition: background-color 0.12s ease;
+    }
+    html:not(.day-mode) table tbody tr:hover {
+      background-color: rgba(59, 130, 246, 0.06) !important;
+    }
+
+    /* Sleek Custom Dark Scrollbar */
+    html:not(.day-mode) ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    html:not(.day-mode) ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    html:not(.day-mode) ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 9999px;
+    }
+    html:not(.day-mode) ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.38);
     }
   </style>
 </head>
@@ -1958,7 +2074,7 @@
               <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="px-2.5 py-1 rounded bg-blue-600 text-white">4사분면 로테이션</button>
               <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">세부 업종 비교</button>
               <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">트리맵</button>
-              <button type="button" onclick="setIndViewTab('ai')" id="btn-ind-vtab-ai" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">🤖 AI 모델 점유율</button>
+              <button type="button" onclick="setIndViewTab('ai')" id="btn-ind-vtab-ai" class="px-2.5 py-1 rounded text-gray-400 hover:text-white"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>AI 모델 점유율</button>
             </div>
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
               <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
@@ -1977,11 +2093,11 @@
         <!-- 상단 요약 배너 (힘이 강해진 산업 / 힘이 약해진 산업) -->
         <div id="ind-summary-banner" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
           <div class="rounded-xl bg-[#0d1117] border border-red-500/25 p-3">
-            <div id="ind-strong-label" class="text-[11px] font-semibold text-red-400 mb-1.5">🔥 힘이 강해진 산업 · 20거래일 비교</div>
+            <div id="ind-strong-label" class="text-[11px] font-semibold text-red-400 mb-1.5"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>힘이 강해진 산업 · 20거래일 비교</div>
             <div id="ind-strong-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
           <div class="rounded-xl bg-[#0d1117] border border-blue-500/25 p-3">
-            <div id="ind-weak-label" class="text-[11px] font-semibold text-blue-400 mb-1.5">❄️ 힘이 약해진 산업 · 20거래일 비교</div>
+            <div id="ind-weak-label" class="text-[11px] font-semibold text-blue-400 mb-1.5"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>힘이 약해진 산업 · 20거래일 비교</div>
             <div id="ind-weak-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
         </div>
@@ -2117,7 +2233,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <h3 class="text-sm font-bold text-white">🤖 글로벌 AI 모델 트래픽 점유율 추이</h3>
+              <h3 class="text-sm font-bold text-white"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 AI 모델 트래픽 점유율 추이</h3>
               <span id="ind-ai-share-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30">OpenRouter 일별 토큰</span>
             </div>
             <p class="text-[11px] text-gray-400 mt-0.5">전 세계 개발자 실제 API 호출(토큰 소비량) 기준 점유율 변화 — AI 반도체·클라우드·소프트웨어 주도주 체감 지표</p>
@@ -2131,7 +2247,7 @@
               <button type="button" id="btn-ind-ai-win-7" onclick="setIndAiShareWin(7)" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">7일</button>
               <button type="button" id="btn-ind-ai-win-30" onclick="setIndAiShareWin(30)" class="px-2.5 py-1 rounded bg-blue-600 text-white">30일</button>
             </div>
-            <button type="button" id="btn-ind-ai-reload" onclick="reloadAiShareDataV8066()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-gray-300 hover:text-white hover:border-blue-500 transition">🔄 새로고침</button>
+            <button type="button" id="btn-ind-ai-reload" onclick="reloadAiShareDataV8066()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-gray-300 hover:text-white hover:border-blue-500 transition"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침</button>
           </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
@@ -17636,7 +17752,7 @@
         <div class="flex items-center gap-2 font-bold text-gray-300">
           <img src="/icon-192.png?v=8030" alt="MOMOFORT" class="w-4 h-4 rounded-[4px] shrink-0" />
           <span>MOMOFORT · 한국·미국 주도주 탐색기</span>
-          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.69</span>
+          <span class="px-1.5 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px]">v80.70</span>
         </div>
         <p class="leading-relaxed">본 페이지에 제공되는 모든 시세, 차트, 수급, 공시 요약 및 가상 성적표는 개인 학습 및 시장 분석 참고용 데이터이며, 특정 금융투자상품의 매수·매도 권유나 투자자문이 아닙니다. 데이터 수집·가공 과정에서 지연이나 오차가 발생할 수 있으며, 모든 최종 투자 판단과 책임은 투자자 본인에게 있습니다.</p>
         <nav aria-label="서비스 정책 및 안내" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-gray-400">
