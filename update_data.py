@@ -6962,11 +6962,15 @@ def main():
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
 
-    # [v80.94] 주도주 초입 변동(신규 진입 · 진행 전환 · 이탈/경계) 사유 분석 및 저장
-    onset_transitions = build_onset_transition_summary(
-        prev_onset_snapshot, prev_stage_by_ticker, active_stocks, scan_results, PRICE_SESSION["priceDate"]
-    )
-    payload["ONSET_TRANSITIONS"] = onset_transitions
+    # [v80.94_fix] 주도주 초입 변동(신규 진입 · 진행 전환 · 이탈/경계) 사유 분석 및 저장 (예외 격리)
+    onset_transitions = {"date": str(PRICE_SESSION.get("priceDate") or ""), "entered": [], "toProgress": [], "exited": []}
+    try:
+        onset_transitions = build_onset_transition_summary(
+            prev_onset_snapshot, prev_stage_by_ticker, active_stocks, scan_results, PRICE_SESSION["priceDate"]
+        )
+        payload["ONSET_TRANSITIONS"] = onset_transitions
+    except Exception as _ote:
+        print(f"[Onset Transitions Warn] 변동 리포트 분석 오류(파이프라인 계속 진행): {_ote}")
 
     # [v80.61] 신호 성과 검증 파이프라인 (payload["SIGNAL_VERIFY"] 임베드 + signal_history.json 동기화)
     try:
@@ -7082,14 +7086,22 @@ def build_onset_transition_summary(
         if cat_b:
             parts.append(f"촉매: {cat_b}")
 
+        def _safe_float(v, default=0.0):
+            if v is None:
+                return default
+            if isinstance(v, (int, float)):
+                return float(v)
+            m = re.search(r"-?\d+(?:\.\d+)?", str(v))
+            return float(m.group(0)) if m else default
+
         entered.append({
             "ticker": tk,
             "name": str(st.get("name") or tk),
             "lastClose": str(st.get("lastClose") or ""),
             "changeText": str(st.get("changeText") or ""),
             "rightBadge": badge,
-            "score": float(st.get("score") or 0) if st.get("score") is not None else 0.0,
-            "rsPercentile": int(rs_val or 0) if rs_val is not None else 0,
+            "score": _safe_float(st.get("score"), 0.0),
+            "rsPercentile": int(round(_safe_float(rs_val, 0.0))),
             "trailingStopPrice": str(st.get("trailingStopPrice") or ""),
             "reason": " · ".join(parts),
         })
@@ -7170,7 +7182,7 @@ def build_onset_transition_summary(
                 reasons = []
                 if not sr.get("is_aligned"):
                     reasons.append("주봉 4선 정배열 깨짐")
-                if sr.get("mdd_abs") is not None and float(sr.get("mdd_abs") or 0) >= 20:
+                if sr.get("mdd_abs") is not None and (lambda _m: float(_m.group(0)) if _m else 0.0)(re.search(r"-?\d+(?:\.\d+)?", str(sr.get("mdd_abs")))) >= 20:
                     reasons.append(f"MDD {sr.get('mdd_abs')}%")
                 if not reasons:
                     reasons.append("초입 편입 기준(정배열·유동성·추세) 미달로 추적 제외")
