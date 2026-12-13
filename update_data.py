@@ -3165,7 +3165,7 @@ def update_macro_indicators(payload: dict):
         payload["MACRO_META"] = {
             "refDate": TODAY_STR,
             "genTime": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
-            "status": f"자동 갱신 ({updated}/24 정상)" + (f" · 지연 {len(stale_macro_names)}건" if stale_macro_names else ""),
+            "status": f"자동 갱신 ({min(updated, len(macro_list))}/{len(macro_list)} 정상)" + (f" · 지연 {len(stale_macro_names)}건" if stale_macro_names else ""),
             "failedNames": failed_macro_names,
             "staleNames": stale_macro_names,
             "signals": [
@@ -3175,7 +3175,7 @@ def update_macro_indicators(payload: dict):
                 {"category": "금리곡선", "title": f"10Y-2Y ({sp_chg}){sp_note}", "desc": "장단기 금리차 방향성으로 경기 사이클 국면을 점검합니다."}
             ]
         }
-    print(f"[Macro 완료] {updated}/24개 매크로 지표 최신화 완료")
+    print(f"[Macro 완료] {min(updated, len(macro_list))}/{len(macro_list)}개 매크로 지표 최신화 완료")
 
 
 
