@@ -2222,16 +2222,9 @@
     <!-- [v80.75] 2트랙 수급 대시보드: 한눈에 보기 그리드 + 개별 차트 + 주목 종목/연속 순매수 소탭 (#view-derivatives) -->
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
-      <!-- 상단 서브탭: 한눈에 보기 | 코스피 · 코스닥 · 콜옵션 · 풋옵션 · 지수선물 · 주식선물 | 주목 종목 · 연속 순매수 TOP10 -->
-      <div class="border-b border-gray-800 flex items-center gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar px-1">
+      <!-- [v80.82] 상단 서브탭 간소화: 한눈에 보기 · 주목 종목 · 연속 순매수 TOP10 (개별 차트는 카드 클릭으로 확대) -->
+      <div class="border-b border-gray-800 flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar px-1">
         <button type="button" id="deriv-sub-all" onclick="setDerivSubTab('all')" class="deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">한눈에 보기</button>
-        <button type="button" id="deriv-sub-kospi" onclick="setDerivSubTab('kospi')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">코스피</button>
-        <button type="button" id="deriv-sub-kosdaq" onclick="setDerivSubTab('kosdaq')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">코스닥</button>
-        <button type="button" id="deriv-sub-call" onclick="setDerivSubTab('call')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">콜옵션</button>
-        <button type="button" id="deriv-sub-put" onclick="setDerivSubTab('put')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">풋옵션</button>
-        <button type="button" id="deriv-sub-futures" onclick="setDerivSubTab('futures')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">지수선물</button>
-        <button type="button" id="deriv-sub-stockFutures" onclick="setDerivSubTab('stockFutures')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">주식선물</button>
-        <span class="h-3.5 w-px bg-gray-700/80 shrink-0 mb-2" aria-hidden="true"></span>
         <button type="button" id="deriv-sub-movers" onclick="setDerivSubTab('movers')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">주목 종목</button>
         <button type="button" id="deriv-sub-streaks" onclick="setDerivSubTab('streaks')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">연속 순매수 TOP10</button>
       </div>
@@ -3384,7 +3377,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white">🌐 데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.81</span>
+            <span>내부 빌드 확인용: v80.82</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -14545,7 +14538,7 @@
       ALL_SUB_TABS.forEach(k => {
         const b = document.getElementById('deriv-sub-' + k);
         if (!b) return;
-        const on = k === derivUiState.subTab;
+        const on = (k === derivUiState.subTab) || (k === 'all' && derivUiState.subTab !== 'movers' && derivUiState.subTab !== 'streaks');
         b.className = on
           ? 'deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition'
           : 'deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition';
