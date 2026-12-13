@@ -2523,7 +2523,13 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 for dt in recent7:
                     for p, v in (day_prov.get(dt) or {}).items():
                         prov_7d[p] = prov_7d.get(p, 0.0) + v
-                top_provs = [p for p, _ in sorted(prov_7d.items(), key=lambda kv: -kv[1])[:6]]
+                ranked_provs = [p for p, _ in sorted(prov_7d.items(), key=lambda kv: -kv[1])]
+                # 핵심 빅테크 4사(Anthropic·OpenAI·Google·DeepSeek)는 데이터가 있으면 무조건 포함 + 상위 개발사 합쳐 최대 7개
+                top_provs = ranked_provs[:6]
+                for core_p in ("Anthropic", "OpenAI", "Google", "DeepSeek"):
+                    if core_p in prov_7d and core_p not in top_provs:
+                        top_provs.append(core_p)
+                top_provs.sort(key=lambda p: -prov_7d.get(p, 0.0))
 
                 by_provider = []
                 for p in top_provs:
