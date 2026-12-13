@@ -1,3 +1,6 @@
+## [v80.90] 2026-12-13 — 종목 상세 계산기 타이밍 배지 HTML 태그 노출 수정
+- 종목 상세 `실전 포지션 · 손절/익절 계산기` 상단 타이밍 배지(`#det-timing-signal-pill`)가 `textContent`로 렌더링되어 `<span class="status-dot ...">` 문자열이 그대로 노출되던 버그를 `innerHTML` + `escapeHtml` + `inline-flex items-center gap-1` 정렬로 수정.
+
 ## [v80.89] 2026-12-13 — 이모지 전수 SVG 아이콘 교체 (지시문 전항목 완료)
 - `index.html` 소스 전체의 이모지 리터럴 및 대상 텍스트 기호(`✕`, `✓`, `★`, `☑`, `☐`)를 통일된 Lucide 스타일 1.9px 라인 SVG(`.m-ico`)와 CSS 상태 도트(`.m-dot-*`, `m-dot-gray` 신설)로 전면 교체 (지시문 검증 정규식 기준 유지 예외 외 잔존 **0건**).
 - 공용 아이콘 헬퍼(`window.mIco`, `window.mDot`) 도입 및 `textContent` 토글 버튼(테마, MTT, 로그, 관심등록, 4분기 전망, 수급, 금액 가리기, 24h 자동감시, 근거 미기록, 드라이브 동기화 등) 구조 전환 + `escapeHtml` XSS 방어 유지.
