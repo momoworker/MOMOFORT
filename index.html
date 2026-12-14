@@ -6437,7 +6437,7 @@
             lineWidth: 1,
             lineStyle: LightweightCharts.LineStyle.Dashed,
             axisLabelVisible: true,
-            title: `저항${i + 1} ${fmt(p)}`
+            title: `저항${i + 1}`
           });
         } catch (e) {}
       });
@@ -6449,7 +6449,7 @@
             lineWidth: 1,
             lineStyle: LightweightCharts.LineStyle.Dashed,
             axisLabelVisible: true,
-            title: `지지${i + 1} ${fmt(p)}`
+            title: `지지${i + 1}`
           });
         } catch (e) {}
       });
@@ -7024,6 +7024,9 @@
         width: cw,
         height: ch,
         autoSize: false,
+        localization: {
+          priceFormatter: p => isUs ? Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(p).toLocaleString('ko-KR')
+        },
         layout: {
           attributionLogo: false,
           background: { type: 'solid', color: isDayTheme ? '#ffffff' : '#0d1117' },
@@ -7159,7 +7162,7 @@
             lineWidth: 2,
             lineStyle: ls ? ls.Dashed : 2,
             axisLabelVisible: true,
-            title: `ATR방어 ${fmtP(stopP)}`
+            title: 'ATR방어'
           });
         } catch (e) {}
       }
@@ -7173,7 +7176,7 @@
             lineWidth: 1,
             lineStyle: ls ? ls.Dashed : 2,
             axisLabelVisible: true,
-            title: `밴드상단 ${fmtP(bp.bandHigh)}`
+            title: '밴드상단'
           });
           candleSeries.createPriceLine({
             price: bp.bandLow,
@@ -7181,7 +7184,7 @@
             lineWidth: 1,
             lineStyle: ls ? ls.Dotted : 1,
             axisLabelVisible: true,
-            title: `밴드하단 ${fmtP(bp.bandLow)}`
+            title: '밴드하단'
           });
         } catch (e) {}
       }
@@ -7210,7 +7213,7 @@
           lineWidth: 2,
           lineStyle: ls ? ls.Dashed : 2,
           axisLabelVisible: true,
-          title: `평단 ${fmtP(avgP)}`
+          title: '평단'
         });
         if (stopP > 0) {
           candleSeries.createPriceLine({
@@ -7219,7 +7222,7 @@
             lineWidth: 2,
             lineStyle: ls ? ls.Dashed : 2,
             axisLabelVisible: true,
-            title: `방어선 ${fmtP(stopP)}`
+            title: '방어선'
           });
         }
         if (tp1 > avgP) {
@@ -7229,7 +7232,7 @@
             lineWidth: 1,
             lineStyle: ls ? ls.Dotted : 1,
             axisLabelVisible: true,
-            title: `1차익절 ${fmtP(tp1)}`
+            title: '1차익절'
           });
         }
       } catch (e) {}
