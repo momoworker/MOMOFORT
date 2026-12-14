@@ -3849,6 +3849,7 @@
     let MEMORY_PRICES = null;
     let AI_TOKEN_INDEX = null;
     let FLOW_STREAKS = null;
+    let MARKET_SUPPLY_TOP = null;
     let SIGNAL_VERIFY = null;
     let SECTOR_FLOW = null;
     let BUYBACK_DATA = [];
@@ -5400,6 +5401,18 @@
         const gradeTitle = _isGradeB
           ? '등급 B: 매수 검토 구간 (기술 8.0/12점 이상 · 정배열 1~6주)'
           : '등급 W: 추세 관찰 구간 (초입 조건 일부 미충족 또는 진행·경계)';
+        const _edDelta = (stock.stage !== 'exit' && typeof computeEarningsDeltaClient === 'function') ? computeEarningsDeltaClient(stock) : null;
+        const _reig = (typeof computeReigniteClient === 'function') ? computeReigniteClient(stock) : null;
+        const _lcWarn = (typeof getLifecycleWarnInfo === 'function') ? getLifecycleWarnInfo(stock) : null;
+        const _reigPill = (_reig && _reig.isReignite)
+          ? `<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/40 text-violet-300 font-bold shrink-0" title="과거 주도주(${_reig.priorWeeks}주 정배열)가 ${_reig.gapWeeks}주 응축 후 재돌파한 2차 공세 후보">재점화</span>`
+          : '';
+        const _deltaPill = (_edDelta && _edDelta.status === 'DECEL')
+          ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold shrink-0" title="영업이익 YoY 성장률 둔화 (직전 ${_edDelta.prevYoY >= 0 ? '+' : ''}${_edDelta.prevYoY}% → 최근 ${_edDelta.curYoY >= 0 ? '+' : ''}${_edDelta.curYoY}%, Δ ${_edDelta.delta1}%p) — 공세종말점 주의">실적 둔화(Δ-)</span>`
+          : '';
+        const _lcWarnPill = _lcWarn
+          ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full border font-bold shrink-0 ${_lcWarn.cls}" title="${escapeHtml(_lcWarn.title)}">${escapeHtml(_lcWarn.label)}</span>`
+          : '';
 
         return `
           <div id="stock-card-${stock.id}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${stock.id}')" class="stock-card-modern cursor-pointer px-4 sm:px-5 py-3.5 transition">
@@ -5409,6 +5422,7 @@
                 ${rankPill}
                 <span class="text-[18px] sm:text-[19px] font-extrabold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-300 font-medium shrink-0" title="원본 분류: ${escapeHtml(stock.industry || '')}">${escapeHtml(dispIndustry)}</span>
+                ${_reigPill}${_lcWarnPill}${_deltaPill}
                 ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold shrink-0" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
                 ${stock.catalystBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold shrink-0" title="${escapeHtml(stock.catalystTitle || stock.catalystBadge)}"><span class="inline-flex items-center gap-1"><span class="status-dot status-dot-good" aria-hidden="true"></span>${escapeHtml(stock.catalystBadge)}</span></span>` : ''}
               </div>
@@ -7446,6 +7460,17 @@
         <span class="text-gray-500">·</span>
         <span class="${opHeadlineCol}">${ed.opYoYText || stock.opBadge || ''}</span>
         <span class="px-2 py-0.5 rounded-md bg-gray-800/90 border border-gray-700 text-gray-300 text-xs font-medium ml-1">${ed.consolidation || '연결'}</span>
+        ${(() => {
+          const _dt = (typeof computeEarningsDeltaClient === 'function') ? computeEarningsDeltaClient(stock) : null;
+          if (!_dt) return '';
+          if (_dt.status === 'DECEL') {
+            return `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-[11px] font-mono font-bold ml-1" title="확정 분기 영업이익 YoY 변화: ${_dt.prevYoY >= 0 ? '+' : ''}${_dt.prevYoY}% → ${_dt.curYoY >= 0 ? '+' : ''}${_dt.curYoY}%">실적 둔화 (Δ ${_dt.delta1}%p)</span>`;
+          }
+          if (_dt.status === 'ACCEL') {
+            return `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[11px] font-mono font-bold ml-1" title="확정 분기 영업이익 YoY 변화: ${_dt.prevYoY >= 0 ? '+' : ''}${_dt.prevYoY}% → ${_dt.curYoY >= 0 ? '+' : ''}${_dt.curYoY}%">실적 가속 (Δ +${_dt.delta1}%p)</span>`;
+          }
+          return '';
+        })()}
       `;
       const revYoyCol = ed.revPositive ? 'text-red-400' : 'text-blue-400';
       const opYoyCol = ed.opPositive ? 'text-red-400' : 'text-blue-400';
@@ -18357,6 +18382,7 @@
       if (d.MEMORY_PRICES) MEMORY_PRICES = d.MEMORY_PRICES;
       if (d.AI_TOKEN_INDEX) AI_TOKEN_INDEX = d.AI_TOKEN_INDEX;
       if (d.FLOW_STREAKS) FLOW_STREAKS = d.FLOW_STREAKS;
+      if (d.MARKET_SUPPLY_TOP) MARKET_SUPPLY_TOP = d.MARKET_SUPPLY_TOP;
         if (d.SIGNAL_VERIFY) SIGNAL_VERIFY = d.SIGNAL_VERIFY;
       if (d.SECTOR_FLOW) SECTOR_FLOW = d.SECTOR_FLOW;
       if (Array.isArray(d.BUYBACK_DATA)) BUYBACK_DATA = d.BUYBACK_DATA;
@@ -18709,50 +18735,219 @@
       </div>`;
     }
 
+
+    // [v81.15] 생애주기(한규범 2026) 3종 클라이언트 보강 헬퍼: 영업이익 델타 · 52주+ 경고 · 재점화
+    function computeEarningsDeltaClient(stock) {
+      if (!stock) return null;
+      if (stock.earningsDelta && stock.earningsDelta.status) return stock.earningsDelta;
+      const ed = stock.earningsDetail;
+      if (!ed || !Array.isArray(ed.history12Q) || ed.history12Q.length < 6) return null;
+      const now = new Date();
+      const ny = now.getFullYear(), nm = now.getMonth() + 1;
+      const finQ = ed.history12Q.filter(q => {
+        if (!q || q.isEstimate) return false;
+        const lbl = String(q.label || '');
+        const m = lbl.match(/(20\d{2})\s*([1-4])Q/);
+        if (m) {
+          const qy = parseInt(m[1], 10), qEnd = parseInt(m[2], 10) * 3;
+          if (qy > ny || (qy === ny && qEnd >= nm)) return false;
+        } else if (q.time) {
+          const dt = new Date(String(q.time).slice(0, 10) + 'T00:00:00Z');
+          if (!isNaN(dt.getTime()) && (dt.getUTCFullYear() > ny || (dt.getUTCFullYear() === ny && (dt.getUTCMonth() + 1) >= nm))) return false;
+        }
+        return true;
+      });
+      const yoys = [];
+      for (let i = 4; i < finQ.length; i++) {
+        const opNow = Number(finQ[i].op), opPrev = Number(finQ[i - 4].op);
+        if (Number.isFinite(opNow) && Number.isFinite(opPrev) && opPrev > 0 && opNow > 0) {
+          const g = Math.round(((opNow - opPrev) / opPrev) * 1000) / 10;
+          yoys.push({ label: finQ[i].label || finQ[i].time || '', g });
+        }
+      }
+      if (yoys.length < 2) return null;
+      const cur = yoys[yoys.length - 1], prev = yoys[yoys.length - 2];
+      const d1 = Math.round((cur.g - prev.g) * 10) / 10;
+      const d2 = yoys.length >= 3 ? Math.round((prev.g - yoys[yoys.length - 3].g) * 10) / 10 : null;
+      let status = 'FLAT';
+      if ((d1 < 0 && d2 !== null && d2 < 0) || (prev.g >= 30 && d1 <= -20)) status = 'DECEL';
+      else if (cur.g > 0 && d1 >= 5) status = 'ACCEL';
+      return { status, curYoY: cur.g, prevYoY: prev.g, delta1: d1, delta2: d2, curLabel: cur.label, prevLabel: prev.label };
+    }
+
+    function computeReigniteClient(stock) {
+      if (!stock) return null;
+      if (stock.reigniteInfo && stock.reigniteInfo.isReignite) return stock.reigniteInfo;
+      const st = String(stock.stage || '');
+      const aw = Number(stock.alignWeeks || 0);
+      if (!((st === 'onset' || st === 'progress') && aw <= 26)) return null;
+      const wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
+      if (wc.length < 20) return null;
+      const runs = [];
+      let curAl = null, curLen = 0;
+      for (let i = 0; i < wc.length; i++) {
+        const c = wc[i];
+        const m4 = Number(c.ma4 ?? c.m4 ?? 0), m13 = Number(c.ma13 ?? c.m13 ?? 0), m26 = Number(c.ma26 ?? c.m26 ?? 0), m52 = Number(c.ma52 ?? c.m52 ?? 0);
+        const al = (m4 > 0 && m13 > 0 && m26 > 0 && m52 > 0 && m4 >= m13 && m13 >= m26 && m26 >= m52);
+        if (al === curAl) curLen++;
+        else {
+          if (curAl !== null) runs.push([curAl, curLen]);
+          curAl = al; curLen = 1;
+        }
+      }
+      if (curAl !== null) runs.push([curAl, curLen]);
+      if (runs.length >= 3 && runs[runs.length - 1][0] === true && runs[runs.length - 2][0] === false && runs[runs.length - 2][1] >= 8) {
+        const priorTrues = runs.slice(0, -2).filter(r => r[0] && r[1] >= 6).map(r => r[1]);
+        if (priorTrues.length) {
+          return { isReignite: true, priorWeeks: Math.max(...priorTrues), gapWeeks: runs[runs.length - 2][1] };
+        }
+      }
+      return null;
+    }
+
+    function getLifecycleWarnInfo(stock) {
+      if (!stock || stock.stage === 'exit') return null;
+      const effW = Math.max(Number(stock.alignWeeks || 0), Number(stock.midAlignWeeks || 0));
+      if (effW > 104) {
+        return {
+          label: `종결임박 ${effW}주`,
+          cls: 'bg-rose-500/15 border-rose-500/45 text-rose-400',
+          title: `정배열 2년(104주) 초과(${effW}주) — 공세종말점 구간 · 신규 진입 자제 및 수익 실현·방어선 밀착 관리`
+        };
+      }
+      if (effW >= 53 || stock.stage === 'longterm') {
+        return {
+          label: `FY2 둔화기 ${effW}주`,
+          cls: 'bg-amber-500/15 border-amber-500/45 text-amber-300',
+          title: `정배열 1년(52주) 초과(${effW}주·FY2 둔화기) — 추격 매수 자제 및 분할 익절 관리 구간`
+        };
+      }
+      return null;
+    }
+
+    window._marketSupTopTab = window._marketSupTopTab || 'both';
+    function setMarketSupTopTab(tab) {
+      window._marketSupTopTab = (tab === 'foreign' || tab === 'inst') ? tab : 'both';
+      renderDerivStreakMoversCard();
+    }
+
+    function _stageTagHtmlV8115(stage) {
+      if (stage === 'onset') return '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 text-[10px] font-bold shrink-0">초입</span>';
+      if (stage === 'progress') return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold shrink-0">진행</span>';
+      if (stage === 'longterm') return '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold shrink-0">장기·FY2</span>';
+      if (stage === 'warning') return '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold shrink-0">경계</span>';
+      if (stage === 'exit') return '<span class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/35 text-purple-300 text-[10px] font-bold shrink-0" title="정배열 전 외인·기관 선행 수급 포착">선행수급</span>';
+      return '<span class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-400 text-[10px] font-semibold shrink-0">시장신규</span>';
+    }
+
     function renderDerivStreakMoversCard() {
       const el = document.getElementById('deriv-streak-movers-card');
       if (!el) return;
-      const pool = (STOCKS_DATA || []).filter(s => s.stage === 'onset' || s.stage === 'progress');
-      const enriched = pool.map(s => {
-        const sk = computeSupplyStreaksClient(s);
-        const rankScore = (sk.bothToday ? 12 : 0) + sk.frgn * 3 + sk.inst * 3 + (s.latestNews && s.latestNews.title ? 4 : 0) + Math.abs(Number(s.changePct || 0));
-        return { s, sk, rankScore };
-      }).filter(x => x.sk.frgn >= 2 || x.sk.inst >= 2 || x.sk.bothToday || (x.s.latestNews && x.s.latestNews.title))
-        .sort((a, b) => b.rankScore - a.rankScore)
-        .slice(0, 8);
 
-      if (!enriched.length) {
-        el.innerHTML = `<div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white">수급 연속 순매수 · 크게 움직인 종목</h3>
-          <span class="text-[11px] text-gray-500 font-mono">초입·진행 기준</span>
-        </div>
-        <p class="text-xs text-gray-400">집계된 연속 순매수·뉴스 주목 종목이 아직 없습니다.</p>`;
-        return;
+      // 1) 코스피·코스닥 전체 외국인·기관 순매수 상위 (MARKET_SUPPLY_TOP)
+      const ms = MARKET_SUPPLY_TOP;
+      const mTab = window._marketSupTopTab || 'both';
+      const mBtn = (k, lbl) => `<button type="button" onclick="setMarketSupTopTab('${k}')" class="px-2.5 py-1 rounded text-xs font-semibold transition ${mTab === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}">${lbl}</button>`;
+      let marketTopHtml = '';
+      if (ms && (Array.isArray(ms.bothTop) || Array.isArray(ms.foreignTop) || Array.isArray(ms.instTop))) {
+        const list = mTab === 'foreign' ? (ms.foreignTop || []) : (mTab === 'inst' ? (ms.instTop || []) : (ms.bothTop || []));
+        const rowsHtml = !list.length
+          ? '<p class="text-xs text-gray-400 py-2">해당 조건의 순매수 상위 종목이 없습니다.</p>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${list.slice(0, 10).map((r, idx) => {
+              const chg = Number(r.changeRate || 0);
+              const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
+              const stObj = r.stockId ? (STOCKS_DATA || []).find(x => x.id === r.stockId) : (typeof findStockAnyPoolV77 === 'function' ? findStockAnyPoolV77(r.code) : null);
+              const clickAction = stObj
+                ? `openStockDetailView('${stObj.id}')`
+                : `window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener,noreferrer')`;
+              const buySub = mTab === 'both'
+                ? `외인 +${Number(r.foreignEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 · 기관 +${Number(r.instEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`
+                : `${mTab === 'foreign' ? '외국인' : '기관'} 순매수 +${Number(r.netBuyEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원`;
+              return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition flex items-center justify-between gap-2">
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-[11px] font-mono text-gray-500 w-4 shrink-0">${idx + 1}</span>
+                    <span class="text-xs font-bold text-white truncate">${escapeHtml(r.name)}</span>
+                    ${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}
+                    <span class="text-[10px] font-mono text-gray-500 shrink-0">${escapeHtml(r.market || '')}</span>
+                  </div>
+                  <div class="text-[11px] font-mono text-emerald-400 pl-5 truncate">${buySub}</div>
+                </div>
+                <div class="text-right font-mono shrink-0">
+                  <div class="text-xs font-bold ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(2)}%</div>
+                  <div class="text-[10px] text-gray-400">${Number(r.price || 0).toLocaleString('ko-KR')}원</div>
+                </div>
+              </div>`;
+            }).join('')}</div>`;
+        marketTopHtml = `<div class="space-y-2.5 pb-4 border-b border-gray-800/80">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">코스피·코스닥 전체 외국인·기관 순매수 상위</h3>
+              <p class="text-[11px] text-gray-400 font-mono">${escapeHtml(ms.universeRule || '시총 2,000억+ 코스피·코스닥 전체')} · 기준 ${escapeHtml(ms.asOf || '-')}</p>
+            </div>
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800">
+              ${mBtn('both', '외인·기관 양매수')}
+              ${mBtn('foreign', '외국인 TOP')}
+              ${mBtn('inst', '기관 TOP')}
+            </div>
+          </div>
+          ${rowsHtml}
+        </div>`;
+      } else {
+        marketTopHtml = `<div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800/80 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold text-white">코스피·코스닥 전체 외국인·기관 순매수 상위</h3>
+            <p class="text-[11px] text-gray-400">다음 자동 데이터 갱신 완료 시 시총 2,000억+ 전 시장 양매수·외인·기관 TOP 10이 자동 표시됩니다.</p>
+          </div>
+        </div>`;
       }
 
-      el.innerHTML = `<div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-white">수급 연속 순매수 · 크게 움직인 종목</h3>
-        <span class="text-[11px] text-gray-400 font-mono">초입·진행 상위 ${enriched.length}종목</span>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-        ${enriched.map(({ s }) => {
-          const chg = Number(s.changePct || 0);
-          const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
-          const nw = s.latestNews && s.latestNews.title
-            ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
-            : '';
-          return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${s.id}')" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0 flex items-center gap-1.5">
-                <span class="text-xs font-bold text-white truncate">${escapeHtml(s.name)}</span>
-              </div>
-              <div class="font-mono text-xs font-bold ${chgCls} shrink-0">${s.changeText || ((chg >= 0 ? '+' : '') + chg.toFixed(2) + '%')}</div>
+      // 2) 전체 추적 풀(주도주 + 정배열 전 선행수급 550+종목) 연속 순매수 레이더
+      const pool = (STOCKS_DATA || []);
+      const enriched = pool.map(s => {
+        const sk = computeSupplyStreaksClient(s);
+        const rankScore = (sk.bothToday ? 16 : 0) + sk.frgn * 4 + sk.inst * 4 + (s.latestNews && s.latestNews.title ? 3 : 0) + Math.min(8, Math.abs(Number(s.changePct || 0)));
+        return { s, sk, rankScore };
+      }).filter(x => x.sk.frgn >= 2 || x.sk.inst >= 2 || x.sk.bothToday)
+        .sort((a, b) => b.rankScore - a.rankScore)
+        .slice(0, 10);
+
+      const radarHtml = !enriched.length
+        ? `<div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">전체 추적 풀 연속 순매수 · 선행수급 레이더</h3>
+              <span class="text-[11px] text-gray-500 font-mono">전체 ${pool.length}종목 스캔</span>
             </div>
-            <div class="mt-1.5 flex flex-wrap items-center gap-1">${buildSupplyStreakBadgesHtml(s)}</div>
-            ${nw}
+            <p class="text-xs text-gray-400">집계된 연속 순매수 주목 종목이 아직 없습니다.</p>
+          </div>`
+        : `<div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white">전체 추적 풀 연속 순매수 · 선행수급 레이더</h3>
+              <span class="text-[11px] text-gray-400 font-mono">전체 ${pool.length}종목 중 상위 ${enriched.length}종목 (주도주 + 선행수급)</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${enriched.map(({ s }) => {
+                const chg = Number(s.changePct || 0);
+                const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
+                const nw = s.latestNews && s.latestNews.title
+                  ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
+                  : '';
+                return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${s.id}')" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0 flex items-center gap-1.5">
+                      <span class="text-xs font-bold text-white truncate">${escapeHtml(s.name)}</span>
+                      ${_stageTagHtmlV8115(s.stage)}
+                    </div>
+                    <div class="font-mono text-xs font-bold ${chgCls} shrink-0">${s.changeText || ((chg >= 0 ? '+' : '') + chg.toFixed(2) + '%')}</div>
+                  </div>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-1">${buildSupplyStreakBadgesHtml(s)}</div>
+                  ${nw}
+                </div>`;
+              }).join('')}
+            </div>
           </div>`;
-        }).join('')}
-      </div>`;
+
+      el.innerHTML = `<div class="space-y-4">${marketTopHtml}${radarHtml}</div>`;
     }
 
     // -------------------------------------------------------------------------
