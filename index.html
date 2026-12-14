@@ -3510,7 +3510,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v81.02</span>
+            <span>내부 빌드 확인용: v81.03</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -15602,23 +15602,71 @@
     // =========================================================================
     // [v75.0] 키움 트레이딩 OS 1·2단계 (계좌잔고 동기화 · 미체결 취소 · 당일매매일지 이관 · 원클릭 매도)
     // =========================================================================
-    window._kiwoomSessionPin = window._kiwoomSessionPin || '';
+    // [v81.03] 키움 관리자 PIN: 현재 탭 sessionStorage에 최대 1시간(미사용 기준) 임시 보관 · 탭 종료/잠금 시 즉시 삭제
+    const KIWOOM_PIN_STORAGE_KEY = 'momofort_kiwoom_pin_v1';
+    const KIWOOM_PIN_TTL_MS = 60 * 60 * 1000;
+
+    function clearStoredKiwoomPin() {
+      window._kiwoomSessionPin = '';
+      try { sessionStorage.removeItem(KIWOOM_PIN_STORAGE_KEY); } catch (e) {}
+      const pinEl = document.getElementById('kiwoom-admin-pin');
+      if (pinEl) pinEl.value = '';
+    }
+
+    function setStoredKiwoomPin(pin) {
+      const clean = String(pin || '').trim();
+      if (!clean) { clearStoredKiwoomPin(); return ''; }
+      window._kiwoomSessionPin = clean;
+      try {
+        sessionStorage.setItem(KIWOOM_PIN_STORAGE_KEY, JSON.stringify({ pin: clean, ts: Date.now() }));
+      } catch (e) {}
+      return clean;
+    }
+
+    function getStoredKiwoomPin() {
+      try {
+        const raw = sessionStorage.getItem(KIWOOM_PIN_STORAGE_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        const pin = String(parsed && parsed.pin || '').trim();
+        const ts = Number(parsed && parsed.ts) || 0;
+        if (!pin || !ts || (Date.now() - ts) > KIWOOM_PIN_TTL_MS) {
+          sessionStorage.removeItem(KIWOOM_PIN_STORAGE_KEY);
+          window._kiwoomSessionPin = '';
+          return '';
+        }
+        // 활동 시 1시간 슬라이딩 연장
+        sessionStorage.setItem(KIWOOM_PIN_STORAGE_KEY, JSON.stringify({ pin, ts: Date.now() }));
+        window._kiwoomSessionPin = pin;
+        return pin;
+      } catch (e) {
+        return window._kiwoomSessionPin || '';
+      }
+    }
+
+    window._kiwoomSessionPin = getStoredKiwoomPin() || '';
     window._kiwoomOrdersCache = null;
     window._kiwoomSellTarget = null;
 
     function getOrPromptKiwoomPin(forcePrompt = false) {
       const modalPin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (modalPin && !forcePrompt) {
-        window._kiwoomSessionPin = modalPin;
-        return modalPin;
+        return setStoredKiwoomPin(modalPin);
       }
-      if (window._kiwoomSessionPin && !forcePrompt) return window._kiwoomSessionPin;
-      const entered = prompt('키움 연동 관리자 PIN을 입력해 주세요 (현재 탭 세션에만 임시 보관됩니다):');
+      if (!forcePrompt) {
+        const saved = getStoredKiwoomPin();
+        if (saved) {
+          const pinEl = document.getElementById('kiwoom-admin-pin');
+          if (pinEl && !pinEl.value) pinEl.value = saved;
+          return saved;
+        }
+      }
+      const entered = prompt('키움 연동 관리자 PIN을 입력해 주세요 (현재 탭에서 최대 1시간 보관 · 탭 종료 시 자동 삭제):');
       if (!entered || !entered.trim()) return '';
-      window._kiwoomSessionPin = entered.trim();
+      const savedPin = setStoredKiwoomPin(entered.trim());
       const pinEl = document.getElementById('kiwoom-admin-pin');
-      if (pinEl && !pinEl.value) pinEl.value = window._kiwoomSessionPin;
-      return window._kiwoomSessionPin;
+      if (pinEl && !pinEl.value) pinEl.value = savedPin;
+      return savedPin;
     }
 
     async function syncKiwoomAccountHoldings(forceRefresh = true) {
@@ -15636,7 +15684,7 @@
           headers: { 'X-Admin-Pin': pin }
         });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) {
           if (bar) bar.innerHTML = `<div class="text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '계좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))}</div>`;
           return;
@@ -15809,7 +15857,7 @@
           headers: { 'X-Admin-Pin': pin }
         });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) {
           drawer.innerHTML = `<div class="text-amber-300 font-mono"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '주문 내역을 불러오지 못했습니다.'))}</div>`;
           return;
@@ -15922,7 +15970,7 @@
           body: JSON.stringify({ origOrdNo: ordNo, ticker, name, qty: 0, exchange })
         });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) {
           alert(`주문 취소 실패: ${safeErrMsg((j && (j.error || j.msg)), '잠시 후 다시 시도해 주세요.')}`);
           return;
@@ -16509,12 +16557,12 @@
     window._kiwoomWatchTimer = null;
 
     async function fetchKiwoomWatchState(silent = false) {
-      const pin = silent ? (window._kiwoomSessionPin || '') : getOrPromptKiwoomPin();
+      const pin = silent ? getStoredKiwoomPin() : getOrPromptKiwoomPin();
       if (!pin) return null;
       try {
         const r = await fetch('/api/kiwoom/watch', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) { if (!silent) alert(`감시 상태 조회 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요.')}`); return null; }
         window._kiwoomWatchCache = j;
         const rmap = {};
@@ -16615,7 +16663,7 @@
     }
 
     function lockKiwoomAdminSession() {
-      window._kiwoomSessionPin = '';
+      clearStoredKiwoomPin();
       window._kiwoomWatchCache = null;
       window._kiwoomWatchRulesMap = {};
       if (window._kiwoomWatchTimer) { clearInterval(window._kiwoomWatchTimer); window._kiwoomWatchTimer = null; }
@@ -16692,7 +16740,7 @@
       try {
         const r = await fetch('/api/kiwoom/watch-rule', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin }, body: JSON.stringify({ action: 'save', ticker, name, enabled: true, autoSell, avgPrice, curPrice, qty, stopPrice, trailActivatePct, trailDropPct, sellRatio }) });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) { alert(`감시 저장 실패: ${safeErrMsg(j && j.error, '잠시 후 다시 시도해 주세요.')}`); return; }
         document.getElementById('kiwoom-watch-modal')?.remove();
         const fresh = await fetchKiwoomWatchState(true);
@@ -16783,7 +16831,7 @@
           body: JSON.stringify({ ticker: t.ticker, name: t.name, qty, price: trdeTp === '03' ? 0 : price, trdeTp, exchange: 'KRX' })
         });
         const j = await r.json();
-        if (r.status === 401) window._kiwoomSessionPin = '';
+        if (r.status === 401) clearStoredKiwoomPin();
         if (!j.ok) {
           if (rBox) rBox.innerHTML = `<span class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(j && (j.error || j.msg), '매도 주문을 처리하지 못했습니다.'))}</span>`;
           return;
@@ -16813,6 +16861,9 @@
       updateKiwoomCartBadge();
       const modal = document.getElementById('kiwoom-cart-modal');
       if (modal) modal.classList.remove('hidden');
+      const _savedPin = getStoredKiwoomPin();
+      const _pinInput = document.getElementById('kiwoom-admin-pin');
+      if (_savedPin && _pinInput && !_pinInput.value) _pinInput.value = _savedPin;
       const resBox = document.getElementById('kiwoom-submit-results');
       if (resBox) { resBox.innerHTML = ''; resBox.classList.add('hidden'); }
       const _bGateCart = getBreadthEntryGate();
@@ -17053,7 +17104,8 @@
       ['kr_screener_wl_v5', 'kr_screener_jl_v5', 'kr_screener_holdings_v5', 'momofort_gdrive_cfg_v1', 'momofort_kiwoom_cart_v1', 'momofort_pending_buy_stops_v1'].forEach(k => {
         try { localStorage.removeItem(k); } catch (e) {}
       });
-      try { sessionStorage.removeItem('momofort_gdrive_pin_v1'); } catch (e) {}
+      try { sessionStorage.removeItem('momofort_gdrive_pin_v1'); sessionStorage.removeItem('momofort_kiwoom_pin_v1'); } catch (e) {}
+      window._kiwoomSessionPin = '';
       state.myHoldings = [];
       state.journalEntries = [];
       state.watchlist = new Set();
@@ -17095,6 +17147,7 @@
 
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (!pin) { alert('관리자 PIN을 입력해 주세요.'); return; }
+      setStoredKiwoomPin(pin);
       const expanded = [];
       for (const it of cart) expanded.push(...expandKiwoomSplitOrders(it));
       const sessLabel = (window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'live') ? '장중 일반매수' : ((window._kiwoomOrderSession && window._kiwoomOrderSession.type === 'reserve') ? '예약매수' : '자동 매수');
