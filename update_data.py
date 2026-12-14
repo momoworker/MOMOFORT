@@ -521,15 +521,15 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
     mdd_abs = ex["mdd_abs"]
     verdict_code = ex["verdict_code"]
 
-    # 생애주기 라벨(참고용)
+    # 생애주기 라벨(참고용 — 한규범 2026 생애주기 4단계 반영)
     if eff_align <= 38:
         life_lbl = "확산"
     elif eff_align <= 52:
         life_lbl = "후기확산"
     elif eff_align <= 104:
-        life_lbl = "위험"
+        life_lbl = "FY2 둔화기"
     else:
-        life_lbl = "종결임박"
+        life_lbl = "종결임박(2년+)"
 
     # 1) EXIT 또는 WATCH(진행/장기 종목에서 복합 이탈신호 2개 이상) -> 이탈(exit)
     if verdict_code == "EXIT" or (not is_aligned and cur_stage != "exit"):
@@ -2754,6 +2754,209 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         "marketShare": market_share,
         "shareTrend": share_trend,
         "history": history,
+    }
+
+
+
+def enrich_lifecycle_signals_v8115(active_stocks: list) -> dict:
+    """[v81.15] 생애주기 보완: (1) 영업이익 YoY 델타(가속/둔화) (2) 과거 주도주 재점화(2차 공세) 판정"""
+    today_dt = datetime.now(KST).date()
+    decel_cnt = 0
+    reignite_cnt = 0
+
+    def _is_finalized_q(q: dict) -> bool:
+        if not isinstance(q, dict) or q.get("isEstimate"):
+            return False
+        lbl = str(q.get("label") or "")
+        m = re.search(r"(20\d{2})\s*([1-4])Q", lbl)
+        if m:
+            yr, qn = int(m.group(1)), int(m.group(2))
+            q_end_m = qn * 3
+            q_end_d = 31 if q_end_m in (3, 12) else 30
+            try:
+                if datetime(yr, q_end_m, q_end_d).date() > today_dt:
+                    return False
+            except Exception:
+                pass
+        else:
+            t_str = str(q.get("time") or "")[:10]
+            try:
+                dt = datetime.strptime(t_str, "%Y-%m-%d").date()
+                if dt >= today_dt.replace(day=1):
+                    return False
+            except Exception:
+                pass
+        return True
+
+    for s in (active_stocks or []):
+        if not isinstance(s, dict):
+            continue
+        # 1) 영업이익 성장률 델타 (확정 분기 기준)
+        ed = s.get("earningsDetail") if isinstance(s.get("earningsDetail"), dict) else {}
+        h12 = [q for q in (ed.get("history12Q") or []) if _is_finalized_q(q)]
+        yoys = []
+        for i in range(4, len(h12)):
+            op_now = h12[i].get("op")
+            op_prev = h12[i - 4].get("op")
+            if op_now is not None and op_prev is not None and op_prev > 0 and op_now > 0:
+                g = round((float(op_now) - float(op_prev)) / float(op_prev) * 100.0, 1)
+                yoys.append((str(h12[i].get("label") or h12[i].get("time") or ""), g))
+        if len(yoys) >= 2:
+            cur_lbl, g_cur = yoys[-1]
+            prev_lbl, g_prev = yoys[-2]
+            d1 = round(g_cur - g_prev, 1)
+            d2 = round(yoys[-2][1] - yoys[-3][1], 1) if len(yoys) >= 3 else None
+            if (d1 < 0 and d2 is not None and d2 < 0) or (g_prev >= 30.0 and d1 <= -20.0):
+                st_delta = "DECEL"
+                decel_cnt += 1
+            elif g_cur > 0 and d1 >= 5.0:
+                st_delta = "ACCEL"
+            else:
+                st_delta = "FLAT"
+            s["earningsDelta"] = {
+                "status": st_delta,
+                "curYoY": g_cur,
+                "prevYoY": g_prev,
+                "delta1": d1,
+                "delta2": d2,
+                "curLabel": cur_lbl,
+                "prevLabel": prev_lbl,
+            }
+
+        # 2) 과거 주도주 재점화(2차 공세) 판정
+        st_stage = str(s.get("stage") or "")
+        align_w = int(s.get("alignWeeks") or 0)
+        wc = s.get("weeklyCandles") or []
+        if st_stage in ("onset", "progress") and align_w <= 26 and len(wc) >= 20:
+            runs = []
+            cur_al = None
+            cur_len = 0
+            for c in wc:
+                m4 = float(c.get("ma4") or c.get("m4") or 0)
+                m13 = float(c.get("ma13") or c.get("m13") or 0)
+                m26 = float(c.get("ma26") or c.get("m26") or 0)
+                m52 = float(c.get("ma52") or c.get("m52") or 0)
+                al = (m4 > 0 and m13 > 0 and m26 > 0 and m52 > 0 and m4 >= m13 >= m26 >= m52)
+                if al == cur_al:
+                    cur_len += 1
+                else:
+                    if cur_al is not None:
+                        runs.append((cur_al, cur_len))
+                    cur_al = al
+                    cur_len = 1
+            if cur_al is not None:
+                runs.append((cur_al, cur_len))
+            if len(runs) >= 3 and runs[-1][0] is True and runs[-2][0] is False and runs[-2][1] >= 8:
+                prior_trues = [r[1] for r in runs[:-2] if r[0] and r[1] >= 6]
+                if prior_trues:
+                    s["reigniteInfo"] = {
+                        "isReignite": True,
+                        "priorWeeks": max(prior_trues),
+                        "gapWeeks": runs[-2][1],
+                    }
+                    reignite_cnt += 1
+    return {"decel": decel_cnt, "reignite": reignite_cnt}
+
+
+def fetch_market_supply_top_v8115(universe: list, active_stocks: list) -> dict:
+    """[v81.15] 코스피·코스닥 전체 외국인·기관 순매수 상위 랭킹 (다음 금융 API 4회 호출 · 시총 2,000억+ 필터)"""
+    as_of = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    mcap_eok_map = {}
+    for u in (universe or []):
+        if isinstance(u, dict) and u.get("ticker"):
+            tk = str(u["ticker"]).zfill(6)
+            mc = float(u.get("marcap") or 0)
+            mcap_eok_map[tk] = int(round(mc / 1_0000_0000)) if mc >= 10_000_000_000 else int(round(mc))
+
+    stock_by_tk = {}
+    for s in (active_stocks or []):
+        if isinstance(s, dict) and s.get("ticker"):
+            stock_by_tk[str(s["ticker"]).zfill(6)] = s
+
+    etf_pat = re.compile(
+        r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브)",
+        re.I
+    )
+
+    daum_hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Referer": "https://finance.daum.net/domestic/influential_investors",
+        "Accept": "application/json, text/plain, */*",
+    }
+
+    def _fetch_one(mkt: str, inv: str):
+        url = f"https://finance.daum.net/api/trend/investor_purchase?market={mkt}&investorType={inv}&orderBy=NET_BUY_AMOUNT&perPage=30"
+        out = []
+        try:
+            req = urllib.request.Request(url, headers=daum_hdrs)
+            with urllib.request.urlopen(req, timeout=8) as r:
+                j = json.loads(r.read().decode("utf-8", errors="replace"))
+            rows = (j.get("data") or {}).get("BUY") or []
+            for row in rows:
+                sym = str(row.get("symbolCode") or "").strip().upper()
+                tk = sym[1:] if sym.startswith("A") else sym
+                tk = re.sub(r"[^0-9]", "", tk).zfill(6)
+                name = str(row.get("name") or "").strip()
+                if len(tk) != 6 or not name or etf_pat.search(name):
+                    continue
+                if mcap_eok_map and tk not in mcap_eok_map:
+                    # 유니버스(시총 2,000억+)에 없으면 소형주/비대상으로 제외
+                    continue
+                net_krw = float(row.get("straightPurchasePrice") or 0)
+                if net_krw <= 0:
+                    continue
+                chg_rate = float(row.get("changeRate") or 0) * 100.0
+                if str(row.get("change") or "").upper() == "FALL" and chg_rate > 0:
+                    chg_rate = -chg_rate
+                st_obj = stock_by_tk.get(tk)
+                out.append({
+                    "code": tk,
+                    "name": name,
+                    "market": mkt,
+                    "price": int(round(float(row.get("tradePrice") or 0))),
+                    "changeRate": round(chg_rate, 2),
+                    "netBuyEok": round(net_krw / 1_0000_0000, 1),
+                    "stage": (st_obj.get("stage") if st_obj else "market"),
+                    "stockId": (st_obj.get("id") if st_obj else None),
+                    "mcapEok": mcap_eok_map.get(tk, 0),
+                })
+        except Exception as e:
+            print(f"[v81.15 MARKET_SUPPLY_TOP] {mkt}/{inv} 경고: {e}")
+        return out
+
+    frgn_all = []
+    inst_all = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        f_kf = ex.submit(_fetch_one, "KOSPI", "FOREIGN")
+        f_ki = ex.submit(_fetch_one, "KOSPI", "INSTITUTION")
+        f_qf = ex.submit(_fetch_one, "KOSDAQ", "FOREIGN")
+        f_qi = ex.submit(_fetch_one, "KOSDAQ", "INSTITUTION")
+        frgn_all = f_kf.result() + f_qf.result()
+        inst_all = f_ki.result() + f_qi.result()
+
+    frgn_by_tk = {x["code"]: x for x in frgn_all}
+    inst_by_tk = {x["code"]: x for x in inst_all}
+    both_rows = []
+    for tk, fx in frgn_by_tk.items():
+        if tk in inst_by_tk:
+            ix = inst_by_tk[tk]
+            both_rows.append({
+                **fx,
+                "foreignEok": fx["netBuyEok"],
+                "instEok": ix["netBuyEok"],
+                "netBuyEok": round(fx["netBuyEok"] + ix["netBuyEok"], 1),
+            })
+
+    both_rows.sort(key=lambda x: x["netBuyEok"], reverse=True)
+    frgn_all.sort(key=lambda x: x["netBuyEok"], reverse=True)
+    inst_all.sort(key=lambda x: x["netBuyEok"], reverse=True)
+
+    return {
+        "asOf": as_of,
+        "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ 코스피·코스닥 전체",
+        "bothTop": both_rows[:12],
+        "foreignTop": frgn_all[:12],
+        "instTop": inst_all[:12],
     }
 
 
@@ -6927,10 +7130,21 @@ def main():
     enrich_27pt_and_divergence_and_health(payload, active_stocks)
     enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
     try:
+        _lc_res = enrich_lifecycle_signals_v8115(active_stocks)
+        print(f"[v81.15 생애주기 보강] 실적둔화(Δ-) {_lc_res['decel']}종목, 재점화 {_lc_res['reignite']}종목")
+    except Exception as _lce:
+        print(f"[v81.15 생애주기 보강] 경고: {_lce}")
+    try:
         payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks)
         print(f"[v77.1 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
     except Exception as _fe:
         print(f"[v77.1 FLOW_STREAKS] 경고: {_fe}")
+    try:
+        payload["MARKET_SUPPLY_TOP"] = fetch_market_supply_top_v8115(universe, active_stocks)
+        _ms = payload["MARKET_SUPPLY_TOP"]
+        print(f"[v81.15 MARKET_SUPPLY_TOP] 양매수 {len(_ms['bothTop'])}, 외인 {len(_ms['foreignTop'])}, 기관 {len(_ms['instTop'])}")
+    except Exception as _mse:
+        print(f"[v81.15 MARKET_SUPPLY_TOP] 경고: {_mse}")
     try:
         payload["SECTOR_FLOW"] = build_sector_flow_v77(payload)
         print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
