@@ -3510,7 +3510,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v81.05</span>
+            <span>내부 빌드 확인용: v81.06</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -7067,7 +7067,8 @@
       const stopP = (Number(h.stopPrice) > 0)
         ? Number(h.stopPrice)
         : (parsePriceNum(stock.trailingStopPrice) || (isUs ? Number((avgP * 0.92).toFixed(2)) : Math.round(avgP * 0.92)));
-      const riskUnit = Math.max(isUs ? 0.01 : 1, avgP - stopP);
+      const _rawRisk = avgP - stopP;
+      const riskUnit = (_rawRisk >= avgP * 0.03) ? _rawRisk : (avgP * 0.08);
       const tp1 = isUs ? Number((avgP + riskUnit * 2).toFixed(2)) : Math.round(avgP + riskUnit * 2);
       const ls = window.LightweightCharts && window.LightweightCharts.LineStyle;
       try {
@@ -13458,8 +13459,9 @@
             const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(h.avgPrice * 0.92));
             const pnlPct = h.avgPrice > 0 ? ((curP / h.avgPrice) - 1) * 100 : 0;
             const pnlAmt = Math.round((curP - h.avgPrice) * (h.qty || 1));
-            const riskUnit = Math.max(1, h.avgPrice - stopP);
-            const tp1 = h.avgPrice + riskUnit * 2;
+            const _rawRisk = h.avgPrice - stopP;
+            const riskUnit = (_rawRisk >= h.avgPrice * 0.03) ? _rawRisk : (h.avgPrice * 0.08);
+            const tp1 = isUsHold ? Number((h.avgPrice + riskUnit * 2).toFixed(2)) : Math.round(h.avgPrice + riskUnit * 2);
             const stopGap = stopP > 0 ? ((curP / stopP) - 1) * 100 : 0;
             const hRole = (h.role === 'core') ? 'core' : 'swing';
             const rolePill = hRole === 'core'
@@ -14377,7 +14379,8 @@
       }
 
       const stopPct = entry1 > 0 ? Math.max(0.5, ((entry1 - stopP) / entry1) * 100) : 8.0;
-      const riskUnit = Math.max(isUs ? 0.01 : 1, entry1 - stopP);
+      const _rawRisk = entry1 - stopP;
+      const riskUnit = (_rawRisk >= entry1 * 0.03) ? _rawRisk : (entry1 * 0.08);
       const tp1 = rPx(entry1 + riskUnit * 2);
       const tp1Pct = entry1 > 0 ? ((tp1 / entry1) - 1) * 100 : 16.0;
       const isExtended = isRedSig || overPivot || (curP > bandHigh) || (rawStopPct > 14.0);
