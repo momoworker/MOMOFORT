@@ -2742,7 +2742,6 @@
               <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="px-2.5 py-1 rounded bg-blue-600 text-white">4사분면 로테이션</button>
               <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">세부 업종 비교</button>
               <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">트리맵</button>
-              <button type="button" onclick="setIndViewTab('ai')" id="btn-ind-vtab-ai" class="px-2.5 py-1 rounded text-gray-400 hover:text-white"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>AI 모델 점유율</button>
             </div>
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
               <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
@@ -2896,51 +2895,6 @@
         </div>
       </div>
 
-      <!-- [v80.65] 글로벌 AI 모델 트래픽 점유율 추이 (OpenRouter 공식 Data API) -->
-      <div id="ind-ai-share-card" class="hidden bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <h3 class="text-sm font-bold text-white"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 AI 모델 트래픽 점유율 추이</h3>
-              <span id="ind-ai-share-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30">OpenRouter 일별 토큰</span>
-            </div>
-            <p class="text-[11px] text-gray-400 mt-0.5">전 세계 개발자 실제 API 호출(토큰 소비량) 기준 점유율 변화 — AI 반도체·클라우드·소프트웨어 주도주 체감 지표</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
-              <button type="button" id="btn-ind-ai-mode-provider" onclick="setIndAiShareMode('provider')" class="px-2.5 py-1 rounded bg-blue-600 text-white">개발사별</button>
-              <button type="button" id="btn-ind-ai-mode-model" onclick="setIndAiShareMode('model')" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">개별 모델별</button>
-            </div>
-            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
-              <button type="button" id="btn-ind-ai-win-7" onclick="setIndAiShareWin(7)" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">7일</button>
-              <button type="button" id="btn-ind-ai-win-30" onclick="setIndAiShareWin(30)" class="px-2.5 py-1 rounded bg-blue-600 text-white">30일</button>
-            </div>
-            <button type="button" id="btn-ind-ai-reload" onclick="reloadAiShareDataV8066()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-gray-300 hover:text-white hover:border-blue-500 transition"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          <div class="lg:col-span-8 relative h-[280px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-3">
-            <canvas id="indAiShareLineChart"></canvas>
-            <div id="ind-ai-share-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-xs text-gray-400"></div>
-          </div>
-          <div id="ind-ai-share-legend" class="lg:col-span-4 flex flex-col justify-center gap-2 bg-[#0d1117] rounded-xl border border-gray-800 p-3"></div>
-        </div>
-        <!-- [v80.69] 매크로 AI 토큰 탭 통합: 주간/일간 총 소비량 KPI + TOP 10 모델 순위표 -->
-        <div class="pt-1 border-t border-gray-800/80 space-y-3">
-          <div id="aitoken-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
-          <div class="bg-[#0d1117] rounded-xl border border-gray-800 p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">주간 TOP 10 AI 모델 토큰 소비량</span>
-              <span id="aitoken-panel-meta" class="text-[10px] font-mono text-gray-500">OpenRouter Live Rankings</span>
-            </div>
-            <div id="aitoken-models-table" class="overflow-x-auto"></div>
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-gray-500">
-          <span id="ind-ai-share-source">Source: OpenRouter (openrouter.ai/rankings) · Licensed under CC BY 4.0</span>
-          <span id="ind-ai-share-note">※ 각 제공사 토크나이저 기준 집계</span>
-        </div>
-      </div>
           <div id="tab-meta-industry" class="tab-meta-bar"></div>
     </div>
 
@@ -3774,6 +3728,55 @@
 
 
 
+
+      <!-- [v81.14] 글로벌 AI 모델 트래픽 점유율 & 토큰 소비량 패널 (매크로 탭) -->
+      <div id="macro-aitoken-panel" class="hidden space-y-4">
+      <!-- [v80.65] 글로벌 AI 모델 트래픽 점유율 추이 (OpenRouter 공식 Data API) -->
+      <div id="ind-ai-share-card" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-white"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 AI 모델 트래픽 점유율 추이</h3>
+              <span id="ind-ai-share-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-300 border border-blue-500/30">OpenRouter 일별 토큰</span>
+            </div>
+            <p class="text-[11px] text-gray-400 mt-0.5">전 세계 개발자 실제 API 호출(토큰 소비량) 기준 점유율 변화 — AI 반도체·클라우드·소프트웨어 주도주 체감 지표</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
+              <button type="button" id="btn-ind-ai-mode-provider" onclick="setIndAiShareMode('provider')" class="px-2.5 py-1 rounded bg-blue-600 text-white">개발사별</button>
+              <button type="button" id="btn-ind-ai-mode-model" onclick="setIndAiShareMode('model')" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">개별 모델별</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
+              <button type="button" id="btn-ind-ai-win-7" onclick="setIndAiShareWin(7)" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">7일</button>
+              <button type="button" id="btn-ind-ai-win-30" onclick="setIndAiShareWin(30)" class="px-2.5 py-1 rounded bg-blue-600 text-white">30일</button>
+            </div>
+            <button type="button" id="btn-ind-ai-reload" onclick="reloadAiShareDataV8066()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-gray-300 hover:text-white hover:border-blue-500 transition"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div class="lg:col-span-8 relative h-[280px] w-full bg-[#0d1117] rounded-xl border border-gray-800 p-3">
+            <canvas id="indAiShareLineChart"></canvas>
+            <div id="ind-ai-share-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-xs text-gray-400"></div>
+          </div>
+          <div id="ind-ai-share-legend" class="lg:col-span-4 flex flex-col justify-center gap-2 bg-[#0d1117] rounded-xl border border-gray-800 p-3"></div>
+        </div>
+        <!-- [v80.69] 매크로 AI 토큰 탭 통합: 주간/일간 총 소비량 KPI + TOP 10 모델 순위표 -->
+        <div class="pt-1 border-t border-gray-800/80 space-y-3">
+          <div id="aitoken-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+          <div class="bg-[#0d1117] rounded-xl border border-gray-800 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">주간 TOP 10 AI 모델 토큰 소비량</span>
+              <span id="aitoken-panel-meta" class="text-[10px] font-mono text-gray-500">OpenRouter Live Rankings</span>
+            </div>
+            <div id="aitoken-models-table" class="overflow-x-auto"></div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-gray-500">
+          <span id="ind-ai-share-source">Source: OpenRouter (openrouter.ai/rankings) · Licensed under CC BY 4.0</span>
+          <span id="ind-ai-share-note">※ 각 제공사 토크나이저 기준 집계</span>
+        </div>
+      </div>
+      </div>
 
           <div id="tab-meta-macro" class="tab-meta-bar"></div>
     </div>
@@ -9678,8 +9681,13 @@
     const indTreemapState = { viewTab: 'quadrant', sizeBy: 'mc', colorBy: 'r1' };
 
     function setIndViewTab(tab) {
+      if (tab === 'ai') {
+        if (typeof switchTab === 'function') switchTab('macro');
+        if (typeof setMacroSubTab === 'function') setMacroSubTab('AI_TOKEN');
+        return;
+      }
       indTreemapState.viewTab = tab || 'quadrant';
-      ['quadrant', 'sub', 'treemap', 'ai'].forEach(k => {
+      ['quadrant', 'sub', 'treemap'].forEach(k => {
         const b = document.getElementById('btn-ind-vtab-' + k);
         if (!b) return;
         b.className = (k === indTreemapState.viewTab)
@@ -9691,18 +9699,14 @@
       const sEl = document.getElementById('ind-sub-section');
       const mEl = document.getElementById('ind-members-section');
       const tEl = document.getElementById('ind-treemap-section');
-      const aiEl = document.getElementById('ind-ai-share-card');
       const banEl = document.getElementById('ind-summary-banner');
       if (qEl) qEl.classList.toggle('hidden', vt !== 'quadrant');
-      if (sEl) sEl.classList.toggle('hidden', vt === 'treemap' || vt === 'ai');
-      if (mEl) mEl.classList.toggle('hidden', vt === 'treemap' || vt === 'ai');
+      if (sEl) sEl.classList.toggle('hidden', vt === 'treemap');
+      if (mEl) mEl.classList.toggle('hidden', vt === 'treemap');
       if (tEl) tEl.classList.toggle('hidden', vt !== 'treemap');
-      if (aiEl) aiEl.classList.toggle('hidden', vt !== 'ai');
-      if (banEl) banEl.classList.toggle('hidden', vt === 'ai');
+      if (banEl) banEl.classList.remove('hidden');
       if (vt === 'treemap') {
         requestAnimationFrame(() => renderIndustryTreemap());
-      } else if (vt === 'ai') {
-        requestAnimationFrame(() => renderIndustryAiShareV8065());
       }
     }
 
@@ -10196,7 +10200,6 @@
 
     function renderIndustryTab() {
       try { if (typeof renderSectorFlowV77 === 'function') renderSectorFlowV77(); } catch (e) {}
-      try { if (typeof renderIndustryAiShareV8065 === 'function') renderIndustryAiShareV8065(); } catch (e) {}
       syncIndMarketButtons();
       const { groups, date, totalScanned } = getActiveIndBoardData();
       const perKo = { '5d': '5거래일', '20d': '20거래일', '60d': '60거래일', '200d': '200거래일' }[indUiState.period] || '20거래일';
@@ -11589,7 +11592,8 @@
         return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}">${escapeHtml(shortTitle)}</button>`;
       }).join('');
       const aiHwBtns = `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
-        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`;
+        + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
+        + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>AI 점유율</span></button>`;
       const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button>`;
       bar.innerHTML = sigBtn + allBtn + secBtns + aiHwBtns;
     }
@@ -11628,7 +11632,10 @@
       if (tokPanel) tokPanel.classList.toggle('hidden', cur !== 'AI_TOKEN');
       if (cur === 'GPU') renderMacroGpuPanel();
       if (cur === 'MEMORY') renderMacroMemoryPanel();
-      if (cur === 'AI_TOKEN') renderMacroAiTokenPanel();
+      if (cur === 'AI_TOKEN') {
+        renderMacroAiTokenPanel();
+        requestAnimationFrame(() => { if (typeof renderIndustryAiShareV8065 === 'function') renderIndustryAiShareV8065(); });
+      }
       // Refit visible charts cleanly after un-hiding
       requestAnimationFrame(() => {
         Object.values(macroTvCharts || {}).forEach(entry => {
@@ -11640,11 +11647,6 @@
     }
 
     function setMacroSubTab(secId) {
-      if (secId === 'AI_TOKEN') {
-        if (typeof switchTab === 'function') switchTab('industry');
-        if (typeof setIndViewTab === 'function') setIndViewTab('ai');
-        return;
-      }
       state.macroSubTab = secId || 'ALL';
       applyMacroSubTabFilter();
       try { window.scrollTo(0, 0); } catch (e) {}
@@ -11717,8 +11719,10 @@
         if (b3) { b3.disabled = false; b3.innerHTML = mIco('refresh-cw') + '실시간 갱신'; }
         if (state.macroSubTab === 'GPU') renderMacroGpuPanel(true);
         if (state.macroSubTab === 'MEMORY') renderMacroMemoryPanel(true);
-        if (state.macroSubTab === 'AI_TOKEN') renderMacroAiTokenPanel(true);
-        if (state.activeTab === 'industry' && typeof renderIndustryAiShareV8065 === 'function') renderIndustryAiShareV8065(true);
+        if (state.macroSubTab === 'AI_TOKEN') {
+          renderMacroAiTokenPanel(true);
+          if (typeof renderIndustryAiShareV8065 === 'function') renderIndustryAiShareV8065(true);
+        }
       }
     }
 
@@ -20768,7 +20772,7 @@ document.addEventListener('keydown', (e) => {
         asOf: updatedAt || (mm && mm.updatedAt) || priceDate,
         staleDateStr: priceDate,
         extraNote: dh.macroStatus ? window.sanitizeRatioText(dh.macroStatus) : '',
-        sources: ['fred', 'yahoo', 'unitedcompute', 'dramexchange']
+        sources: ['fred', 'yahoo', 'openrouter', 'unitedcompute', 'dramexchange']
       });
     };
 
