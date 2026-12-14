@@ -13,6 +13,7 @@
 4. Cloudflare 25 MiB 제한 대응 초경량(Minified) 저장 + 18 MiB 자동 압축 안전장치 + 텔레그램 마감 리포트
 """
 import os
+import sys
 import re
 import json
 import math
