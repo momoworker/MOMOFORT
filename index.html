@@ -2070,6 +2070,10 @@
                 <input id="chk-chart-sr" type="checkbox" onchange="toggleChartSupportResistance(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-emerald-500" />
                 <span>지지·저항</span>
               </label>
+              <label id="lbl-chart-band" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="차트에 매수 밴드 상·하단 가격선 표시">
+                <input id="chk-chart-band" type="checkbox" checked onchange="toggleChartBuyBand(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-emerald-500" />
+                <span>매수밴드</span>
+              </label>
               <label id="lbl-chart-adx" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="일봉·주봉 하단 ADX(14) +DI/-DI 추세강도 패널 표시">
                 <input id="chk-chart-adx" type="checkbox" onchange="toggleChartAdx(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-amber-500" />
                 <span>ADX</span>
@@ -3511,7 +3515,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v81.08</span>
+            <span>내부 빌드 확인용: v81.09</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -6575,6 +6579,12 @@
       _refreshActiveDetailChart();
     }
 
+    function toggleChartBuyBand(checked) {
+      state.showBuyBand = Boolean(checked);
+      try { localStorage.setItem('mf_chart_show_band', state.showBuyBand ? '1' : '0'); } catch (_) {}
+      _refreshActiveDetailChart();
+    }
+
     function toggleChartAdx(checked) {
       state.showAdx = Boolean(checked);
       if (!state.showAdx) {
@@ -7113,6 +7123,14 @@
           });
         } catch (e) {}
       }
+      if (typeof state.showBuyBand === 'undefined') {
+        let _sb = true;
+        try { _sb = localStorage.getItem('mf_chart_show_band') !== '0'; } catch (_) {}
+        state.showBuyBand = _sb;
+        const _chkB = document.getElementById('chk-chart-band');
+        if (_chkB) _chkB.checked = _sb;
+      }
+      if (!state.showBuyBand) return;
       const bp = (typeof computeOnsetBuyPlan === 'function') ? computeOnsetBuyPlan(stock) : null;
       if (bp && bp.bandLow > 0 && bp.bandHigh > 0) {
         try {
