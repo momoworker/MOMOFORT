@@ -11594,8 +11594,8 @@
       });
 
       // 5. Render contextual Macro Sub-Navigation Bar (#macro-sub-nav-bar)
-      if (!state.macroSubTab) {
-        state.macroSubTab = 'SIGNALS';
+      if (!state.macroSubTab || state.macroSubTab === 'SIGNALS') {
+        state.macroSubTab = 'ALL';
       }
       renderMacroSubNav(sectionOrder, sectionsMap);
       applyMacroSubTabFilter();
@@ -11619,8 +11619,7 @@
       const aiHwBtns = `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
         + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`
         + `<button type="button" data-macro-sub="AI_TOKEN" onclick="setMacroSubTab('AI_TOKEN')" class="${btnCls(cur === 'AI_TOKEN')}"><span>AI 점유율</span></button>`;
-      const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button>`;
-      bar.innerHTML = sigBtn + allBtn + secBtns + aiHwBtns;
+      bar.innerHTML = allBtn + secBtns + aiHwBtns;
     }
 
     function applyMacroSubTabFilter() {
@@ -11638,12 +11637,12 @@
       });
       const rangeBar = document.getElementById('macro-chart-range-bar');
       if (rangeBar) {
-        const hideRange = (cur === 'SIGNALS' || cur === 'GPU' || cur === 'MEMORY' || cur === 'AI_TOKEN');
+        const hideRange = (cur === 'GPU' || cur === 'MEMORY' || cur === 'AI_TOKEN');
         rangeBar.classList.toggle('hidden', hideRange);
       }
       const sigPanel = document.getElementById('macro-signals-panel');
       if (sigPanel) {
-        sigPanel.classList.toggle('hidden', !(cur === 'ALL' || cur === 'SIGNALS'));
+        sigPanel.classList.toggle('hidden', cur !== 'ALL');
       }
       const sigAllBtn = document.getElementById('macro-signals-all-btn');
       if (sigAllBtn) {
