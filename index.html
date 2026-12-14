@@ -3033,6 +3033,20 @@
           </div>
         </div>
 
+        <!-- [v81.24] 내 매매 패턴 · 승률 · 습관 자동 진단 리포트 -->
+        <div id="journal-habit-report-panel" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <h3 class="text-xs font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>내 매매 패턴 · 습관 자동 진단</h3>
+            <span id="rev-habit-summary" class="text-[11px] font-mono text-gray-400"></span>
+          </div>
+          <div id="journal-discipline-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-2 font-mono text-xs"></div>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold text-gray-400">진입 단계별 성적표 (승률 · 평균 수익률 · 기대수익)</div>
+            <div id="journal-stage-breakdown" class="grid grid-cols-2 lg:grid-cols-4 gap-2 font-mono text-xs"></div>
+          </div>
+          <div id="journal-habit-coaching" class="space-y-1.5"></div>
+        </div>
+
         <!-- 업종별 승률 · 평균 수익률 패턴 분석 -->
         <div id="journal-sector-panel" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -6120,6 +6134,9 @@
         stock: stock.name,
         sector: sec,
         stage: isPartial ? (roi >= 0 ? '분할익절' : '분할손절') : (roi >= 0 ? '익절' : '손절'),
+        entryStage: _mapStageToKrV8124(hold.entryStage || stock.stage) || '기타',
+        emotion: String(hold.emotion || '').trim(),
+        ..._snapshotMarketRegimeV8124(),
         partial: isPartial,
         qty: sellQty,
         buyPrice: buyP,
@@ -12603,6 +12620,9 @@
         name: h.name,
         stock: h.name,
         stage: isPartial ? (roi >= 0 ? '분할익절' : '분할손절') : (roi >= 0 ? '익절' : '손절'),
+        entryStage: _mapStageToKrV8124(h.entryStage || ((typeof findStockAnyPoolV77 === 'function' && findStockAnyPoolV77(h.ticker)) || {}).stage) || '기타',
+        emotion: String(h.emotion || '').trim(),
+        ..._snapshotMarketRegimeV8124(),
         partial: isPartial,
         buyPrice: Number(h.avgPrice),
         sellPrice: sellP,
@@ -12714,6 +12734,21 @@
     // =========================================================================
     // [TRADING OS #4] 실전 매매 복기 통계 + 매매일지
     // =========================================================================
+    function _mapStageToKrV8124(stg) {
+      const v = String(stg || '').trim().toLowerCase();
+      if (v === 'onset' || v === '초입') return '초입';
+      if (v === 'progress' || v === '진행') return '진행';
+      if (v === 'warning' || v === '경계') return '경계';
+      if (v === 'longterm' || v === '장기·fy2' || v === '장기') return '장기·FY2';
+      return '';
+    }
+    function _snapshotMarketRegimeV8124() {
+      const up = Number((typeof PARTICIPATION !== 'undefined' && PARTICIPATION && PARTICIPATION.upRatio) || 0);
+      if (!(up > 0)) return { marketBreadth: null, marketRegime: '' };
+      const regime = up >= 60 ? '강세장' : (up >= 35 ? '중립장' : '약세장');
+      return { marketBreadth: Number(up.toFixed(1)), marketRegime: regime };
+    }
+
     function resolveJournalSector(entry) {
       if (entry && entry.sector && entry.sector !== '기타 업종') return entry.sector;
       const nm = String((entry && entry.stock) || '').trim();
@@ -12746,7 +12781,9 @@
         stock: s,
         sector: sec,
         stage: st,
+        entryStage: _mapStageToKrV8124(st) || _mapStageToKrV8124(stObj && stObj.stage) || '기타',
         emotion: emo,
+        ..._snapshotMarketRegimeV8124(),
         buyPrice: buyP,
         sellPrice: sellP,
         note: n
@@ -14123,6 +14160,202 @@
           });
         }
       }
+
+      // [v81.24] 내 매매 패턴 · 승률 · 습관 자동 진단 리포트
+      try {
+        const kpiBox = document.getElementById('journal-discipline-kpis');
+        const stgBox = document.getElementById('journal-stage-breakdown');
+        const coachBox = document.getElementById('journal-habit-coaching');
+        const sumElH = document.getElementById('rev-habit-summary');
+        if (kpiBox && stgBox && coachBox) {
+          if (!closedChrono.length) {
+            if (sumElH) sumElH.textContent = '청산 기록 1건 이상부터 자동 분석';
+            kpiBox.innerHTML = '';
+            stgBox.innerHTML = '<div class="col-span-full text-center text-gray-500 py-2 font-sans text-xs">매수가·매도가가 포함된 청산 기록이 쌓이면 진입 단계별 승률과 매매 습관이 자동 진단됩니다.</div>';
+            coachBox.innerHTML = '';
+          } else {
+            // 1) 규율 KPI: Profit Factor, MDD, 최대 연승/연패, -10% 초과 손절 규율
+            const sumWinPct = wins.reduce((a, b) => a + b.ret, 0);
+            const sumLossAbs = losses.reduce((a, b) => a + Math.abs(b.ret), 0);
+            const pf = sumLossAbs > 0 ? (sumWinPct / sumLossAbs) : (sumWinPct > 0 ? Infinity : null);
+            let peakEq = 1.0, curEq = 1.0, maxDd = 0;
+            let curW = 0, curL = 0, maxW = 0, maxL = 0;
+            const afterLoss = [], afterWin = [];
+            closedChrono.forEach((tr, idx) => {
+              curEq *= (1 + tr.ret / 100);
+              if (curEq > peakEq) peakEq = curEq;
+              const dd = ((curEq / peakEq) - 1) * 100;
+              if (dd < maxDd) maxDd = dd;
+              if (tr.ret > 0) { curW++; curL = 0; if (curW > maxW) maxW = curW; }
+              else { curL++; curW = 0; if (curL > maxL) maxL = curL; }
+              if (idx > 0) {
+                if (closedChrono[idx - 1].ret <= 0) afterLoss.push(tr);
+                else afterWin.push(tr);
+              }
+            });
+            const deepLosses = losses.filter(x => x.ret <= -10);
+            const deepLossShare = sumLossAbs > 0 ? (deepLosses.reduce((a, b) => a + Math.abs(b.ret), 0) / sumLossAbs * 100) : 0;
+            const stopDisciplinePct = (1 - (deepLosses.length / closedChrono.length)) * 100;
+
+            const pfTxt = pf === null ? '—' : (pf === Infinity ? '∞ (무손실)' : pf.toFixed(2));
+            const pfCls = pf === null ? 'text-gray-300' : (pf >= 2 ? 'text-emerald-400' : (pf >= 1.2 ? 'text-blue-400' : 'text-rose-400'));
+            const mddCls = maxDd <= -15 ? 'text-rose-400' : (maxDd <= -8 ? 'text-amber-300' : 'text-emerald-400');
+            const discCls = stopDisciplinePct >= 90 ? 'text-emerald-400' : (stopDisciplinePct >= 75 ? 'text-amber-300' : 'text-rose-400');
+
+            if (sumElH) sumElH.textContent = `청산 ${closedChrono.length}건 자동 분석 · PF ${pfTxt}`;
+            kpiBox.innerHTML = `
+              <div class="rounded-lg bg-[#161b22] border border-gray-800 p-2.5">
+                <div class="text-[11px] font-sans text-gray-400">Profit Factor (총익/총손)</div>
+                <div class="text-sm font-bold ${pfCls} mt-0.5">${pfTxt}</div>
+                <div class="text-[10px] text-gray-500">1.5+ 양호 · 2.0+ 우수</div>
+              </div>
+              <div class="rounded-lg bg-[#161b22] border border-gray-800 p-2.5">
+                <div class="text-[11px] font-sans text-gray-400">최대 낙폭 (복리 MDD)</div>
+                <div class="text-sm font-bold ${mddCls} mt-0.5">${maxDd.toFixed(1)}%</div>
+                <div class="text-[10px] text-gray-500">누적 곡선 고점 대비</div>
+              </div>
+              <div class="rounded-lg bg-[#161b22] border border-gray-800 p-2.5">
+                <div class="text-[11px] font-sans text-gray-400">최대 연승 / 연패</div>
+                <div class="text-sm font-bold text-white mt-0.5"><span class="text-red-400">${maxW}연승</span> <span class="text-gray-600">/</span> <span class="text-blue-400">${maxL}연패</span></div>
+                <div class="text-[10px] text-gray-500">연속 심리 흔들림 지표</div>
+              </div>
+              <div class="rounded-lg bg-[#161b22] border border-gray-800 p-2.5">
+                <div class="text-[11px] font-sans text-gray-400">손절 규율 (-10% 이내)</div>
+                <div class="text-sm font-bold ${discCls} mt-0.5">${stopDisciplinePct.toFixed(0)}%</div>
+                <div class="text-[10px] text-gray-500">-10% 초과 ${deepLosses.length}건</div>
+              </div>
+            `;
+
+            // 2) 진입 단계별 상세 성적표
+            const stageBuckets = [
+              { key: '초입', label: '초입 진입', items: [] },
+              { key: '진행', label: '진행 진입', items: [] },
+              { key: '경계', label: '경계 진입', items: [] },
+              { key: '기타', label: '장기·일반 청산', items: [] }
+            ];
+            closedChrono.forEach(tr => {
+              const es = _mapStageToKrV8124(tr.entryStage) || _mapStageToKrV8124(tr.stage) || '기타';
+              const target = stageBuckets.find(b => b.key === es) || stageBuckets[3];
+              target.items.push(tr);
+            });
+            const stageStats = stageBuckets.map(b => {
+              const n = b.items.length;
+              const w = b.items.filter(x => x.ret > 0);
+              const l = b.items.filter(x => x.ret <= 0);
+              const wr = n ? (w.length / n * 100) : null;
+              const avg = n ? (b.items.reduce((a, c) => a + c.ret, 0) / n) : null;
+              const aw = w.length ? (w.reduce((a, c) => a + c.ret, 0) / w.length) : 0;
+              const al = l.length ? Math.abs(l.reduce((a, c) => a + c.ret, 0) / l.length) : 0;
+              const rr = (aw > 0 && al > 0) ? (aw / al) : null;
+              return { ...b, n, wr, avg, rr };
+            });
+            const validStages = stageStats.filter(x => x.n >= 2 && x.avg !== null);
+            const bestStgKey = validStages.length >= 2 ? [...validStages].sort((a, b) => b.avg - a.avg)[0].key : null;
+            const worstStgKey = validStages.length >= 2 ? [...validStages].sort((a, b) => a.avg - b.avg)[0].key : null;
+
+            stgBox.innerHTML = stageStats.map(st => {
+              const isBest = st.key === bestStgKey && st.avg > 0;
+              const isWorst = st.key === worstStgKey && st.avg < 0;
+              const badge = isBest
+                ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans font-bold">머니존</span>'
+                : (isWorst ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[10px] font-sans font-bold">누수 주의</span>' : `<span class="text-[10px] text-gray-500">${st.n}건</span>`);
+              const avgCls = st.avg === null ? 'text-gray-500' : (st.avg >= 0 ? 'text-red-400' : 'text-blue-400');
+              return `
+                <div class="rounded-lg bg-[#161b22] border ${isBest ? 'border-emerald-500/40' : (isWorst ? 'border-rose-500/40' : 'border-gray-800')} p-2.5 space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-sans font-bold text-gray-200">${st.label}</span>
+                    ${badge}
+                  </div>
+                  <div class="flex items-baseline justify-between">
+                    <span class="text-sm font-bold ${avgCls}">${st.avg === null ? '—' : ((st.avg >= 0 ? '+' : '') + st.avg.toFixed(1) + '%')}</span>
+                    <span class="text-[10px] text-gray-400">${st.n ? `승률 ${st.wr.toFixed(0)}% · ${st.n}건` : '기록 없음'}</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                    <div class="h-full ${st.wr !== null && st.wr >= 50 ? 'bg-emerald-500' : 'bg-blue-500'}" style="width:${st.wr !== null ? Math.round(st.wr) : 0}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+            // 3) 데이터 기반 맞춤 습관 진단 & 실전 처방
+            const insights = [];
+            if (bestStgKey && worstStgKey && bestStgKey !== worstStgKey) {
+              const bObj = stageStats.find(x => x.key === bestStgKey);
+              const wObj = stageStats.find(x => x.key === worstStgKey);
+              if (bObj && wObj && (bObj.avg - wObj.avg) >= 2.0) {
+                insights.push({
+                  tone: 'emerald',
+                  text: `<strong>${bObj.label}</strong> 평균 ${bObj.avg >= 0 ? '+' : ''}${bObj.avg.toFixed(1)}%(승률 ${bObj.wr.toFixed(0)}%) vs <strong>${wObj.label}</strong> ${wObj.avg >= 0 ? '+' : ''}${wObj.avg.toFixed(1)}% — 수익 격차가 ${(bObj.avg - wObj.avg).toFixed(1)}%p로 뚜렷합니다. ${bObj.label} 비중을 높이고 ${wObj.label} 진입을 줄이세요.`
+                });
+              }
+            }
+            const calmEm = closedChrono.filter(x => ['차분함', '확신'].includes(String(x.emotion || '').trim()));
+            const rushEm = closedChrono.filter(x => ['조급함', '불안', '아쉬움(FOMO)'].includes(String(x.emotion || '').trim()));
+            if (calmEm.length >= 2 && rushEm.length >= 2) {
+              const cAvg = calmEm.reduce((a, b) => a + b.ret, 0) / calmEm.length;
+              const rAvg = rushEm.reduce((a, b) => a + b.ret, 0) / rushEm.length;
+              if (cAvg > rAvg + 1.5) {
+                insights.push({
+                  tone: 'amber',
+                  text: `<strong>감정 편향 감지</strong>: 차분·확신 진입 평균 ${cAvg >= 0 ? '+' : ''}${cAvg.toFixed(1)}% vs 조급·불안·FOMO 진입 ${rAvg >= 0 ? '+' : ''}${rAvg.toFixed(1)}% — 충동 진입만 걸러내도 1회 평균 ${(cAvg - rAvg).toFixed(1)}%p 개선됩니다.`
+                });
+              }
+            }
+            if (deepLosses.length >= 1 && deepLossShare >= 40) {
+              insights.push({
+                tone: 'rose',
+                text: `<strong>손절 지연 누수</strong>: -10% 초과 대형 손실 ${deepLosses.length}건이 전체 손실 합계의 <strong>${deepLossShare.toFixed(0)}%</strong>를 차지합니다. 진입 시 ATR 방어선 자동감시를 꼭 걸어두세요.`
+              });
+            }
+            if (afterLoss.length >= 3 && afterWin.length >= 3) {
+              const alAvg = afterLoss.reduce((a, b) => a + b.ret, 0) / afterLoss.length;
+              const awAvg = afterWin.reduce((a, b) => a + b.ret, 0) / afterWin.length;
+              if (alAvg < 0 && (awAvg - alAvg) >= 2.5) {
+                insights.push({
+                  tone: 'amber',
+                  text: `<strong>손실 직후 리벤지 매매 주의</strong>: 손실 청산 바로 다음 거래 평균 ${alAvg.toFixed(1)}% (익절 다음 거래 ${awAvg >= 0 ? '+' : ''}${awAvg.toFixed(1)}%). 손절 직후에는 하루 쉬거나 1/2 비중으로 진입하는 룰이 유리합니다.`
+                });
+              }
+            }
+            // 시장 분위기(강세/중립/약세) 스냅샷이 3건 이상 쌓이면 추가 진단
+            const regGroups = {};
+            closedChrono.forEach(tr => {
+              const rg = String(tr.marketRegime || '').trim();
+              if (!rg) return;
+              if (!regGroups[rg]) regGroups[rg] = [];
+              regGroups[rg].push(tr.ret);
+            });
+            const regSummary = Object.entries(regGroups)
+              .filter(([, arr]) => arr.length >= 2)
+              .map(([rg, arr]) => `${rg} ${(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)}%(${arr.length}건)`);
+            if (regSummary.length >= 2) {
+              insights.push({
+                tone: 'blue',
+                text: `<strong>시장 체온별 성적</strong>: ${regSummary.join(' · ')} — 유리한 장세에서만 공격 비중을 실어주세요.`
+              });
+            }
+
+            if (!insights.length) {
+              insights.push({
+                tone: 'blue',
+                text: closedChrono.length < 5
+                  ? `현재 청산 표본 ${closedChrono.length}건입니다. 청산 기록이 5건 이상 쌓이면 단계별 머니존·감정 편향·리벤지 매매 패턴이 자동 도출됩니다.`
+                  : `현재까지 큰 손절 누수나 감정 편향 없이 안정적인 매매 규율을 유지하고 있습니다. (승률 ${(winRate * 100).toFixed(1)}% · PF ${pfTxt})`
+              });
+            }
+
+            const toneMap = {
+              emerald: 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300',
+              amber: 'bg-amber-500/10 border-amber-500/35 text-amber-300',
+              rose: 'bg-rose-500/10 border-rose-500/35 text-rose-300',
+              blue: 'bg-blue-500/10 border-blue-500/35 text-blue-300'
+            };
+            coachBox.innerHTML = insights.map(it => `
+              <div class="px-3 py-2 rounded-lg border text-[11px] font-sans leading-relaxed ${toneMap[it.tone] || toneMap.blue}">${it.text}</div>
+            `).join('');
+          }
+        }
+      } catch (e) { console.warn('[v81.24 habit report]', e); }
 
       // 업종별 승률 · 평균 수익률 집계
       const secGrid = document.getElementById('journal-sector-grid');
