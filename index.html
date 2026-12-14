@@ -418,6 +418,20 @@
     html.day-mode .jrn-btn-edit-saved:hover { background-color: #f1f5f9 !important; }
     html.day-mode .jrn-btn-edit-empty { background-color: #fffbeb !important; border-color: #f59e0b !important; color: #b45309 !important; }
     html.day-mode .jrn-btn-edit-empty:hover { background-color: #fef3c7 !important; }
+    /* [v81.00] 전역 데이모드 누락 요소(새로고침 버튼·툴팁·중립 배지·구분선·아이콘) 통일 보정 */
+    html.day-mode .bg-\[\#1b2230\] { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+    html.day-mode .bg-\[\#1b2230\]:hover { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    html.day-mode #ind-treemap-tooltip,
+    html.day-mode #scatter-2d-tooltip {
+      background-color: rgba(255, 255, 255, 0.97) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+    }
+    html.day-mode .bg-gray-700\/60 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #475569 !important; }
+    html.day-mode .bg-gray-700\/70,
+    html.day-mode .bg-gray-700\/80 { background-color: #cbd5e1 !important; }
+    html.day-mode .text-slate-300 { color: #475569 !important; }
     /* [v80.97] 브레드스 15% 미만 시장 폭 주의 배너 데이모드 대응 */
     html.day-mode #breadth-entry-guard-banner,
     html.day-mode #kiwoom-breadth-guard-box {
@@ -3496,7 +3510,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.99</span>
+            <span>내부 빌드 확인용: v81.00</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
