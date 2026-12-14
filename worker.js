@@ -507,9 +507,9 @@ export default {
         }
       }
 
-      // [v80.4] KV 일일 1,000회 PUT 한도 보호용 5분 쓰로틀러 (실시간 응답은 Edge Cache가 담당, KV는 5분 간격 누적)
+      // [v81.04] KV 일일 1,000회 PUT 한도 보호용 15분 쓰로틀러 (실시간 응답은 Edge Cache가 담당, KV는 15분 간격 백업)
       if (!globalThis.__mfKvWriteTs) globalThis.__mfKvWriteTs = new Map();
-      const canWriteKv = (key, minIntervalMs = 300000) => {
+      const canWriteKv = (key, minIntervalMs = 900000) => {
         const last = globalThis.__mfKvWriteTs.get(key) || 0;
         if (Date.now() - last < minIntervalMs) return false;
         globalThis.__mfKvWriteTs.set(key, Date.now());
@@ -611,10 +611,10 @@ export default {
           if (kv && rows.length) {
             const lastR = rows[rows.length - 1];
             const nextSpotSig = `${rows.length}:${lastR ? `${lastR.t}:${lastR.frg}:${lastR.ins}` : ""}`;
-            if (nextSpotSig !== prevSpotSig && canWriteKv(spotKvKey, 300000)) {
+            if (nextSpotSig !== prevSpotSig && canWriteKv(spotKvKey, 900000)) {
               try {
                 await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 });
-                if (canWriteKv(latestSpotKey, 1800000)) {
+                if (canWriteKv(latestSpotKey, 3600000)) {
                   await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, rows }), { expirationTtl: 14 * 86400 });
                 }
               } catch (e) {}
@@ -774,12 +774,12 @@ export default {
 
         if (gotAny && kv) {
           const nextDerivSig = _derivSig(stored);
-          if ((nextDerivSig !== prevDerivSig || !hasStored) && canWriteKv(kvKey, 300000)) {
+          if ((nextDerivSig !== prevDerivSig || !hasStored) && canWriteKv(kvKey, 900000)) {
             try {
               if (isDerivLiveWin || !hasStored) {
                 await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 });
               }
-              if (canWriteKv(latestDerivKey, 1800000)) {
+              if (canWriteKv(latestDerivKey, 3600000)) {
                 await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, series: stored }), { expirationTtl: 14 * 86400 });
               }
             } catch (e) {}
@@ -3958,7 +3958,7 @@ export default {
         const ua = request.headers.get("User-Agent") || "";
         const cf = request.cf || {};
         const loc = [cf.country || "", cf.city || ""].filter(Boolean).join(" · ") || "-";
-        const isBot = /bot|crawl|spider|slurp|headless|curl|python|wget|preview|lighthouse|uptime|monitor/i.test(ua);
+        const isBot = !ua.trim() || /bot|crawl|spider|slurp|headless|curl|python|wget|preview|lighthouse|uptime|monitor|facebookexternalhit|kakaotalk-scrap|whatsapp|applebot|yandex|semrush|ahrefs|bytespider|gptbot|claudebot|anthropic|perplexity|axios|node-fetch|okhttp|java\/|go-http-client|scrapy|playwright|puppeteer|selenium/i.test(ua);
         const device = /iPhone/i.test(ua) ? "iPhone"
           : (/iPad/i.test(ua) ? "iPad"
           : (/Android/i.test(ua) ? "Android"
@@ -3966,7 +3966,7 @@ export default {
           : (/Windows/i.test(ua) ? "Windows" : (isBot ? "Bot" : "Other")))));
         const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " ");
         console.log(`[VISIT] ${nowKst} | ${ip} | ${loc} | ${url.pathname} | ${device}`);
-        // [v80.4] 봇/크롤러는 KV PUT 제외 + 동일 IP 15분(900초) 중복 제외로 KV 일일 쓰기 한도 보호
+        // [v81.04] 봇/크롤러·빈 UA는 KV PUT 제외 + 동일 IP 60분(3600초) 중복 제외로 KV 일일 쓰기 한도 보호
         if (!isBot && env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
           ctx.waitUntil((async () => {
             try {
@@ -3975,7 +3975,7 @@ export default {
               const list = raw ? JSON.parse(raw) : [];
               const arr = Array.isArray(list) ? list : [];
               const nowMs = Date.now();
-              const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 900000);
+              const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 3600000);
               if (recentSame) return;
               const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 100);
               await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
