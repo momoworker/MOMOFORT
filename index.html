@@ -256,6 +256,9 @@
     }
 
     html.day-mode .bg-\[\#0d1117\],
+    html.day-mode .bg-\[\#0d1117\]\/60,
+    html.day-mode .bg-\[\#0d1117\]\/70,
+    html.day-mode .bg-\[\#0d1117\]\/80,
     html.day-mode .bg-gray-800,
     html.day-mode .bg-gray-800\/90,
     html.day-mode .bg-gray-800\/80,
@@ -271,6 +274,7 @@
     }
 
     html.day-mode .hover\:bg-\[\#0d1117\]:hover,
+    html.day-mode .hover\:bg-\[\#0d1117\]\/70:hover,
     html.day-mode .hover\:bg-\[\#1c232d\]:hover,
     html.day-mode .hover\:bg-\[\#161e2c\]:hover,
     html.day-mode .hover\:bg-\[\#131922\]:hover,
@@ -395,7 +399,8 @@
     /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
     html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: var(--text-primary) !important; border-bottom-color: var(--accent-blue) !important; }
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: var(--text-muted) !important; }
-    html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
+    html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
+    html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
     html.day-mode #deriv-refresh-btn { background-color: var(--bg-subtle) !important; border-color: #cbd5e1 !important; color: #334155 !important; }
 
     html.day-mode #btn-tv-log.is-log-on {
@@ -3440,7 +3445,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.95</span>
+            <span>내부 빌드 확인용: v80.96</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
