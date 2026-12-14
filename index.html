@@ -14867,15 +14867,22 @@
         const pgSign = pgNet > 0 ? '+' : '';
         const ratio = Number(ob.bidAskRatio || 0);
         const ratioCls = ratio >= 100 ? 'text-red-400' : (ratio > 0 ? 'text-blue-400' : 'text-gray-300');
-        const fNet = Number(br.foreignNetQty || 0);
-        const fCls = fNet > 0 ? 'text-red-400' : (fNet < 0 ? 'text-blue-400' : 'text-gray-300');
-        const pgTxt = `${pgSign}${Math.abs(pgNet) >= 100 ? Math.round(pgNet).toLocaleString('ko-KR') : pgNet.toFixed(1)}억원`;
-        if (sumEl) {
-          sumEl.innerHTML = `체결강도 <strong class="${strCls}">${curStr > 0 ? curStr.toFixed(1) + '%' : '—'}</strong> · 프로그램 <strong class="${pgCls}">${pgTxt}</strong> · 호가비 <strong class="${ratioCls}">${ratio > 0 ? ratio.toFixed(0) + '%' : '—'}</strong> · 외국계 <strong class="${fCls}">${fNet > 0 ? '+' : ''}${fNet.toLocaleString('ko-KR')}주</strong>`;
-        }
-
         const asks = Array.isArray(ob.asks) ? ob.asks : [];
         const bids = Array.isArray(ob.bids) ? ob.bids : [];
+        const fNet = Number(br.foreignNetQty || 0);
+        const fCls = fNet > 0 ? 'text-red-400' : (fNet < 0 ? 'text-blue-400' : 'text-gray-300');
+        const _stockPx = Number(String((stock && (stock.lastClose || stock.price)) || '').replace(/[^0-9.-]/g, '')) || 0;
+        const _obPx = Number((bids[0] && bids[0].price) || (asks[asks.length - 1] && asks[asks.length - 1].price) || 0);
+        const _refPx = _obPx > 0 ? _obPx : _stockPx;
+        const fNetEok = (_refPx > 0) ? (fNet * _refPx) / 100000000 : null;
+        const fSign = fNet > 0 ? '+' : '';
+        const fTxt = fNetEok !== null
+          ? `${fSign}${Math.abs(fNetEok) >= 100 ? Math.round(fNetEok).toLocaleString('ko-KR') : fNetEok.toFixed(1)}억원`
+          : `${fSign}${fNet.toLocaleString('ko-KR')}주`;
+        const pgTxt = `${pgSign}${Math.abs(pgNet) >= 100 ? Math.round(pgNet).toLocaleString('ko-KR') : pgNet.toFixed(1)}억원`;
+        if (sumEl) {
+          sumEl.innerHTML = `체결강도 <strong class="${strCls}">${curStr > 0 ? curStr.toFixed(1) + '%' : '—'}</strong> · 프로그램 <strong class="${pgCls}">${pgTxt}</strong> · 호가비 <strong class="${ratioCls}">${ratio > 0 ? ratio.toFixed(0) + '%' : '—'}</strong> · 외국계 <strong class="${fCls}">${fTxt}</strong>`;
+        }
         const maxQty = Math.max(1, ...asks.map(x => Number(x.qty || 0)), ...bids.map(x => Number(x.qty || 0)));
 
         const obRowsHtml = (asks.length || bids.length) ? `
@@ -14933,7 +14940,7 @@
             </div>
             <div class="p-2.5 rounded-lg bg-[#0d1117] border border-gray-800">
               <div class="text-xs text-gray-400 font-sans">외국계 창구 순매수</div>
-              <div class="text-sm font-bold ${fCls} mt-0.5">${fNet > 0 ? '+' : ''}${fNet.toLocaleString('ko-KR')}주</div>
+              <div class="text-sm font-bold ${fCls} mt-0.5">${fTxt}${fNetEok !== null ? ` <span class="text-[11px] font-normal text-gray-400">(${fSign}${fNet.toLocaleString('ko-KR')}주)</span>` : ''}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
