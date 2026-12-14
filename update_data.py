@@ -6169,12 +6169,20 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         "macroStatus": mac_st,
         "macroFailedNames": payload.get("MACRO_META", {}).get("failedNames", []),
         "macroFailedTitles": [str(m.get("title") or m.get("id")) for m in payload.get("MACRO_YIELDS", []) if m.get("stale")],
-        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST")
+        "updatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        "lastSuccessAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        "lastSuccessDate": _ps["priceDate"],
+        "lastRunStatus": "success",
+        "lastFailureAt": None,
+        "lastFailureType": "",
+        "lastFailureReason": ""
     }
 
 
 def main():
     t0 = time.time()
+    if os.environ.get("MOMOFORT_SIMULATE_FAILURE") == "1" or "--simulate-failure" in sys.argv:
+        raise RuntimeError("Simulated data update failure for verification (MOMOFORT_SIMULATE_FAILURE)")
     data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
     if not os.path.exists(data_file):
         print("data.json not found.")
@@ -6992,6 +7000,14 @@ def main():
 
     with open(data_file, "w", encoding="utf-8") as f:
         f.write(serialized)
+
+    # [v80.95] 성공 실행 상태 파일(update_status.json) 기록 (성공 시 별도 실패/성공 상태 알림 미발송)
+    write_update_status_file(
+        base_dir=os.path.dirname(os.path.abspath(__file__)),
+        status="success",
+        last_success_at=payload.get("DATA_HEALTH", {}).get("lastSuccessAt") or datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        last_success_date=PRICE_SESSION["priceDate"],
+    )
 
     send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status)
     send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"])
@@ -8306,6 +8322,126 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
 
     return sv_payload
 
+def classify_update_failure(exc: BaseException) -> str:
+    """실패 원인을 토큰·권한 / 데이터 소스·네트워크 / 코드 오류로 분류합니다."""
+    name = type(exc).__name__
+    msg = str(exc or "").lower()
+    if any(k in msg for k in ("401", "403", "unauthorized", "forbidden", "permission", "token", "auth", "secret", "credential")):
+        return "토큰·권한 오류"
+    if isinstance(exc, (ConnectionError, TimeoutError)) or any(
+        k in msg for k in ("timeout", "timed out", "http error", "urlerror", "connection", "502", "503", "504", "429", "remote end closed", "name or service not known")
+    ):
+        return "데이터 소스·네트워크 오류"
+    return f"코드 오류 ({name})"
+
+
+def write_update_status_file(
+    base_dir: str,
+    status: str,
+    last_success_at: str = "",
+    last_success_date: str = "",
+    last_failure_at: str = None,
+    last_failure_type: str = "",
+    last_failure_reason: str = "",
+) -> dict:
+    """update_status.json에 마지막 성공 시각과 최근 실패 여부를 기록합니다."""
+    status_obj = {
+        "status": status,
+        "lastSuccessAt": last_success_at or "",
+        "lastSuccessDate": last_success_date or "",
+        "lastFailureAt": last_failure_at,
+        "lastFailureType": last_failure_type or "",
+        "lastFailureReason": str(last_failure_reason or "")[:240],
+    }
+    try:
+        st_path = os.path.join(base_dir, "update_status.json")
+        with open(st_path, "w", encoding="utf-8") as f:
+            json.dump(status_obj, f, ensure_ascii=False, separators=(",", ":"))
+    except Exception as _we:
+        print(f"[Update Status Warn] update_status.json 저장 실패: {_we}")
+    return status_obj
+
+
+def send_telegram_update_failure_alert(failure_at: str, failure_type: str, failure_reason: str, last_success_at: str, last_success_date: str):
+    """[v80.95] 데이터 업데이트 실패 시에만 텔레그램으로 실패 경보를 발송합니다 (성공 시 미발송)."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("[Telegram] TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 미설정 -> 실패 경보 생략")
+        return False
+
+    last_ok_txt = last_success_at or "기록 없음"
+    if last_success_date:
+        last_ok_txt += f" (기준일 {last_success_date})"
+    lines = [
+        "[모모포트] 데이터 업데이트 실패 경보",
+        f"• 발생 시각: {failure_at}",
+        f"• 오류 유형: {failure_type}",
+        f"• 오류 내용: {str(failure_reason or '')[:200]}",
+        f"• 마지막 정상 갱신: {last_ok_txt}",
+        "• 조치: 기존 정상 데이터·기준시각은 유지되며, 사이트에 실패 경고가 표시됩니다.",
+    ]
+    sent = _send_telegram_text_chunks(token, chat_id, lines)
+    if sent > 0:
+        print(f"[Telegram] 데이터 업데이트 실패 경보 발송 완료 ({failure_type})")
+    return sent > 0
+
+
+def record_update_failure(exc: BaseException, base_dir: str = None) -> dict:
+    """
+    [v80.95] 업데이트 실패 시 기존 정상 데이터와 기준시각(updatedAt/lastSuccessAt/krxDate)을 절대 덮어쓰지 않고,
+    실패 상태 메타만 data.json(DATA_HEALTH)과 update_status.json에 기록한 뒤 텔레그램 경보를 발송합니다.
+    """
+    if base_dir is None:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+    data_file = os.path.join(base_dir, "data.json")
+    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    err_type = classify_update_failure(exc)
+    err_reason = f"{type(exc).__name__}: {str(exc).strip()}"[:240]
+
+    last_success_at = ""
+    last_success_date = ""
+    if os.path.exists(data_file):
+        try:
+            with open(data_file, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            dh = payload.get("DATA_HEALTH") if isinstance(payload.get("DATA_HEALTH"), dict) else {}
+            last_success_at = str(dh.get("lastSuccessAt") or dh.get("updatedAt") or "")
+            last_success_date = str(dh.get("lastSuccessDate") or dh.get("krxDate") or "")
+            # 기존 정상 updatedAt / krxDate / STOCKS_DATA는 일절 변경하지 않고 실패 메타만 추가
+            dh["lastSuccessAt"] = last_success_at
+            dh["lastSuccessDate"] = last_success_date
+            dh["lastRunStatus"] = "failed"
+            dh["lastFailureAt"] = now_str
+            dh["lastFailureType"] = err_type
+            dh["lastFailureReason"] = err_reason
+            payload["DATA_HEALTH"] = dh
+            with open(data_file, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        except Exception as _pe:
+            print(f"[Update Failure Warn] data.json 실패 메타 기록 중 오류: {_pe}")
+
+    status_obj = write_update_status_file(
+        base_dir=base_dir,
+        status="failed",
+        last_success_at=last_success_at,
+        last_success_date=last_success_date,
+        last_failure_at=now_str,
+        last_failure_type=err_type,
+        last_failure_reason=err_reason,
+    )
+    send_telegram_update_failure_alert(now_str, err_type, err_reason, last_success_at, last_success_date)
+    return status_obj
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as _se:
+        if _se.code not in (None, 0):
+            record_update_failure(_se)
+        raise
+    except Exception as _exc:
+        record_update_failure(_exc)
+        raise
 
