@@ -16669,7 +16669,49 @@
       const fs = FLOW_STREAKS;
       const side = window._flowStreakSide || 'foreign';
       const rows = fs ? (side === 'inst' ? (fs.instTop10 || []) : (fs.foreignTop10 || [])) : [];
-      const bt = (fs && fs.backtest) ? fs.backtest : {};
+      const _calcSideBt = (hist, targetSide) => {
+        const bkt = { '3d': { d5: [], d10: [], d20: [] }, '5d': { d5: [], d10: [], d20: [] }, '10d': { d5: [], d10: [], d20: [] } };
+        if (!Array.isArray(hist) || !hist.length) return {};
+        for (let i = 0; i < hist.length; i++) {
+          const sigs = Array.isArray(hist[i] && hist[i].signals) ? hist[i].signals : [];
+          for (const sig of sigs) {
+            if (String((sig && sig.side) || '').toLowerCase() !== targetSide) continue;
+            const p0 = Number(sig.p0 || 0);
+            if (!(p0 > 0)) continue;
+            const stk = Number(sig.streak || 0);
+            const code = String(sig.code || '');
+            for (const [hKey, step] of [['d5', 5], ['d10', 10], ['d20', 20]]) {
+              if (i + step < hist.length) {
+                const pFut = Number((hist[i + step] && hist[i + step].prices && hist[i + step].prices[code]) || 0);
+                if (pFut > 0) {
+                  const ret = ((pFut / p0) - 1) * 100;
+                  if (stk >= 3) bkt['3d'][hKey].push(ret);
+                  if (stk >= 5) bkt['5d'][hKey].push(ret);
+                  if (stk >= 10) bkt['10d'][hKey].push(ret);
+                }
+              }
+            }
+          }
+        }
+        const out = {};
+        for (const bKey of ['3d', '5d', '10d']) {
+          out[bKey] = {};
+          for (const hKey of ['d5', 'd10', 'd20']) {
+            const vals = bkt[bKey][hKey];
+            if (vals.length >= 3) {
+              const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+              const win = vals.filter(v => v > 0).length / vals.length * 100;
+              out[bKey][hKey] = { avgReturnPct: Number(avg.toFixed(2)), winRatePct: Number(win.toFixed(1)), sampleCount: vals.length };
+            } else {
+              out[bKey][hKey] = null;
+            }
+          }
+        }
+        return out;
+      };
+      const bt = (fs && fs.backtestBySide && fs.backtestBySide[side])
+        ? fs.backtestBySide[side]
+        : (fs && Array.isArray(fs.signalHistory) && fs.signalHistory.length ? _calcSideBt(fs.signalHistory, side) : ((fs && fs.backtest) ? fs.backtest : {}));
       const fmtBt = (cell) => {
         if (!cell) return '<span class="text-gray-500">집계 중</span>';
         const c = cell.avgReturnPct >= 0 ? 'text-red-400' : 'text-blue-400';
@@ -16715,7 +16757,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           <div class="lg:col-span-7">${listHtml}</div>
           <div class="lg:col-span-5 v77-subbox rounded-xl bg-[#0d1117] border border-gray-800 p-3 space-y-2">
-            <div class="text-xs font-bold text-gray-200"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>이 신호 사후 수익률 검증</div>
+            <div class="text-xs font-bold text-gray-200"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>${side === 'inst' ? '기관' : '외국인'} 연속 신호 사후 수익률 검증</div>
             <div class="overflow-x-auto">
               <table class="w-full text-[11px] font-mono border-collapse">
                 <thead><tr class="border-b border-gray-800 text-gray-400 text-left"><th class="py-1.5 pr-2">연속 신호</th><th class="py-1.5 px-1 text-right">D+5</th><th class="py-1.5 px-1 text-right">D+10</th><th class="py-1.5 pl-1 text-right">D+20</th></tr></thead>
