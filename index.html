@@ -6645,6 +6645,25 @@
       _refreshActiveDetailChart();
     }
 
+    function _applyClosePriceLine(series, candles) {
+      if (!series || !Array.isArray(candles) || !candles.length) return;
+      if (state.showCloseLine === false) return;
+      const lc = candles[candles.length - 1];
+      const closeVal = Number(lc && lc.close);
+      if (!Number.isFinite(closeVal) || closeVal <= 0) return;
+      const isUp = closeVal >= Number(lc.open || closeVal);
+      try {
+        series.createPriceLine({
+          price: closeVal,
+          color: isUp ? '#ef4444' : '#3b82f6',
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: '종가'
+        });
+      } catch (_) {}
+    }
+
     function _applyChartRightPadding(chart, totalBars, visibleBars) {
       if (!chart || !(totalBars > 0)) return;
       const visLen = (visibleBars && visibleBars > 0 && visibleBars < totalBars) ? visibleBars : totalBars;
@@ -6823,10 +6842,11 @@
         borderVisible: false,
         wickUpColor: '#ef4444',
         wickDownColor: '#3b82f6',
-        priceLineVisible: state.showCloseLine !== false,
+        priceLineVisible: false, lastValueVisible: state.showCloseLine === false,
         priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      _applyClosePriceLine(cs, candles);
       applyStrategyPriceLines(cs, stock, true);
       applyHoldingPriceLines(cs, stock);
       applySupportResistanceLines(cs, candles, isUsD);
@@ -7062,10 +7082,11 @@
       const cs = tvDailyChart.addCandlestickSeries({
         upColor: '#ef4444', downColor: '#3b82f6', borderVisible: false,
         wickUpColor: '#ef4444', wickDownColor: '#3b82f6',
-        priceLineVisible: state.showCloseLine !== false,
+        priceLineVisible: false, lastValueVisible: state.showCloseLine === false,
         priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      _applyClosePriceLine(cs, candles);
       applyStrategyPriceLines(cs, stock, true);
       applyHoldingPriceLines(cs, stock);
       applySupportResistanceLines(cs, candles, isUs, { isIntraday: true });
@@ -8351,7 +8372,7 @@
         borderVisible: false,
         wickUpColor: '#ef4444',
         wickDownColor: '#3b82f6',
-        priceLineVisible: state.showCloseLine !== false,
+        priceLineVisible: false, lastValueVisible: state.showCloseLine === false,
         priceFormat: krwPriceFormat
       });
 
@@ -8382,6 +8403,7 @@
       const legendEl = document.getElementById('tv-crosshair-legend');
       if (candles.length > 0) {
         tvWeeklyCandleSeries.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+        _applyClosePriceLine(tvWeeklyCandleSeries, candles);
       applyStrategyPriceLines(tvWeeklyCandleSeries, stock, false);
       applyHoldingPriceLines(tvWeeklyCandleSeries, stock);
         const isUsW = Boolean(stock.country === 'US' || stock.currency === 'USD');
