@@ -2947,13 +2947,96 @@ def fetch_market_supply_top_v8115(universe: list, active_stocks: list) -> dict:
                 "netBuyEok": round(fx["netBuyEok"] + ix["netBuyEok"], 1),
             })
 
+    # [v81.16] GitHub Actions 해외 IP에서 다음 금융이 차단되어 빈 배열일 경우, 네이버 모바일 JSON API(시총 상위 90종목 + 거래량 상위)로 즉시 보완
+    if not frgn_all and not inst_all:
+        def _parse_signed_int(val):
+            s = str(val or "0").replace(",", "").strip()
+            m = re.search(r"([+-]?\d+)", s)
+            return int(m.group(1)) if m else 0
+
+        uni_by_tk = {}
+        kospi_u = []
+        kosdaq_u = []
+        for u in (universe or []):
+            if not isinstance(u, dict) or not u.get("ticker"):
+                continue
+            tk = str(u["ticker"]).zfill(6)
+            nm = str(u.get("name") or "").strip()
+            if not nm or etf_pat.search(nm):
+                continue
+            uni_by_tk[tk] = u
+            if str(u.get("market") or "").upper() == "KOSDAQ":
+                kosdaq_u.append(u)
+            else:
+                kospi_u.append(u)
+        kospi_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
+        kosdaq_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
+
+        cand_list = kospi_u[:55] + kosdaq_u[:35]
+        cand_seen = {str(u["ticker"]).zfill(6) for u in cand_list}
+        for qm in ("KOSPI", "KOSDAQ"):
+            try:
+                qj = _fetch_json_mobile(f"https://m.stock.naver.com/api/stocks/quantTop/{qm}?page=1&pageSize=25", timeout=6)
+                for r in (qj.get("stocks") if isinstance(qj, dict) else []):
+                    tk = str(r.get("itemCode") or "").zfill(6)
+                    if tk in uni_by_tk and tk not in cand_seen:
+                        cand_list.append(uni_by_tk[tk])
+                        cand_seen.add(tk)
+            except Exception:
+                pass
+
+        def _fetch_naver_trend_one(u: dict):
+            tk = str(u["ticker"]).zfill(6)
+            try:
+                rows = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/trend?pageSize=2&page=1", timeout=6)
+                if not isinstance(rows, list) or not rows:
+                    return None
+                r0 = rows[0]
+                close_p = abs(_parse_signed_int(r0.get("closePrice")))
+                if close_p <= 0:
+                    return None
+                f_qty = _parse_signed_int(r0.get("foreignerPureBuyQuant"))
+                i_qty = _parse_signed_int(r0.get("organPureBuyQuant"))
+                f_eok = round(f_qty * close_p / 1_0000_0000, 1)
+                i_eok = round(i_qty * close_p / 1_0000_0000, 1)
+                prev_close = abs(_parse_signed_int(rows[1].get("closePrice"))) if len(rows) >= 2 else 0
+                chg_rate = round((close_p - prev_close) / prev_close * 100.0, 2) if prev_close > 0 else 0.0
+                st_obj = stock_by_tk.get(tk)
+                return {
+                    "code": tk,
+                    "name": str(u.get("name") or tk),
+                    "market": str(u.get("market") or "KOSPI").upper(),
+                    "price": close_p,
+                    "changeRate": chg_rate,
+                    "foreignEok": f_eok,
+                    "instEok": i_eok,
+                    "stage": (st_obj.get("stage") if st_obj else "market"),
+                    "stockId": (st_obj.get("id") if st_obj else None),
+                    "mcapEok": mcap_eok_map.get(tk, 0),
+                }
+            except Exception:
+                return None
+
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            futs = [ex.submit(_fetch_naver_trend_one, u) for u in cand_list]
+            for fut in as_completed(futs):
+                res = fut.result()
+                if not res:
+                    continue
+                if res["foreignEok"] > 0:
+                    frgn_all.append({**res, "netBuyEok": res["foreignEok"]})
+                if res["instEok"] > 0:
+                    inst_all.append({**res, "netBuyEok": res["instEok"]})
+                if res["foreignEok"] > 0 and res["instEok"] > 0:
+                    both_rows.append({**res, "netBuyEok": round(res["foreignEok"] + res["instEok"], 1)})
+
     both_rows.sort(key=lambda x: x["netBuyEok"], reverse=True)
     frgn_all.sort(key=lambda x: x["netBuyEok"], reverse=True)
     inst_all.sort(key=lambda x: x["netBuyEok"], reverse=True)
 
     return {
         "asOf": as_of,
-        "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ 코스피·코스닥 전체",
+        "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ 코스피·코스닥 주요 종목",
         "bothTop": both_rows[:12],
         "foreignTop": frgn_all[:12],
         "instTop": inst_all[:12],
