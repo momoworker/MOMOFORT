@@ -2074,6 +2074,14 @@
                 <input id="chk-chart-band" type="checkbox" checked onchange="toggleChartBuyBand(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-emerald-500" />
                 <span>매수밴드</span>
               </label>
+              <label id="lbl-chart-atr" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="차트에 ATR 추세 방어선 표시">
+                <input id="chk-chart-atr" type="checkbox" checked onchange="toggleChartAtrLine(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-cyan-500" />
+                <span>ATR</span>
+              </label>
+              <label id="lbl-chart-close" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="차트에 현재가(종가) 가로 점선 표시">
+                <input id="chk-chart-close" type="checkbox" checked onchange="toggleChartCloseLine(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-blue-500" />
+                <span>종가라인</span>
+              </label>
               <label id="lbl-chart-adx" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="일봉·주봉 하단 ADX(14) +DI/-DI 추세강도 패널 표시">
                 <input id="chk-chart-adx" type="checkbox" onchange="toggleChartAdx(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-amber-500" />
                 <span>ADX</span>
@@ -3515,7 +3523,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v81.09</span>
+            <span>내부 빌드 확인용: v81.10</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -6579,9 +6587,38 @@
       _refreshActiveDetailChart();
     }
 
+    function _initChartOverlayPrefs() {
+      const specs = [
+        ['showBuyBand', 'mf_chart_show_band', 'chk-chart-band'],
+        ['showAtrLine', 'mf_chart_show_atr', 'chk-chart-atr'],
+        ['showCloseLine', 'mf_chart_show_close', 'chk-chart-close']
+      ];
+      specs.forEach(([prop, lsKey, chkId]) => {
+        if (typeof state[prop] === 'undefined') {
+          let val = true;
+          try { val = localStorage.getItem(lsKey) !== '0'; } catch (_) {}
+          state[prop] = val;
+        }
+        const el = document.getElementById(chkId);
+        if (el) el.checked = Boolean(state[prop]);
+      });
+    }
+
     function toggleChartBuyBand(checked) {
       state.showBuyBand = Boolean(checked);
       try { localStorage.setItem('mf_chart_show_band', state.showBuyBand ? '1' : '0'); } catch (_) {}
+      _refreshActiveDetailChart();
+    }
+
+    function toggleChartAtrLine(checked) {
+      state.showAtrLine = Boolean(checked);
+      try { localStorage.setItem('mf_chart_show_atr', state.showAtrLine ? '1' : '0'); } catch (_) {}
+      _refreshActiveDetailChart();
+    }
+
+    function toggleChartCloseLine(checked) {
+      state.showCloseLine = Boolean(checked);
+      try { localStorage.setItem('mf_chart_show_close', state.showCloseLine ? '1' : '0'); } catch (_) {}
       _refreshActiveDetailChart();
     }
 
@@ -6769,12 +6806,14 @@
         }
       });
 
+      _initChartOverlayPrefs();
       const cs = tvDailyChart.addCandlestickSeries({
         upColor: '#ef4444',
         downColor: '#3b82f6',
         borderVisible: false,
         wickUpColor: '#ef4444',
         wickDownColor: '#3b82f6',
+        priceLineVisible: state.showCloseLine !== false,
         priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
@@ -7006,9 +7045,12 @@
       });
 
       const dPriceFmt = isUs ? { type: 'price', precision: 2, minMove: 0.01 } : { type: 'price', precision: 0, minMove: 1 };
+      _initChartOverlayPrefs();
       const cs = tvDailyChart.addCandlestickSeries({
         upColor: '#ef4444', downColor: '#3b82f6', borderVisible: false,
-        wickUpColor: '#ef4444', wickDownColor: '#3b82f6', priceFormat: dPriceFmt
+        wickUpColor: '#ef4444', wickDownColor: '#3b82f6',
+        priceLineVisible: state.showCloseLine !== false,
+        priceFormat: dPriceFmt
       });
       cs.setData(candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
       applyStrategyPriceLines(cs, stock, true);
@@ -7110,8 +7152,9 @@
       const isUs = Boolean(stock.country === 'US' || stock.currency === 'USD');
       const fmtP = (p) => isUs ? '$' + Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(p).toLocaleString('ko-KR');
       const ls = window.LightweightCharts && window.LightweightCharts.LineStyle;
+      _initChartOverlayPrefs();
       const stopP = parsePriceNum(stock.trailingStopPrice);
-      if (includeAtrStop && stopP > 0) {
+      if (includeAtrStop && state.showAtrLine !== false && stopP > 0) {
         try {
           candleSeries.createPriceLine({
             price: stopP,
@@ -7122,13 +7165,6 @@
             title: `ATR방어 ${fmtP(stopP)}`
           });
         } catch (e) {}
-      }
-      if (typeof state.showBuyBand === 'undefined') {
-        let _sb = true;
-        try { _sb = localStorage.getItem('mf_chart_show_band') !== '0'; } catch (_) {}
-        state.showBuyBand = _sb;
-        const _chkB = document.getElementById('chk-chart-band');
-        if (_chkB) _chkB.checked = _sb;
       }
       if (!state.showBuyBand) return;
       const bp = (typeof computeOnsetBuyPlan === 'function') ? computeOnsetBuyPlan(stock) : null;
@@ -8284,12 +8320,14 @@
         }
       });
 
+      _initChartOverlayPrefs();
       tvWeeklyCandleSeries = tvWeeklyChart.addCandlestickSeries({
         upColor: '#ef4444',
         downColor: '#3b82f6',
         borderVisible: false,
         wickUpColor: '#ef4444',
         wickDownColor: '#3b82f6',
+        priceLineVisible: state.showCloseLine !== false,
         priceFormat: krwPriceFormat
       });
 
@@ -8307,7 +8345,7 @@
       const ma13Series = tvWeeklyChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
       const ma26Series = tvWeeklyChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
       const ma52Series = tvWeeklyChart.addLineSeries({ color: '#a855f7', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
-      const tstopSeries = tvWeeklyChart.addLineSeries({ color: '#06b6d4', lineWidth: 1.5, lineStyle: 2, priceLineVisible: true, title: 'ATR방어', priceFormat: krwPriceFormat });
+      const tstopSeries = tvWeeklyChart.addLineSeries({ color: '#06b6d4', lineWidth: 1.5, lineStyle: 2, visible: state.showAtrLine !== false, lastValueVisible: state.showAtrLine !== false, priceLineVisible: state.showAtrLine !== false, title: 'ATR방어', priceFormat: krwPriceFormat });
 
       const candles = stock.weeklyCandles || [];
       const candleByTime = {};
