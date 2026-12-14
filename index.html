@@ -401,6 +401,23 @@
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: var(--text-muted) !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
+    /* [v80.97] 브레드스 15% 미만 시장 폭 주의 배너 데이모드 대응 */
+    html.day-mode #breadth-entry-guard-banner,
+    html.day-mode #kiwoom-breadth-guard-box {
+      background-color: #fffbeb !important;
+      border-color: #fcd34d !important;
+      color: #78350f !important;
+    }
+    html.day-mode #breadth-entry-guard-banner .text-amber-200,
+    html.day-mode #breadth-entry-guard-banner .text-amber-300,
+    html.day-mode #kiwoom-breadth-guard-box .text-amber-200,
+    html.day-mode #kiwoom-breadth-guard-box .text-amber-300 {
+      color: #92400e !important;
+    }
+    html.day-mode #breadth-entry-guard-banner .text-gray-300,
+    html.day-mode #kiwoom-breadth-guard-box .text-gray-300 {
+      color: #451a03 !important;
+    }
     html.day-mode #deriv-refresh-btn { background-color: var(--bg-subtle) !important; border-color: #cbd5e1 !important; color: #334155 !important; }
 
     html.day-mode #btn-tv-log.is-log-on {
@@ -1571,6 +1588,17 @@
     <!-- 1. SCREENER 1-COLUMN CARD LIST VIEW (초입 / 진행 / 경계 / 장기 / 이탈) -->
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
+      <!-- [v80.97] 시장 주봉 정배열 비율(브레드스) 15% 미만 시 시장 폭 주의 배너 (차단 없음) -->
+      <section id="breadth-entry-guard-banner" class="hidden rounded-2xl bg-amber-950/30 border border-amber-500/45 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" role="status" aria-live="polite">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] font-extrabold shrink-0 mt-0.5">시장 폭 주의</span>
+          <div class="min-w-0 space-y-0.5">
+            <div id="breadth-guard-title" class="text-xs sm:text-sm font-bold text-amber-200">시장 주봉 정배열 비율 15% 미만 — 신규 진입 주의</div>
+            <div id="breadth-guard-sub" class="text-[11px] text-gray-300 leading-relaxed">중기 정배열 종목이 적은 구간은 단기 반등 후 헛돌파·변동성 확대 위험이 큽니다. 추격 매수보다 비중 축소·선별 진입에 유의하세요.</div>
+          </div>
+        </div>
+        <button type="button" onclick="switchMainView('participation')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-semibold text-amber-200 shrink-0 transition">시장 참여도 확인</button>
+      </section>
       <!-- [v80.76] P2-3-1 비로그인 신규 방문자 가치 제안 배너 (닫기 상태 localStorage 기억) -->
       <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-4 sm:p-5 space-y-3" aria-label="모모포트 서비스 안내">
         <div class="flex items-start justify-between gap-3">
@@ -3355,6 +3383,12 @@
               <div class="text-[11px] text-gray-400 mt-0.5">신규 진입 자제 · 보유 관리</div>
             </div>
           </div>
+          <div class="p-3 rounded-xl bg-amber-950/25 border border-amber-500/35 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong class="text-amber-300">브레드스 15% 시장 폭 주의 기준:</strong>
+              <span class="text-gray-300">시장 주봉 정배열 비율이 <strong>15% 미만</strong>이면 중기 추세 미회복·헛돌파 위험이 높은 구간으로 판단해 화면과 리포트에 주의 안내를 표시합니다. (진입 차단 없음 · 비중 축소 및 선별 대응 권장)</span>
+            </div>
+          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div class="p-3 rounded-lg bg-[#0d1117] border border-gray-800">
@@ -3445,7 +3479,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.96</span>
+            <span>내부 빌드 확인용: v80.97</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -9060,9 +9094,12 @@
       const firstIdx = isUsM ? (msl.sp500 || msl.kospi) : (msl.kospi || msl.sp500);
       const secondIdx = isUsM ? (msl.nasdaq || msl.kosdaq) : (msl.kosdaq || msl.nasdaq);
       const _uAlloc = computeUnifiedEquityAllocation();
-      const _allocDetailLine = _uAlloc.cappedBySignal
+      const _breadthHaltNote = _uAlloc.breadthBlocked
+        ? ` · [시장 폭 주의] 주봉 정배열 ${_uAlloc.alignR.toFixed(1)}% < ${_uAlloc.breadthMinThreshold}% (헛돌파·비중 축소 유의)`
+        : '';
+      const _allocDetailLine = (_uAlloc.cappedBySignal
         ? `시장 폭 ${_uAlloc.breadthPct}% · 지수 신호등 브레이크(상한 ${_uAlloc.signalCap}%) → 최종 권장 ${_uAlloc.stockPct}% 적용`
-        : `지수 허용 상한 ${_uAlloc.signalRange || (_uAlloc.signalCap + '%')} · 현재 시장 폭 기준 ${_uAlloc.breadthPct}% → 최종 권장 ${_uAlloc.stockPct}% 적용`;
+        : `지수 허용 상한 ${_uAlloc.signalRange || (_uAlloc.signalCap + '%')} · 현재 시장 폭 기준 ${_uAlloc.breadthPct}% → 최종 권장 ${_uAlloc.stockPct}% 적용`) + _breadthHaltNote;
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
           <div class="flex flex-wrap items-center gap-2">
@@ -11691,6 +11728,27 @@
     // =========================================================================
     // [v80.40] 통합 권장 주식 비중 단일 공식: min(시장 폭 비중, 지수 신호등 허용 상한)
     // =========================================================================
+    const BREADTH_ENTRY_MIN_PCT = 15.0;
+
+    function getBreadthEntryGate() {
+      const p = (typeof PARTICIPATION !== 'undefined' && PARTICIPATION) ? PARTICIPATION : {};
+      const raw = p.weeklyAlignedRatio;
+      const ratio = (raw !== undefined && raw !== null && raw !== '') ? Number(raw) : NaN;
+      const valid = Number.isFinite(ratio);
+      const blocked = valid && ratio < BREADTH_ENTRY_MIN_PCT;
+      const kp = (p.kospiBreakdown && Number.isFinite(Number(p.kospiBreakdown.alignedRatio))) ? Number(p.kospiBreakdown.alignedRatio) : null;
+      const kq = (p.kosdaqBreakdown && Number.isFinite(Number(p.kosdaqBreakdown.alignedRatio))) ? Number(p.kosdaqBreakdown.alignedRatio) : null;
+      return {
+        threshold: BREADTH_ENTRY_MIN_PCT,
+        ratio: valid ? ratio : null,
+        valid,
+        blocked,
+        gapToResume: valid ? Math.max(0, +(BREADTH_ENTRY_MIN_PCT - ratio).toFixed(1)) : 0,
+        kospiRatio: kp,
+        kosdaqRatio: kq,
+      };
+    }
+
     function computeUnifiedEquityAllocation() {
       const ma20 = Number((PARTICIPATION && PARTICIPATION.aboveMa20Ratio) || 40);
       const alignR = Number((PARTICIPATION && PARTICIPATION.weeklyAlignedRatio) || 12);
@@ -11744,7 +11802,9 @@
       return {
         stockPct, cashPct, maxSingle, regimeLabel,
         breadthPct, signalCap, signalRange, signalLight, signalDot,
-        cappedBySignal, basisSummary, ma20, alignR, krFg, usFgVal, fgForGauge, vix, isUs
+        cappedBySignal, basisSummary, ma20, alignR, krFg, usFgVal, fgForGauge, vix, isUs,
+        breadthBlocked: Number.isFinite(alignR) && alignR < BREADTH_ENTRY_MIN_PCT,
+        breadthMinThreshold: BREADTH_ENTRY_MIN_PCT
       };
     }
 
@@ -11767,11 +11827,33 @@
       caEl.textContent = cashPct + '%';
       if (bar) bar.style.width = stockPct + '%';
       if (msEl) msEl.textContent = `최대 ${maxSingle}%`;
+      const _bGate = getBreadthEntryGate();
       if (pill) {
         pill.textContent = regimeLabel;
       }
       if (basis) {
-        basis.textContent = basisSummary;
+        basis.textContent = _bGate.blocked
+          ? `주봉 정배열 ${_bGate.ratio.toFixed(1)}% < 15%(중기 추세 미회복·헛돌파 주의) · ${basisSummary}`
+          : basisSummary;
+      }
+      const bBanner = document.getElementById('breadth-entry-guard-banner');
+      if (bBanner) {
+        bBanner.classList.toggle('hidden', !_bGate.blocked);
+        if (_bGate.blocked) {
+          const bt = document.getElementById('breadth-guard-title');
+          const bs = document.getElementById('breadth-guard-sub');
+          if (bt) bt.textContent = `시장 주봉 정배열 비율 ${_bGate.ratio.toFixed(1)}% (기준 ${_bGate.threshold}% 미만) — 신규 진입 주의`;
+          if (bs) {
+            const mktParts = [];
+            if (_bGate.kospiRatio !== null) mktParts.push(`코스피 ${_bGate.kospiRatio.toFixed(1)}%`);
+            if (_bGate.kosdaqRatio !== null) mktParts.push(`코스닥 ${_bGate.kosdaqRatio.toFixed(1)}%`);
+            const mktStr = mktParts.length ? `${mktParts.join(' · ')} · ` : '';
+            const shortBounceNote = ma20 >= 50
+              ? `일봉 20일선 상회(${ma20.toFixed(1)}%)로 단기 반등 중이지만 주봉 중기 추세가 아직 좁아 헛돌파 위험이 높습니다.`
+              : `단기(20일선 ${ma20.toFixed(1)}%)와 중기 주봉 정배열이 함께 약한 구간이라 하락 변동성 위험이 큽니다.`;
+            bs.textContent = `${mktStr}15% 회복까지 +${_bGate.gapToResume.toFixed(1)}%p | ${shortBounceNote} 추격 매수보다 비중 축소·선별 진입에 유의하세요.`;
+          }
+        }
       }
 
       // [v70.20] 데이터 상태 바 & Market Pulse 타일 갱신
@@ -11784,7 +11866,10 @@
       const mpTSub = document.getElementById('mp-temp-sub');
       if (mpTSub) mpTSub.textContent = _thView.label;
       const mpA = document.getElementById('mp-align');
-      if (mpA) mpA.textContent = alignR.toFixed(1) + '%';
+      if (mpA) {
+        mpA.textContent = alignR.toFixed(1) + '%';
+        mpA.classList.toggle('text-amber-400', alignR < BREADTH_ENTRY_MIN_PCT);
+      }
       const mpM20 = document.getElementById('mp-ma20-sub');
       if (mpM20) mpM20.textContent = `20일선 상회 ${ma20.toFixed(1)}%`;
       const mpN = document.getElementById('mp-nhl');
@@ -16635,6 +16720,15 @@
       if (modal) modal.classList.remove('hidden');
       const resBox = document.getElementById('kiwoom-submit-results');
       if (resBox) { resBox.innerHTML = ''; resBox.classList.add('hidden'); }
+      const _bGateCart = getBreadthEntryGate();
+      const _bgBox = document.getElementById('kiwoom-breadth-guard-box');
+      const _bgTitle = document.getElementById('kiwoom-breadth-guard-title');
+      if (_bgBox) {
+        _bgBox.classList.toggle('hidden', !_bGateCart.blocked);
+        if (_bGateCart.blocked && _bgTitle) {
+          _bgTitle.textContent = `[시장 폭 주의] 주봉 정배열 비율 ${_bGateCart.ratio.toFixed(1)}% (< ${_bGateCart.threshold}%) — 헛돌파·비중 축소 유의`;
+        }
+      }
       renderKiwoomCartList();
     }
 
@@ -16895,6 +16989,7 @@
     function submitKiwoomReserveCart() {
       const cart = loadKiwoomCart();
       if (!cart.length) { alert('전송할 종목이 없습니다.'); return; }
+
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (!pin) { alert('관리자 PIN을 입력해 주세요.'); return; }
       const expanded = [];
@@ -16912,6 +17007,7 @@
     async function executeKiwoomReserveCart() {
       const cart = loadKiwoomCart();
       if (!cart.length) { alert('전송할 종목이 없습니다.'); return; }
+
       const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
       if (!pin) { alert('관리자 PIN을 입력해 주세요.'); return; }
       const expanded = [];
@@ -19104,6 +19200,12 @@
       <div id="kiwoom-relay-status-bar" class="px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
         <span>중계 서버 상태: 관리자 PIN 입력 후 [연결 확인]을 눌러주세요.</span>
         <button type="button" onclick="checkKiwoomRelayStatus()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-xs">연결 확인</button>
+      </div>
+
+      <!-- [v80.97] 브레드스 15% 미만 시장 폭 주의 안내 (매수 차단 없음) -->
+      <div id="kiwoom-breadth-guard-box" class="hidden p-3 rounded-xl bg-amber-950/30 border border-amber-500/45 space-y-1 text-xs">
+        <div id="kiwoom-breadth-guard-title" class="font-bold text-amber-200">[시장 폭 주의] 주봉 정배열 비율 15% 미만 구간입니다.</div>
+        <div class="text-[11px] text-gray-300 leading-relaxed">중기 정배열 종목이 적어 헛돌파·변동성 확대 위험이 큰 구간입니다. 진입 시 평소보다 비중을 줄여 선별 대응하는 것을 권장합니다.</div>
       </div>
 
       <div id="kiwoom-cart-list" class="space-y-2.5"></div>
