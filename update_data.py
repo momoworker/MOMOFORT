@@ -2947,88 +2947,111 @@ def fetch_market_supply_top_v8115(universe: list, active_stocks: list) -> dict:
                 "netBuyEok": round(fx["netBuyEok"] + ix["netBuyEok"], 1),
             })
 
-    # [v81.16] GitHub Actions 해외 IP에서 다음 금융이 차단되어 빈 배열일 경우, 네이버 모바일 JSON API(시총 상위 90종목 + 거래량 상위)로 즉시 보완
-    if not frgn_all and not inst_all:
-        def _parse_signed_int(val):
-            s = str(val or "0").replace(",", "").strip()
-            m = re.search(r"([+-]?\d+)", s)
-            return int(m.group(1)) if m else 0
+    # [v81.17] 네이버 모바일 JSON API(시총 상위 90종목 + 거래량 상위, pageSize=15)를 상시 조회하여
+    # (1) 다음 금융 차단 시 당일 순매수 상위 폴백 + (2) 시총 2,000억+ 주요 종목 연속 순매수 TOP10 데이터 동시 확보
+    need_market_fallback = (not frgn_all and not inst_all)
+    extra_streak_stocks = []
 
-        uni_by_tk = {}
-        kospi_u = []
-        kosdaq_u = []
-        for u in (universe or []):
-            if not isinstance(u, dict) or not u.get("ticker"):
-                continue
-            tk = str(u["ticker"]).zfill(6)
-            nm = str(u.get("name") or "").strip()
-            if not nm or etf_pat.search(nm):
-                continue
-            uni_by_tk[tk] = u
-            if str(u.get("market") or "").upper() == "KOSDAQ":
-                kosdaq_u.append(u)
+    def _parse_signed_int(val):
+        s = str(val or "0").replace(",", "").strip()
+        m = re.search(r"([+-]?\d+)", s)
+        return int(m.group(1)) if m else 0
+
+    def _calc_pos_streak(rows_list, field_name):
+        stk = 0
+        for rr in rows_list:
+            if _parse_signed_int(rr.get(field_name)) > 0:
+                stk += 1
             else:
-                kospi_u.append(u)
-        kospi_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
-        kosdaq_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
+                break
+        return stk
 
-        cand_list = kospi_u[:55] + kosdaq_u[:35]
-        cand_seen = {str(u["ticker"]).zfill(6) for u in cand_list}
-        for qm in ("KOSPI", "KOSDAQ"):
-            try:
-                qj = _fetch_json_mobile(f"https://m.stock.naver.com/api/stocks/quantTop/{qm}?page=1&pageSize=25", timeout=6)
-                for r in (qj.get("stocks") if isinstance(qj, dict) else []):
-                    tk = str(r.get("itemCode") or "").zfill(6)
-                    if tk in uni_by_tk and tk not in cand_seen:
-                        cand_list.append(uni_by_tk[tk])
-                        cand_seen.add(tk)
-            except Exception:
-                pass
+    uni_by_tk = {}
+    kospi_u = []
+    kosdaq_u = []
+    for u in (universe or []):
+        if not isinstance(u, dict) or not u.get("ticker"):
+            continue
+        tk = str(u["ticker"]).zfill(6)
+        nm = str(u.get("name") or "").strip()
+        if not nm or etf_pat.search(nm):
+            continue
+        uni_by_tk[tk] = u
+        if str(u.get("market") or "").upper() == "KOSDAQ":
+            kosdaq_u.append(u)
+        else:
+            kospi_u.append(u)
+    kospi_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
+    kosdaq_u.sort(key=lambda x: float(x.get("marcap") or 0), reverse=True)
 
-        def _fetch_naver_trend_one(u: dict):
-            tk = str(u["ticker"]).zfill(6)
-            try:
-                rows = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/trend?pageSize=2&page=1", timeout=6)
-                if not isinstance(rows, list) or not rows:
-                    return None
-                r0 = rows[0]
-                close_p = abs(_parse_signed_int(r0.get("closePrice")))
-                if close_p <= 0:
-                    return None
-                f_qty = _parse_signed_int(r0.get("foreignerPureBuyQuant"))
-                i_qty = _parse_signed_int(r0.get("organPureBuyQuant"))
-                f_eok = round(f_qty * close_p / 1_0000_0000, 1)
-                i_eok = round(i_qty * close_p / 1_0000_0000, 1)
-                prev_close = abs(_parse_signed_int(rows[1].get("closePrice"))) if len(rows) >= 2 else 0
-                chg_rate = round((close_p - prev_close) / prev_close * 100.0, 2) if prev_close > 0 else 0.0
-                st_obj = stock_by_tk.get(tk)
-                return {
-                    "code": tk,
-                    "name": str(u.get("name") or tk),
-                    "market": str(u.get("market") or "KOSPI").upper(),
-                    "price": close_p,
-                    "changeRate": chg_rate,
-                    "foreignEok": f_eok,
-                    "instEok": i_eok,
-                    "stage": (st_obj.get("stage") if st_obj else "market"),
-                    "stockId": (st_obj.get("id") if st_obj else None),
-                    "mcapEok": mcap_eok_map.get(tk, 0),
-                }
-            except Exception:
+    cand_list = kospi_u[:55] + kosdaq_u[:35]
+    cand_seen = {str(u["ticker"]).zfill(6) for u in cand_list}
+    for qm in ("KOSPI", "KOSDAQ"):
+        try:
+            qj = _fetch_json_mobile(f"https://m.stock.naver.com/api/stocks/quantTop/{qm}?page=1&pageSize=25", timeout=6)
+            for r in (qj.get("stocks") if isinstance(qj, dict) else []):
+                tk = str(r.get("itemCode") or "").zfill(6)
+                if tk in uni_by_tk and tk not in cand_seen:
+                    cand_list.append(uni_by_tk[tk])
+                    cand_seen.add(tk)
+        except Exception:
+            pass
+
+    def _fetch_naver_trend_one(u: dict):
+        tk = str(u["ticker"]).zfill(6)
+        try:
+            rows = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/trend?pageSize=15&page=1", timeout=6)
+            if not isinstance(rows, list) or not rows:
                 return None
+            r0 = rows[0]
+            close_p = abs(_parse_signed_int(r0.get("closePrice")))
+            if close_p <= 0:
+                return None
+            f_qty = _parse_signed_int(r0.get("foreignerPureBuyQuant"))
+            i_qty = _parse_signed_int(r0.get("organPureBuyQuant"))
+            f_eok = round(f_qty * close_p / 1_0000_0000, 1)
+            i_eok = round(i_qty * close_p / 1_0000_0000, 1)
+            f_stk = _calc_pos_streak(rows, "foreignerPureBuyQuant")
+            i_stk = _calc_pos_streak(rows, "organPureBuyQuant")
+            f_5d_eok = round(sum(_parse_signed_int(rr.get("foreignerPureBuyQuant")) * abs(_parse_signed_int(rr.get("closePrice"))) for rr in rows[:5]) / 1_0000_0000, 1)
+            i_5d_eok = round(sum(_parse_signed_int(rr.get("organPureBuyQuant")) * abs(_parse_signed_int(rr.get("closePrice"))) for rr in rows[:5]) / 1_0000_0000, 1)
+            prev_close = abs(_parse_signed_int(rows[1].get("closePrice"))) if len(rows) >= 2 else 0
+            chg_rate = round((close_p - prev_close) / prev_close * 100.0, 2) if prev_close > 0 else 0.0
+            st_obj = stock_by_tk.get(tk)
+            return {
+                "code": tk,
+                "name": str(u.get("name") or tk),
+                "market": str(u.get("market") or "KOSPI").upper(),
+                "price": close_p,
+                "changeRate": chg_rate,
+                "foreignEok": f_eok,
+                "instEok": i_eok,
+                "frgnStreak": f_stk,
+                "instStreak": i_stk,
+                "frgn5dEok": f_5d_eok,
+                "inst5dEok": i_5d_eok,
+                "stage": (st_obj.get("stage") if st_obj else "market"),
+                "stockId": (st_obj.get("id") if st_obj else None),
+                "mcapEok": mcap_eok_map.get(tk, 0),
+            }
+        except Exception:
+            return None
 
-        with ThreadPoolExecutor(max_workers=16) as ex:
-            futs = [ex.submit(_fetch_naver_trend_one, u) for u in cand_list]
-            for fut in as_completed(futs):
-                res = fut.result()
-                if not res:
-                    continue
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        futs = [ex.submit(_fetch_naver_trend_one, u) for u in cand_list]
+        for fut in as_completed(futs):
+            res = fut.result()
+            if not res:
+                continue
+            extra_streak_stocks.append(res)
+            if need_market_fallback:
+                clean_row = {k: v for k, v in res.items() if k not in ("frgnStreak", "instStreak", "frgn5dEok", "inst5dEok")}
                 if res["foreignEok"] > 0:
-                    frgn_all.append({**res, "netBuyEok": res["foreignEok"]})
+                    frgn_all.append({**clean_row, "netBuyEok": res["foreignEok"]})
                 if res["instEok"] > 0:
-                    inst_all.append({**res, "netBuyEok": res["instEok"]})
+                    inst_all.append({**clean_row, "netBuyEok": res["instEok"]})
                 if res["foreignEok"] > 0 and res["instEok"] > 0:
-                    both_rows.append({**res, "netBuyEok": round(res["foreignEok"] + res["instEok"], 1)})
+                    both_rows.append({**clean_row, "netBuyEok": round(res["foreignEok"] + res["instEok"], 1)})
 
     both_rows.sort(key=lambda x: x["netBuyEok"], reverse=True)
     frgn_all.sort(key=lambda x: x["netBuyEok"], reverse=True)
@@ -3040,15 +3063,16 @@ def fetch_market_supply_top_v8115(universe: list, active_stocks: list) -> dict:
         "bothTop": both_rows[:12],
         "foreignTop": frgn_all[:12],
         "instTop": inst_all[:12],
+        "_extraStreakStocks": extra_streak_stocks,
     }
 
 
-def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
-    """[v77.2 Part 1] 외국인·기관 연속 순매수 TOP10 + 사후 수익률 검증(실측 이력 기반, 부족 시 null)"""
+def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks: list = None) -> dict:
+    """[v81.17] 외국인·기관 연속 순매수 TOP10 (시총 2,000억+ 코스피·코스닥 주요 종목 + 추적 풀 통합) + 사후 수익률 검증"""
     raw_stocks = stocks_list if stocks_list is not None else (payload.get("STOCKS_DATA") or payload.get("STOCKS") or [])
     stocks = [s for s in raw_stocks if isinstance(s, dict)]
-    frgn_rows = []
-    inst_rows = []
+    frgn_by_tk = {}
+    inst_by_tk = {}
 
     def _parse_eok(val) -> float:
         if val is None:
@@ -3104,19 +3128,53 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
                 elif "기관" in str(a.get("name") or ""):
                     i_day = _parse_eok(a.get("net5d"))
 
+        st_stage = str(st.get("stage") or "exit")
         if f_stk >= 2:
-            frgn_rows.append({
+            frgn_by_tk[tk] = {
                 "code": tk, "id": st.get("id") or tk, "name": nm, "price": price,
                 "changeRate": round(chg_rt, 2), "streakDays": f_stk,
-                "netBuyAmt": round(f_day, 1), "market": mkt
-            })
+                "netBuyAmt": round(f_day, 1), "market": mkt, "stage": st_stage
+            }
         if i_stk >= 2:
-            inst_rows.append({
+            inst_by_tk[tk] = {
                 "code": tk, "id": st.get("id") or tk, "name": nm, "price": price,
                 "changeRate": round(chg_rt, 2), "streakDays": i_stk,
-                "netBuyAmt": round(i_day, 1), "market": mkt
-            })
+                "netBuyAmt": round(i_day, 1), "market": mkt, "stage": st_stage
+            }
 
+    # [v81.17] 시총 2,000억+ 코스피·코스닥 주요 종목(extra_stocks) 병합 (중복 시 최신 네이버 15일 연속일/5일 누적 반영)
+    extra_price_map = {}
+    for ex in (extra_stocks or []):
+        if not isinstance(ex, dict) or not ex.get("code"):
+            continue
+        tk = str(ex["code"]).zfill(6)
+        ep = int(ex.get("price") or 0)
+        if ep > 0:
+            extra_price_map[tk] = ep
+        nm = str(ex.get("name") or tk)
+        mkt = str(ex.get("market") or "KOSPI")
+        chg_rt = float(ex.get("changeRate") or 0.0)
+        st_id = ex.get("stockId") or tk
+        st_stage = str(ex.get("stage") or "market")
+        f_stk = int(ex.get("frgnStreak") or 0)
+        i_stk = int(ex.get("instStreak") or 0)
+        f_5d = float(ex.get("frgn5dEok") or 0.0)
+        i_5d = float(ex.get("inst5dEok") or 0.0)
+        if f_stk >= 2 and (tk not in frgn_by_tk or f_stk > frgn_by_tk[tk]["streakDays"]):
+            frgn_by_tk[tk] = {
+                "code": tk, "id": st_id, "name": nm, "price": ep,
+                "changeRate": round(chg_rt, 2), "streakDays": f_stk,
+                "netBuyAmt": round(f_5d, 1), "market": mkt, "stage": st_stage
+            }
+        if i_stk >= 2 and (tk not in inst_by_tk or i_stk > inst_by_tk[tk]["streakDays"]):
+            inst_by_tk[tk] = {
+                "code": tk, "id": st_id, "name": nm, "price": ep,
+                "changeRate": round(chg_rt, 2), "streakDays": i_stk,
+                "netBuyAmt": round(i_5d, 1), "market": mkt, "stage": st_stage
+            }
+
+    frgn_rows = list(frgn_by_tk.values())
+    inst_rows = list(inst_by_tk.values())
     frgn_rows.sort(key=lambda x: (-x["streakDays"], -x["netBuyAmt"]))
     inst_rows.sort(key=lambda x: (-x["streakDays"], -x["netBuyAmt"]))
 
@@ -3124,6 +3182,9 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
     prev_fs = payload.get("FLOW_STREAKS") if isinstance(payload.get("FLOW_STREAKS"), dict) else {}
     sig_hist = list(prev_fs.get("signalHistory") or [])
     price_map = {str(s.get("ticker") or "").zfill(6): parse_int_digits(s.get("lastClose")) for s in stocks if parse_int_digits(s.get("lastClose")) > 0}
+    for _tk, _ep in extra_price_map.items():
+        if _tk not in price_map and _ep > 0:
+            price_map[_tk] = _ep
     today_sigs = []
     for side, rows in (("foreign", frgn_rows[:20]), ("inst", inst_rows[:20])):
         for r in rows:
@@ -3172,6 +3233,7 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None) -> dict:
 
     return {
         "asOf": TODAY_STR,
+        "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ 코스피·코스닥 주요 종목",
         "foreignTop10": frgn_rows[:10],
         "instTop10": inst_rows[:10],
         "backtest": backtest,
@@ -7217,17 +7279,20 @@ def main():
         print(f"[v81.15 생애주기 보강] 실적둔화(Δ-) {_lc_res['decel']}종목, 재점화 {_lc_res['reignite']}종목")
     except Exception as _lce:
         print(f"[v81.15 생애주기 보강] 경고: {_lce}")
+    _extra_streak_stocks = []
     try:
-        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks)
-        print(f"[v77.1 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
-    except Exception as _fe:
-        print(f"[v77.1 FLOW_STREAKS] 경고: {_fe}")
-    try:
-        payload["MARKET_SUPPLY_TOP"] = fetch_market_supply_top_v8115(universe, active_stocks)
+        _ms_raw = fetch_market_supply_top_v8115(universe, active_stocks)
+        _extra_streak_stocks = _ms_raw.pop("_extraStreakStocks", []) if isinstance(_ms_raw, dict) else []
+        payload["MARKET_SUPPLY_TOP"] = _ms_raw
         _ms = payload["MARKET_SUPPLY_TOP"]
-        print(f"[v81.15 MARKET_SUPPLY_TOP] 양매수 {len(_ms['bothTop'])}, 외인 {len(_ms['foreignTop'])}, 기관 {len(_ms['instTop'])}")
+        print(f"[v81.17 MARKET_SUPPLY_TOP] 양매수 {len(_ms['bothTop'])}, 외인 {len(_ms['foreignTop'])}, 기관 {len(_ms['instTop'])}, 주요종목 스캔 {len(_extra_streak_stocks)}개")
     except Exception as _mse:
-        print(f"[v81.15 MARKET_SUPPLY_TOP] 경고: {_mse}")
+        print(f"[v81.17 MARKET_SUPPLY_TOP] 경고: {_mse}")
+    try:
+        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks, extra_stocks=_extra_streak_stocks)
+        print(f"[v81.17 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
+    except Exception as _fe:
+        print(f"[v81.17 FLOW_STREAKS] 경고: {_fe}")
     try:
         payload["SECTOR_FLOW"] = build_sector_flow_v77(payload)
         print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
