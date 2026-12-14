@@ -6551,7 +6551,7 @@
         },
         grid: { vertLines: { color: isDay ? '#f1f5f9' : '#1f2937' }, horzLines: { color: isDay ? '#f1f5f9' : '#1f2937' } },
         rightPriceScale: { borderColor: '#374151', scaleMargins: { top: 0.1, bottom: 0.1 } },
-        timeScale: { borderColor: '#374151', rightOffset: 12, barSpacing: 6 }
+        timeScale: { borderColor: '#374151', rightOffset: 6, barSpacing: 6 }
       });
       const adxS = tvAdxChart.addLineSeries({ color: '#f59e0b', lineWidth: 2, title: 'ADX', priceLineVisible: false });
       const pdiS = tvAdxChart.addLineSeries({ color: '#ef4444', lineWidth: 1.4, title: '+DI', priceLineVisible: false });
@@ -6648,7 +6648,7 @@
     function _applyChartRightPadding(chart, totalBars, visibleBars) {
       if (!chart || !(totalBars > 0)) return;
       const visLen = (visibleBars && visibleBars > 0 && visibleBars < totalBars) ? visibleBars : totalBars;
-      const pad = Math.max(8, Math.round(visLen * 0.13));
+      const pad = Math.max(4, Math.min(20, Math.round(visLen * 0.06)));
       const from = Math.max(0, totalBars - visLen);
       try {
         chart.timeScale().setVisibleLogicalRange({ from, to: totalBars - 1 + pad });
@@ -6809,7 +6809,7 @@
         },
         timeScale: {
           borderColor: isDay ? '#cbd5e1' : '#374151',
-          rightOffset: 12,
+          rightOffset: 6,
           barSpacing: 6,
           minBarSpacing: 2,
           timeVisible: false
@@ -7054,7 +7054,7 @@
           mode: state.tvLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal,
           scaleMargins: { top: 0.08, bottom: 0.22 }
         },
-        timeScale: { borderColor: isDayTheme ? '#cbd5e1' : '#374151', timeVisible: true, secondsVisible: false, rightOffset: 12 }
+        timeScale: { borderColor: isDayTheme ? '#cbd5e1' : '#374151', timeVisible: true, secondsVisible: false, rightOffset: 6 }
       });
 
       const dPriceFmt = isUs ? { type: 'price', precision: 2, minMove: 0.01 } : { type: 'price', precision: 0, minMove: 1 };
@@ -8338,7 +8338,7 @@
         },
         timeScale: {
           borderColor: '#374151',
-          rightOffset: 12,
+          rightOffset: 6,
           barSpacing: 8,
           minBarSpacing: 3
         }
