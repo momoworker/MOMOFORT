@@ -41,6 +41,7 @@ TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
 WARNING_MDD_PCT = 12
+BREADTH_ENTRY_MIN_PCT = 15.0  # [v80.97] 시장 주봉 정배열 비율 15% 미만 시 신규 진입 주의(차단 없음)
 
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
@@ -3266,6 +3267,9 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
         "aboveMa20Ratio": ma20_r,
         "aboveMa60Ratio": ma60_r,
         "weeklyAlignedRatio": align_r,
+        "entryGateThreshold": BREADTH_ENTRY_MIN_PCT,
+        "entryGateWarning": bool(align_r < BREADTH_ENTRY_MIN_PCT),
+        "entryGateLabel": f"신규 진입 주의 ({align_r:.1f}% < {BREADTH_ENTRY_MIN_PCT:.0f}%)" if align_r < BREADTH_ENTRY_MIN_PCT else f"시장 폭 양호 ({align_r:.1f}% ≥ {BREADTH_ENTRY_MIN_PCT:.0f}%)",
         "high52wCount": h52_cnt,
         "low52wCount": l52_cnt,
         "high52wRatio": h52_r,
@@ -7009,9 +7013,10 @@ def main():
         last_success_date=PRICE_SESSION["priceDate"],
     )
 
-    send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status)
-    send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"])
-    send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status)
+    part_obj = payload.get("PARTICIPATION") or {}
+    send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status, participation=part_obj)
+    send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"], participation=part_obj)
+    send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status, participation=part_obj)
     # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
     save_full_krx_search_index()
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
@@ -7262,7 +7267,7 @@ def _send_telegram_text_chunks(token: str, chat_id: str, lines: list, max_len: i
     return sent
 
 
-def send_telegram_onset_transition_report(transitions: dict, price_date: str):
+def send_telegram_onset_transition_report(transitions: dict, price_date: str, participation: dict = None):
     """
     [v80.94] 주도주 초입 변동 리포트(신규 진입 · 진행 전환 · 이탈/경계 사유)를 텔레그램으로 발송합니다.
     변동 종목이 0건이면 불필요한 알림을 생략합니다.
@@ -7285,11 +7290,19 @@ def send_telegram_onset_transition_report(transitions: dict, price_date: str):
     is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (900 <= hm_int < 1530))
     session_tag = f"장중 {now_cur.strftime('%H:%M')}" if is_intraday else "정규장 마감"
 
+    align_r_tr = None
+    if isinstance(participation, dict) and participation.get("weeklyAlignedRatio") is not None:
+        try:
+            align_r_tr = float(participation.get("weeklyAlignedRatio"))
+        except Exception:
+            align_r_tr = None
     lines = [
         f"[모모포트] {price_date} 주도주 초입 변동 리포트 ({session_tag})",
         f"• 신규 진입 {len(entered)}건 · 진행 전환 {len(to_progress)}건 · 이탈/경계 {len(exited)}건",
-        "",
     ]
+    if align_r_tr is not None and align_r_tr < BREADTH_ENTRY_MIN_PCT:
+        lines.append(f"• [시장 폭 주의] 주봉 정배열 비율 {align_r_tr:.1f}% (< {BREADTH_ENTRY_MIN_PCT:.0f}%) — 중기 추세 미회복·헛돌파 위험 구간, 비중 축소·선별 진입 주의")
+    lines.append("")
 
     if entered:
         lines.append(f"[초입 신규 진입] {len(entered)}건")
@@ -7322,7 +7335,7 @@ def send_telegram_onset_transition_report(transitions: dict, price_date: str):
         print(f"[Telegram] 주도주 초입 변동 리포트 발송 완료! (진입 {len(entered)} · 진행전환 {len(to_progress)} · 이탈/경계 {len(exited)}, {sent}건 분할)")
 
 
-def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: str, added_onsets: int = 0, my_pf_status: list = None):
+def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: str, added_onsets: int = 0, my_pf_status: list = None, participation: dict = None):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
@@ -7342,11 +7355,19 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
     onsets = [s for s in stocks if s.get("stage") == "onset"]
     warnings = [s for s in stocks if s.get("stage") == "warning"]
+    align_r_cl = None
+    if isinstance(participation, dict) and participation.get("weeklyAlignedRatio") is not None:
+        try:
+            align_r_cl = float(participation.get("weeklyAlignedRatio"))
+        except Exception:
+            align_r_cl = None
     lines = [
         report_title,
         f"• 현황: 초입 {stage_counts.get('onset',0)}(신규+{added_onsets}) · 진행 {stage_counts.get('progress',0)} · 경계 {stage_counts.get('warning',0)} · 이탈 {stage_counts.get('exit',0)}",
-        ""
     ]
+    if align_r_cl is not None and align_r_cl < BREADTH_ENTRY_MIN_PCT:
+        lines.append(f"• [시장 폭 주의] 주봉 정배열 비율 {align_r_cl:.1f}% (< {BREADTH_ENTRY_MIN_PCT:.0f}%) — 중기 추세 미회복·헛돌파 위험 구간, 비중 축소·선별 진입 주의")
+    lines.append("")
     if my_pf_status:
         lines.append("💼 내 보유 종목 방어선 감시")
         for p in my_pf_status:
@@ -7391,7 +7412,7 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
 
 
-def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None):
+def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None, participation: dict = None):
     """
     [v70] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송
     - SELL 콜: 보유 감시 종목 중 ATR 손절선 이탈 / 방어선 4% 이내 근접 / 1차 익절(1:2) 도달 / 이탈(EXIT) / 주의공시 발생 시 종목별 발송
@@ -7454,6 +7475,18 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
             time.sleep(0.35)
 
     # 2) 초입 주도주 자동 BUY 콜 (엄격 필터 통과 최상위 최대 3종목)
+    # [v80.97] 시장 주봉 정배열 비율 15% 미만 시 주의 안내만 로깅 (BUY 콜 차단 없음)
+    align_r_bs = None
+    if isinstance(participation, dict) and participation.get("weeklyAlignedRatio") is not None:
+        try:
+            align_r_bs = float(participation.get("weeklyAlignedRatio"))
+        except Exception:
+            align_r_bs = None
+    breadth_warn_line = (
+        f"• [시장 폭 주의] 주봉 정배열 {align_r_bs:.1f}% (< {BREADTH_ENTRY_MIN_PCT:.0f}%) — 중기 추세 미회복·헛돌파 위험 구간, 비중 축소·선별 진입 권장"
+        if (align_r_bs is not None and align_r_bs < BREADTH_ENTRY_MIN_PCT)
+        else ""
+    )
     held_tks = {str(p.get("ticker", "")).zfill(6) for p in (my_pf_status or [])}
     buy_candidates = []
     for s in stocks:
@@ -7502,8 +7535,12 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
         tp1 = round_krx_tick(cur_p + max(1, cur_p - stop_p) * 2)
         tp1_pct = (tp1 / cur_p - 1.0) * 100.0 if cur_p > 0 else 0.0
         cat_line = f"\n• 호재 공시: {s.get('catalystBadge')}" if s.get("catalystBadge") else ""
-        msg = "\n".join([
+        msg_lines = [
             f"🟢 [BUY 콜 · 초입 조건부합] {s.get('name')}({tk})",
+        ]
+        if breadth_warn_line:
+            msg_lines.append(breadth_warn_line)
+        msg = "\n".join(msg_lines + [
             f"• 현재가: {cur_p:,}원 ({s.get('changeText','')}) · 정배열 {s.get('alignWeeks',1)}주차",
             f"• 스펙: 점수 {sc_val:.1f}/12 · RS {int(rs_val)} · {s.get('opBadge','실적 양호')} · {s.get('supplyLine','수급 양호')}",
             f"• 적정 매수 밴드: {band_low:,}원 ~ {band_high:,}원 (4주선 이격 {ma4_gap:+.1f}%)",
