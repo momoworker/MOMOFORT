@@ -18844,8 +18844,39 @@
       const el = document.getElementById('deriv-streak-movers-card');
       if (!el) return;
 
-      // 1) 코스피·코스닥 전체 외국인·기관 순매수 상위 (MARKET_SUPPLY_TOP)
-      const ms = MARKET_SUPPLY_TOP;
+      // 1) 코스피·코스닥 전체 외국인·기관 순매수 상위 (MARKET_SUPPLY_TOP + 비어 있을 때 STOCKS_DATA 즉시 폴백)
+      const _hasMsRows = (obj) => obj && ((obj.bothTop && obj.bothTop.length) || (obj.foreignTop && obj.foreignTop.length) || (obj.instTop && obj.instTop.length));
+      let ms = _hasMsRows(MARKET_SUPPLY_TOP) ? MARKET_SUPPLY_TOP : null;
+      if (!ms && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length) {
+        const _fbBoth = [], _fbFrgn = [], _fbInst = [];
+        STOCKS_DATA.forEach(s => {
+          const ds = s && s.investorDetail && Array.isArray(s.investorDetail.dailySupply) ? s.investorDetail.dailySupply : [];
+          if (!ds.length) return;
+          const lastD = ds[ds.length - 1];
+          const fV = Number(lastD && lastD.foreign || 0);
+          const iV = Number(lastD && lastD.inst || 0);
+          const px = parsePriceNum(s.lastClose || s.price) || Number(lastD && lastD.close || 0);
+          if (!(px > 0)) return;
+          const fEok = Math.round((fV * px / 1e8) * 10) / 10;
+          const iEok = Math.round((iV * px / 1e8) * 10) / 10;
+          const base = { code: s.ticker, name: s.name, market: s.market || 'KRX', price: px, changeRate: Number(s.changePct || 0), stage: s.stage, stockId: s.id, foreignEok: fEok, instEok: iEok };
+          if (fEok > 0) _fbFrgn.push({ ...base, netBuyEok: fEok });
+          if (iEok > 0) _fbInst.push({ ...base, netBuyEok: iEok });
+          if (fEok > 0 && iEok > 0) _fbBoth.push({ ...base, netBuyEok: Math.round((fEok + iEok) * 10) / 10 });
+        });
+        _fbBoth.sort((a, b) => b.netBuyEok - a.netBuyEok);
+        _fbFrgn.sort((a, b) => b.netBuyEok - a.netBuyEok);
+        _fbInst.sort((a, b) => b.netBuyEok - a.netBuyEok);
+        if (_fbBoth.length || _fbFrgn.length || _fbInst.length) {
+          ms = {
+            asOf: (MARKET_SUPPLY_TOP && MARKET_SUPPLY_TOP.asOf) || (window.LAST_UPDATED_AT || '최근 거래일'),
+            universeRule: '추적 풀 당일 순매수 상위 (전 시장 갱신 대기)',
+            bothTop: _fbBoth.slice(0, 10),
+            foreignTop: _fbFrgn.slice(0, 10),
+            instTop: _fbInst.slice(0, 10)
+          };
+        }
+      }
       const mTab = window._marketSupTopTab || 'both';
       const mBtn = (k, lbl) => `<button type="button" onclick="setMarketSupTopTab('${k}')" class="px-2.5 py-1 rounded text-xs font-semibold transition ${mTab === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}">${lbl}</button>`;
       let marketTopHtml = '';
