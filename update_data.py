@@ -3207,27 +3207,34 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
     net_hl = round(h52_r - l52_r, 1)
     adr_est = round(max(40.0, min(160.0, (up_cnt / max(1, dn_cnt)) * 100.0)), 1)
 
+    align_cnt_all = sum(1 for r in scan_results if r.get("is_aligned"))
+
     def mk_mkt_bd(mkt_name):
         sub = [r for r in scan_results if r["market"] == mkt_name]
         m = max(1, len(sub))
+        al_c = sum(1 for r in sub if r.get("is_aligned"))
         return {
             "total": len(sub),
+            "alignedCount": al_c,
             "upRatio": round(sum(1 for r in sub if r["close_p"] > r["prev_c"]) / m * 100.0, 1),
             "downRatio": round(sum(1 for r in sub if r["close_p"] < r["prev_c"]) / m * 100.0, 1),
             "aboveMa20": round(sum(1 for r in sub if r.get("above_ma20")) / m * 100.0, 1),
-            "alignedRatio": round(sum(1 for r in sub if r.get("is_aligned")) / m * 100.0, 1),
+            "alignedRatio": round(al_c / m * 100.0, 1),
             "high52w": round(sum(1 for r in sub if r.get("is_high52w")) / m * 100.0, 1),
             "low52w": round(sum(1 for r in sub if r.get("is_low52w")) / m * 100.0, 1),
         }
 
-    if ma20_r >= 55 and net_b > 0:
-        reg_badge = "🟢 확산 강세장 (적극적 돌파·주도주 대응 구간)"
-        reg_sum = f"전 종목 중 상승 비율 {up_r:.1f}%, 20일선 상회 {ma20_r:.1f}%로 시장 전반에 온기가 확산되고 있습니다."
+    if align_r < BREADTH_ENTRY_MIN_PCT:
+        reg_badge = f"주봉 확산 미달 · 신규 진입 주의 (정배열 {align_r:.1f}% < {BREADTH_ENTRY_MIN_PCT:.0f}%)"
+        reg_sum = f"단기 20일선 상회 {ma20_r:.1f}%이나 주봉 완전정배열 비율이 {align_r:.1f}% ({align_cnt_all}/{n}종목)로 기준({BREADTH_ENTRY_MIN_PCT:.0f}%) 미만입니다. 적극적 돌파 추격 대신 소수 주도주 선별·보수적 분할 대응 구간입니다."
+    elif ma20_r >= 55 and net_b > 0:
+        reg_badge = "확산 강세장 (적극적 돌파·주도주 대응 구간)"
+        reg_sum = f"전 종목 중 상승 비율 {up_r:.1f}%, 20일선 상회 {ma20_r:.1f}%, 주봉 정배열 {align_r:.1f}%({align_cnt_all}/{n}종목)로 시장 전반에 온기가 확산되고 있습니다."
     elif ma20_r >= 35:
-        reg_badge = "🔵 순환매·선별 장세 (주도 업종 압축 대응)"
-        reg_sum = f"20일선 상회 {ma20_r:.1f}% · 주봉 정배열 {align_r:.1f}%로 업종별 차별화가 뚜렷한 선별 장세입니다."
+        reg_badge = "순환매·선별 장세 (주도 업종 압축 대응)"
+        reg_sum = f"20일선 상회 {ma20_r:.1f}% · 주봉 정배열 {align_r:.1f}%({align_cnt_all}/{n}종목)로 업종별 차별화가 뚜렷한 선별 장세입니다."
     else:
-        reg_badge = "⚠️ 소수 종목 쏠림 · 하락 우위 장세 (방어적 선별 구간)"
+        reg_badge = "소수 종목 쏠림 · 하락 우위 장세 (방어적 선별 구간)"
         reg_sum = f"상승 비율 {up_r:.1f}% · 20일선 상회 {ma20_r:.1f}%로 체감 장세가 위축되어 있습니다. 초입 눌림목 위주로 보수적 대응이 유리합니다."
 
     stage_ko = {"onset": "초입", "progress": "진행", "warning": "경계", "longterm": "장기"}
@@ -3267,6 +3274,8 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
         "adr20d": adr_est,
         "aboveMa20Ratio": ma20_r,
         "aboveMa60Ratio": ma60_r,
+        "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ KRX 전 종목",
+        "weeklyAlignedCount": align_cnt_all,
         "weeklyAlignedRatio": align_r,
         "entryGateThreshold": BREADTH_ENTRY_MIN_PCT,
         "entryGateWarning": bool(align_r < BREADTH_ENTRY_MIN_PCT),
@@ -6131,6 +6140,17 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
             sup_real_cnt += 1
         st["supplyScore15"] = round(sup15, 1)
         st["totalScore27"] = f"{round(tech12 + sup15, 1)}/27"
+        # [v81.07] RS·오실레이터 단일 소스 동기화 (verdict·gradeReason 내 과거 값 불일치 방지)
+        _rs_sync = st.get("rsPercentile")
+        _osc_sync = str(st.get("oscCurrent") or "").strip()
+        for _fld in ("verdict", "gradeReason"):
+            if st.get(_fld):
+                _txt = str(st[_fld])
+                if _rs_sync is not None:
+                    _txt = re.sub(r"RS\s*\d+", f"RS {int(round(float(_rs_sync)))}", _txt)
+                if _osc_sync and _osc_sync not in ("—", "-", "None"):
+                    _txt = re.sub(r"Osc\s*[+-]?[0-9.]+%", f"Osc {_osc_sync}", _txt)
+                st[_fld] = _txt
 
         # 최근 4주 주가 수익률 계산 (weeklyCandles 기준)
         wc = st.get("weeklyCandles", [])
@@ -8169,10 +8189,11 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         stage = str(st.get("stage") or "")
         badge = str(st.get("rightBadge") or "").upper()
         sc_val = _sv_parse_float(st.get("score"))
+        aw_chk = max(1, int(_sv_parse_float(st.get("alignWeeks"), 1) or 1))
         grade = None
-        if stage == "onset" and badge == "B":
+        if stage == "onset" and badge == "B" and 1 <= aw_chk <= 6:
             grade = "B"
-        elif badge == "W" or (stage == "onset" and sc_val is not None and 6.0 <= sc_val < 8.0):
+        elif stage == "onset" and (badge == "W" or (sc_val is not None and 6.0 <= sc_val < 8.0)) and 1 <= aw_chk <= 8:
             grade = "W"
         if not grade:
             continue
@@ -8208,7 +8229,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             ma4 = _sv_parse_float(last_w.get("ma4")) or round(close_p * 0.96)
             buy_low = round(min(ma4, close_p), 2)
             buy_high = round(close_p, 2)
-            aw = int(_sv_parse_float(st.get("alignWeeks"), 0) or 0)
+            aw = max(1, int(_sv_parse_float(st.get("alignWeeks"), 1) or 1))
             promoted_from = latest_w_event_by_tk.get(tk) if grade == "B" else None
 
             live_events.append({
