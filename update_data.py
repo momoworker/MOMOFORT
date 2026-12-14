@@ -3195,8 +3195,28 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks
     sorted_dates = sorted(by_dt.keys())[-90:]
     sig_hist = [by_dt[d] for d in sorted_dates]
 
-    date_idx = {d: i for i, d in enumerate(sorted_dates)}
-    buckets = {b: {h: [] for h in ("d5", "d10", "d20")} for b in ("3d", "5d", "10d")}
+    def _make_empty_buckets():
+        return {b: {h: [] for h in ("d5", "d10", "d20")} for b in ("3d", "5d", "10d")}
+
+    def _summarize_buckets(bkt):
+        out = {}
+        for b_key in ("3d", "5d", "10d"):
+            row = {}
+            for h_key in ("d5", "d10", "d20"):
+                vals = bkt[b_key][h_key]
+                if len(vals) >= 3:
+                    row[h_key] = {
+                        "avgReturnPct": round(sum(vals) / len(vals), 2),
+                        "winRatePct": round(sum(1 for v in vals if v > 0) / len(vals) * 100.0, 1),
+                        "sampleCount": len(vals),
+                    }
+                else:
+                    row[h_key] = None
+            out[b_key] = row
+        return out
+
+    buckets_all = _make_empty_buckets()
+    buckets_side = {"foreign": _make_empty_buckets(), "inst": _make_empty_buckets()}
     for i, entry in enumerate(sig_hist):
         for sig in (entry.get("signals") or []):
             p0 = float(sig.get("p0") or 0)
@@ -3204,32 +3224,23 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks
                 continue
             stk = int(sig.get("streak") or 0)
             code = str(sig.get("code") or "")
+            s_side = str(sig.get("side") or "").lower()
             for h_key, step in (("d5", 5), ("d10", 10), ("d20", 20)):
                 if i + step < len(sig_hist):
                     p_fut = float((sig_hist[i + step].get("prices") or {}).get(code) or 0)
                     if p_fut > 0:
                         ret = ((p_fut / p0) - 1.0) * 100.0
-                        if stk >= 3:
-                            buckets["3d"][h_key].append(ret)
-                        if stk >= 5:
-                            buckets["5d"][h_key].append(ret)
-                        if stk >= 10:
-                            buckets["10d"][h_key].append(ret)
+                        for b_lbl, thr in (("3d", 3), ("5d", 5), ("10d", 10)):
+                            if stk >= thr:
+                                buckets_all[b_lbl][h_key].append(ret)
+                                if s_side in buckets_side:
+                                    buckets_side[s_side][b_lbl][h_key].append(ret)
 
-    backtest = {}
-    for b_key in ("3d", "5d", "10d"):
-        row = {}
-        for h_key in ("d5", "d10", "d20"):
-            vals = buckets[b_key][h_key]
-            if len(vals) >= 3:
-                row[h_key] = {
-                    "avgReturnPct": round(sum(vals) / len(vals), 2),
-                    "winRatePct": round(sum(1 for v in vals if v > 0) / len(vals) * 100.0, 1),
-                    "sampleCount": len(vals),
-                }
-            else:
-                row[h_key] = None
-        backtest[b_key] = row
+    backtest = _summarize_buckets(buckets_all)
+    backtest_by_side = {
+        "foreign": _summarize_buckets(buckets_side["foreign"]),
+        "inst": _summarize_buckets(buckets_side["inst"]),
+    }
 
     return {
         "asOf": TODAY_STR,
@@ -3237,6 +3248,7 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks
         "foreignTop10": frgn_rows[:10],
         "instTop10": inst_rows[:10],
         "backtest": backtest,
+        "backtestBySide": backtest_by_side,
         "signalHistory": sig_hist,
     }
 
