@@ -1437,8 +1437,7 @@
         <button id="tab-etf" type="button" onclick="switchTab('etf')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           ETF 흐름
         </button>
-        <span class="nav-group-sep" aria-hidden="true"></span>
-        <span class="nav-group-lbl" aria-hidden="true">시장</span>
+        <span class="nav-group-lbl ml-2" aria-hidden="true">시장</span>
         <button id="tab-market-hub" type="button" onclick="openMarketHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           시장 진단
         </button>
@@ -1454,7 +1453,6 @@
         <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           일정 · 실적
         </button>
-        <span class="nav-group-sep" aria-hidden="true"></span>
         <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그</button>
       </nav>
 
@@ -1469,8 +1467,7 @@
         <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 이탈·재점검 필요 종목">
           이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
-        <span class="mx-1.5 h-4 w-px bg-gray-700/80 shrink-0" aria-hidden="true"></span>
-        <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400 shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
+        <span class="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400 shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 보유 종목 ATR 방어선 자동 감시 (개인 영역)">
           보유 감시
         </button>
@@ -3699,7 +3696,7 @@
         <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
         <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
           <span>기준: 주봉 정배열(MA4≥13≥26≥52) · 금리/VIX/스프레드 정배열은 상승 압력(경계)으로 반영</span>
-          <span>출처: FRED · Yahoo Finance</span>
+          <button id="macro-signals-all-btn" type="button" onclick="setMacroSubTab('ALL')" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 transition">전체 주봉 차트 보기 →</button>
         </div>
       </div>
 
@@ -11368,7 +11365,7 @@
         // 축 3: 위험 · 신용 스트레스
         const vixV = numVal('macro-vix', 18);
         const hyV = numVal('macro-hy-oas', 3.5);
-        let riskSt = 'YELLOW', riskTitle = '변동성 보통', riskAction = '단기 흔들림 가능 — 방어선 준수 분할 진입';
+        let riskSt = 'YELLOW', riskTitle = vixV >= 20 ? '변동성 확대 주의' : (hyV >= 3.8 ? '신용·변동성 혼조' : '변동성 보통'), riskAction = '단기 흔들림 가능 — 방어선 준수 분할 진입';
         if (vixV >= 25 || hyV >= 4.5) {
           riskSt = 'RED'; riskTitle = '위험회피 경계'; riskAction = '변동성·신용스프레드 확대 — 현금 비중 확보 우선';
         } else if (vixV < 19 && hyV < 3.8) {
@@ -11400,10 +11397,10 @@
         }
 
         const axes = [
-          { label: '① 물가 · 인플레', st: inflSt, title: inflTitle, metric: `기대인플레 ${t10v.toFixed(2)}% · 원자재 정배열 ${commAligned}/4`, action: inflAction, target: 'macro-t10yie' },
-          { label: '② 할인율 · 실질금리', st: rateSt, title: rateTitle, metric: `실질 ${dfiiV.toFixed(2)}% (${dfiiBp >= 0 ? '+' : ''}${dfiiBp}bp) · 10년물 ${dgs10V.toFixed(2)}%`, action: rateAction, target: 'macro-dfii10' },
-          { label: '③ 위험 · 신용', st: riskSt, title: riskTitle, metric: `VIX ${vixV.toFixed(1)} · 하이일드 ${hyV.toFixed(2)}%`, action: riskAction, target: 'macro-vix' },
-          { label: btcIt ? '④ 유동성 · BTC' : '④ 달러 · 커브', st: liqSt, title: liqTitle, metric: liqMetric, action: liqAction, target: liqTarget }
+          { label: '① 물가 · 인플레', shortName: '물가', st: inflSt, title: inflTitle, metric: `기대인플레 ${t10v.toFixed(2)}% · 원자재 정배열 ${commAligned}/4`, action: inflAction, target: 'macro-t10yie' },
+          { label: '② 할인율 · 실질금리', shortName: '할인율', st: rateSt, title: rateTitle, metric: `실질 ${dfiiV.toFixed(2)}% (1개월 ${dfiiBp >= 0 ? '+' : ''}${dfiiBp}bp) · 10년물 ${dgs10V.toFixed(2)}%`, action: rateAction, target: 'macro-dfii10' },
+          { label: '③ 위험 · 신용', shortName: '변동성·신용', st: riskSt, title: riskTitle, metric: `VIX ${vixV.toFixed(1)} · 하이일드 ${hyV.toFixed(2)}%`, action: riskAction, target: 'macro-vix' },
+          { label: btcIt ? '④ 유동성 · BTC' : '④ 달러 · 커브', shortName: btcIt ? '유동성' : '달러', st: liqSt, title: liqTitle, metric: liqMetric, action: liqAction, target: liqTarget }
         ];
 
         const greenCnt = axes.filter(a => a.st === 'GREEN').length;
@@ -11419,10 +11416,11 @@
             vTitle = `<span class="m-dot m-dot-green" aria-hidden="true"></span>주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
             vSub = '물가·금리·신용 부담이 낮아 초입 돌파 매수와 추세 보유에 우호적인 거시 환경입니다.';
           } else if (redCnt >= 2) {
+            const redNames = axes.filter(a => a.st === 'RED').map(a => a.shortName).join('·');
             vCls = 'border-rose-500/40 bg-rose-500/5';
             vBadge = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
             vTitle = `<span class="m-dot m-dot-red" aria-hidden="true"></span>매크로 역풍 경계 (경계 ${redCnt}/4)`;
-            vSub = '금리·변동성·유동성 압력이 겹쳐 신규 돌파 추격보다 현금 비중과 방어선 관리가 우선입니다.';
+            vSub = `${redNames || '거시'} 압력이 겹쳐 신규 돌파 추격보다 현금 비중과 방어선 관리가 우선입니다.`;
           }
           verdictBanner.className = `p-3 rounded-xl border ${vCls} flex flex-wrap items-center justify-between gap-2`;
           verdictBanner.innerHTML = `
@@ -11442,14 +11440,17 @@
         sigGrid.innerHTML = axes.map(a => {
           const sm = stMeta[a.st] || stMeta.YELLOW;
           return `
-            <div role="button" tabindex="0" onclick="scrollToMacroCard('${a.target}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="p-3 rounded-xl bg-[#0d1117] border ${sm.border} cursor-pointer space-y-1.5 transition">
-              <div class="flex items-center justify-between gap-1.5">
-                <span class="text-[11px] font-mono text-gray-400 font-semibold">${a.label}</span>
-                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${sm.pill}">${sm.text}</span>
+            <div role="button" tabindex="0" onclick="scrollToMacroCard('${a.target}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="group p-3 rounded-xl bg-[#0d1117] border ${sm.border} cursor-pointer space-y-1.5 transition flex flex-col justify-between">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-[11px] font-mono text-gray-400 font-semibold">${a.label}</span>
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${sm.pill}">${sm.text}</span>
+                </div>
+                <div class="text-sm font-bold text-white">${a.title}</div>
+                <div class="text-[11px] font-mono text-blue-300">${a.metric}</div>
+                <p class="text-[11px] text-gray-400 leading-snug">${a.action}</p>
               </div>
-              <div class="text-sm font-bold text-white">${a.title}</div>
-              <div class="text-[11px] font-mono text-blue-300">${a.metric}</div>
-              <p class="text-[11px] text-gray-400 leading-snug">${a.action}</p>
+              <div class="pt-1 text-right text-[10px] font-mono text-gray-500 group-hover:text-blue-400 transition">차트 보기 →</div>
             </div>
           `;
         }).join('');
@@ -11588,11 +11589,10 @@
         const shortTitle = (sec.title || secId).replace(/^\d+\.\s*/, '');
         return `<button type="button" data-macro-sub="${secId}" onclick="setMacroSubTab('${secId}')" class="${btnCls(cur === secId)}">${escapeHtml(shortTitle)}</button>`;
       }).join('');
-      const aiHwBtns = `<span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`
-        + `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
+      const aiHwBtns = `<button type="button" data-macro-sub="GPU" onclick="setMacroSubTab('GPU')" class="${btnCls(cur === 'GPU')}"><span>GPU 임대료</span></button>`
         + `<button type="button" data-macro-sub="MEMORY" onclick="setMacroSubTab('MEMORY')" class="${btnCls(cur === 'MEMORY')}"><span>메모리</span></button>`;
-      const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button><span class="mx-1 h-4 w-px bg-gray-700/70 shrink-0" aria-hidden="true"></span>`;
-      bar.innerHTML = sigBtn + secBtns + allBtn + aiHwBtns;
+      const sigBtn = `<button type="button" data-macro-sub="SIGNALS" onclick="setMacroSubTab('SIGNALS')" class="${btnCls(cur === 'SIGNALS')}"><span>매크로 판정</span></button>`;
+      bar.innerHTML = sigBtn + allBtn + secBtns + aiHwBtns;
     }
 
     function applyMacroSubTabFilter() {
@@ -11616,6 +11616,10 @@
       const sigPanel = document.getElementById('macro-signals-panel');
       if (sigPanel) {
         sigPanel.classList.toggle('hidden', !(cur === 'ALL' || cur === 'SIGNALS'));
+      }
+      const sigAllBtn = document.getElementById('macro-signals-all-btn');
+      if (sigAllBtn) {
+        sigAllBtn.classList.toggle('hidden', cur === 'ALL');
       }
       const gpuPanel = document.getElementById('macro-gpu-panel');
       if (gpuPanel) gpuPanel.classList.toggle('hidden', cur !== 'GPU');
@@ -20765,7 +20769,7 @@ document.addEventListener('keydown', (e) => {
         asOf: updatedAt || (mm && mm.updatedAt) || priceDate,
         staleDateStr: priceDate,
         extraNote: dh.macroStatus ? window.sanitizeRatioText(dh.macroStatus) : '',
-        sources: ['fred', 'openrouter', 'unitedcompute', 'dramexchange']
+        sources: ['fred', 'yahoo', 'unitedcompute', 'dramexchange']
       });
     };
 
