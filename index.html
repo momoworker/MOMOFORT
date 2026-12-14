@@ -3510,7 +3510,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v81.03</span>
+            <span>내부 빌드 확인용: v81.05</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -11032,11 +11032,39 @@
           const staleBadgeHtml = m.stale
             ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40" title="수집처 응답 지연으로 최신값이 아닙니다"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${m.dataDate || ''} 기준 지연</span>`
             : '';
-          const descHtml = m.desc
-            ? `<p class="text-[13px] text-gray-400 leading-relaxed">${m.desc}</p>`
+          const MACRO_DESC_FALLBACK = {
+            'macro-dgs2': '연준의 기준금리 전망을 가장 민감하게 반영하는 미국 단기 국채금리입니다. 급등 시 긴축 부담이 커지고, 하락 전환 시 금리 인하 기대가 확산됩니다.',
+            'macro-dgs10': '글로벌 주식·부동산 밸류에이션의 기준점이 되는 장기 국채금리입니다. 과도한 급등은 성장주 할인율 부담으로, 안정·하락은 주식시장 우호 환경으로 작용합니다.',
+            'macro-dgs30': '장기 인플레이션 기대와 미국 재정적자·국채 수급 부담을 반영하는 초장기 금리입니다. 10년물보다 가파르게 오르면 장기 물가·재정 경계심이 커졌다는 신호입니다.',
+            'macro-sp-10y2y': '미국 10년물과 2년물 국채금리 차이(장단기 금리차)입니다. 0% 아래 역전은 경기 둔화 경고를, 역전 해소 후 가파른 상승은 경기 전환·변동성 구간을 뜻합니다.',
+            'macro-sp-30y10y': '미국 30년물과 10년물 금리 차이로 장기 물가·재정 프리미엄을 보여줍니다. 확대될수록 장기 채권 투자자들이 더 높은 기간 프리미엄을 요구한다는 의미입니다.',
+            'macro-sp-30y2y': '초장기(30년)와 정책금리 민감 구간(2년)의 금리 격차입니다. 수익률곡선 전체의 기울기를 보여주며, 경기 회복 기대가 커질수록 플러스로 가팔라집니다.',
+            'macro-dfii10': '미국 10년 물가연동국채(TIPS) 기준 실질금리(명목금리 - 기대인플레)입니다. 실질금리가 높을수록 성장주·금 가격에 부담이 되고, 하락 시 위험자산 선호가 살아납니다.',
+            'macro-t10yie': '향후 10년 평균 미국 소비자물가에 대한 채권시장의 기대치(BEI)입니다. 2%대 중반을 크게 넘기면 인플레 재점화 우려가, 2% 안팎이면 물가 안정 기조로 해석합니다.',
+            'macro-dff': '미국 연준(Fed)이 통화정책으로 직접 조절하는 초단기 기준금리입니다. 시장 유동성의 출발점으로, 인하 사이클 진입 시 위험자산과 중소형주에 우호적입니다.',
+            'macro-baa': '투자등급 최하위(Baa) 미국 회사채와 국채의 금리 차이입니다. 확대될수록 기업 자금조달 부담과 경기 경계심이 커지고, 축소되면 신용 환경이 안정적임을 뜻합니다.',
+            'macro-hy-oas': '미국 투기등급 회사채의 국채 대비 추가 금리. 조기상환 옵션 영향을 조정한 OAS로, 확대될수록 신용·유동성 위험 보상이 커집니다. 1%p = 100bp.',
+            'macro-hy-ey': 'ICE BofA 미국 하이일드 회사채 지수의 유효수익률. 국채금리와 신용위험의 영향을 함께 받으며, 기업의 실제 신규 발행금리와는 다릅니다.',
+            'macro-dxy': '유로·엔·파운드 등 주요 6개국 통화 대비 미국 달러의 상대 가치 지수입니다. 달러 강세(상승)는 신흥국·한국 증시 외국인 수급에 부담, 약세(하락)는 유동성 유입에 우호적입니다.',
+            'macro-vix': 'S&P500 옵션 가격으로 산출한 향후 30일 예상 변동성(공포지수)입니다. 20 미만은 안정 구간, 25~30 이상 급등 시 투매·단기 패닉과 변동성 경계 구간으로 봅니다.',
+            'macro-btc': '글로벌 유동성과 위험선호(Risk-On) 심리를 가장 빠르게 선행 반영하는 대표 디지털 자산입니다. 주봉 정배열 유지 시 성장주·주도주 돌파 우호 환경으로 해석합니다.',
+            'macro-corn': '사료·바이오에탄올·식품 원료로 쓰이는 대표 곡물 선물 가격입니다. 급등 시 식품·사료 원가 부담과 글로벌 식료품 인플레이션 압력이 커집니다.',
+            'macro-wheat': '글로벌 식량 안보와 지정학·기상 리스크에 민감한 주요 식량 곡물 가격입니다. 공급 차질로 급등하면 신흥국 물가와 음식료 업종 원가에 직접 부담을 줍니다.',
+            'macro-soy': '식용유·사료·바이오디젤의 핵심 원재료인 대두 선물 가격입니다. 남미·미국 작황과 중국 수입 수요에 민감하며, 상승 시 축산·식품 원가 압력이 높아집니다.',
+            'macro-gold': '대표적인 인플레이션 헤지이자 실질금리 하락·지정학 불안에 강세를 보이는 안전자산입니다. 달러 약세나 중앙은행 매입이 겹치면 중기 추세가 길게 이어집니다.',
+            'macro-silver': '귀금속(안전자산)과 태양광·전자부품용 산업금속 성격을 동시에 지닌 자산입니다. 금보다 변동성이 크며, 경기 회복과 유동성 확장 구간에서 탄력이 강합니다.',
+            'macro-copper': '전력망·AI 데이터센터·건설·제조업 전반에 쓰여 경기 선행지표(닥터 코퍼)로 불립니다. 주봉 정배열 상승은 글로벌 제조업·설비투자 회복 신호로 해석합니다.',
+            'macro-aluminum': '자동차 경량화·항공·전력·포장재에 광범위하게 쓰이는 핵심 산업금속입니다. 전력비와 중국 생산량에 민감하며, 강세 시 산업재·소재 업황 개선 신호가 됩니다.',
+            'macro-wti': '미국 서부텍사스산 원유(WTI) 선물로 글로벌 에너지 비용의 핵심 기준입니다. 완만한 상승은 경기 수요를 뜻하지만, 단기 급등은 물가·금리 부담과 기업 마진 압박으로 이어집니다.',
+            'macro-brent': '유럽·아시아 원유 거래의 국제 벤치마크이자 국내 정유·수입 물가에 직결되는 유가입니다. 중동 지정학과 OPEC+ 감산 변수에 민감하게 반응합니다.',
+            'macro-natgas': '미국 난방·발전용 천연가스(Henry Hub) 선물 가격입니다. 계절성(겨울·여름)과 재고·LNG 수출 변화에 따라 변동성이 매우 크며, 에너지·유틸리티 비용에 영향을 줍니다.'
+          };
+          const resolvedDesc = m.desc || MACRO_DESC_FALLBACK[m.id] || '';
+          const descHtml = resolvedDesc
+            ? `<p class="text-[13px] text-gray-400 leading-relaxed">${resolvedDesc}</p>`
             : '';
           const noticeHtml = m.notice
-            ? `<div class="px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-[13px] text-amber-300 font-mono">${m.notice}</div>`
+            ? `<div class="px-2.5 py-1.5 rounded bg-amber-500/10 border border-amber-500/20 text-[12px] text-amber-300 font-mono">${m.notice}</div>`
             : '';
           const tfButtons = m.shortRangeOnly
             ? `
@@ -11071,7 +11099,6 @@
               </div>
 
               ${descHtml}
-              ${noticeHtml}
 
               <!-- 범례 및 기간 선택 바 (고정 위치 — 마우스 오버 시 버튼·차트 흔들림 0px) -->
               <div class="space-y-1 pt-1 text-[13px]">
@@ -11094,6 +11121,7 @@
               <div class="relative w-full h-[240px] bg-[#0d1117] rounded-lg border border-gray-800 overflow-hidden">
                 <div id="macro-chart-${m._cardId}" class="w-full h-full"></div>
               </div>
+              ${noticeHtml}
             </div>
           `;
         }).join('');
