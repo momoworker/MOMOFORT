@@ -401,6 +401,23 @@
     html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: var(--text-muted) !important; }
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
+    /* [v80.99] 매매 복기 카드·배지 가독성 개선 (다크/데이모드) */
+    .jrn-badge-neutral { background-color: rgba(51, 65, 85, 0.45); border-color: #475569; color: #cbd5e1; }
+    .jrn-stage-win { background-color: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.4); color: #fca5a5; }
+    .jrn-stage-loss { background-color: rgba(59, 130, 246, 0.16); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+    .jrn-stage-flat { background-color: rgba(100, 116, 139, 0.2); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }
+    html.day-mode .jrn-entry-card { background-color: #ffffff !important; border-color: #e2e8f0 !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+    html.day-mode .jrn-badge-neutral { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+    html.day-mode .jrn-stage-win { background-color: #fef2f2 !important; border-color: #fecaca !important; color: #b91c1c !important; }
+    html.day-mode .jrn-stage-loss { background-color: #eff6ff !important; border-color: #bfdbfe !important; color: #1d4ed8 !important; }
+    html.day-mode .jrn-stage-flat { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #475569 !important; }
+    html.day-mode .jrn-reason-box { background-color: #fffbeb !important; border-color: #fde68a !important; border-left-color: #f59e0b !important; }
+    html.day-mode .jrn-reason-box .text-gray-200 { color: #1e293b !important; }
+    html.day-mode .jrn-meta-line { color: #475569 !important; }
+    html.day-mode .jrn-btn-edit-saved { background-color: #f8fafc !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+    html.day-mode .jrn-btn-edit-saved:hover { background-color: #f1f5f9 !important; }
+    html.day-mode .jrn-btn-edit-empty { background-color: #fffbeb !important; border-color: #f59e0b !important; color: #b45309 !important; }
+    html.day-mode .jrn-btn-edit-empty:hover { background-color: #fef3c7 !important; }
     /* [v80.97] 브레드스 15% 미만 시장 폭 주의 배너 데이모드 대응 */
     html.day-mode #breadth-entry-guard-banner,
     html.day-mode #kiwoom-breadth-guard-box {
@@ -3479,7 +3496,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/70 text-[11px] font-mono text-gray-500 flex items-center justify-between">
-            <span>내부 빌드 확인용: v80.98</span>
+            <span>내부 빌드 확인용: v80.99</span>
             <span>공개 화면에서는 버전 번호를 노출하지 않습니다</span>
           </div>
         </div>
@@ -13874,7 +13891,7 @@
         const estBizDays = Math.floor(calDays * 5 / 7);
         if (estBizDays < 5) {
           wsStats.tracking++;
-          return { badge: '추적 중', cls: 'bg-gray-700/60 border-gray-600 text-gray-300', tip: `매도 후 ${Math.max(0, estBizDays)}거래일 경과 (5거래일 미만)`, d5: null, d20: null };
+          return { badge: '추적 중', cls: 'jrn-badge-neutral', tip: `매도 후 ${Math.max(0, estBizDays)}거래일 경과 (5거래일 미만)`, d5: null, d20: null };
         }
         const nm = String(item.stock || '').trim().toLowerCase();
         const tk = String(item.ticker || '').replace(/[^0-9A-Za-z]/g, '').toLowerCase();
@@ -13911,47 +13928,80 @@
           return { badge: '익절 유효', cls: 'v77-badge-green bg-emerald-500/20 border-emerald-400/50 text-emerald-300', tip: `익절 후 ${minDn.toFixed(1)}% 하락 (고점 매도 유효)`, d5, d20 };
         }
         wsStats.flat++;
-        return { badge: '횡보', cls: 'bg-slate-700/50 border-slate-600 text-slate-300', tip: '매도 후 -3% ~ +5% 이내 횡보', d5, d20 };
+        return { badge: '횡보', cls: 'jrn-badge-neutral', tip: '매도 후 -3% ~ +5% 이내 횡보', d5, d20 };
       };
 
       const journalRowsHtml = state.journalEntries.map(item => {
-        const hasRet = Number(item.buyPrice) > 0 && Number(item.sellPrice) > 0;
-        const ret = hasRet ? ((Number(item.sellPrice) / Number(item.buyPrice)) - 1) * 100 : null;
-        const retBadge = hasRet
-          ? `<span class="ml-2 font-mono font-bold ${ret >= 0 ? 'text-red-400' : 'text-blue-400'}">${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%</span>`
-          : (Number(item.buyPrice) > 0 ? `<span class="ml-2 font-mono text-gray-400">매수 ${Number(item.buyPrice).toLocaleString()}원</span>` : '');
+        const buyP = Number(item.buyPrice || 0);
+        const sellP = Number(item.sellPrice || 0);
+        const qtyN = Number(item.qty || 0);
+        const hasRet = buyP > 0 && sellP > 0;
+        const ret = hasRet ? ((sellP / buyP) - 1) * 100 : null;
+        const rawNote = String(item.note || '').trim();
+        // Extract realized PnL from qty*(sellP-buyP) or from note text ("실현손익 -728,070원")
+        let realizedWon = (hasRet && qtyN > 0) ? Math.round((sellP - buyP) * qtyN) : null;
+        if (realizedWon === null) {
+          const mPnl = rawNote.match(/실현손익\s*([+-]?[0-9,]+)원/);
+          if (mPnl) realizedWon = Number(mPnl[1].replace(/,/g, ''));
+        }
+        const cleanNote = rawNote.replace(/\s*·?\s*실현손익\s*[+-]?[0-9,]+원/, '').trim();
+        const stageRaw = String(item.stage || '').trim();
+        const stageLabel = stageRaw || (hasRet ? (ret >= 0 ? '익절' : '손절') : '기록');
+        const stageCls = /익절/.test(stageLabel)
+          ? 'jrn-stage-win'
+          : (/손절/.test(stageLabel) ? 'jrn-stage-loss' : 'jrn-stage-flat');
+        const stockLabel = String(item.stock || '').trim() || '(종목명 미입력)';
+        const retHtml = hasRet
+          ? `<span class="font-mono text-sm font-extrabold ${ret >= 0 ? 'text-red-400' : 'text-blue-400'}">${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%</span>`
+          : (buyP > 0 ? `<span class="font-mono text-xs text-gray-400">매수 ${buyP.toLocaleString()}원</span>` : '');
+        const pnlHtml = (realizedWon !== null && Number.isFinite(realizedWon) && realizedWon !== 0)
+          ? `<span class="font-mono text-xs font-bold ${realizedWon > 0 ? 'text-red-400' : 'text-blue-400'}">(${realizedWon > 0 ? '+' : ''}${realizedWon.toLocaleString('ko-KR')}원)</span>`
+          : '';
+        const priceFlowHtml = hasRet
+          ? `<span class="font-mono text-[11px] text-gray-400">${buyP.toLocaleString('ko-KR')}원 → ${sellP.toLocaleString('ko-KR')}원${qtyN > 0 ? ` · ${qtyN.toLocaleString('ko-KR')}주` : ''}</span>`
+          : '';
         const ws = evalWhipsaw(item);
         const wsBadgeHtml = ws
-          ? `<span title="${escapeHtml(ws.tip)}" class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${ws.cls}">${ws.badge}${ws.d5 !== null ? ` · D+5 ${ws.d5 >= 0 ? '+' : ''}${ws.d5.toFixed(1)}%` : ''}${ws.d20 !== null ? ` · D+20 ${ws.d20 >= 0 ? '+' : ''}${ws.d20.toFixed(1)}%` : ''}</span>`
+          ? `<span title="${escapeHtml(ws.tip)}" class="px-2 py-0.5 rounded-md border text-[10px] font-sans font-bold ${ws.cls}">${ws.badge}${ws.d5 !== null ? ` · D+5 ${ws.d5 >= 0 ? '+' : ''}${ws.d5.toFixed(1)}%` : ''}${ws.d20 !== null ? ` · D+20 ${ws.d20 >= 0 ? '+' : ''}${ws.d20.toFixed(1)}%` : ''}</span>`
           : '';
         const sid = String(item.id);
         const isEditing = String(_editingJournalId) === sid;
         const reasonTxt = String(item.sellReason || '').trim();
         const stageOpts = ['익절', '분할익절', '손절', '분할손절', '본절', '매수'];
-        const curStage = String(item.stage || '익절');
+        const curStage = stageRaw || '익절';
         const stageSelectOpts = (stageOpts.includes(curStage) ? stageOpts : [curStage, ...stageOpts])
           .map(st => `<option value="${escapeHtml(st)}" ${st === curStage ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('');
         return `
-          <div class="v77-subbox p-3 rounded-xl bg-[#0d1117] border ${isEditing ? 'border-amber-500/50' : 'border-gray-800'} space-y-2 text-xs">
+          <div class="jrn-entry-card v77-subbox p-3.5 rounded-xl bg-[#0d1117] border ${isEditing ? 'border-amber-500/50' : 'border-gray-800'} space-y-2.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0">
-                <span class="text-[11px] font-mono text-gray-500 mr-1.5">${escapeHtml(item.date || '')}</span>
-                <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 font-bold mr-1.5">${escapeHtml(item.stage)}</span>
-                <strong class="text-white">${escapeHtml(item.stock)}</strong>
-                <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#161b22] border border-gray-800 text-gray-400">${escapeHtml(resolveJournalSector(item))}</span>
-                ${retBadge}
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${stageCls}">${escapeHtml(stageLabel)}</span>
+                <strong class="text-sm font-extrabold text-white tracking-tight">${escapeHtml(stockLabel)}</strong>
+                <span class="jrn-badge-neutral text-[10px] px-1.5 py-0.5 rounded border font-medium">${escapeHtml(resolveJournalSector(item))}</span>
+                <span class="text-[11px] font-mono text-gray-500">${escapeHtml(item.date || '')}</span>
                 ${wsBadgeHtml}
-                <span class="text-gray-400 ml-2">${escapeHtml(item.note || '')}</span>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0 ml-2">
-                <button type="button" onclick="startEditJournalEntry('${sid.replace(/'/g, '')}')" title="매도 사유 및 복기 메모 입력·수정" class="px-2 py-1 rounded-md ${reasonTxt ? 'bg-gray-800 hover:bg-gray-700 border-gray-700 text-gray-300' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'} border font-semibold text-[11px] transition">${isEditing ? '닫기' : (reasonTxt ? '<svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>사유 수정' : '<svg class="m-ico text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>매도사유')}</button>
-                <button type="button" onclick="restoreJournalToHolding(${item.id})" title="이 기록을 매매 복기에서 빼고 보유 감시판으로 되돌리기" class="btn-journal-restore px-2 py-1 rounded-md bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 font-semibold text-[11px] transition">↩ 보유감시 복원</button>
-                <button type="button" onclick="deleteJournalEntry(${item.id})" class="px-1.5 py-1 text-gray-500 hover:text-red-400 transition">삭제</button>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="flex items-baseline gap-1.5 mr-1">
+                  ${retHtml}
+                  ${pnlHtml}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="startEditJournalEntry('${sid.replace(/'/g, '')}')" title="매도 사유 및 복기 메모 입력·수정" class="px-2.5 py-1 rounded-md ${reasonTxt ? 'jrn-btn-edit-saved bg-gray-800 hover:bg-gray-700 border-gray-700 text-gray-300' : 'jrn-btn-edit-empty bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'} border font-semibold text-[11px] transition">${isEditing ? '닫기' : (reasonTxt ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>사유 수정' : '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>매도사유')}</button>
+                  <button type="button" onclick="restoreJournalToHolding(${item.id})" title="이 기록을 매매 복기에서 빼고 보유 감시판으로 되돌리기" class="btn-journal-restore px-2.5 py-1 rounded-md bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 font-semibold text-[11px] transition">↩ 복원</button>
+                  <button type="button" onclick="deleteJournalEntry(${item.id})" class="px-1.5 py-1 text-gray-500 hover:text-red-400 transition">삭제</button>
+                </div>
               </div>
             </div>
+            ${(priceFlowHtml || cleanNote) ? `
+              <div class="jrn-meta-line flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400 pt-0.5">
+                ${priceFlowHtml}
+                ${cleanNote ? `<span>${escapeHtml(cleanNote)}</span>` : ''}
+              </div>
+            ` : ''}
             ${reasonTxt && !isEditing ? `
-              <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800/90 text-[11px] text-amber-200/90 flex items-start gap-1.5">
-                <span class="shrink-0 text-amber-400 font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>매도사유</span>
+              <div class="jrn-reason-box px-3 py-2 rounded-lg bg-[#161b22] border border-gray-800/90 border-l-2 border-l-amber-400 text-[12px] flex items-start gap-2 leading-relaxed">
+                <span class="shrink-0 text-amber-400 font-bold text-[11px] mt-0.5">매도사유</span>
                 <span class="text-gray-200 break-words">${escapeHtml(reasonTxt)}</span>
               </div>
             ` : ''}
@@ -13999,8 +14049,8 @@
             ${wsStats.validProfit > 0 ? `<span class="v77-badge-green px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">익절 유효 ${wsStats.validProfit}건</span>` : ''}
             ${wsStats.valid === 0 && wsStats.validProfit === 0 ? `<span class="v77-badge-green px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">매도 유효 0건</span>` : ''}
             <span class="v77-badge-amber px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold">휩쏘 반등 ${wsStats.whipsaw}건</span>
-            <span class="px-2 py-1 rounded-lg bg-slate-700/40 border border-slate-600 text-slate-300">횡보 ${wsStats.flat}건</span>
-            ${wsStats.tracking > 0 ? `<span class="px-2 py-1 rounded-lg bg-gray-800 border border-gray-700 text-gray-400">추적 중 ${wsStats.tracking}건</span>` : ''}`;
+            <span class="jrn-badge-neutral px-2 py-1 rounded-lg border font-semibold">횡보 ${wsStats.flat}건</span>
+            ${wsStats.tracking > 0 ? `<span class="jrn-badge-neutral px-2 py-1 rounded-lg border font-semibold">추적 중 ${wsStats.tracking}건</span>` : ''}`;
         } else {
           wsSumEl.classList.add('hidden');
         }
