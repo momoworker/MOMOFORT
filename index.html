@@ -2911,6 +2911,10 @@
           </div>
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
             <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>키움 잔고 불러오기</button>
+            <label class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700/80 text-[11px] text-gray-300 cursor-pointer select-none hover:border-emerald-500/40" title="켜두면 키움 잔고 동기화 시 키움 계좌에 없는 수동 등록 국내 종목도 함께 정리합니다">
+              <input type="checkbox" id="chk-kiwoom-strict-sync" onchange="toggleKiwoomStrictSync(this.checked)" class="accent-emerald-500 rounded" />
+              <span>미보유 수동항목 정리</span>
+            </label>
             <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>미체결 · 당일매매</button>
             <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>24h 자동감시</button>
             <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>규율 설정</button>
@@ -16218,6 +16222,39 @@
       return savedPin;
     }
 
+    // [v81.26] 키움 잔고 동기화 시 미보유 수동 국내 종목 자동 정리 옵션 (기본 ON, 미국 종목 제외)
+    const KIWOOM_STRICT_SYNC_KEY = 'momofort_kiwoom_strict_sync';
+    function isKiwoomStrictSyncEnabled() {
+      try { return localStorage.getItem(KIWOOM_STRICT_SYNC_KEY) !== '0'; } catch (_) { return true; }
+    }
+    function syncKiwoomStrictSyncCheckbox() {
+      const el = document.getElementById('chk-kiwoom-strict-sync');
+      if (el) el.checked = isKiwoomStrictSyncEnabled();
+    }
+    function toggleKiwoomStrictSync(checked) {
+      try { localStorage.setItem(KIWOOM_STRICT_SYNC_KEY, checked ? '1' : '0'); } catch (_) {}
+      syncKiwoomStrictSyncCheckbox();
+      if (checked) {
+        try { syncKiwoomAccountHoldings(false); } catch (_) {}
+      }
+    }
+    function pruneManualNonKiwoomHoldings(kwTickerSet) {
+      if (!Array.isArray(state.myHoldings) || !(kwTickerSet instanceof Set) || kwTickerSet.size === 0) return [];
+      const prunedNames = [];
+      state.myHoldings = state.myHoldings.filter(h => {
+        if ((h.market || 'KR') === 'US' || h.kiwoomSynced) return true;
+        const htk = String(h.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
+        if (kwTickerSet.has(htk)) return true;
+        prunedNames.push(h.name || htk);
+        return false;
+      });
+      if (prunedNames.length > 0) {
+        saveLocalState();
+        renderJournalTab();
+      }
+      return prunedNames;
+    }
+
     async function syncKiwoomAccountHoldings(forceRefresh = true) {
       const pin = getOrPromptKiwoomPin();
       if (!pin) return;
@@ -16339,20 +16376,37 @@
               addedCnt++;
             }
           });
-          // [v80.5] 전량 매도되어 키움 잔고에서 사라진 kiwoomSynced 국내 종목 자동 정리
+          // [v80.5 + v81.26] 전량 매도된 kiwoomSynced 국내 종목 정리 + (옵션 ON 시) 키움 미보유 수동 국내 종목도 함께 정리
+          syncKiwoomStrictSyncCheckbox();
+          const strictMode = isKiwoomStrictSyncEnabled() && !j.dryRun;
           const beforeLen = state.myHoldings.length;
+          const prunedManualNames = [];
+          const leftoverManualNames = [];
           state.myHoldings = state.myHoldings.filter(h => {
-            if ((h.market || 'KR') === 'US' || !h.kiwoomSynced) return true;
+            if ((h.market || 'KR') === 'US') return true;
             const htk = String(h.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
-            return kwSet.has(htk);
+            if (kwSet.has(htk)) return true;
+            if (h.kiwoomSynced) return false;
+            if (strictMode) {
+              prunedManualNames.push(h.name || htk);
+              return false;
+            }
+            leftoverManualNames.push(h.name || htk);
+            return true;
           });
+          window._lastKiwoomTickerSet = kwSet;
           const removedCnt = Math.max(0, beforeLen - state.myHoldings.length);
           if (pendingStopsChanged && typeof savePendingBuyStops === 'function') savePendingBuyStops(pendingStops);
           saveLocalState();
           renderJournalTab();
           if (typeof syncHoldingsLiveMetadata === 'function') syncHoldingsLiveMetadata();
           if (bar) {
-            const rmTxt = removedCnt > 0 ? ` · 전량청산 ${removedCnt}종목 정리` : '';
+            const rmTxt = removedCnt > 0 ? ` · 정리 ${removedCnt}종목` : '';
+            if (prunedManualNames.length > 0) {
+              bar.insertAdjacentHTML('beforeend', `<div class="text-[11px] text-emerald-300/90 font-sans">키움 미보유 수동항목 ${prunedManualNames.length}종목 자동 정리: ${escapeHtml(prunedManualNames.join(', '))}</div>`);
+            } else if (leftoverManualNames.length > 0) {
+              bar.insertAdjacentHTML('beforeend', `<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-300/90 font-sans"><span>키움 미보유 수동항목 ${leftoverManualNames.length}종목 감지: ${escapeHtml(leftoverManualNames.join(', '))}</span><button type="button" onclick="const r=pruneManualNonKiwoomHoldings(window._lastKiwoomTickerSet);if(r.length){this.closest('div').textContent='수동 미보유 '+r.length+'종목 정리 완료 ('+r.join(', ')+')';}" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-semibold">지금 정리</button></div>`);
+            }
             { const _sl = document.getElementById('dh-sync-log'); if (_sl) _sl.textContent = `보유 감시판 동기화 완료 (신규 ${addedCnt} · 갱신 ${updatedCnt}${rmTxt})`; if (typeof refreshSystemHealthExtraMeta === 'function') refreshSystemHealthExtraMeta(); }
           }
         } else if (Array.isArray(state.myHoldings)) {
@@ -17488,6 +17542,7 @@
           const gateMeta = window._activeSellGateMeta || null;
           if (sellReason || gateMeta) savePendingSellReason(t.ticker, sellReason, gateMeta);
           window._activeSellGateMeta = null;
+          try { syncKiwoomStrictSyncCheckbox(); } catch (_) {}
           setTimeout(() => { try { syncKiwoomAccountHoldings(true); } catch (_) {} }, 2500);
         }
       } catch (e) {
