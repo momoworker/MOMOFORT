@@ -18339,6 +18339,9 @@
         }
       }
       renderKiwoomCartList();
+      if (_savedPin || (_pinInput && _pinInput.value.trim())) {
+        checkKiwoomRelayStatus(true);
+      }
     }
 
     function closeKiwoomCartModal() {
@@ -18456,28 +18459,36 @@
       if (totEl) totEl.textContent = `${cart.length}종목 (${totalOrders}건) · 약 ${totalKrw.toLocaleString('ko-KR')}원`;
     }
 
-    async function checkKiwoomRelayStatus() {
+    async function checkKiwoomRelayStatus(silent = false) {
       const bar = document.getElementById('kiwoom-relay-status-bar');
-      const pin = String(document.getElementById('kiwoom-admin-pin')?.value || '').trim();
-      if (!pin) { alert('관리자 PIN을 먼저 입력해 주세요.'); return; }
-      if (bar) bar.innerHTML = '<span><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>중계 서버 상태 확인 중...</span>';
+      const pin = String(document.getElementById('kiwoom-admin-pin')?.value || getStoredKiwoomPin() || '').trim();
+      if (!pin) {
+        if (!silent) {
+          const pinEl = document.getElementById('kiwoom-admin-pin');
+          if (pinEl) pinEl.focus();
+          if (bar) bar.innerHTML = '<span class="text-amber-300">아래 PIN 입력 필요</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-200 font-sans text-[10px]">확인</button>';
+        }
+        return;
+      }
+      if (bar) bar.innerHTML = '<span class="text-sky-300">연결 확인 중...</span>';
       try {
         const r = await fetch('/api/kiwoom/status', { headers: { 'X-Admin-Pin': pin } });
         const j = await r.json();
         if (!j.ok) {
-          bar.innerHTML = `<span class="text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(safeErrMsg(j && j.error, '중계 서버에 연결하지 못했습니다.'))}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">재확인</button>`;
+          if (bar) bar.innerHTML = `<span class="text-amber-300">${escapeHtml(safeErrMsg(j && j.error, '연결 실패'))}</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-200 font-sans text-[10px]">재확인</button>`;
           return;
         }
+        setStoredKiwoomPin(pin);
         window._kiwoomOrderSession = { type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'), label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간') };
-        const modeTxt = j.dryRun ? '<svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>DRY-RUN(테스트)' : (j.mode === 'real' ? '<span class="m-dot m-dot-red" aria-hidden="true"></span>실전투자' : '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>모의투자');
-        const winTxt = j.orderLabel || (j.withinWindow ? '주문가능시간' : '주문 대기시간(08:30·16:00 개시)');
-        bar.innerHTML = `<span class="text-emerald-300"><span class="m-dot m-dot-green" aria-hidden="true"></span>중계서버 연결됨 · ${modeTxt} · ${escapeHtml(winTxt)} · 금일 ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 font-sans text-[11px]">새로고침</button>`;
+        const modeTxt = j.dryRun ? '테스트' : (j.mode === 'real' ? '실전' : '모의');
+        const winTxt = j.orderLabel || (j.withinWindow ? '주문가능' : '대기');
+        if (bar) bar.innerHTML = `<span class="text-emerald-300"><span class="m-dot m-dot-green" aria-hidden="true"></span>${modeTxt} · ${escapeHtml(winTxt)} · ${j.todayCount || 0}건</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans text-[10px]">새로고침</button>`;
         const submitBtn = document.getElementById('btn-kiwoom-submit');
         if (submitBtn && !submitBtn.disabled) {
           submitBtn.textContent = j.orderType === 'live' ? '장중 매수 일괄 전송' : (j.orderType === 'reserve' ? '예약매수 일괄 전송' : '매수 일괄 전송');
         }
       } catch (e) {
-        if (bar) bar.innerHTML = `<span class="text-rose-400"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${escapeHtml(safeErrMsg(e, '통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'))}</span>`;
+        if (bar) bar.innerHTML = `<span class="text-rose-400">통신 오류</span><button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-200 font-sans text-[10px]">재확인</button>`;
       }
     }
 
@@ -21207,14 +21218,15 @@
   </div>
   <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#161b22] border border-gray-700 shadow-2xl p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-800">
-        <h3 class="text-base font-bold text-white"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>키움 매수 장바구니</h3>
-        <button type="button" onclick="closeKiwoomCartModal()" aria-label="매수 장바구니 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      </div>
-
-      <div id="kiwoom-relay-status-bar" class="px-3.5 py-2.5 rounded-xl bg-[#0d1117] border border-gray-800 text-xs font-mono text-gray-300 flex flex-wrap items-center justify-between gap-2">
-        <span>중계 서버 상태: 관리자 PIN 입력 후 [연결 확인]을 눌러주세요.</span>
-        <button type="button" onclick="checkKiwoomRelayStatus()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-xs">연결 확인</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h3 class="text-base font-bold text-white shrink-0"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>키움 매수 장바구니</h3>
+          <div id="kiwoom-relay-status-bar" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#0d1117] border border-gray-800 text-[11px] font-mono text-gray-400">
+            <span>PIN 입력 후 자동 확인</span>
+            <button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-[10px]">연결확인</button>
+          </div>
+        </div>
+        <button type="button" onclick="closeKiwoomCartModal()" aria-label="매수 장바구니 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1 shrink-0"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
 
       <!-- [v80.97] 브레드스 15% 미만 시장 폭 주의 안내 (매수 차단 없음) -->
