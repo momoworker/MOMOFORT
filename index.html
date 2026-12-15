@@ -13672,8 +13672,9 @@
           if (merged.length === 0) {
             riskBox.innerHTML = '';
           } else {
-            let totVal = 0, totCost = 0, totStopRisk = 0, totStopExitPnl = 0, breachedCnt = 0;
+            let totVal = 0, totCost = 0, totStopRisk = 0, totStopExitPnl = 0, breachedCnt = 0, levVal = 0, watchedCnt = 0, krWatchTotal = 0;
             const secVal = {};
+            const unwatchedAtrItems = [];
             syncHoldingsLiveMetadata();
             merged.forEach(h => {
               const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
@@ -13690,15 +13691,39 @@
               totStopRisk += Math.max(0, (curP - stopP) * q);
               totStopExitPnl += (exitP - avgP) * q;
               if (stopP > 0 && curP <= stopP) breachedCnt += 1;
-              const sec = (st && st.industry && !/기업부/.test(st.industry)) ? st.industry : '기타';
+              if (/레버리지|2X|인버스/i.test(String(h.name || ''))) levVal += val;
+              const sec = (st && st.industry && !/기업부/.test(st.industry)) ? st.industry : (/레버리지|ETF|KODEX|TIGER|SOL|ACE/i.test(String(h.name || '')) ? 'ETF·레버리지' : '기타');
               secVal[sec] = (secVal[sec] || 0) + val;
+              if (!isUsHold && tk6 && q > 0) {
+                krWatchTotal += 1;
+                const wr = (window._kiwoomWatchRulesMap && window._kiwoomWatchRulesMap[tk6]) || null;
+                if (wr && wr.enabled !== false && Number(wr.stopPrice || 0) > 0) {
+                  watchedCnt += 1;
+                } else if (stopP > 0) {
+                  unwatchedAtrItems.push({ ticker: tk6, name: String(h.name || tk6), avgPrice: Math.round(avgP), curPrice: Math.round(curP), qty: Math.floor(q), stopPrice: Math.round(stopP) });
+                }
+              }
             });
+            window._v8125UnwatchedAtrItems = unwatchedAtrItems;
             const totPnl = totVal - totCost;
             const totPnlPct = totCost > 0 ? (totPnl / totCost) * 100 : 0;
             const totStopExitPct = totCost > 0 ? (totStopExitPnl / totCost) * 100 : 0;
+            const addRiskPct = totVal > 0 ? (totStopRisk / totVal) * 100 : 0;
+            const addRiskCls = addRiskPct > 10 ? 'text-rose-400' : (addRiskPct > 5 ? 'text-amber-300' : 'text-emerald-400');
+            const levPct = totVal > 0 ? (levVal / totVal) * 100 : 0;
             const topSec = Object.entries(secVal).sort((a, b) => b[1] - a[1])[0];
             const topSecPct = (topSec && totVal > 0) ? (topSec[1] / totVal) * 100 : 0;
             const _m = (txt) => (state.privacyMode ? '••••' : txt);
+            const watchBarHtml = (!isUsHold && krWatchTotal > 0) ? `
+              <div class="col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0d1117] border ${unwatchedAtrItems.length > 0 ? 'border-amber-500/40' : 'border-emerald-500/35'} text-[11px] font-sans">
+                <div class="flex flex-wrap items-center gap-2 text-gray-300">
+                  <span class="font-bold ${unwatchedAtrItems.length > 0 ? 'text-amber-300' : 'text-emerald-400'}">24h 방어선 자동감시 ${watchedCnt}/${krWatchTotal}종목</span>
+                  <span class="text-gray-400">· 추가 위험 <strong class="font-mono ${addRiskCls}">-${addRiskPct.toFixed(1)}%</strong>${levPct > 0 ? ` · 레버리지 비중 <strong class="font-mono ${levPct >= 20 ? 'text-rose-400' : 'text-amber-300'}">${levPct.toFixed(0)}%</strong>` : ''}</span>
+                </div>
+                ${unwatchedAtrItems.length > 0
+                  ? `<button type="button" onclick="bulkRegisterAtrWatchV8125()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] transition shrink-0">미등록 ${unwatchedAtrItems.length}종목 ATR 방어선 일괄 감시 등록</button>`
+                  : `<span class="text-emerald-400 font-semibold">전종목 방어선 감시 가동 중</span>`}
+              </div>` : '';
             riskBox.innerHTML = `
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가금액</div>
@@ -13711,12 +13736,13 @@
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">전종목 손절 시 예상 총손익</div>
                 <div class="text-sm font-bold ${totStopExitPnl >= 0 ? 'text-red-400' : 'text-blue-400'} mt-0.5">${_m(fmtCurMoney(totStopExitPnl, true))} (${totStopExitPct >= 0 ? '+' : ''}${totStopExitPct.toFixed(1)}%)</div>
-                <div class="text-[10px] text-gray-400 mt-0.5">추가 위험 ${_m('-' + fmtCurMoney(totStopRisk))}${breachedCnt > 0 ? ` · 이탈 ${breachedCnt}종목 포함` : ''}</div>
+                <div class="text-[10px] text-gray-400 mt-0.5">추가 위험 <span class="${addRiskCls}">${_m('-' + fmtCurMoney(totStopRisk))} (-${addRiskPct.toFixed(1)}%)</span>${breachedCnt > 0 ? ` · 이탈 ${breachedCnt}종목` : ''}</div>
               </div>
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
-                <div class="text-[10px] text-gray-400">최대 업종 집중도</div>
-                <div class="text-sm font-bold ${topSecPct >= 45 ? 'text-amber-400' : 'text-white'} mt-0.5">${topSec ? topSec[0] : '—'} ${topSecPct.toFixed(0)}%${topSecPct >= 45 ? ' <svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>쏠림' : ''}</div>
+                <div class="text-[10px] text-gray-400">최대 업종 · 레버리지 집중도</div>
+                <div class="text-sm font-bold ${topSecPct >= 45 || levPct >= 20 ? 'text-amber-400' : 'text-white'} mt-0.5">${topSec ? topSec[0] : '—'} ${topSecPct.toFixed(0)}%${levPct > 0 ? ` · 레버 ${levPct.toFixed(0)}%` : ''}</div>
               </div>
+              ${watchBarHtml}
             `;
           }
         }
@@ -17320,6 +17346,50 @@
       } catch (e) { alert(`통신 오류: ${safeErrMsg(e, '네트워크 상태를 확인한 뒤 다시 시도해 주세요.')}`); }
     }
 
+
+    async function bulkRegisterAtrWatchV8125() {
+      const items = Array.isArray(window._v8125UnwatchedAtrItems) ? window._v8125UnwatchedAtrItems : [];
+      if (!items.length) { alert('미등록 종목이 없습니다.'); return; }
+      const pin = getOrPromptKiwoomPin();
+      if (!pin) return;
+      const preview = items.map(x => `- ${x.name}(${x.ticker}): 방어선 ${x.stopPrice.toLocaleString('ko-KR')}원`).join('\n');
+      if (!confirm(`아래 ${items.length}개 종목을 24h 자동감시(알림 모드 · 자동매도 OFF)로 일괄 등록할까요?\n\n${preview}`)) return;
+      let okCnt = 0, failNames = [];
+      for (const it of items) {
+        try {
+          const r = await fetch('/api/kiwoom/watch-rule', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin },
+            body: JSON.stringify({
+              action: 'save',
+              ticker: it.ticker,
+              name: it.name,
+              enabled: true,
+              autoSell: false,
+              avgPrice: it.avgPrice,
+              curPrice: it.curPrice,
+              qty: it.qty,
+              stopPrice: it.stopPrice,
+              trailActivatePct: 8,
+              trailDropPct: 3,
+              sellRatio: 100
+            })
+          });
+          const j = await r.json();
+          if (r.status === 401) { clearStoredKiwoomPin(); alert('PIN 인증이 만료되었습니다. 다시 시도해 주세요.'); return; }
+          if (j && j.ok) okCnt++; else failNames.push(it.name);
+        } catch (_) {
+          failNames.push(it.name);
+        }
+      }
+      const fresh = await fetchKiwoomWatchState(true);
+      if (fresh) {
+        const d = document.getElementById('kiwoom-watch-drawer');
+        if (d) { d.classList.remove('hidden'); renderKiwoomWatchDrawer(fresh); }
+      }
+      if (typeof renderJournalTab === 'function') renderJournalTab();
+      alert(`일괄 감시 등록 완료: 성공 ${okCnt}건${failNames.length ? ` · 실패 ${failNames.length}건 (${failNames.join(', ')})` : ''}`);
+    }
 
     function openKiwoomSellModal(holdingId, ratio, curPrice) {
       openSellGateModal(holdingId, ratio, curPrice);
