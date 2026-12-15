@@ -1414,6 +1414,17 @@
           </div>
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
+          <div class="relative inline-flex items-center">
+            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="키움 계좌 통합 연결 (한 번 연결하면 잔고·미체결·24h감시·장바구니 자동 조회)" aria-label="키움 통합 연결">
+              <span id="kw-unified-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0" aria-hidden="true"></span>
+              <span id="kw-unified-label">키움 연결</span>
+            </button>
+            <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
+              <div id="kw-unified-menu-meta" class="px-2 py-1 text-[10px] font-mono text-emerald-300 border-b border-gray-800">연결됨</div>
+              <button type="button" onclick="closeUnifiedKiwoomMenu(); syncAllKiwoomModules(true, false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-gray-800 text-gray-200 font-semibold transition">전체 새로고침 (잔고·주문·감시)</button>
+              <button type="button" onclick="closeUnifiedKiwoomMenu(); lockKiwoomAdminSession();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 font-semibold transition">연결 해제 (PIN 잠금)</button>
+            </div>
+          </div>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니에 담긴 종목 수 (클릭하여 열기)" aria-label="예약매수 장바구니 종목 수">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <span>장바구니</span>
@@ -16815,7 +16826,168 @@
       try { sessionStorage.removeItem(KIWOOM_PIN_STORAGE_KEY); } catch (e) {}
       const pinEl = document.getElementById('kiwoom-admin-pin');
       if (pinEl) pinEl.value = '';
+      window._kiwoomUnifiedConnected = false;
+      if (typeof updateUnifiedKiwoomHeaderUi === 'function') updateUnifiedKiwoomHeaderUi(false);
     }
+
+    function updateUnifiedKiwoomHeaderUi(connected, metaText = '') {
+      const btn = document.getElementById('btn-kiwoom-unified-connect');
+      const dot = document.getElementById('kw-unified-dot');
+      const lbl = document.getElementById('kw-unified-label');
+      const menuMeta = document.getElementById('kw-unified-menu-meta');
+      if (!btn || !dot || !lbl) return;
+      if (connected) {
+        btn.className = 'hdr-pill bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
+        lbl.textContent = '키움 연결됨';
+        if (menuMeta) menuMeta.textContent = metaText || '키움 세션 활성 · 자동 조회 중';
+      } else {
+        btn.className = 'hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0';
+        lbl.textContent = '키움 연결';
+        closeUnifiedKiwoomMenu();
+      }
+    }
+
+    function closeUnifiedKiwoomMenu() {
+      const m = document.getElementById('kw-unified-menu');
+      if (m) m.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const m = document.getElementById('kw-unified-menu');
+      const b = document.getElementById('btn-kiwoom-unified-connect');
+      if (m && !m.classList.contains('hidden') && !m.contains(e.target) && b && !b.contains(e.target)) {
+        m.classList.add('hidden');
+      }
+    });
+
+    async function onClickUnifiedKiwoomConnect() {
+      const existingPin = getStoredKiwoomPin();
+      if (existingPin && window._kiwoomUnifiedConnected) {
+        const m = document.getElementById('kw-unified-menu');
+        if (m) m.classList.toggle('hidden');
+        return;
+      }
+      const pin = getOrPromptKiwoomPin();
+      if (!pin) return;
+      await syncAllKiwoomModules(true, false);
+    }
+
+    let _lastKiwoomAutoSyncAt = 0;
+    let _kiwoomAutoSyncInFlight = false;
+
+    async function prefetchKiwoomOrdersSilent(forceRefresh = false) {
+      const pin = getStoredKiwoomPin();
+      if (!pin) return null;
+      try {
+        const r = await fetch(`/api/kiwoom/orders${forceRefresh ? '?refresh=1' : ''}`, {
+          headers: { 'X-Admin-Pin': pin }
+        });
+        const j = await r.json();
+        if (r.status === 401) { clearStoredKiwoomPin(); return null; }
+        if (j && j.ok) {
+          window._kiwoomOrdersCache = j;
+          if (state.activeTab === 'orders' && typeof toggleKiwoomOrdersDrawer === 'function') {
+            const dr = document.getElementById('kiwoom-orders-drawer');
+            if (dr && dr.classList.contains('hidden')) {
+              toggleKiwoomOrdersDrawer(true, false);
+            }
+          }
+          return j;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function syncAllKiwoomModules(forceRefresh = false, silent = true) {
+      const pin = getStoredKiwoomPin();
+      if (!pin) {
+        window._kiwoomUnifiedConnected = false;
+        updateUnifiedKiwoomHeaderUi(false);
+        return false;
+      }
+      if (!forceRefresh && (_kiwoomAutoSyncInFlight || (Date.now() - _lastKiwoomAutoSyncAt) < 15000)) {
+        return true;
+      }
+      _kiwoomAutoSyncInFlight = true;
+      const lbl = document.getElementById('kw-unified-label');
+      if (lbl && !window._kiwoomUnifiedConnected) lbl.textContent = '연결 중...';
+      try {
+        const r = await fetch('/api/kiwoom/status', { headers: { 'X-Admin-Pin': pin } });
+        const j = await r.json().catch(() => ({ ok: false }));
+        if (r.status === 401 || !j || !j.ok) {
+          if (r.status === 401) clearStoredKiwoomPin();
+          window._kiwoomUnifiedConnected = false;
+          updateUnifiedKiwoomHeaderUi(false);
+          if (!silent) alert(safeErrMsg(j && j.error, '키움 연결에 실패했습니다. PIN을 확인해 주세요.'));
+          return false;
+        }
+        window._kiwoomUnifiedConnected = true;
+        _lastKiwoomAutoSyncAt = Date.now();
+        window._kiwoomOrderSession = {
+          type: j.orderType || (j.withinWindow ? 'reserve' : 'closed'),
+          label: j.orderLabel || (j.withinWindow ? '장외 예약매수' : '주문 대기시간')
+        };
+        const modeTxt = j.dryRun ? '테스트' : (j.mode === 'real' ? '실전' : '모의');
+        const winTxt = j.orderLabel || (j.withinWindow ? '주문가능' : '대기');
+        updateUnifiedKiwoomHeaderUi(true, `${modeTxt} · ${winTxt} · 금일 ${j.todayCount || 0}건`);
+
+        // 한 번 연결되면 잔고 · 24h 자동감시 · 미체결 내역을 백그라운드에서 자동 조회
+        const tasks = [];
+        if (typeof syncKiwoomAccountHoldings === 'function') {
+          tasks.push(syncKiwoomAccountHoldings(forceRefresh, true).catch(() => {}));
+        }
+        if (typeof fetchKiwoomWatchState === 'function') {
+          tasks.push(fetchKiwoomWatchState(true).then(w => {
+            if (state.activeTab === 'orders' && w) {
+              const wd = document.getElementById('kiwoom-watch-drawer');
+              if (wd) {
+                wd.classList.remove('hidden');
+                if (w.ok) renderKiwoomWatchDrawer(w);
+                else if (!w.authCancelled && typeof renderKiwoomWatchErrorDrawer === 'function') renderKiwoomWatchErrorDrawer(w);
+              }
+            }
+          }).catch(() => {}));
+        }
+        tasks.push(prefetchKiwoomOrdersSilent(forceRefresh).catch(() => {}));
+        await Promise.allSettled(tasks);
+        return true;
+      } catch (e) {
+        window._kiwoomUnifiedConnected = false;
+        updateUnifiedKiwoomHeaderUi(false);
+        if (!silent) alert(safeErrMsg(e, '키움 중계 서버와 통신하지 못했습니다.'));
+        return false;
+      } finally {
+        _kiwoomAutoSyncInFlight = false;
+      }
+    }
+
+    function onTabEnterKiwoomAutoSync(tab) {
+      if (!getStoredKiwoomPin()) return;
+      if (tab === 'orders') {
+        const od = document.getElementById('kiwoom-orders-drawer');
+        if (od && od.classList.contains('hidden') && typeof toggleKiwoomOrdersDrawer === 'function') {
+          toggleKiwoomOrdersDrawer(true, false);
+        }
+        const wd = document.getElementById('kiwoom-watch-drawer');
+        if (wd && wd.classList.contains('hidden') && typeof fetchKiwoomWatchState === 'function') {
+          wd.classList.remove('hidden');
+          fetchKiwoomWatchState(true).then(w => {
+            if (w && w.ok) renderKiwoomWatchDrawer(w);
+            else if (w && !w.authCancelled && typeof renderKiwoomWatchErrorDrawer === 'function') renderKiwoomWatchErrorDrawer(w);
+          });
+        }
+      } else if (tab === 'portfolio') {
+        syncAllKiwoomModules(false, true);
+      }
+    }
+
+    setTimeout(() => {
+      if (getStoredKiwoomPin()) {
+        syncAllKiwoomModules(false, true);
+      }
+    }, 700);
 
     function setStoredKiwoomPin(pin) {
       const clean = String(pin || '').trim();
@@ -16906,8 +17078,8 @@
       return prunedNames;
     }
 
-    async function syncKiwoomAccountHoldings(forceRefresh = true) {
-      const pin = getOrPromptKiwoomPin();
+    async function syncKiwoomAccountHoldings(forceRefresh = true, silent = false) {
+      const pin = silent ? getStoredKiwoomPin() : getOrPromptKiwoomPin();
       if (!pin) return;
       const btn = document.getElementById('btn-kiwoom-sync-acnt');
       const bar = document.getElementById('kiwoom-account-summary-bar');
@@ -19013,8 +19185,10 @@
         renderIndustryTab();
       } else if (state.activeTab === 'orders') {
         renderMyOrdersPanel();
+        if (typeof onTabEnterKiwoomAutoSync === 'function') onTabEnterKiwoomAutoSync('orders');
       } else if (state.activeTab === 'portfolio' || state.activeTab === 'journal') {
         renderJournalTab();
+        if (state.activeTab === 'portfolio' && typeof onTabEnterKiwoomAutoSync === 'function') onTabEnterKiwoomAutoSync('portfolio');
       } else if (state.activeTab === 'export') {
         renderExportTab();
       } else if (state.activeTab === 'macro') {
@@ -20152,8 +20326,8 @@
                 ? `openStockDetailView('${stObj.id}')`
                 : `window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener,noreferrer')`;
               const buySub = mTab === 'both'
-                ? `외인 +${Number(r.foreignEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 · 기관 +${Number(r.instEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억`
-                : `${mTab === 'foreign' ? '외국인' : '기관'} 순매수 +${Number(r.netBuyEok || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원`;
+                ? `외인 +${Math.round(Number(r.foreignEok || 0)).toLocaleString('ko-KR')}억 · 기관 +${Math.round(Number(r.instEok || 0)).toLocaleString('ko-KR')}억`
+                : `${mTab === 'foreign' ? '외국인' : '기관'} 순매수 +${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억원`;
               return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer p-3 rounded-xl bg-[#0d1117] hover:bg-[#141b26] border border-gray-800 transition flex items-center justify-between gap-2">
                 <div class="min-w-0 space-y-1">
                   <div class="flex items-center gap-1.5 min-w-0">
