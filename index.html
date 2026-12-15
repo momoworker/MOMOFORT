@@ -1743,7 +1743,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button type="button" id="btn-onset-bulk-cart" onclick="openOnsetBulkCartModal()" class="hidden px-2.5 py-1 rounded-md bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition inline-flex items-center gap-1" title="현재 초입 목록 종목을 금액 기준으로 계산해 키움 장바구니에 한 번에 담기">🛒 초입 일괄 담기</button>
+            <button type="button" id="btn-onset-bulk-cart" onclick="openOnsetBulkCartModal()" class="hidden px-2.5 py-1 rounded-md bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition inline-flex items-center gap-1" title="현재 초입 목록 종목을 금액 기준으로 계산해 키움 장바구니에 한 번에 담기"><svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
             <button type="button" id="btn-home-adv-drawer" onclick="toggleHomeAdvancedDrawer()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 font-semibold transition"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>상세 필터 · 히트맵 · 2D 지도 ▾</button>
             <button type="button" onclick="switchTab('feargreed')" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-gray-400 hover:text-white transition">미장→국장 연결 →</button>
             <button type="button" onclick="switchTab('industry')" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-gray-400 hover:text-white transition">산업 강도 →</button>
@@ -2978,7 +2978,7 @@
               <p class="text-[11px] text-gray-400 mt-0.5">초입 종목을 한 번에 장바구니에 담고, PIN 확인 후 키움 일괄 주문을 실행합니다.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition">🛒 초입 일괄 담기</button>
+              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition"><svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
               <button type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition">장바구니 열기 · 주문 (<span id="orders-panel-cart-count">0</span>)</button>
             </div>
           </div>
@@ -5334,7 +5334,7 @@
       if (_bulkBtn) {
         const showBulk = (st === 'onset' && state.marketCountry === 'KR' && list.length > 0);
         _bulkBtn.classList.toggle('hidden', !showBulk);
-        if (showBulk) _bulkBtn.textContent = `🛒 초입 일괄 담기 (${list.length})`;
+        if (showBulk) _bulkBtn.innerHTML = '<svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>' + `초입 일괄 담기 (${list.length})`;
       }
       try { renderScreenerScatter2D(list, st); } catch (e) { console.warn('[scatter2d]', e); }
       const container = document.getElementById('stock-cards-container');
@@ -20199,8 +20199,8 @@
       const krMd = fmtMd(krMeta.priceDate || krMeta.baseDate);
       const krHm = fmtHm(krMeta.updatedAt);
       const krIsIntraday = String(krMeta.priceSession || '').toUpperCase() === 'INTRADAY' || String(krMeta.updatedAt || '').includes('장중');
-      const usStamp = usMd ? `🇺🇸 ${usMd} 마감` : '';
-      const krStamp = krMd ? `🇰🇷 ${krMd}${krHm ? ' ' + krHm : ''} ${krIsIntraday ? '장중' : '마감'}` : '';
+      const usStamp = usMd ? `US ${usMd} 마감` : '';
+      const krStamp = krMd ? `KR ${krMd}${krHm ? ' ' + krHm : ''} ${krIsIntraday ? '장중' : '마감'}` : '';
       const bridgeStampText = [usStamp, krStamp].filter(Boolean).join(' · ');
 
       el.innerHTML = `
@@ -20208,8 +20208,8 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-600/20 border border-blue-500/40 text-blue-300">US → KR BRIDGE</span>
             <h3 class="text-sm sm:text-base font-bold text-white">간밤 미장 → 오늘 국장 섹터 연결</h3>
-            ${bridgeStampText ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#0d1117] border border-gray-700/80 text-gray-300">${escapeHtml(bridgeStampText)}</span>` : ''}
-            <button type="button" id="btn-refresh-us-kr-bridge" onclick="refreshUsKrSectorBridgeCard()" title="서버에서 최신 미장·국장 브리지 데이터 다시 불러오기" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition">↻ 새로고침</button>
+            ${bridgeStampText ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#0d1117] border border-gray-700/80 text-gray-300"><svg class="m-ico text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${escapeHtml(bridgeStampText)}</span>` : ''}
+            <button type="button" id="btn-refresh-us-kr-bridge" onclick="refreshUsKrSectorBridgeCard()" title="서버에서 최신 미장·국장 브리지 데이터 다시 불러오기" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">${idxChips}</div>
         </div>
@@ -20220,7 +20220,7 @@
       const btn = document.getElementById('btn-refresh-us-kr-bridge');
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '↻ 갱신중...';
+        btn.innerHTML = '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>갱신중...';
       }
       try {
         await ensureBridgeDatasetsLoaded(true);
@@ -20228,7 +20228,7 @@
       } catch (_) {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '↻ 새로고침';
+          btn.innerHTML = '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침';
         }
       }
     }
@@ -20562,7 +20562,7 @@
     <div class="w-full max-w-xl bg-[#161b22] border border-gray-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
       <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm sm:text-base font-extrabold text-white">🛒 초입 종목 일괄 장바구니 담기</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-white inline-flex items-center gap-1.5"><svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>초입 종목 일괄 장바구니 담기</span></h3>
           <p class="text-[11px] text-gray-400 mt-0.5">현재 초입 목록 기준으로 수량·지정가를 자동 계산해 장바구니에 넣습니다. (실제 주문은 장바구니에서 PIN 확인 후 실행)</p>
         </div>
         <button type="button" onclick="closeOnsetBulkCartModal()" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기</button>
