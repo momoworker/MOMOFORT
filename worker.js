@@ -3832,6 +3832,102 @@ export default {
     }
 
 
+    // [v81.34] 읽기 전용 방문자 집계 요약 (/api/visits-summary — IP 미노출, Edge Cache 5분, KV 쓰기 0회)
+    if (url.pathname === "/api/visits-summary") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
+          status: 405,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" }
+        });
+      }
+      const sumCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+      const sumCacheKey = new Request("https://momofort.com/api/visits-summary", { method: "GET" });
+      if (sumCache) {
+        const hit = await sumCache.match(sumCacheKey).catch(() => null);
+        if (hit) {
+          const h = new Headers(hit.headers);
+          for (const [k, v] of Object.entries(CORS_HEADERS)) h.set(k, v);
+          h.set("X-Visits-Cache", "HIT");
+          return new Response(hit.body, { status: hit.status, headers: h });
+        }
+      }
+      const kv = env && env.GUESTBOOK_KV;
+      const VISIT_KEY = "momofort_visits_v1";
+      let rows = [];
+      let degraded = false;
+      if (kv) {
+        try {
+          const raw = await kv.get(VISIT_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) rows = parsed;
+        } catch (_e) {
+          degraded = true;
+        }
+      }
+      const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+      const todayMmDd = kstNow.toISOString().slice(5, 10);
+      const nowKstStr = kstNow.toISOString().slice(0, 16).replace("T", " ") + " KST";
+      const inc = (map, k) => { const key = String(k || "-"); map[key] = (map[key] || 0) + 1; };
+      const topEntries = (obj, n = 10) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => ({ key: k, count: v }));
+
+      const summarize = (list) => {
+        const ipSet = new Set();
+        const byPath = {}, byDevice = {}, byRegion = {}, byHour = {}, byDate = {};
+        let human = 0, bot = 0;
+        for (const r of list) {
+          if (!r || typeof r !== "object") continue;
+          if (r.isBot) bot++; else human++;
+          if (r.ip) ipSet.add(r.ip);
+          inc(byPath, r.path || "/");
+          inc(byDevice, r.device || "Other");
+          inc(byRegion, r.loc || "-");
+          const t = String(r.time || "");
+          if (t.length >= 5) inc(byDate, t.slice(0, 5));
+          if (t.length >= 8) inc(byHour, t.slice(6, 8) + "시");
+        }
+        return {
+          total: list.length,
+          human,
+          bot,
+          uniqueVisitors: ipSet.size,
+          byDate: Object.entries(byDate).sort((a, b) => b[0].localeCompare(a[0])).map(([date, count]) => ({ date, count })),
+          topPaths: topEntries(byPath, 10),
+          byDevice: topEntries(byDevice, 8),
+          topRegions: topEntries(byRegion, 10),
+          byHour: Object.entries(byHour).sort((a, b) => a[0].localeCompare(b[0])).map(([hour, count]) => ({ hour, count }))
+        };
+      };
+
+      const todayRows = rows.filter(r => r && String(r.time || "").startsWith(todayMmDd));
+      const payload = {
+        ok: true,
+        degraded,
+        generatedAt: nowKstStr,
+        todayMmDd,
+        note: "최근 100건 기준(동일 IP 24h 중복 제외·전역 30분 쓰로틀 적용 후 집계, 개인 IP 미포함)",
+        latestVisitTime: rows.length && rows[0] ? String(rows[0].time || "") : "",
+        today: summarize(todayRows),
+        recent: summarize(rows)
+      };
+      const resp = new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          "Content-Type": "application/json;charset=utf-8",
+          "Cache-Control": "public, max-age=300, s-maxage=300",
+          "X-Visits-Cache": "MISS"
+        }
+      });
+      if (sumCache && !degraded) {
+        const putTask = sumCache.put(sumCacheKey, resp.clone()).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putTask);
+      }
+      return resp;
+    }
+
     // [v70.1] 관리자 PIN 전용 방문자 IP·지역·경로 로그 조회 (/api/visits)
     if (url.pathname === "/api/visits") {
       const kv = env && env.GUESTBOOK_KV;
