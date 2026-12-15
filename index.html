@@ -16416,6 +16416,7 @@
       const bandOnly = document.getElementById('onset-bulk-band-only')?.checked ?? true;
       const exclHeld = document.getElementById('onset-bulk-excl-held')?.checked ?? true;
       const dedup = document.getElementById('onset-bulk-dedup')?.checked ?? true;
+      const applyMaxHoldings = document.getElementById('onset-bulk-limit-holdings')?.checked ?? false;
 
       const heldSet = getHeldKrTickerSet();
       const cartSet = new Set((loadKiwoomCart() || []).map(x => String(x.ticker || '').padStart(6, '0')));
@@ -16423,7 +16424,7 @@
       const discCfg = (typeof getDisciplineConfig === 'function') ? getDisciplineConfig() : {};
       const maxHoldings = Math.max(1, Number(discCfg.maxHoldings || 10));
       const currentHeldCount = heldSet.size;
-      const availSlots = Math.max(0, maxHoldings - currentHeldCount);
+      const availSlots = applyMaxHoldings ? Math.max(0, maxHoldings - currentHeldCount) : Infinity;
       const cashBudget = cap > 0 ? cap : 0;
 
       const selected = [];
@@ -16486,6 +16487,7 @@
         selected,
         excluded,
         totalEst: cumEst,
+        applyMaxHoldings,
         maxHoldings,
         currentHeldCount,
         availSlots,
@@ -16641,7 +16643,7 @@
       const perAmt = Number(rawAmt) || 0;
       const autoStop = document.getElementById('onset-bulk-auto-stop')?.checked ?? true;
       const ev = evaluateOnsetBulkScope(cap, riskPct, perAmt, autoStop);
-      const { snap, rawTotal, inBandCount, selected, excluded, totalEst, maxHoldings, currentHeldCount, availSlots, cashBudget } = ev;
+      const { snap, rawTotal, inBandCount, selected, excluded, totalEst, applyMaxHoldings, maxHoldings, currentHeldCount, availSlots, cashBudget } = ev;
 
       if (metaEl) {
         const subsetWarn = snap.isFilteredSubset
@@ -16673,7 +16675,7 @@
               <button type="button" onclick="freezeOnsetBulkSnapshot(); renderOnsetBulkCartPreview();" class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-[10px] text-blue-300 font-semibold">시세 재판정</button>
             </div>
             <div class="text-gray-400"><strong class="text-gray-200">밴드 기준(고정)</strong>: ${escapeHtml(snap.frozenAt)} · ${escapeHtml(snap.priceSource)} · 상·하한 포함 (<code class="text-gray-300">밴드하단 ≤ 기준가 ≤ 밴드상단</code>, 이격과대 제외)</div>
-            <div class="text-gray-400"><strong class="text-gray-200">처리 순서</strong>: 점수 상위 순 → 보유 중 제외 → 중복(장바구니·미체결) 제외 → 밴드 내 → 최대 보유 한도(현재 ${currentHeldCount}/${maxHoldings}, 잔여 ${availSlots}슬롯) → 현금 한도(${cashBudget > 0 ? cashBudget.toLocaleString('ko-KR') + '원' : '무제한'})</div>
+            <div class="text-gray-400"><strong class="text-gray-200">처리 순서</strong>: 점수 상위 순 → 보유 중 제외 → 중복(장바구니·미체결) 제외 → 밴드 내 → 최대 보유 한도(${applyMaxHoldings ? `적용 · 보유 ${currentHeldCount}/${maxHoldings}, 잔여 ${availSlots}슬롯` : `해제 · 현재 보유 ${currentHeldCount}종목`}) → 현금 한도(${cashBudget > 0 ? cashBudget.toLocaleString('ko-KR') + '원' : '무제한'})</div>
           </div>`;
       }
 
@@ -21167,6 +21169,10 @@
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
                 <input id="onset-bulk-dedup" type="checkbox" checked onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[#161b22] text-emerald-500">
                 <span>중복 주문 방지 (장바구니·미체결 제외)</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="onset-bulk-limit-holdings" type="checkbox" onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[#161b22] text-emerald-500">
+                <span>최대 보유 종목 수 한도 적용</span>
               </label>
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
                 <input id="onset-bulk-auto-stop" type="checkbox" checked onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[#161b22] text-emerald-500">
