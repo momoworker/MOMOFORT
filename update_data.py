@@ -2535,13 +2535,29 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                         top_provs.append(core_p)
                 top_provs.sort(key=lambda p: -prov_7d.get(p, 0.0))
 
+                # [v81.44] 기존 누적 shareTrend와 일별 병합하여 30일 이후로도 최대 365일까지 누적 보존
+                prev_st = prev_data.get("shareTrend") if isinstance(prev_data.get("shareTrend"), dict) else {}
+                prev_dates = [str(d) for d in (prev_st.get("dates") or []) if d]
+                prev_prov_map = {}
+                for item in (prev_st.get("byProvider") or []):
+                    if isinstance(item, dict) and item.get("name") and isinstance(item.get("series"), list):
+                        prev_prov_map[item["name"]] = dict(zip(prev_dates, item["series"]))
+                prev_mod_map = {}
+                for item in (prev_st.get("byModel") or []):
+                    if isinstance(item, dict) and item.get("id") and isinstance(item.get("series"), list):
+                        prev_mod_map[item["id"]] = dict(zip(prev_dates, item["series"]))
+                merged_dates = sorted(set(prev_dates) | set(dates_30))[-365:]
+
                 by_provider = []
                 for p in top_provs:
+                    p_old = prev_prov_map.get(p) or {}
                     series = []
-                    for dt in dates_30:
-                        denom = day_totals.get(dt, 0.0)
-                        val = (day_prov.get(dt) or {}).get(p, 0.0)
-                        series.append(round((val / denom) * 100.0, 2) if denom > 0 else 0.0)
+                    for dt in merged_dates:
+                        if dt in day_totals and day_totals.get(dt, 0.0) > 0:
+                            val = (day_prov.get(dt) or {}).get(p, 0.0)
+                            series.append(round((val / day_totals[dt]) * 100.0, 2))
+                        else:
+                            series.append(round(float(p_old.get(dt, 0.0)), 2))
                     latest_pct = series[-1] if series else 0.0
                     ref_idx = max(0, len(series) - 8)
                     delta_7d = round(latest_pct - series[ref_idx], 1) if len(series) >= 2 else 0.0
@@ -2562,11 +2578,14 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
 
                 by_model = []
                 for m_slug in top_mod_slugs:
+                    m_old = prev_mod_map.get(m_slug) or {}
                     series = []
-                    for dt in dates_30:
-                        denom = day_totals.get(dt, 0.0)
-                        val = (day_model.get(dt) or {}).get(m_slug, 0.0)
-                        series.append(round((val / denom) * 100.0, 2) if denom > 0 else 0.0)
+                    for dt in merged_dates:
+                        if dt in day_totals and day_totals.get(dt, 0.0) > 0:
+                            val = (day_model.get(dt) or {}).get(m_slug, 0.0)
+                            series.append(round((val / day_totals[dt]) * 100.0, 2))
+                        else:
+                            series.append(round(float(m_old.get(dt, 0.0)), 2))
                     latest_pct = series[-1] if series else 0.0
                     ref_idx = max(0, len(series) - 8)
                     delta_7d = round(latest_pct - series[ref_idx], 1) if len(series) >= 2 else 0.0
@@ -2580,7 +2599,7 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                     })
 
                 share_trend = {
-                    "dates": dates_30,
+                    "dates": merged_dates,
                     "byProvider": by_provider,
                     "byModel": by_model,
                     "asOf": as_of or NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
