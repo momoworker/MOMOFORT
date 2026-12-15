@@ -5164,15 +5164,13 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         if sc < 75: return ("탐욕 (Greed)", "GREED")
         return ("극단적 탐욕 (Extreme Greed)", "EXTREME_GREED")
 
-    # 🇰🇷 한국장 7대 세부 지표 ([v81.40] 외국인 수급 + 단기 추세·시장폭 체감 반영, 0~100 실측 정규화)
+    # 🇰🇷 한국장 보편 5대 표준 지표 ([v81.45] KOSPI 모멘텀 · 외국인 수급 · 시장 폭 · 원/달러 환율 · 변동성)
     ks_ma4 = float(ks_w.tail(4).mean()) if len(ks_w) >= 4 else ks_cur
-    ks_mom_short = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma4) - 1.0) * 650.0)) if ks_ma4 > 0 else ks_mom
-    ks_mom_long = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 350.0)) if ks_ma25 > 0 else 50.0
-    kr_s1 = int(round(max(0.0, min(100.0, ks_mom_short * 0.6 + ks_mom_long * 0.4))))
-    kr_s2 = int(round(max(0.0, min(100.0, 50.0 + net_hl * 2.2))))
-    kr_s3 = int(round(max(0.0, min(100.0, ma20_r * 0.70 + align_r * 0.60))))
+    ks_mom_short = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma4) - 1.0) * 700.0)) if ks_ma4 > 0 else ks_mom
+    ks_mom_long = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 320.0)) if ks_ma25 > 0 else 50.0
+    kr_s1 = int(round(max(0.0, min(100.0, ks_mom_short * 0.7 + ks_mom_long * 0.3))))
 
-    # ④ 외국인 수급 (최근 5거래일 KOSPI 외국인 순매수 흐름, 실패 시 당일 상승비율 폴백)
+    # ② 외국인 수급 (Naver KOSPI 당일 외국인 순매수 금액 · ±1조원 = 0~100점 정규화)
     frg_score_val = max(0.0, min(100.0, up_r))
     frg_desc = f"전 종목 상승 비율 {up_r:.1f}% (외국인 수급 조회 대기)"
     try:
@@ -5182,47 +5180,63 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                 return float(s) if s and s not in ("-", ".") else 0.0
             except Exception:
                 return 0.0
-        _tr_fg = _fetch_json_mobile("https://m.stock.naver.com/api/index/KOSPI/trend?pageSize=8&page=1", timeout=8)
-        _rows_fg = _tr_fg if isinstance(_tr_fg, list) else ((_tr_fg or {}).get("dealTrendInfos") or (_tr_fg or {}).get("result") or (_tr_fg or {}).get("datas") or [])
-        _frg_vals = []
-        for _it in _rows_fg:
-            if not isinstance(_it, dict):
-                continue
-            _fv = _p_signed_fg(_it.get("foreignValue") or _it.get("foreignerPureBuyQuant") or _it.get("foreign") or 0)
-            if _fv != 0:
-                _frg_vals.append(_fv)
-            if len(_frg_vals) >= 5:
-                break
-        if _frg_vals:
-            _n_days = len(_frg_vals)
-            _buy_days = sum(1 for x in _frg_vals if x > 0)
-            _cum_frg = sum(_frg_vals)
-            _today_frg = _frg_vals[0]
-            # 5일 매수일 비중(60%) + 누적 순매수 방향/강도(40%) -> 연속 순매도 시 0~15 극단공포
-            _day_ratio_sc = (_buy_days / _n_days) * 100.0
-            _mag_sc = max(0.0, min(100.0, 50.0 + (_cum_frg / max(1.0, sum(abs(x) for x in _frg_vals))) * 50.0))
-            frg_score_val = max(0.0, min(100.0, _day_ratio_sc * 0.6 + _mag_sc * 0.4))
-            if _today_frg < 0 and _buy_days <= 1:
-                frg_score_val = min(frg_score_val, 15.0)
-            frg_desc = f"최근 {_n_days}거래일 KOSPI 외국인 순매수 {_buy_days}일 / 순매도 {_n_days - _buy_days}일 (당일 {'순매수' if _today_frg > 0 else '순매도'})"
+        _tr_fg = _fetch_json_mobile("https://m.stock.naver.com/api/index/KOSPI/trend", timeout=8)
+        _today_frg = None
+        if isinstance(_tr_fg, dict) and _tr_fg.get("foreignValue") is not None:
+            _today_frg = _p_signed_fg(_tr_fg.get("foreignValue"))
+        elif isinstance(_tr_fg, list) and _tr_fg and isinstance(_tr_fg[0], dict):
+            _today_frg = _p_signed_fg(_tr_fg[0].get("foreignValue") or _tr_fg[0].get("foreign") or 0)
+        if _today_frg is not None:
+            # 단위: 억원 (+10,000억 = 100점, 0억 = 50점, -10,000억 이하 = 0점)
+            frg_score_val = max(0.0, min(100.0, 50.0 + (_today_frg / 200.0)))
+            _frg_jo = abs(_today_frg) / 10000.0
+            _frg_amt = f"{_frg_jo:.2f}조원" if abs(_today_frg) >= 10000 else f"{abs(_today_frg):,.0f}억원"
+            _frg_dir = "순매수" if _today_frg >= 0 else "순매도"
+            frg_desc = f"KOSPI 외국인 당일 {'+' if _today_frg >= 0 else '-'}{_frg_amt} {_frg_dir} (매매 강도 기반)"
     except Exception as _fg_e:
         print(f"[공탐지수 KR 외국인 수급 경고] {_fg_e}")
+    kr_s2 = int(round(frg_score_val))
 
-    kr_s4 = int(round(frg_score_val))
-    kr_s5 = int(round(max(0.0, min(100.0, 100.0 - vix_v * 2.8))))
-    kr_s6 = int(round(max(0.0, min(100.0, up_r * 0.70 + max(0.0, min(100.0, 50.0 + cred_1m_num * 1.5)) * 0.30))))
-    kr_s7 = int(round(max(0.0, min(100.0, 150.0 - dxy_v))))
-    kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5 + kr_s6 + kr_s7) / 7.0, 1)
+    # ③ 시장 폭 (당일 상승비율 + 20일 ADR + 52주 순신고가 결합)
+    _adr_sc = max(0.0, min(100.0, (adr_v - 55.0) / 70.0 * 100.0))
+    _hl_sc = max(0.0, min(100.0, 50.0 + net_hl * 2.5))
+    kr_s3 = int(round(max(0.0, min(100.0, up_r * 0.40 + _adr_sc * 0.35 + _hl_sc * 0.25))))
+
+    # ④ 환율 (원/달러 USD/KRW 20일·60일 평균 대비 원화 강약세, 실패 시 DXY 폴백)
+    fx_score_val = max(0.0, min(100.0, 150.0 - dxy_v))
+    fx_desc = f"달러인덱스(DXY {dxy_v:.2f}) 기준 원화 위험선호"
+    try:
+        _fx_r = requests.get(
+            "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=3mo&interval=1d",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=8
+        )
+        if _fx_r.status_code == 200:
+            _fx_cl = [float(x) for x in (((_fx_r.json().get("chart") or {}).get("result") or [{}])[0].get("indicators", {}).get("quote", [{}])[0].get("close") or []) if x is not None]
+            if len(_fx_cl) >= 20:
+                _fx_cur = _fx_cl[-1]
+                _fx_ma20 = sum(_fx_cl[-20:]) / 20.0
+                _fx_ma60 = sum(_fx_cl[-60:]) / min(60, len(_fx_cl))
+                _fx_dev = ((_fx_cur / _fx_ma20) - 1.0) * 100.0 * 0.6 + ((_fx_cur / _fx_ma60) - 1.0) * 100.0 * 0.4
+                # 원/달러 상승(원화 약세) -> 점수 하락, 원/달러 하락(원화 강세) -> 점수 상승
+                fx_score_val = max(0.0, min(100.0, 50.0 - _fx_dev * 14.0))
+                fx_desc = f"원/달러 {_fx_cur:,.1f}원 (20일 평균 {_fx_ma20:,.1f}원 · 60일 {_fx_ma60:,.1f}원 대비)"
+    except Exception as _fx_e:
+        print(f"[공탐지수 KR 환율 경고] {_fx_e}")
+    kr_s4 = int(round(fx_score_val))
+
+    # ⑤ 변동성 (증시 변동성 수준 · VIX 연동)
+    kr_s5 = int(round(max(0.0, min(100.0, 100.0 - vix_v * 2.4))))
+
+    kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5) / 5.0, 1)
     kr_lbl, kr_code = fg_label(kr_score)
 
     kr_indicators = [
-        {"name": "① 시장 모멘텀 (KOSPI 20일·125일 추세)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f}) 단기 4주({ks_ma4:,.1f})·중기 25주({ks_ma25:,.1f}) 대비 추세 강도"},
-        {"name": "② 주가 강도 (52주 신고가 vs 신저가)", "score": kr_s2, "status": sc_tag(kr_s2), "desc": f"52주 신고가({h52_r:.1f}%) vs 신저가({l52_r:.1f}%) · 순신고가 {net_hl:+.1f}%p"},
-        {"name": "③ 시장 폭 (20일선 상회 & 정배열 비율)", "score": kr_s3, "status": sc_tag(kr_s3), "desc": f"20일선 상회 {ma20_r:.1f}% · 주봉 정배열 {align_r:.1f}% · 20일 ADR {adr_v:.1f}%"},
-        {"name": "④ 외국인 수급 (KOSPI 5거래일 흐름)", "score": kr_s4, "status": sc_tag(kr_s4), "desc": frg_desc},
-        {"name": "⑤ 시장 변동성 (VIX 연동 변동성)", "score": kr_s5, "status": sc_tag(kr_s5), "desc": f"VIX {vix_v:.2f}pt 기준 증시 위험 회피 변동성 수준"},
-        {"name": "⑥ 체감·신용 심리 (상승비율 · 신용잔고)", "score": kr_s6, "status": sc_tag(kr_s6), "desc": f"당일 상승 비율 {up_r:.1f}% · 신용잔고 {cred_tr} (최근 {cred_1m})"},
-        {"name": "⑦ 환율·달러 압력 (달러인덱스 DXY)", "score": kr_s7, "status": sc_tag(kr_s7), "desc": f"달러인덱스(DXY {dxy_v:.2f}) 수준에 따른 원화·신흥국 위험선호"}
+        {"name": "① KOSPI 모멘텀 (20일·125일 추세)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f}) 단기 4주({ks_ma4:,.1f})·중기 25주({ks_ma25:,.1f}) 대비 추세 강도"},
+        {"name": "② 외국인 수급 (KOSPI 순매수)", "score": kr_s2, "status": sc_tag(kr_s2), "desc": frg_desc},
+        {"name": "③ 시장 폭 (등락비율 · ADR · 순신고가)", "score": kr_s3, "status": sc_tag(kr_s3), "desc": f"상승 비율 {up_r:.1f}% · 20일 ADR {adr_v:.1f}% · 52주 순신고가 {net_hl:+.1f}%p"},
+        {"name": "④ 환율 (원/달러 USD/KRW)", "score": kr_s4, "status": sc_tag(kr_s4), "desc": fx_desc},
+        {"name": "⑤ 변동성 (증시 변동성 · VIX 연동)", "score": kr_s5, "status": sc_tag(kr_s5), "desc": f"VIX {vix_v:.2f}pt 기준 증시 위험 회피 변동성 수준"}
     ]
 
     # 🇺🇸 미국장 7대 세부 지표 ([v81.41] CNN 공식 Fear & Greed API 직접 연동 · 장애 시 추정식 폴백)
@@ -5311,7 +5325,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         fg["KR"]["score"] = kr_score
         fg["KR"]["status"] = kr_lbl
         fg["KR"]["statusCode"] = kr_code
-        fg["KR"]["summary"] = f"7대 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
+        fg["KR"]["summary"] = f"5대 표준 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
         fg["KR"]["indicators"] = kr_indicators
 
         fg["US"]["prevClose"] = cnn_prev_close if cnn_prev_close is not None else fg["US"].get("score", us_score)
