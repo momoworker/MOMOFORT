@@ -5332,7 +5332,7 @@
       const _fsc = document.getElementById('filtered-stock-count'); if (_fsc) _fsc.textContent = list.length;
       const _bulkBtn = document.getElementById('btn-onset-bulk-cart');
       if (_bulkBtn) {
-        const showBulk = (st === 'onset' && state.marketCountry === 'KR' && list.length > 0);
+        const showBulk = (st === 'onset' && state.marketCountry !== 'US' && list.length > 0);
         _bulkBtn.classList.toggle('hidden', !showBulk);
         if (showBulk) _bulkBtn.innerHTML = '<svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>' + `초입 일괄 담기 (${list.length})`;
       }
@@ -16256,9 +16256,13 @@
     }
 
     function getOnsetBulkCandidates() {
-      const ids = Array.isArray(window._lastScreenerIds) && window._lastScreenerIds.length
+      const fallbackOnsets = (STOCKS_DATA || [])
+        .filter(s => s.stage === 'onset')
+        .slice()
+        .sort((a, b) => (typeof computeStableScore === 'function' ? computeStableScore(b) - computeStableScore(a) : Number(b.totalScore27 || 0) - Number(a.totalScore27 || 0)));
+      const ids = (state.activeTab === 'onset' && Array.isArray(window._lastScreenerIds) && window._lastScreenerIds.length)
         ? window._lastScreenerIds
-        : (STOCKS_DATA || []).filter(s => s.stage === 'onset').map(s => s.id);
+        : fallbackOnsets.map(s => s.id);
       const byId = new Map((STOCKS_DATA || []).map(s => [s.id, s]));
       const exclHeld = document.getElementById('onset-bulk-excl-held')?.checked ?? true;
       const heldSet = exclHeld ? getHeldKrTickerSet() : new Set();
@@ -16276,7 +16280,7 @@
     }
 
     function openOnsetBulkCartModal() {
-      if (state.marketCountry !== 'KR') {
+      if (state.marketCountry === 'US') {
         alert('키움 국내주식 일괄 주문은 한국장 모드에서만 지원합니다.');
         return;
       }
