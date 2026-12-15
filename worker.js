@@ -1309,7 +1309,42 @@ export default {
             headers: { "X-Relay-Secret": relaySecret },
             signal: AbortSignal.timeout(18000)
           });
-          const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          const j = await r.json().catch(() => ({ ok: false, error: `중계 서버 응답 파싱 실패 (HTTP ${r.status})` }));
+          if (url.pathname === "/api/kiwoom/watch") {
+            const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16) + " KST";
+            const nextKst = new Date(Date.now() + 9 * 3600 * 1000 + 20 * 1000).toISOString().replace("T", " ").slice(11, 19) + " KST";
+            if (r.ok && j && j.ok) {
+              globalThis.__mfWatchFailedSince = null;
+              globalThis.__mfWatchLastSuccessAt = nowKst;
+              const rulesArr = Array.isArray(j.rules) ? j.rules : [];
+              const activeCnt = Number.isFinite(Number(j.activeCount)) ? Number(j.activeCount) : rulesArr.filter(x => x && x.enabled).length;
+              return jsonResp({
+                ...j,
+                checkedAt: nowKst,
+                lastRunAt: j.wsLastMsgAt || j.lastCheckAt || nowKst,
+                nextRunAt: j.wsConnected ? `실시간 감시 중 (화면 갱신 ${nextKst})` : `20초 폴링 대기 (${nextKst})`,
+                lastResult: j.wsError ? `부분 경고: ${j.wsError}` : (j.wsConnected ? "정상 (WebSocket 실시간 연결)" : "정상 (장외/폴백 감시 대기)"),
+                watchTargetCount: activeCnt,
+                totalRuleCount: rulesArr.length,
+                failedSince: null
+              }, 200);
+            } else {
+              if (!globalThis.__mfWatchFailedSince) globalThis.__mfWatchFailedSince = nowKst;
+              return jsonResp({
+                ...j,
+                ok: false,
+                error: (j && j.error) || `중계 서버 오류 (HTTP ${r.status})`,
+                failReason: (j && j.error) || `중계 서버 HTTP ${r.status} 응답`,
+                httpStatus: r.status,
+                checkedAt: nowKst,
+                failedSince: globalThis.__mfWatchFailedSince,
+                lastSuccessAt: globalThis.__mfWatchLastSuccessAt || null,
+                lastRunAt: globalThis.__mfWatchLastSuccessAt || "기록 없음",
+                nextRunAt: `20초 후 자동 재시도 (${nextKst})`,
+                activeCount: 0
+              }, r.status || 502);
+            }
+          }
           return jsonResp(j, r.status);
         }
         if (request.method !== "POST") {
@@ -1408,7 +1443,24 @@ export default {
           return jsonResp(j, r.status);
         }
       } catch (err) {
-        return jsonResp({ ok: false, error: `오라클 중계 서버 연결 실패: ${err && err.message ? err.message : err}` }, 502);
+        const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16) + " KST";
+        const errMsg = `오라클 중계 서버 연결 실패: ${err && err.message ? err.message : err}`;
+        if (url.pathname === "/api/kiwoom/watch") {
+          if (!globalThis.__mfWatchFailedSince) globalThis.__mfWatchFailedSince = nowKst;
+          return jsonResp({
+            ok: false,
+            error: errMsg,
+            failReason: errMsg,
+            httpStatus: 502,
+            checkedAt: nowKst,
+            failedSince: globalThis.__mfWatchFailedSince,
+            lastSuccessAt: globalThis.__mfWatchLastSuccessAt || null,
+            lastRunAt: globalThis.__mfWatchLastSuccessAt || "기록 없음",
+            nextRunAt: "수동 새로고침 또는 20초 후 재시도",
+            activeCount: 0
+          }, 502);
+        }
+        return jsonResp({ ok: false, error: errMsg }, 502);
       }
     }
 
