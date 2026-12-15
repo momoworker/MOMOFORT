@@ -3744,7 +3744,10 @@
           <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div id="gpu-chart-pills" class="flex flex-wrap items-center gap-1.5"></div>
-              <span id="gpu-chart-caption" class="text-xs font-mono text-gray-400"></span>
+              <div class="flex flex-wrap items-center gap-2">
+                <div id="gpu-range-pills" class="inline-flex items-center rounded-lg bg-[#161b22] p-0.5 border border-gray-800 text-[11px] font-mono font-bold"></div>
+                <span id="gpu-chart-caption" class="text-xs font-mono text-gray-400"></span>
+              </div>
             </div>
             <div class="relative h-64 w-full">
               <canvas id="macroGpuPriceChart"></canvas>
@@ -3824,8 +3827,10 @@
               <button type="button" id="btn-ind-ai-mode-model" onclick="setIndAiShareMode('model')" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">개별 모델별</button>
             </div>
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
-              <button type="button" id="btn-ind-ai-win-7" onclick="setIndAiShareWin(7)" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">7일</button>
-              <button type="button" id="btn-ind-ai-win-30" onclick="setIndAiShareWin(30)" class="px-2.5 py-1 rounded bg-blue-600 text-white">30일</button>
+              <button type="button" id="btn-ind-ai-win-7" onclick="setIndAiShareWin(7)" class="px-2 py-1 rounded text-gray-400 hover:text-white">7일</button>
+              <button type="button" id="btn-ind-ai-win-30" onclick="setIndAiShareWin(30)" class="px-2 py-1 rounded text-gray-400 hover:text-white">30일</button>
+              <button type="button" id="btn-ind-ai-win-90" onclick="setIndAiShareWin(90)" class="px-2 py-1 rounded text-gray-400 hover:text-white">90일</button>
+              <button type="button" id="btn-ind-ai-win-365" onclick="setIndAiShareWin(365)" class="px-2 py-1 rounded bg-blue-600 text-white">1년</button>
             </div>
             <button type="button" id="btn-ind-ai-reload" onclick="reloadAiShareDataV8066()" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-gray-300 hover:text-white hover:border-blue-500 transition"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>새로고침</button>
           </div>
@@ -9461,7 +9466,93 @@
         </div>`;
     }
 
+    let _liveCnnFgFetchedAt = 0;
+    let _liveCnnFgBusy = false;
+    async function fetchLiveCnnFearGreedV8143() {
+      if (_liveCnnFgBusy) return;
+      if (_liveCnnFgFetchedAt && (Date.now() - _liveCnnFgFetchedAt) < 10 * 60 * 1000) return;
+      if (!FEAR_GREED_DATA || !FEAR_GREED_DATA.US) return;
+      _liveCnnFgBusy = true;
+      try {
+        const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+        const res = await fetch(`https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`, { mode: 'cors', cache: 'no-store' });
+        if (!res.ok) return;
+        const j = await res.json();
+        const f = j && j.fear_and_greed;
+        if (!f || f.score == null || !isFinite(Number(f.score))) return;
+
+        const score = Math.round(Number(f.score) * 10) / 10;
+        const prev = (f.previous_close != null && isFinite(Number(f.previous_close))) ? Math.round(Number(f.previous_close) * 10) / 10 : FEAR_GREED_DATA.US.prevClose;
+        const w1 = (f.previous_1_week != null && isFinite(Number(f.previous_1_week))) ? Math.round(Number(f.previous_1_week) * 10) / 10 : FEAR_GREED_DATA.US.weekAgo;
+        const m1 = (f.previous_1_month != null && isFinite(Number(f.previous_1_month))) ? Math.round(Number(f.previous_1_month) * 10) / 10 : FEAR_GREED_DATA.US.monthAgo;
+        const y1 = (f.previous_1_year != null && isFinite(Number(f.previous_1_year))) ? Math.round(Number(f.previous_1_year) * 10) / 10 : FEAR_GREED_DATA.US.yearAgo;
+        const diff = (prev != null && isFinite(Number(prev))) ? Math.round((score - Number(prev)) * 10) / 10 : 0;
+
+        const lblOf = (s) => s < 25 ? ['극단적 공포 (Extreme Fear)', 'extreme_fear']
+          : s < 45 ? ['공포 (Fear)', 'fear']
+          : s <= 55 ? ['중립 (Neutral)', 'neutral']
+          : s <= 75 ? ['탐욕 (Greed)', 'greed']
+          : ['극단적 탐욕 (Extreme Greed)', 'extreme_greed'];
+        const scTagOf = (s) => s < 25 ? '극단공포' : s < 45 ? '공포' : s <= 55 ? '중립' : s <= 75 ? '탐욕' : '극단탐욕';
+
+        const [lbl, code] = lblOf(score);
+        const us = FEAR_GREED_DATA.US;
+        us.score = score;
+        us.change = diff;
+        us.label = lbl;
+        us.labelCode = code;
+        us.prevClose = prev;
+        us.weekAgo = w1;
+        us.monthAgo = m1;
+        us.yearAgo = y1;
+        if (typeof us.summary === 'string') {
+          const tail = us.summary.includes('—') ? us.summary.slice(us.summary.indexOf('—')) : '';
+          us.summary = `CNN 공식 Fear & Greed ${score}pt('${lbl}') ${tail}`.trim();
+        }
+        const subKeys = [
+          'market_momentum_sp500',
+          'stock_price_strength',
+          'stock_price_breadth',
+          'put_call_options',
+          'market_volatility_vix',
+          'safe_haven_demand',
+          'junk_bond_demand'
+        ];
+        if (Array.isArray(us.indicators)) {
+          us.indicators.forEach((ind, idx) => {
+            const k = subKeys[idx];
+            const sv = j && j[k] && j[k].score;
+            if (sv != null && isFinite(Number(sv))) {
+              const sc = Math.round(Number(sv));
+              ind.score = sc;
+              ind.status = scTagOf(sc);
+              if (typeof ind.desc === 'string') {
+                ind.desc = ind.desc.replace(/^\[(자체 추정|CNN 공식)\]\s*/, '[CNN 공식] ');
+                if (!ind.desc.startsWith('[CNN 공식]')) ind.desc = '[CNN 공식] ' + ind.desc;
+              }
+            }
+          });
+        }
+        if (FEAR_GREED_DATA.KR && typeof FEAR_GREED_DATA.insightBanner === 'string') {
+          const krScore = Number(FEAR_GREED_DATA.KR.score || 0);
+          const krShort = String(FEAR_GREED_DATA.KR.label || '').split('(')[0].trim();
+          const usShort = lbl.split('(')[0].trim();
+          const gap = Math.round((krScore - score) * 10) / 10;
+          const tailIdx = FEAR_GREED_DATA.insightBanner.indexOf('한국장');
+          const tailTxt = tailIdx >= 0 ? FEAR_GREED_DATA.insightBanner.slice(tailIdx) : '';
+          FEAR_GREED_DATA.insightBanner = `현재 미국장(${score} · ${usShort}, CNN 공식) 대비 한국장(${krScore} · ${krShort}) 투자심리 차이는 ${gap >= 0 ? '+' : ''}${gap}pt입니다. ${tailTxt}`.trim();
+        }
+        _liveCnnFgFetchedAt = Date.now();
+        renderFearGreedTab();
+      } catch (e) {
+        console.warn('[CNN live FG]', e);
+      } finally {
+        _liveCnnFgBusy = false;
+      }
+    }
+
     function renderFearGreedTab() {
+      fetchLiveCnnFearGreedV8143();
       try { loadMarketBottomCheck(); } catch (e) {}
       try { renderUsKrSectorBridgeCard(); } catch (e) { console.warn('[us-kr-bridge]', e); }
       try { renderSentimentSubIndicatorsCard(); } catch (e) { console.warn('[sub-ind]', e); }
@@ -11954,8 +12045,38 @@
         </tr>`).join('');
 
       const sel = models.find(m => m.id === _selectedGpuId) || models[0];
-      const pts = Array.isArray(sel.series) ? sel.series : [];
-      if (capEl) capEl.textContent = `${sel.name} 일간 중앙값 추이 (${pts.length}일)`;
+      const allPts = Array.isArray(sel.series) ? sel.series : [];
+      const _gpuRange = window._selectedGpuRange || '1Y';
+      const gpuDaysMap = { '30D': 30, '90D': 90, '180D': 180, '1Y': 365 };
+      const gpuDays = gpuDaysMap[_gpuRange] || 365;
+      let pts = allPts;
+      if (allPts.length >= 2) {
+        const lastMs = Date.parse(String(allPts[allPts.length - 1].t || ''));
+        if (!isNaN(lastMs)) {
+          const cutMs = lastMs - gpuDays * 86400000;
+          const sliced = allPts.filter(p => {
+            const ms = Date.parse(String(p.t || ''));
+            return !isNaN(ms) && ms >= cutMs;
+          });
+          if (sliced.length >= 2) pts = sliced;
+        }
+      }
+      const gpuRangeEl = document.getElementById('gpu-range-pills');
+      if (gpuRangeEl) {
+        const gRanges = [
+          { key: '30D', label: '30일' },
+          { key: '90D', label: '90일' },
+          { key: '180D', label: '180일' },
+          { key: '1Y', label: '1년' }
+        ];
+        gpuRangeEl.innerHTML = gRanges.map(r => `
+          <button type="button" onclick="window._selectedGpuRange='${r.key}';renderMacroGpuPanel(true)" class="px-2 py-0.5 rounded transition ${r.key === _gpuRange ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}">${r.label}</button>`).join('');
+      }
+      if (capEl) {
+        const fT = pts.length ? String(pts[0].t || '').slice(0, 7) : '';
+        const lT = pts.length ? String(pts[pts.length - 1].t || '').slice(0, 7) : '';
+        capEl.textContent = fT && lT ? `${sel.name} · ${fT} ~ ${lT} (${pts.length}일)` : `${sel.name} 일간 중앙값 추이 (${pts.length}일)`;
+      }
 
       const canvas = document.getElementById('macroGpuPriceChart');
       if (canvas && typeof Chart !== 'undefined') {
@@ -11973,7 +12094,7 @@
               borderColor: '#3b82f6',
               backgroundColor: 'rgba(59,130,246,0.14)',
               borderWidth: 2,
-              pointRadius: pts.length > 40 ? 0 : 2.5,
+              pointRadius: pts.length > 60 ? 0 : 2.5,
               tension: 0.2,
               fill: true
             }]
@@ -17625,7 +17746,7 @@
 
     // [v80.65] 산업 강도 탭: 글로벌 AI 모델 트래픽 점유율 추이 (OpenRouter Data API)
     let _indAiShareChart = null;
-    window._indAiShareState = { mode: 'provider', win: 30 };
+    window._indAiShareState = { mode: 'provider', win: 365 };
     async function reloadAiShareDataV8066() {
       const btn = document.getElementById('btn-ind-ai-reload');
       if (btn) { btn.disabled = true; btn.innerHTML = mIco('refresh-cw') + '갱신 중...'; }
@@ -17649,7 +17770,8 @@
       renderIndustryAiShareV8065(true);
     }
     function setIndAiShareWin(win) {
-      window._indAiShareState.win = (Number(win) === 7) ? 7 : 30;
+      const w = Number(win);
+      window._indAiShareState.win = [7, 30, 90, 365].includes(w) ? w : 365;
       renderIndustryAiShareV8065(true);
     }
     function renderIndustryAiShareV8065(skipAutoFetch = false) {
@@ -17661,17 +17783,21 @@
       const badgeEl = document.getElementById('ind-ai-share-badge');
       if (!card || !canvas) return;
 
-      const st = window._indAiShareState || { mode: 'provider', win: 30 };
+      const st = window._indAiShareState || { mode: 'provider', win: 365 };
       const bProv = document.getElementById('btn-ind-ai-mode-provider');
       const bMod = document.getElementById('btn-ind-ai-mode-model');
       const bW7 = document.getElementById('btn-ind-ai-win-7');
       const bW30 = document.getElementById('btn-ind-ai-win-30');
-      const onCls = 'px-2.5 py-1 rounded bg-blue-600 text-white';
-      const offCls = 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+      const bW90 = document.getElementById('btn-ind-ai-win-90');
+      const bW365 = document.getElementById('btn-ind-ai-win-365');
+      const onCls = 'px-2 py-1 rounded bg-blue-600 text-white';
+      const offCls = 'px-2 py-1 rounded text-gray-400 hover:text-white';
       if (bProv) bProv.className = st.mode === 'provider' ? onCls : offCls;
       if (bMod) bMod.className = st.mode === 'model' ? onCls : offCls;
       if (bW7) bW7.className = st.win === 7 ? onCls : offCls;
       if (bW30) bW30.className = st.win === 30 ? onCls : offCls;
+      if (bW90) bW90.className = st.win === 90 ? onCls : offCls;
+      if (bW365) bW365.className = st.win === 365 ? onCls : offCls;
 
       const d = AI_TOKEN_INDEX;
       if (!d) {
