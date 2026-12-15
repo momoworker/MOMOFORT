@@ -547,7 +547,7 @@ export default {
         return "";
       };
 
-      const fetchNaverSpotTime = async (marketType) => {
+      const fetchNaverSpotTime = async (marketType, prevSaved = null) => {
         const hdrs = {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
           "Accept": "application/json, text/plain, */*",
@@ -591,45 +591,15 @@ export default {
               byTime.set(hhmm, { t: hhmm, ind: toEok(indW), frg: toEok(frgW), ins: toEok(insW), etc: toEok(etcW) });
             }
           }
-          // [v81.32] KV 단일 키 병합(latestSpotKey) + 영속 updatedAt 20분 쓰로틀 + 메모리 폴백(429 무중단)
+          // [v81.33] 현물·파생 통합 단일 KV 키(mf_market_flow_latest_v1) 사용 — 개별 KV get/put 제거
           const spotBiz = latestBiz || todayYmd;
-          const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
-          const latestSpotKey = `naver_spot_${marketType.toLowerCase()}_latest`;
-          if (!globalThis.__mfSpotMem) globalThis.__mfSpotMem = new Map();
-          let prevSaved = null;
-          let prevSpotSig = "";
-          let prevUpdatedAt = 0;
-          if (kv) {
-            try {
-              prevSaved = await kv.get(latestSpotKey, "json");
-            } catch (e) {}
-          }
-          if (!prevSaved) {
-            prevSaved = globalThis.__mfSpotMem.get(latestSpotKey) || null;
-          }
-          if (prevSaved && Array.isArray(prevSaved.rows)) {
-            prevUpdatedAt = Number(prevSaved.updatedAt || 0);
-            if (String(prevSaved.bizdate || "") === spotBiz) {
-              const lastP = prevSaved.rows[prevSaved.rows.length - 1];
-              prevSpotSig = `${prevSaved.rows.length}:${lastP ? `${lastP.t}:${lastP.frg}:${lastP.ins}` : ""}`;
-              for (const pr of prevSaved.rows) {
-                if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
-              }
+          if (prevSaved && Array.isArray(prevSaved.rows) && String(prevSaved.bizdate || "") === spotBiz) {
+            for (const pr of prevSaved.rows) {
+              if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
             }
           }
           let rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
-          if (rows.length) {
-            const nowMs = Date.now();
-            globalThis.__mfSpotMem.set(latestSpotKey, { bizdate: spotBiz, updatedAt: nowMs, rows });
-            const lastR = rows[rows.length - 1];
-            const nextSpotSig = `${rows.length}:${lastR ? `${lastR.t}:${lastR.frg}:${lastR.ins}` : ""}`;
-            const kvIntervalElapsed = (nowMs - prevUpdatedAt) >= 1200000; // 20분 전역 쓰로틀
-            if (kv && nextSpotSig !== prevSpotSig && kvIntervalElapsed && canWriteKv(latestSpotKey, 1200000)) {
-              try {
-                await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, updatedAt: nowMs, rows }), { expirationTtl: 14 * 86400 });
-              } catch (e) {}
-            }
-          } else if (prevSaved && Array.isArray(prevSaved.rows) && prevSaved.rows.length) {
+          if (!rows.length && prevSaved && Array.isArray(prevSaved.rows) && prevSaved.rows.length) {
             rows = prevSaved.rows;
             if (!latestBiz && prevSaved.bizdate) latestBiz = String(prevSaved.bizdate);
           }
@@ -642,7 +612,7 @@ export default {
       const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 Cloudflare Worker Secrets에 KIS_APP_KEY · KIS_APP_SECRET(한국투자증권 OpenAPI)을 등록하면 즉시 활성화됩니다.";
 
       // [v72.8] 한국투자증권(KIS) OpenAPI 직결 — 장 마감(15:50 KST 이후/주말) 시 KV 캐시 즉시 반환(불필요한 KIS 갱신 중지)
-      const fetchKisDerivatives = async () => {
+      const fetchKisDerivatives = async (prevDerivObj = null) => {
         const appKey = (env && env.KIS_APP_KEY) ? String(env.KIS_APP_KEY).trim() : "";
         const appSecret = (env && env.KIS_APP_SECRET) ? String(env.KIS_APP_SECRET).trim() : "";
         if (!appKey || !appSecret) return { enabled: false };
@@ -653,21 +623,9 @@ export default {
         const kstDay = kstNow.getUTCDay();
         const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
         const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550);
-        // [v81.32] 파생 KV 단일 키 병합(latestDerivKey) + 영속 updatedAt 20분 쓰로틀 + 메모리 폴백
-        const latestDerivKey = "kis_deriv_eok_series_latest";
+        // [v81.33] 현물·파생 통합 단일 KV 키(mf_market_flow_latest_v1) 사용 — 개별 KV get/put 제거
         let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
-        let prevDerivObj = null;
-        let prevDerivUpdatedAt = 0;
-        if (kv) {
-          try {
-            prevDerivObj = await kv.get(latestDerivKey, "json");
-          } catch (e) {}
-        }
-        if (!prevDerivObj && globalThis.__mfDerivMem) {
-          prevDerivObj = globalThis.__mfDerivMem;
-        }
         if (prevDerivObj && prevDerivObj.series && typeof prevDerivObj.series === "object") {
-          prevDerivUpdatedAt = Number(prevDerivObj.updatedAt || 0);
           if (String(prevDerivObj.bizdate || "") === todayYmd) {
             stored = { ...stored, ...prevDerivObj.series };
           }
@@ -789,17 +747,7 @@ export default {
           stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
         }
 
-        if (gotAny) {
-          const nowMs = Date.now();
-          globalThis.__mfDerivMem = { bizdate: todayYmd, updatedAt: nowMs, series: stored };
-          const nextDerivSig = _derivSig(stored);
-          const kvIntervalElapsed = (nowMs - prevDerivUpdatedAt) >= 1200000; // 20분 전역 쓰로틀
-          if (kv && (nextDerivSig !== prevDerivSig || !hasStored) && kvIntervalElapsed && canWriteKv(latestDerivKey, 1200000)) {
-            try {
-              await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, updatedAt: nowMs, series: stored }), { expirationTtl: 14 * 86400 });
-            } catch (e) {}
-          }
-        } else if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && prevDerivObj && prevDerivObj.series) {
+        if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && prevDerivObj && prevDerivObj.series) {
           if (Object.values(prevDerivObj.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
             stored = { ...stored, ...prevDerivObj.series };
           }
@@ -815,11 +763,27 @@ export default {
       };
 
       try {
+        // [v81.33] 현물(코스피·코스닥) + 파생 통합 단일 KV 키 (1 GET, 30분 전역 쓰로틀 1 PUT -> 일 ~14건)
+        const FLOW_KV_KEY = "mf_market_flow_latest_v1";
+        const flowKv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
+        let prevFlow = null;
+        if (flowKv) {
+          try { prevFlow = await flowKv.get(FLOW_KV_KEY, "json"); } catch (e) {}
+        }
+        if (!prevFlow && globalThis.__mfFlowMem) {
+          prevFlow = globalThis.__mfFlowMem;
+        }
+        const prevFlowUpdatedAt = Number((prevFlow && prevFlow.updatedAt) || 0);
+        const prevFlowSig = (prevFlow && prevFlow.sig) ? String(prevFlow.sig) : "";
+        const prevKospi = (prevFlow && prevFlow.kospi) ? { bizdate: prevFlow.bizdate || "", rows: prevFlow.kospi } : null;
+        const prevKosdaq = (prevFlow && prevFlow.kosdaq) ? { bizdate: prevFlow.bizdate || "", rows: prevFlow.kosdaq } : null;
+        const prevDeriv = (prevFlow && prevFlow.deriv) ? { bizdate: prevFlow.bizdate || "", series: prevFlow.deriv } : null;
+
         const relayDerivUrl = (env && env.DERIV_RELAY_URL) ? String(env.DERIV_RELAY_URL).trim().replace(/\/+$/, "") : "";
         const [kospiRes, kosdaqRes, kisRes, relayRes] = await Promise.all([
-          fetchNaverSpotTime("KOSPI"),
-          fetchNaverSpotTime("KOSDAQ"),
-          fetchKisDerivatives(),
+          fetchNaverSpotTime("KOSPI", prevKospi),
+          fetchNaverSpotTime("KOSDAQ", prevKosdaq),
+          fetchKisDerivatives(prevDeriv),
           relayDerivUrl
             ? fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
                 headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
@@ -855,6 +819,32 @@ export default {
         const spotAvailable = (kospiRows.length > 0 || kosdaqRows.length > 0);
         const derivAvailable = (futRows.length > 0 || callRows.length > 0 || putRows.length > 0 || stkFutRows.length > 0 || miniRows.length > 0);
         const usedYmd = kospiRes.bizdate || kosdaqRes.bizdate || (derivRes && derivRes.bizdate ? String(derivRes.bizdate).replace(/[^0-9]/g, "") : "") || todayYmd;
+
+        // [v81.33] 통합 단일 키 저장 (전역 30분 쓰로틀 + 변경 감지 + Isolate 메모리 상시 유지)
+        if (spotAvailable || derivAvailable) {
+          const nowFlowMs = Date.now();
+          const lastKs = kospiRows[kospiRows.length - 1];
+          const lastKq = kosdaqRows[kosdaqRows.length - 1];
+          const lastFt = futRows[futRows.length - 1];
+          const nextFlowSig = `${usedYmd}|ks:${kospiRows.length}:${lastKs ? `${lastKs.t}:${lastKs.frg}` : ""}|kq:${kosdaqRows.length}:${lastKq ? `${lastKq.t}:${lastKq.frg}` : ""}|ft:${futRows.length}:${lastFt ? `${lastFt.t}:${lastFt.frg}` : ""}`;
+          const nextFlowObj = {
+            bizdate: usedYmd,
+            updatedAt: nowFlowMs,
+            sig: nextFlowSig,
+            kospi: kospiRows,
+            kosdaq: kosdaqRows,
+            deriv: { call: callRows, put: putRows, futures: futRows, stockFutures: stkFutRows, mini: miniRows }
+          };
+          globalThis.__mfFlowMem = nextFlowObj;
+          const kstHmNow = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
+          const isClosingSnap = (kstHmNow >= 1538 && kstHmNow <= 1552 && (nowFlowMs - prevFlowUpdatedAt) >= 600000);
+          const flowIntervalOk = (nowFlowMs - prevFlowUpdatedAt) >= 1800000 || !prevFlow || isClosingSnap; // 30분 전역 쓰로틀 (장마감 1회 스냅샷 보장)
+          if (flowKv && nextFlowSig !== prevFlowSig && flowIntervalOk && canWriteKv(FLOW_KV_KEY, isClosingSnap ? 600000 : 1800000)) {
+            const putFlowTask = flowKv.put(FLOW_KV_KEY, JSON.stringify(nextFlowObj), { expirationTtl: 14 * 86400 }).catch(() => {});
+            if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putFlowTask);
+            else await putFlowTask;
+          }
+        }
         const bizFmt = usedYmd.length === 8 ? `${usedYmd.slice(0, 4)}-${usedYmd.slice(4, 6)}-${usedYmd.slice(6, 8)}` : todayYmd;
 
         const snapAt = (arr, hhmm) => {
@@ -4004,7 +3994,7 @@ export default {
           const nowVisitMs = Date.now();
           const memLastIp = globalThis.__mfVisitIpTs.get(ip) || 0;
           const memLastGlobal = globalThis.__mfVisitGlobalTs || 0;
-          if ((nowVisitMs - memLastIp) >= 86400000 && (nowVisitMs - memLastGlobal) >= 600000) {
+          if ((nowVisitMs - memLastIp) >= 86400000 && (nowVisitMs - memLastGlobal) >= 1800000) {
             globalThis.__mfVisitIpTs.set(ip, nowVisitMs);
             if (globalThis.__mfVisitIpTs.size > 500) globalThis.__mfVisitIpTs.clear();
             ctx.waitUntil((async () => {
@@ -4014,7 +4004,7 @@ export default {
                 const list = raw ? JSON.parse(raw) : [];
                 const arr = Array.isArray(list) ? list : [];
                 const nowMs = Date.now();
-                if (arr.length && (nowMs - (arr[0].ts || 0)) < 600000) return;
+                if (arr.length && (nowMs - (arr[0].ts || 0)) < 1800000) return;
                 const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 86400000);
                 if (recentSame) return;
                 globalThis.__mfVisitGlobalTs = nowMs;
