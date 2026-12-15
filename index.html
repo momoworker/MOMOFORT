@@ -9166,7 +9166,7 @@
         { label: '전고점 대비', val: c.chgPeak || '—' },
         { label: '전고점', val: c.peakInfo || '—' }
       ] : [
-        { label: `${c.date || '2026-11-13'} 잔고`, val: c.totalTrillion || '26.0 조원' },
+        { label: `${c.date || '2026-11-13'} 잔고 (금투협 T+2)`, val: c.totalTrillion || '26.0 조원' },
         { label: '1주 전 대비', val: c.chg1w || '-8.4%' },
         { label: '1개월 전 대비', val: c.chg1m || '-19.4%' },
         { label: '1년 전 대비', val: c.chg1y || '+0.5%' },
@@ -9553,8 +9553,18 @@
           const tailTxt = tailIdx >= 0 ? FEAR_GREED_DATA.insightBanner.slice(tailIdx) : '';
           FEAR_GREED_DATA.insightBanner = `현재 미국장(${score} · ${usShort}, CNN 공식) 대비 한국장(${krScore} · ${krShort}) 투자심리 차이는 ${gap >= 0 ? '+' : ''}${gap}pt입니다. ${tailTxt}`.trim();
         }
+        // [v81.48] 하단 추이 차트 끝점 및 상단 배지도 실시간 CNN 점수로 동기화
+        if (Array.isArray(FEAR_GREED_DATA.historySeries) && FEAR_GREED_DATA.historySeries.length) {
+          FEAR_GREED_DATA.historySeries[FEAR_GREED_DATA.historySeries.length - 1].usScore = score;
+        }
+        const _dbLive = document.getElementById('badge-fg-dual');
+        if (_dbLive && FEAR_GREED_DATA.KR) {
+          _dbLive.textContent = `韓${Math.round(FEAR_GREED_DATA.KR.score)}·美${Math.round(score)}`;
+        }
         _liveCnnFgFetchedAt = Date.now();
-        renderFearGreedTab();
+        if (typeof state !== 'undefined' && state.activeTab === 'feargreed') {
+          renderFearGreedTab();
+        }
       } catch (e) {
         console.warn('[CNN live FG]', e);
       } finally {
@@ -16427,7 +16437,7 @@
         <div class="mt-3 pt-3 border-t border-gray-800 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="font-bold text-gray-200">최근 일괄주문 실행 · 제외 · 실패 이력 (최근 ${latest.length}건)</span>
-            <button type="button" onclick="setActiveTab('journal')" class="px-2 py-0.5 rounded bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 text-[11px] font-semibold">신호 기록과 대조 →</button>
+            <button type="button" onclick="switchTab('journal')" class="px-2 py-0.5 rounded bg-blue-500/15 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 text-[11px] font-semibold">신호 기록과 대조 →</button>
           </div>
           <div class="space-y-1.5">
             ${latest.map(lg => {
@@ -20123,6 +20133,7 @@
       if (FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.US) {
         const db = document.getElementById('badge-fg-dual');
         if (db) db.textContent = `韓${Math.round(FEAR_GREED_DATA.KR.score)}·美${Math.round(FEAR_GREED_DATA.US.score)}`;
+        if (typeof fetchLiveCnnFearGreedV8143 === 'function') fetchLiveCnnFearGreedV8143();
       }
       populateSectorSelect();
       function syncFromUrl() {
