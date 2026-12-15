@@ -1468,8 +1468,11 @@
           이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
         <span class="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400 shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
-        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 보유 종목 ATR 방어선 자동 감시 (개인 영역)">
-          보유 감시
+        <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 계좌 잔고 · 보유 종목 · 방어선 관리 (개인 영역)">
+          계좌
+        </button>
+        <button id="tab-orders" type="button" onclick="switchTab('orders')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="초입 일괄 담기 · 장바구니 예약 매수 · 미체결 · 24h 자동감시 (개인 영역)">
+          주문
         </button>
         <button id="tab-journal" type="button" onclick="switchTab('journal')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 매매 복기 · 사후 판정 · 전략 성적표 (개인 영역)">
           매매 복기
@@ -2907,7 +2910,7 @@
       <div id="panel-my-portfolio" class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 id="portfolio-panel-title" class="text-base font-bold text-white">내 보유 종목 자동 감시판 (방어선 · 1:2 익절 경보)</h2>
+            <h2 id="portfolio-panel-title" class="text-base font-bold text-white">내 계좌 · 보유 종목</h2>
             <span id="unrecorded-thesis-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-sans font-bold"></span>
           </div>
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
@@ -2916,8 +2919,7 @@
               <input type="checkbox" id="chk-kiwoom-strict-sync" onchange="toggleKiwoomStrictSync(this.checked)" class="accent-emerald-500 rounded" />
               <span>미보유 수동항목 정리</span>
             </label>
-            <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>미체결 · 당일매매</button>
-            <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>24h 자동감시</button>
+            <button type="button" id="btn-toggle-manual-hold" onclick="document.getElementById('hold-manual-add-form')?.classList.toggle('hidden')" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">+ 수동 추가</button>
             <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>규율 설정</button>
           </div>
         </div>
@@ -2926,10 +2928,8 @@
         <!-- [v80.37] 문턱값 설정 + 변경 이력 드로어 -->
         <div id="discipline-config-drawer" class="hidden rounded-xl bg-[#0d1117] border border-blue-500/30 p-3.5 text-xs space-y-3"></div>
         <div id="kiwoom-account-summary-bar" class="hidden rounded-xl bg-[#0d1117] border border-emerald-500/30 p-3 text-xs font-mono space-y-2"></div>
-        <div id="kiwoom-orders-drawer" class="hidden rounded-xl bg-[#0d1117] border border-indigo-500/30 p-3 text-xs space-y-3"></div>
-        <div id="kiwoom-watch-drawer" class="hidden rounded-xl bg-[#0d1117] border border-amber-500/40 p-3 text-xs space-y-3"></div>
 
-        <form onsubmit="addHoldingItem(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
+        <form id="hold-manual-add-form" onsubmit="addHoldingItem(event)" class="hidden grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
           <input aria-label="종목명 또는 6자리코드" id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
           <select aria-label="구분(코어/스윙)" id="hold-role-input" required class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-sans font-semibold">
             <option value="swing">스윙 (기계적 손절)</option>
@@ -2966,6 +2966,48 @@
         </div>
         <div id="my-portfolio-risk-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
         <div id="my-holdings-list" class="space-y-2"></div>
+      </div>
+
+      <!-- [v81.29] 내 관리 > 주문 전용 패널 (매수 장바구니 · 미체결/당일체결 · 24h 자동감시) -->
+      <div id="panel-my-orders" class="hidden space-y-3">
+        <!-- 1) 매수 주문 (초입 일괄 담기 · 장바구니) -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">매수 주문 · 장바구니</h2>
+              <p class="text-[11px] text-gray-400 mt-0.5">초입 종목을 한 번에 장바구니에 담고, PIN 확인 후 키움 일괄 주문을 실행합니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition">🛒 초입 일괄 담기</button>
+              <button type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition">장바구니 열기 · 주문 (<span id="orders-panel-cart-count">0</span>)</button>
+            </div>
+          </div>
+          <div id="orders-panel-cart-summary" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 2) 미체결 · 당일 체결 내역 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">미체결 · 당일 체결 내역</h3>
+              <p class="text-[11px] text-gray-400 mt-0.5">키움 미체결 주문 확인·취소 및 당일 매매일지를 조회합니다.</p>
+            </div>
+            <button type="button" id="btn-kiwoom-orders-drawer" onclick="toggleKiwoomOrdersDrawer(true, true)" class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 text-xs font-semibold transition">미체결 · 당일매매 조회</button>
+          </div>
+          <div id="kiwoom-orders-drawer" class="hidden rounded-xl bg-[#0d1117] border border-indigo-500/30 p-3 text-xs space-y-3"></div>
+        </div>
+
+        <!-- 3) 24h 자동감시 규칙 -->
+        <div class="bg-[#161b22] rounded-xl border border-gray-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">24h 자동감시 규칙 (손절 · 익절)</h3>
+              <p class="text-[11px] text-gray-400 mt-0.5">오라클 서버에 등록된 자동감시·청산 규칙과 알림 상태를 관리합니다.</p>
+            </div>
+            <button type="button" id="btn-kiwoom-watch-drawer" onclick="toggleKiwoomWatchDrawer(true)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-semibold transition">24h 자동감시 조회</button>
+          </div>
+          <div id="kiwoom-watch-drawer" class="hidden rounded-xl bg-[#0d1117] border border-amber-500/40 p-3 text-xs space-y-3"></div>
+        </div>
       </div>
 
       <!-- [v78.1 / v80.61] 매매복기 · 성적표 · 신호 검증 통합 대시보드 -->
@@ -4432,7 +4474,7 @@
       indUiState.market = 'ALL';
       indUiState.selectedGroup = null;
       indUiState.selectedSub = null;
-      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'journal', 'rules', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
+      if (!['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'orders', 'journal', 'rules', 'calendar', 'etf', 'credit', 'feargreed', 'participation', 'industry', 'macro'].includes(state.activeTab)) {
         state.activeTab = 'onset';
       }
       renderAll();
@@ -4452,8 +4494,8 @@
       renderAll();
     }
 
-    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'portfolio', 'journal'];
-    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '보유감시', journal: '매매복기', rules: '매매규칙' };
+    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'portfolio', 'orders', 'journal'];
+    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
     const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
@@ -4470,7 +4512,7 @@
       switchTab(target);
     }
 
-    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','journal','export','rules','macro','blog'];
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','orders','journal','export','rules','macro','blog'];
 
     function usesCleanUrlPath() {
       const host = (location && location.hostname) || '';
@@ -16084,8 +16126,48 @@
       updateKiwoomCartBadge();
     }
     function updateKiwoomCartBadge() {
+      const cnt = (state.kiwoomCart || []).length;
       const b = document.getElementById('kiwoom-cart-badge');
-      if (b) b.textContent = String((state.kiwoomCart || []).length);
+      if (b) b.textContent = String(cnt);
+      const ob = document.getElementById('orders-panel-cart-count');
+      if (ob) ob.textContent = String(cnt);
+      if (state.activeTab === 'orders' && typeof renderMyOrdersPanel === 'function') {
+        renderMyOrdersPanel();
+      }
+    }
+
+    // [v81.29] 내 관리 > 주문 탭 장바구니 요약 렌더링
+    function renderMyOrdersPanel() {
+      const cart = loadKiwoomCart();
+      state.kiwoomCart = cart;
+      const cntEl = document.getElementById('orders-panel-cart-count');
+      if (cntEl) cntEl.textContent = String(cart.length);
+      const box = document.getElementById('orders-panel-cart-summary');
+      if (!box) return;
+      if (!cart.length) {
+        box.innerHTML = '<div class="px-3 py-3 rounded-xl bg-[#0d1117] border border-gray-800 text-xs text-gray-400">장바구니에 담긴 주문이 없습니다. 위 <strong class="text-emerald-300">초입 일괄 담기</strong>를 누르거나 종목 상세에서 장바구니에 담아보세요.</div>';
+        return;
+      }
+      const totalEst = cart.reduce((acc, it) => acc + (Number(it.price || 0) * Number(it.qty || 0)), 0);
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          ${cart.map(it => {
+            const p = Number(it.price || 0);
+            const q = Number(it.qty || 0);
+            const est = p * q;
+            return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${escapeHtml(it.name || it.ticker)} <span class="text-[10px] font-mono text-gray-400 font-normal">${escapeHtml(String(it.ticker || ''))}</span></div>
+                <div class="text-[11px] font-mono text-gray-400">${p.toLocaleString('ko-KR')}원 × ${q.toLocaleString('ko-KR')}주</div>
+              </div>
+              <div class="text-right font-mono shrink-0">
+                <div class="font-bold text-emerald-300">${est.toLocaleString('ko-KR')}원</div>
+                ${Number(it.stopPrice || 0) > 0 ? `<div class="text-[10px] text-amber-300">손절 ${Number(it.stopPrice).toLocaleString('ko-KR')}</div>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="text-right text-xs font-mono text-gray-300 pt-1">장바구니 총 예상 주문액 <strong class="text-white">${totalEst.toLocaleString('ko-KR')}원</strong></div>`;
     }
     state.kiwoomCart = loadKiwoomCart();
     setTimeout(updateKiwoomCartBadge, 0);
@@ -18240,7 +18322,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', portfolio: '보유 감시', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -18362,11 +18444,13 @@
       document.getElementById('view-feargreed').classList.toggle('hidden', state.detailOpen || !isSentimentTab);
       document.getElementById('view-participation').classList.toggle('hidden', state.detailOpen || !['participation', 'highlow'].includes(state.activeTab));
       document.getElementById('view-industry').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'industry');
-      const isMyTab = (state.activeTab === 'portfolio' || state.activeTab === 'journal');
+      const isMyTab = (state.activeTab === 'portfolio' || state.activeTab === 'orders' || state.activeTab === 'journal');
       document.getElementById('view-journal').classList.toggle('hidden', state.detailOpen || !isMyTab);
       const pPort = document.getElementById('panel-my-portfolio');
+      const pOrd = document.getElementById('panel-my-orders');
       const pJour = document.getElementById('panel-my-journal');
       if (pPort) pPort.classList.toggle('hidden', state.activeTab !== 'portfolio');
+      if (pOrd) pOrd.classList.toggle('hidden', state.activeTab !== 'orders');
       if (pJour) pJour.classList.toggle('hidden', state.activeTab !== 'journal');
       const _rKr = document.getElementById('rules-content-kr');
       const _rUs = document.getElementById('rules-content-us');
@@ -18397,6 +18481,8 @@
         renderParticipationTab();
       } else if (state.activeTab === 'industry') {
         renderIndustryTab();
+      } else if (state.activeTab === 'orders') {
+        renderMyOrdersPanel();
       } else if (state.activeTab === 'portfolio' || state.activeTab === 'journal') {
         renderJournalTab();
       } else if (state.activeTab === 'export') {
