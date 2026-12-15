@@ -3786,7 +3786,10 @@
           <div id="memory-chart-wrap" class="bg-[#0d1117] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div id="memory-chart-pills" class="flex flex-wrap items-center gap-1.5"></div>
-              <span id="memory-chart-caption" class="text-xs font-mono text-gray-400"></span>
+              <div class="flex flex-wrap items-center gap-2">
+                <div id="memory-range-pills" class="inline-flex items-center rounded-lg bg-[#161b22] p-0.5 border border-gray-800 text-[11px] font-mono font-bold"></div>
+                <span id="memory-chart-caption" class="text-xs font-mono text-gray-400"></span>
+              </div>
             </div>
             <div class="relative h-60 w-full">
               <canvas id="macroMemoryPriceChart"></canvas>
@@ -11989,6 +11992,12 @@
       }
     }
 
+    let _selectedMemRange = '1Y';
+    function selectMacroMemRange(range) {
+      _selectedMemRange = range;
+      renderMacroMemoryPanel(true);
+    }
+
     function selectMacroMemSeries(key) {
       _selectedMemKey = key;
       renderMacroMemoryPanel(true);
@@ -12072,10 +12081,10 @@
           </div>`;
       }).join('');
 
-      // Chart: FRED 반도체 PPI (5년) + 누적 DRAMeXchange 히스토리
+      // Chart: FRED 반도체 PPI + 누적 DRAMeXchange 히스토리 (기본 1년, 3년/5년/전체 전환 가능)
       const seriesMap = {};
       if (Array.isArray(MEMORY_PRICES.ppiSeries) && MEMORY_PRICES.ppiSeries.length >= 2) {
-        seriesMap.ppi = { label: '미국 반도체 PPI (20년 주봉 · FRED)', unit: '', pts: MEMORY_PRICES.ppiSeries };
+        seriesMap.ppi = { label: '미국 반도체 PPI (주봉 · FRED)', unit: '', pts: MEMORY_PRICES.ppiSeries };
       }
       const hist = MEMORY_PRICES.history || {};
       const histLabels = {
@@ -12098,11 +12107,41 @@
       if (chartWrap) chartWrap.classList.remove('hidden');
       if (!seriesMap[_selectedMemKey]) _selectedMemKey = availKeys[0];
       const activeS = seriesMap[_selectedMemKey];
+      const rangeDaysMap = { '1Y': 365, '3Y': 365 * 3, '5Y': 365 * 5, 'ALL': 0 };
+      const rangeDays = rangeDaysMap[_selectedMemRange] ?? 365;
+      let viewPts = activeS.pts;
+      if (rangeDays > 0 && activeS.pts.length >= 2) {
+        const lastT = String(activeS.pts[activeS.pts.length - 1].t || '');
+        const lastMs = Date.parse(lastT);
+        if (!isNaN(lastMs)) {
+          const cutMs = lastMs - rangeDays * 86400000;
+          const sliced = activeS.pts.filter(p => {
+            const ms = Date.parse(String(p.t || ''));
+            return !isNaN(ms) && ms >= cutMs;
+          });
+          if (sliced.length >= 2) viewPts = sliced;
+        }
+      }
       if (pillsEl) {
         pillsEl.innerHTML = availKeys.map(k => `
           <button type="button" onclick="selectMacroMemSeries('${k}')" class="px-2.5 py-1 rounded-md text-xs font-sans font-bold transition ${k === _selectedMemKey ? 'bg-blue-600 text-white' : 'bg-[#161b22] text-gray-400 hover:text-white border border-gray-800'}">${escapeHtml(seriesMap[k].label)}</button>`).join('');
       }
-      if (capEl) capEl.textContent = `${activeS.label} (${activeS.pts.length}개 구간)`;
+      const rangePillsEl = document.getElementById('memory-range-pills');
+      if (rangePillsEl) {
+        const ranges = [
+          { key: '1Y', label: '1년' },
+          { key: '3Y', label: '3년' },
+          { key: '5Y', label: '5년' },
+          { key: 'ALL', label: '전체' }
+        ];
+        rangePillsEl.innerHTML = ranges.map(r => `
+          <button type="button" onclick="selectMacroMemRange('${r.key}')" class="px-2 py-0.5 rounded transition ${r.key === _selectedMemRange ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}">${r.label}</button>`).join('');
+      }
+      if (capEl) {
+        const firstT = viewPts.length ? String(viewPts[0].t || '').slice(0, 7) : '';
+        const lastT = viewPts.length ? String(viewPts[viewPts.length - 1].t || '').slice(0, 7) : '';
+        capEl.textContent = firstT && lastT ? `${firstT} ~ ${lastT} (${viewPts.length}개 구간)` : `${activeS.label} (${viewPts.length}개 구간)`;
+      }
 
       const canvas = document.getElementById('macroMemoryPriceChart');
       if (canvas && typeof Chart !== 'undefined') {
@@ -12113,14 +12152,14 @@
         _macroMemChart = new Chart(canvas.getContext('2d'), {
           type: 'line',
           data: {
-            labels: activeS.pts.map(p => p.t),
+            labels: viewPts.map(p => p.t),
             datasets: [{
               label: activeS.label,
-              data: activeS.pts.map(p => p.v),
+              data: viewPts.map(p => p.v),
               borderColor: '#10b981',
               backgroundColor: 'rgba(16,185,129,0.14)',
               borderWidth: 2,
-              pointRadius: activeS.pts.length > 40 ? 0 : 2.5,
+              pointRadius: viewPts.length > 60 ? 0 : 2.5,
               tension: 0.2,
               fill: true
             }]
