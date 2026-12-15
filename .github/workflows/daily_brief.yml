@@ -1,0 +1,43 @@
+name: MOMOFORT Daily Brief to Google Drive
+
+on:
+  schedule:
+    # 평일(월~금) 오후 5시 40분 KST (UTC 08:40) 자동 실행 -> 6시 전 드라이브 업로드 완료
+    - cron: "40 8 * * 1-5"
+  workflow_dispatch: # GitHub Actions 탭에서 언제든 수동 테스트 실행 가능
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Korean fonts and Python dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-nanum
+          rm -rf ~/.cache/matplotlib
+          pip install --quiet matplotlib numpy requests
+
+      - name: Ensure MOMOFORT symbol icon exists
+        run: |
+          mkdir -p assets
+          if [ ! -f assets/momofort-icon.png ]; then
+            curl -fsSL https://momofort.com/icon-192.png -o assets/momofort-icon.png || true
+          fi
+
+      - name: Generate 6 charts and daily brief
+        run: python3 momofort_daily.py
+
+      - name: Upload outputs to Google Drive
+        env:
+          DRIVE_WEBHOOK_URL: ${{ secrets.DRIVE_WEBHOOK_URL }}
+          DRIVE_WEBHOOK_TOKEN: ${{ secrets.DRIVE_WEBHOOK_TOKEN }}
+        run: python3 upload_to_drive.py --out output
