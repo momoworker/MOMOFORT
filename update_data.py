@@ -2254,11 +2254,13 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
 
         if latest is not None:
             ok_cnt += 1
-            if not series:
-                prev_s = (prev_models.get(slug) or {}).get("series") or []
-                by_d = {p["t"]: p["v"] for p in prev_s if isinstance(p, dict) and p.get("t")}
-                by_d[TODAY_STR] = latest
-                series = [{"t": d, "v": by_d[d]} for d in sorted(by_d.keys())[-365:]]
+            prev_s = (prev_models.get(slug) or {}).get("series") or []
+            by_d = {p["t"]: p["v"] for p in prev_s if isinstance(p, dict) and p.get("t")}
+            for p in (series or []):
+                if isinstance(p, dict) and p.get("t") and p.get("v") is not None:
+                    by_d[p["t"]] = p["v"]
+            by_d[TODAY_STR] = latest
+            series = [{"t": d, "v": by_d[d]} for d in sorted(by_d.keys())[-365:]]
             chg7 = None
             chg30 = None
             if len(series) >= 8 and series[-8]["v"] > 0:
@@ -2274,7 +2276,7 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 "providers": providers,
                 "chg7d": chg7,
                 "chg30d": chg30,
-                "series": series[-180:],
+                "series": series[-365:],
             })
         elif slug in prev_models:
             models_out.append(prev_models[slug])
@@ -2513,8 +2515,8 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 day_model[dt][slug] = day_model[dt].get(slug, 0.0) + tok
 
             dates_all = sorted(day_totals.keys())
-            # 최근 30일 추이 구성
-            dates_30 = dates_all[-30:]
+            # [v81.42] 최근 1년(365일) 추이 구성
+            dates_30 = dates_all[-365:]
             if dates_30:
                 recent7 = dates_all[-7:]
                 prev7 = dates_all[-14:-7]
@@ -5228,8 +5230,18 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
             },
             timeout=12
         )
+        _cnn_j = {}
         if _cnn_resp.status_code == 200:
             _cnn_j = _cnn_resp.json() or {}
+        else:
+            import subprocess as _sp
+            _cp = _sp.run(
+                ["curl", "-sS", "--max-time", "12", "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36", "-H", "Accept: application/json", "-H", "Accept-Language: en-US,en;q=0.9", "-H", "Referer: https://edition.cnn.com/", _cnn_url],
+                capture_output=True, text=True, timeout=15
+            )
+            if _cp.returncode == 0 and _cp.stdout.strip().startswith("{"):
+                _cnn_j = json.loads(_cp.stdout) or {}
+        if _cnn_j:
             _cnn_fg = _cnn_j.get("fear_and_greed") or {}
             if _cnn_fg.get("score") is not None:
                 us_score = round(float(_cnn_fg["score"]), 1)
