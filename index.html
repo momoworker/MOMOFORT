@@ -9170,8 +9170,8 @@
       const creditGridEl = document.getElementById('credit-kpi-grid');
       if (creditGridEl) {
         creditGridEl.className = kpis.length >= 8
-          ? 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
-          : 'grid grid-cols-2 sm:grid-cols-3 gap-2.5';
+          ? 'grid grid-cols-2 sm:grid-cols-4 gap-2'
+          : 'grid grid-cols-2 sm:grid-cols-3 gap-2';
         const depRatioNum = parseFloat(String(c.creditToDepositPct || '').replace(/[^0-9.\-]/g, ''));
         const forcedNum = parseFloat(String(c.forcedSellEok || '').replace(/[^0-9.\-]/g, ''));
         creditGridEl.innerHTML = kpis.map(k => {
@@ -9184,10 +9184,12 @@
           const isDep = k.label.includes('투자자예탁금');
           const subTxt = isDep ? `신용비율 ${c.creditToDepositPct || '—'}` : '';
           return `
-        <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
-          <div class="text-[12.5px] text-gray-400 leading-tight" title="${escapeHtml(k.label)}">${isDep ? '투자자예탁금' : k.label}</div>
-          ${subTxt ? `<div class="text-xs text-gray-400 font-mono mt-0.5">${subTxt}</div>` : ''}
-          <div class="text-base font-bold font-mono ${valCls} mt-0.5">${fmtStrComma(k.val)}</div>
+        <div class="px-3 py-2 rounded-xl bg-[#0d1117] border border-gray-800">
+          <div class="flex items-baseline justify-between gap-1.5 text-[12px] text-gray-400 leading-tight" title="${escapeHtml(k.label)}">
+            <span class="truncate">${isDep ? '투자자예탁금' : k.label}</span>
+            ${subTxt ? `<span class="text-[11px] text-gray-400 font-mono whitespace-nowrap shrink-0">${subTxt}</span>` : ''}
+          </div>
+          <div class="text-[15px] font-bold font-mono ${valCls} leading-snug mt-0.5">${fmtStrComma(k.val)}</div>
         </div>`;
         }).join('');
       }
