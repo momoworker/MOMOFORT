@@ -5204,7 +5204,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         {"name": "⑦ 환율·달러 압력 (달러인덱스 DXY)", "score": kr_s7, "status": sc_tag(kr_s7), "desc": f"달러인덱스(DXY {dxy_v:.2f}) 수준에 따른 원화·신흥국 위험선호"}
     ]
 
-    # 🇺🇸 미국장 7대 세부 지표 ([v81.40] CNN 공식 Fear & Greed API 직접 연동 · 장애 시 추정식 폴백)
+    # 🇺🇸 미국장 7대 세부 지표 ([v81.41] CNN 공식 Fear & Greed API 직접 연동 · 장애 시 추정식 폴백)
     cnn_used = False
     cnn_prev_close = None
     us_s1 = int(round(sp_mom))
@@ -5217,7 +5217,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     us_score = round((us_s1 + us_s2 + us_s3 + us_s4 + us_s5 + us_s6 + us_s7) / 7.0, 1)
 
     try:
-        _since_cnn = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+        _since_cnn = (datetime.now(timezone(timedelta(hours=9))) - timedelta(days=30)).strftime("%Y-%m-%d")
         _cnn_url = f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{_since_cnn}"
         _cnn_resp = requests.get(
             _cnn_url,
