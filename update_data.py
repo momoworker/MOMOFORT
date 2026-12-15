@@ -5143,46 +5143,123 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         if sc < 75: return ("탐욕 (Greed)", "GREED")
         return ("극단적 탐욕 (Extreme Greed)", "EXTREME_GREED")
 
-    # 🇰🇷 한국장 7대 세부 지표 (실측치 100% 반영)
-    kr_s1 = int(round(ks_mom))
-    kr_s2 = int(round(max(10.0, min(90.0, 50.0 + net_hl * 1.4))))
-    kr_s3 = int(round(max(10.0, min(90.0, ma20_r * 0.95))))
-    kr_s4 = int(round(max(15.0, min(85.0, up_r * 1.05))))
-    kr_s5 = int(round(max(10.0, min(90.0, 95.0 - vix_v * 2.3))))
-    kr_s6 = int(round(max(15.0, min(85.0, 50.0 + cred_1m_num * 1.5))))
-    kr_s7 = int(round(max(15.0, min(85.0, 145.0 - dxy_v))))
+    # 🇰🇷 한국장 7대 세부 지표 ([v81.40] 외국인 수급 + 단기 추세·시장폭 체감 반영, 0~100 실측 정규화)
+    ks_ma4 = float(ks_w.tail(4).mean()) if len(ks_w) >= 4 else ks_cur
+    ks_mom_short = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma4) - 1.0) * 650.0)) if ks_ma4 > 0 else ks_mom
+    ks_mom_long = max(0.0, min(100.0, 50.0 + ((ks_cur / ks_ma25) - 1.0) * 350.0)) if ks_ma25 > 0 else 50.0
+    kr_s1 = int(round(max(0.0, min(100.0, ks_mom_short * 0.6 + ks_mom_long * 0.4))))
+    kr_s2 = int(round(max(0.0, min(100.0, 50.0 + net_hl * 2.2))))
+    kr_s3 = int(round(max(0.0, min(100.0, ma20_r * 0.70 + align_r * 0.60))))
+
+    # ④ 외국인 수급 (최근 5거래일 KOSPI 외국인 순매수 흐름, 실패 시 당일 상승비율 폴백)
+    frg_score_val = max(0.0, min(100.0, up_r))
+    frg_desc = f"전 종목 상승 비율 {up_r:.1f}% (외국인 수급 조회 대기)"
+    try:
+        def _p_signed_fg(v):
+            s = re.sub(r"[^0-9\-\.]", "", str(v or ""))
+            try:
+                return float(s) if s and s not in ("-", ".") else 0.0
+            except Exception:
+                return 0.0
+        _tr_fg = _fetch_json_mobile("https://m.stock.naver.com/api/index/KOSPI/trend?pageSize=8&page=1", timeout=8)
+        _rows_fg = _tr_fg if isinstance(_tr_fg, list) else ((_tr_fg or {}).get("dealTrendInfos") or (_tr_fg or {}).get("result") or (_tr_fg or {}).get("datas") or [])
+        _frg_vals = []
+        for _it in _rows_fg:
+            if not isinstance(_it, dict):
+                continue
+            _fv = _p_signed_fg(_it.get("foreignValue") or _it.get("foreignerPureBuyQuant") or _it.get("foreign") or 0)
+            if _fv != 0:
+                _frg_vals.append(_fv)
+            if len(_frg_vals) >= 5:
+                break
+        if _frg_vals:
+            _n_days = len(_frg_vals)
+            _buy_days = sum(1 for x in _frg_vals if x > 0)
+            _cum_frg = sum(_frg_vals)
+            _today_frg = _frg_vals[0]
+            # 5일 매수일 비중(60%) + 누적 순매수 방향/강도(40%) -> 연속 순매도 시 0~15 극단공포
+            _day_ratio_sc = (_buy_days / _n_days) * 100.0
+            _mag_sc = max(0.0, min(100.0, 50.0 + (_cum_frg / max(1.0, sum(abs(x) for x in _frg_vals))) * 50.0))
+            frg_score_val = max(0.0, min(100.0, _day_ratio_sc * 0.6 + _mag_sc * 0.4))
+            if _today_frg < 0 and _buy_days <= 1:
+                frg_score_val = min(frg_score_val, 15.0)
+            frg_desc = f"최근 {_n_days}거래일 KOSPI 외국인 순매수 {_buy_days}일 / 순매도 {_n_days - _buy_days}일 (당일 {'순매수' if _today_frg > 0 else '순매도'})"
+    except Exception as _fg_e:
+        print(f"[공탐지수 KR 외국인 수급 경고] {_fg_e}")
+
+    kr_s4 = int(round(frg_score_val))
+    kr_s5 = int(round(max(0.0, min(100.0, 100.0 - vix_v * 2.8))))
+    kr_s6 = int(round(max(0.0, min(100.0, up_r * 0.70 + max(0.0, min(100.0, 50.0 + cred_1m_num * 1.5)) * 0.30))))
+    kr_s7 = int(round(max(0.0, min(100.0, 150.0 - dxy_v))))
     kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5 + kr_s6 + kr_s7) / 7.0, 1)
     kr_lbl, kr_code = fg_label(kr_score)
 
     kr_indicators = [
-        {"name": "① 시장 모멘텀 (KOSPI vs 125일 이평선)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f})와 중기 125일 이동평균({ks_ma25:,.1f}) 대비 추세 강도"},
-        {"name": "② 주가 강도 (52주 신고가 vs 신저가 비율)", "score": kr_s2, "status": sc_tag(kr_s2), "desc": f"52주 신고가({h52_r:.1f}%) vs 신저가({l52_r:.1f}%) · 순신고가 {net_hl:+.1f}%p"},
-        {"name": "③ 시장 폭 (20일선 상회 비율 & ADR)", "score": kr_s3, "status": sc_tag(kr_s3), "desc": f"전체 종목 중 20일선 상회 {ma20_r:.1f}% · 20일 ADR {adr_v:.1f}%"},
-        {"name": "④ 수급·체감 (당일 상승 종목 비율)", "score": kr_s4, "status": sc_tag(kr_s4), "desc": f"전 종목 상승 비율 {up_r:.1f}% (하락 {dn_r:.1f}%) · 정배열 {align_r:.1f}%"},
-        {"name": "⑤ 시장 변동성 (글로벌 VIX 연동 변동성)", "score": kr_s5, "status": sc_tag(kr_s5), "desc": f"VIX {vix_v:.2f}pt 기준 증시 위험 회피 변동성 수준"},
-        {"name": "⑥ 신용·레버리지 심리 (신용융자 잔고 증감)", "score": kr_s6, "status": sc_tag(kr_s6), "desc": f"신용잔고 {cred_tr} (기준 {cd.get('date','—')}, 최근 변화 {cred_1m})"},
-        {"name": "⑦ 안전자산 선호도 (달러인덱스 DXY 연동)", "score": kr_s7, "status": sc_tag(kr_s7), "desc": f"달러인덱스(DXY {dxy_v:.2f}) 수준에 따른 신흥국 위험자산 선호도"}
+        {"name": "① 시장 모멘텀 (KOSPI 20일·125일 추세)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f}) 단기 4주({ks_ma4:,.1f})·중기 25주({ks_ma25:,.1f}) 대비 추세 강도"},
+        {"name": "② 주가 강도 (52주 신고가 vs 신저가)", "score": kr_s2, "status": sc_tag(kr_s2), "desc": f"52주 신고가({h52_r:.1f}%) vs 신저가({l52_r:.1f}%) · 순신고가 {net_hl:+.1f}%p"},
+        {"name": "③ 시장 폭 (20일선 상회 & 정배열 비율)", "score": kr_s3, "status": sc_tag(kr_s3), "desc": f"20일선 상회 {ma20_r:.1f}% · 주봉 정배열 {align_r:.1f}% · 20일 ADR {adr_v:.1f}%"},
+        {"name": "④ 외국인 수급 (KOSPI 5거래일 흐름)", "score": kr_s4, "status": sc_tag(kr_s4), "desc": frg_desc},
+        {"name": "⑤ 시장 변동성 (VIX 연동 변동성)", "score": kr_s5, "status": sc_tag(kr_s5), "desc": f"VIX {vix_v:.2f}pt 기준 증시 위험 회피 변동성 수준"},
+        {"name": "⑥ 체감·신용 심리 (상승비율 · 신용잔고)", "score": kr_s6, "status": sc_tag(kr_s6), "desc": f"당일 상승 비율 {up_r:.1f}% · 신용잔고 {cred_tr} (최근 {cred_1m})"},
+        {"name": "⑦ 환율·달러 압력 (달러인덱스 DXY)", "score": kr_s7, "status": sc_tag(kr_s7), "desc": f"달러인덱스(DXY {dxy_v:.2f}) 수준에 따른 원화·신흥국 위험선호"}
     ]
 
-    # 🇺🇸 미국장 7대 세부 지표 (실측치 100% 반영)
+    # 🇺🇸 미국장 7대 세부 지표 ([v81.40] CNN 공식 Fear & Greed API 직접 연동 · 장애 시 추정식 폴백)
+    cnn_used = False
+    cnn_prev_close = None
     us_s1 = int(round(sp_mom))
-    us_s2 = int(round(max(15.0, min(85.0, sp_mom * 0.95))))
-    us_s3 = int(round(max(15.0, min(85.0, 50.0 + (sp_mom - 50.0) * 0.8))))
-    us_s4 = int(round(max(10.0, min(90.0, 92.0 - vix_v * 2.0))))
-    us_s5 = int(round(max(10.0, min(90.0, 95.0 - vix_v * 2.2))))
-    us_s6 = int(round(max(15.0, min(85.0, 95.0 - us10y * 10.0))))
+    us_s2 = int(round(max(10.0, min(90.0, sp_mom * 0.95))))
+    us_s3 = int(round(max(10.0, min(90.0, 50.0 + (sp_mom - 50.0) * 0.8))))
+    us_s4 = int(round(max(0.0, min(100.0, 95.0 - vix_v * 2.5))))
+    us_s5 = int(round(max(0.0, min(100.0, 100.0 - vix_v * 2.7))))
+    us_s6 = int(round(max(10.0, min(90.0, 95.0 - us10y * 10.0))))
     us_s7 = int(round(max(10.0, min(90.0, 95.0 - hy_v * 11.0))))
     us_score = round((us_s1 + us_s2 + us_s3 + us_s4 + us_s5 + us_s6 + us_s7) / 7.0, 1)
-    us_lbl, us_code = fg_label(us_score)
 
+    try:
+        _since_cnn = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+        _cnn_url = f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{_since_cnn}"
+        _cnn_resp = requests.get(
+            _cnn_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                "Accept": "application/json",
+                "Referer": "https://edition.cnn.com/"
+            },
+            timeout=12
+        )
+        if _cnn_resp.status_code == 200:
+            _cnn_j = _cnn_resp.json() or {}
+            _cnn_fg = _cnn_j.get("fear_and_greed") or {}
+            if _cnn_fg.get("score") is not None:
+                us_score = round(float(_cnn_fg["score"]), 1)
+                if _cnn_fg.get("previous_close") is not None:
+                    cnn_prev_close = round(float(_cnn_fg["previous_close"]), 1)
+                def _cnn_sub(key, fallback):
+                    v = (_cnn_j.get(key) or {}).get("score")
+                    return int(round(float(v))) if v is not None else fallback
+                us_s1 = _cnn_sub("market_momentum_sp500", us_s1)
+                us_s2 = _cnn_sub("stock_price_strength", us_s2)
+                us_s3 = _cnn_sub("stock_price_breadth", us_s3)
+                us_s4 = _cnn_sub("put_call_options", us_s4)
+                us_s5 = _cnn_sub("market_volatility_vix", us_s5)
+                us_s6 = _cnn_sub("safe_haven_demand", us_s6)
+                us_s7 = _cnn_sub("junk_bond_demand", us_s7)
+                cnn_used = True
+                print(f"[CNN 공탐 공식 연동 성공] US={us_score} (전일 {cnn_prev_close})")
+    except Exception as _cnn_e:
+        print(f"[CNN 공탐 공식 연동 폴백] {_cnn_e}")
+
+    us_lbl, us_code = fg_label(us_score)
+    _us_src_tag = "CNN 공식" if cnn_used else "자체 추정"
     us_indicators = [
-        {"name": "① Market Momentum (S&P 500 vs 125일선)", "score": us_s1, "status": sc_tag(us_s1), "desc": f"S&P 500({sp_cur:,.1f})과 125일 이동평균({sp_ma25:,.1f}) 대비 중기 추세"},
-        {"name": "② Stock Price Strength (중기 추세 강도)", "score": us_s2, "status": sc_tag(us_s2), "desc": f"S&P 500 중기 상승 강도 및 주도 섹터 확산 흐름 반영"},
-        {"name": "③ Stock Price Breadth (시장 확산도)", "score": us_s3, "status": sc_tag(us_s3), "desc": f"미국 증시 대형주·중소형주 순환매 및 추세 지속성 반영"},
-        {"name": "④ Options Sentiment (변동성 기반 풋/콜 심리)", "score": us_s4, "status": sc_tag(us_s4), "desc": f"VIX({vix_v:.2f}pt) 기반 옵션 시장 헤지 수요 강도 추정"},
-        {"name": "⑤ Market Volatility (CBOE VIX 지수)", "score": us_s5, "status": sc_tag(us_s5), "desc": f"CBOE VIX {vix_v:.2f}pt ({macro_by_id.get('macro-vix',{}).get('change1m','—')})"},
-        {"name": "⑥ Safe Haven Demand (미국채 10년물 금리)", "score": us_s6, "status": sc_tag(us_s6), "desc": f"미국채 10년물 금리 {us10y:.2f}% 기준 주식·채권 자금 선호도"},
-        {"name": "⑦ Junk Bond Demand (미 하이일드 OAS)", "score": us_s7, "status": sc_tag(us_s7), "desc": f"미 하이일드 스프레드 {hy_v:.2f}%p ({macro_by_id.get('macro-hy-oas',{}).get('change1m','—')})"}
+        {"name": "① Market Momentum (S&P 500 vs 125일선)", "score": us_s1, "status": sc_tag(us_s1), "desc": f"[{_us_src_tag}] S&P 500({sp_cur:,.1f}) vs 125일 이동평균({sp_ma25:,.1f})"},
+        {"name": "② Stock Price Strength (NYSE 52주 신고·신저)", "score": us_s2, "status": sc_tag(us_s2), "desc": f"[{_us_src_tag}] NYSE 52주 신고가 대비 신저가 비율"},
+        {"name": "③ Stock Price Breadth (거래량 확산도)", "score": us_s3, "status": sc_tag(us_s3), "desc": f"[{_us_src_tag}] McClellan 거래량 합산 지수 기반 시장 확산도"},
+        {"name": "④ Put and Call Options (풋/콜 비율)", "score": us_s4, "status": sc_tag(us_s4), "desc": f"[{_us_src_tag}] CBOE 5일 평균 풋/콜 옵션 거래 비율"},
+        {"name": "⑤ Market Volatility (CBOE VIX 지수)", "score": us_s5, "status": sc_tag(us_s5), "desc": f"[{_us_src_tag}] CBOE VIX {vix_v:.2f}pt (50일 평균 대비)"},
+        {"name": "⑥ Safe Haven Demand (채권 대비 주식 수익)", "score": us_s6, "status": sc_tag(us_s6), "desc": f"[{_us_src_tag}] 최근 20일 주식 vs 미국채 10년물({us10y:.2f}%) 수익 격차"},
+        {"name": "⑦ Junk Bond Demand (정크본드 스프레드)", "score": us_s7, "status": sc_tag(us_s7), "desc": f"[{_us_src_tag}] 미 하이일드 스프레드 {hy_v:.2f}%p"}
     ]
 
     fg = payload.get("FEAR_GREED_DATA", {})
@@ -5197,11 +5274,11 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         fg["KR"]["summary"] = f"7대 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
         fg["KR"]["indicators"] = kr_indicators
 
-        fg["US"]["prevClose"] = fg["US"].get("score", us_score)
+        fg["US"]["prevClose"] = cnn_prev_close if cnn_prev_close is not None else fg["US"].get("score", us_score)
         fg["US"]["score"] = us_score
         fg["US"]["status"] = us_lbl
         fg["US"]["statusCode"] = us_code
-        fg["US"]["summary"] = f"7대 지표 평균 {us_score}pt('{us_lbl}') — VIX {vix_v:.2f}pt, 하이일드 OAS {hy_v:.2f}%p, 미 10년물 {us10y:.2f}% 반영"
+        fg["US"]["summary"] = f"{'CNN 공식 Fear & Greed' if cnn_used else '7대 지표 추정'} {us_score}pt('{us_lbl}') — VIX {vix_v:.2f}pt, 하이일드 OAS {hy_v:.2f}%p, 미 10년물 {us10y:.2f}% 반영"
         fg["US"]["indicators"] = us_indicators
 
         # historySeries 정규화 (krScore / usScore 키 통일 -> undefined 버그 완전 제거)
