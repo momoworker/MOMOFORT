@@ -16,7 +16,7 @@ const HTML_CSP = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
   "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://cloudflareinsights.com",
+  "connect-src 'self' https://momofort.com https://www.momofort.com https://kiwoom-relay.momofort.com wss://kiwoom-relay.momofort.com https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net https://query1.finance.yahoo.com https://cloudflareinsights.com https://production.dataviz.cnn.io",
   "frame-src 'self' https://s.tradingview.com https://s3.tradingview.com https://www.tradingview.com https://kr.tradingview.com https://www.tradingview-widget.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -164,7 +164,7 @@ export default {
     const PUBLIC_RATE_LIMITED = new Set([
       "/api/quotes", "/api/stock", "/api/stock-news", "/api/supply", "/api/derivatives",
       "/api/etf", "/api/krx-search", "/api/intraday", "/api/daily", "/api/peers",
-      "/api/etf-reverse", "/api/nw-quotes", "/api/nw-daily", "/api/macro/ai-hw", "/api/market-bottom"
+      "/api/etf-reverse", "/api/nw-quotes", "/api/nw-daily", "/api/macro/ai-hw", "/api/market-bottom", "/api/cnn-fg"
     ]);
     if (request.method !== "OPTIONS" && PUBLIC_RATE_LIMITED.has(url.pathname)) {
       const rl = checkPublicApiRateLimit(request, url.pathname, 60);
@@ -906,6 +906,52 @@ export default {
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }), {
           status: 500,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
+    // [v81.36] CNN 공식 미국 공포·탐욕 지수 실시간 프록시 (/api/cnn-fg, 10분 Edge 캐시)
+    if (url.pathname === "/api/cnn-fg") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const cfCache = caches.default;
+      const cacheKey = new Request("https://momofort.com/__cache_cnn_fg_v1");
+      if (url.searchParams.get("refresh") !== "1") {
+        const cached = await cfCache.match(cacheKey);
+        if (cached) return cached;
+      }
+      try {
+        const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+        const cnnUrl = `https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`;
+        const r = await fetch(cnnUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+            "Referer": "https://edition.cnn.com/"
+          }
+        });
+        if (!r.ok) {
+          return new Response(JSON.stringify({ ok: false, status: r.status }), {
+            status: 502,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
+          });
+        }
+        const body = await r.text();
+        const resp = new Response(body, {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=600"
+          }
+        });
+        try { await cfCache.put(cacheKey, resp.clone()); } catch (e) {}
+        return resp;
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String(e) }), {
+          status: 502,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
         });
       }
