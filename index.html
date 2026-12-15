@@ -1415,9 +1415,9 @@
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
           <div class="relative inline-flex items-center">
-            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="키움 계좌 통합 연결 (한 번 연결하면 잔고·미체결·24h감시·장바구니 자동 조회)" aria-label="키움 통합 연결">
+            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌 통합 연결 (한 번 연결하면 잔고·미체결·24h감시·장바구니 자동 조회)" aria-label="계좌 연결">
               <span id="kw-unified-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0" aria-hidden="true"></span>
-              <span id="kw-unified-label">키움 연결</span>
+              <span id="kw-unified-label">계좌 연결</span>
             </button>
             <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
               <div id="kw-unified-menu-meta" class="px-2 py-1 text-[10px] font-mono text-emerald-300 border-b border-gray-800">연결됨</div>
@@ -16839,12 +16839,12 @@
       if (connected) {
         btn.className = 'hdr-pill bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
-        lbl.textContent = '키움 연결됨';
-        if (menuMeta) menuMeta.textContent = metaText || '키움 세션 활성 · 자동 조회 중';
+        lbl.textContent = '계좌 연결됨';
+        if (menuMeta) menuMeta.textContent = metaText || '계좌 세션 활성 · 자동 조회 중';
       } else {
         btn.className = 'hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
         dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0';
-        lbl.textContent = '키움 연결';
+        lbl.textContent = '계좌 연결';
         closeUnifiedKiwoomMenu();
       }
     }
