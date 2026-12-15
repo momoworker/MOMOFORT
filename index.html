@@ -19703,32 +19703,53 @@
     let _KR_BRIDGE_STOCKS_CACHE = null;
     let _US_BRIDGE_QUOTES_CACHE = null;
     let _KR_BRIDGE_QUOTES_CACHE = null;
+    let _US_BRIDGE_META_CACHE = null;
+    let _KR_BRIDGE_META_CACHE = null;
+    let _KR_BRIDGE_NIGHT_WATCH_CACHE = null;
     let _BRIDGE_LOADING = false;
 
-    async function ensureBridgeDatasetsLoaded() {
+    // [v81.27] 브리지 데이터셋 캐시 버스팅 + 기준 시점 메타 저장 + 수동 새로고침 지원
+    async function ensureBridgeDatasetsLoaded(forceRefresh = false) {
       if (_BRIDGE_LOADING) return;
-      const needUs = !_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE;
-      const needKr = !_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE;
+      if (forceRefresh) {
+        _US_BRIDGE_STOCKS_CACHE = null;
+        _KR_BRIDGE_STOCKS_CACHE = null;
+        _US_BRIDGE_QUOTES_CACHE = null;
+        _KR_BRIDGE_QUOTES_CACHE = null;
+        _US_BRIDGE_META_CACHE = null;
+        _KR_BRIDGE_META_CACHE = null;
+        _KR_BRIDGE_NIGHT_WATCH_CACHE = null;
+      }
+      const needUs = !_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE || !_US_BRIDGE_META_CACHE;
+      const needKr = !_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE || !_KR_BRIDGE_META_CACHE;
       if (!needUs && !needKr) return;
       _BRIDGE_LOADING = true;
       try {
-        if (state.marketCountry === 'KR' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_KR_BRIDGE_STOCKS_CACHE) {
-          _KR_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
+        if (!forceRefresh) {
+          if (state.marketCountry === 'KR' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_KR_BRIDGE_STOCKS_CACHE) {
+            _KR_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
+          }
+          if (state.marketCountry === 'US' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_US_BRIDGE_STOCKS_CACHE) {
+            _US_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
+          }
         }
-        if (state.marketCountry === 'US' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length && !_US_BRIDGE_STOCKS_CACHE) {
-          _US_BRIDGE_STOCKS_CACHE = STOCKS_DATA;
-        }
+        const bust = forceRefresh ? Date.now() : Math.floor(Date.now() / 60000);
         const jobs = [];
-        if (!_US_BRIDGE_STOCKS_CACHE || !_US_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('us_data.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => {
-            if (d && Array.isArray(d.STOCKS_DATA)) _US_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
-            if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _US_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
+        if (needUs) {
+          jobs.push(fetch(`us_data.json?t=${bust}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+            if (!d) return;
+            if (Array.isArray(d.STOCKS_DATA)) _US_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
+            if (d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _US_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
+            if (d.DATA_META || d.meta) _US_BRIDGE_META_CACHE = d.DATA_META || d.meta;
           }).catch(() => {}));
         }
-        if (!_KR_BRIDGE_STOCKS_CACHE || !_KR_BRIDGE_QUOTES_CACHE) {
-          jobs.push(fetch('data.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(d => {
-            if (d && Array.isArray(d.STOCKS_DATA)) _KR_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
-            if (d && d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _KR_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
+        if (needKr) {
+          jobs.push(fetch(`data.json?t=${bust}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+            if (!d) return;
+            if (Array.isArray(d.STOCKS_DATA)) _KR_BRIDGE_STOCKS_CACHE = d.STOCKS_DATA;
+            if (d.BRIDGE_QUOTES && typeof d.BRIDGE_QUOTES === 'object') _KR_BRIDGE_QUOTES_CACHE = d.BRIDGE_QUOTES;
+            if (d.meta || d.DATA_META) _KR_BRIDGE_META_CACHE = d.meta || d.DATA_META;
+            if (d.NIGHT_WATCH_DATA && Array.isArray(d.NIGHT_WATCH_DATA.items)) _KR_BRIDGE_NIGHT_WATCH_CACHE = d.NIGHT_WATCH_DATA;
           }).catch(() => {}));
         }
         if (jobs.length) await Promise.all(jobs);
@@ -19829,8 +19850,9 @@
         return st || null;
       };
 
-      // [v74.4] 간밤 미장 핵심 지수: 정확한 NIGHT_WATCH ID 매칭 (나스닥100 · SOX 반도체 · K200 야간 EWY)
-      const nwItems = (NIGHT_WATCH_DATA && Array.isArray(NIGHT_WATCH_DATA.items)) ? NIGHT_WATCH_DATA.items : [];
+      // [v74.4 + v81.27] 간밤 미장 핵심 지수: 새로고침된 NIGHT_WATCH_DATA 우선 사용
+      const activeNw = _KR_BRIDGE_NIGHT_WATCH_CACHE || NIGHT_WATCH_DATA;
+      const nwItems = (activeNw && Array.isArray(activeNw.items)) ? activeNw.items : [];
       const idxChips = [
         { label: '나스닥100', item: nwItems.find(x => x.id === 'nq_futures') },
         { label: 'SOX(반도체)', item: nwItems.find(x => x.id === 'sox_index') },
@@ -19888,17 +19910,53 @@
         </div>`;
       }).join('');
 
+      // [v81.27] 기준 시점 배지 포맷 (🇺🇸 MM/DD 마감 · 🇰🇷 MM/DD HH:MM 장중/마감)
+      const fmtMd = (iso) => {
+        const m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+        return m ? `${Number(m[1])}/${Number(m[2])}` : '';
+      };
+      const fmtHm = (txt) => {
+        const m = String(txt || '').match(/(\d{2}:\d{2})/);
+        return m ? m[1] : '';
+      };
+      const usMeta = _US_BRIDGE_META_CACHE || (state.marketCountry === 'US' && typeof DATA_META === 'object' ? DATA_META : null) || {};
+      const krMeta = _KR_BRIDGE_META_CACHE || (state.marketCountry === 'KR' && typeof DATA_META === 'object' ? DATA_META : null) || {};
+      const usMd = fmtMd(usMeta.priceDate || usMeta.baseDate);
+      const krMd = fmtMd(krMeta.priceDate || krMeta.baseDate);
+      const krHm = fmtHm(krMeta.updatedAt);
+      const krIsIntraday = String(krMeta.priceSession || '').toUpperCase() === 'INTRADAY' || String(krMeta.updatedAt || '').includes('장중');
+      const usStamp = usMd ? `🇺🇸 ${usMd} 마감` : '';
+      const krStamp = krMd ? `🇰🇷 ${krMd}${krHm ? ' ' + krHm : ''} ${krIsIntraday ? '장중' : '마감'}` : '';
+      const bridgeStampText = [usStamp, krStamp].filter(Boolean).join(' · ');
+
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-600/20 border border-blue-500/40 text-blue-300">US → KR BRIDGE</span>
-              <h3 class="text-sm sm:text-base font-bold text-white">간밤 미장 → 오늘 국장 섹터 연결</h3>
-            </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-600/20 border border-blue-500/40 text-blue-300">US → KR BRIDGE</span>
+            <h3 class="text-sm sm:text-base font-bold text-white">간밤 미장 → 오늘 국장 섹터 연결</h3>
+            ${bridgeStampText ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#0d1117] border border-gray-700/80 text-gray-300">${escapeHtml(bridgeStampText)}</span>` : ''}
+            <button type="button" id="btn-refresh-us-kr-bridge" onclick="refreshUsKrSectorBridgeCard()" title="서버에서 최신 미장·국장 브리지 데이터 다시 불러오기" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition">↻ 새로고침</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">${idxChips}</div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">${cardsHtml}</div>`;
+    }
+
+    async function refreshUsKrSectorBridgeCard() {
+      const btn = document.getElementById('btn-refresh-us-kr-bridge');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '↻ 갱신중...';
+      }
+      try {
+        await ensureBridgeDatasetsLoaded(true);
+        await renderUsKrSectorBridgeCard();
+      } catch (_) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '↻ 새로고침';
+        }
+      }
     }
 
     // -------------------------------------------------------------------------
