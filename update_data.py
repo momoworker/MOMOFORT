@@ -7379,9 +7379,17 @@ def main():
     except Exception as _ote:
         print(f"[Onset Transitions Warn] 변동 리포트 분석 오류(파이프라인 계속 진행): {_ote}")
 
+    # [v81.35] 텔레그램 BUY/SELL 콜 발송 이력을 신호 기록(SIGNAL_VERIFY)에 함께 기록하기 위해 선실행
+    _tg_call_log = {}
+    try:
+        _part_for_tg = payload.get("PARTICIPATION") or {}
+        _tg_call_log = send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status, participation=_part_for_tg) or {}
+    except Exception as _tge:
+        print(f"[Telegram Call Warn] 발송 로그 수집 오류: {_tge}")
+
     # [v80.61] 신호 성과 검증 파이프라인 (payload["SIGNAL_VERIFY"] 임베드 + signal_history.json 동기화)
     try:
-        payload["SIGNAL_VERIFY"] = build_signal_verification_pipeline(active_stocks, payload, PRICE_SESSION["priceDate"])
+        payload["SIGNAL_VERIFY"] = build_signal_verification_pipeline(active_stocks, payload, PRICE_SESSION["priceDate"], tg_dispatch_log=_tg_call_log)
     except Exception as _sve:
         print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
 
@@ -7451,7 +7459,7 @@ def main():
     part_obj = payload.get("PARTICIPATION") or {}
     send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status, participation=part_obj)
     send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"], participation=part_obj)
-    send_telegram_buy_sell_calls(active_stocks, PRICE_SESSION["priceDate"], my_pf_status, participation=part_obj)
+    # [v81.35] send_telegram_buy_sell_calls는 SIGNAL_VERIFY 기록 연계를 위해 위에서 선실행됨
     # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
     save_full_krx_search_index()
     sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
@@ -7847,18 +7855,20 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
 
 
-def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None, participation: dict = None):
+def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None, participation: dict = None) -> dict:
     """
-    [v70] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송
+    [v81.35] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송 + 웹 검증용 발송 이력(dict) 반환
     - SELL 콜: 보유 감시 종목 중 ATR 손절선 이탈 / 방어선 4% 이내 근접 / 1차 익절(1:2) 도달 / 이탈(EXIT) / 주의공시 발생 시 종목별 발송
     - BUY 콜: 초입(2,000억+ · 완전정배열) 중 주의공시 없음 · 점수>=10.5 · RS>=85 · 손절폭<=13% · 4주선 이격(-3%~+6.5%) · 수급 양호 종목 최대 3건 개별 발송
     """
+    dispatch_log = {}
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat_id:
-        return
+    tg_configured = bool(token and chat_id)
 
     def _post_tg(text_msg: str):
+        if not tg_configured:
+            return False, "TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID 미설정"
         try:
             api_url = f"https://api.telegram.org/bot{token}/sendMessage"
             body = json.dumps({
@@ -7868,10 +7878,12 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
             }).encode("utf-8")
             req = urllib.request.Request(api_url, data=body, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=10) as resp:
-                return resp.status == 200
+                if resp.status == 200:
+                    return True, ""
+                return False, f"Telegram HTTP {resp.status}"
         except Exception as e:
             print("[Telegram Call Warn]", e)
-            return False
+            return False, str(e)[:160]
 
     # 1) 보유 종목 SELL / 방어선 점검 콜
     sell_sent = 0
@@ -7905,7 +7917,16 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
             f"• 대응: {action}",
             f"🔗 차트 점검: https://momofort.com/{tk}"
         ])
-        if _post_tg(msg):
+        ok_s, err_s = _post_tg(msg)
+        dispatch_log[tk] = {
+            "callType": "SELL",
+            "sent": bool(ok_s),
+            "sentAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST") if ok_s else None,
+            "error": err_s or "",
+            "breadthWarnAttached": False,
+            "reason": al,
+        }
+        if ok_s:
             sell_sent += 1
             time.sleep(0.35)
 
@@ -7982,11 +8003,21 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
             f"• 주봉 ATR 방어선: {stop_p:,}원 (-{stop_pct:.1f}%) · 1차 목표(1:2): {tp1:,}원 (+{tp1_pct:.1f}%)" + cat_line,
             f"🔗 차트 바로가기: https://momofort.com/{tk}"
         ])
-        if _post_tg(msg):
+        ok_b, err_b = _post_tg(msg)
+        dispatch_log[tk] = {
+            "callType": "BUY",
+            "sent": bool(ok_b),
+            "sentAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST") if ok_b else None,
+            "error": err_b or "",
+            "breadthWarnAttached": bool(breadth_warn_line),
+            "reason": "초입 BUY 콜 조건 충족" + (" ([시장 폭 주의] 포함)" if breadth_warn_line else ""),
+        }
+        if ok_b:
             buy_sent += 1
             time.sleep(0.35)
 
-    print(f"[Telegram 자동 콜 완료] BUY 콜 {buy_sent}건 / SELL·점검 콜 {sell_sent}건 발송")
+    print(f"[Telegram 자동 콜 완료] BUY 콜 {buy_sent}건 / SELL·점검 콜 {sell_sent}건 발송 (브레드스경고={bool(breadth_warn_line)})")
+    return dispatch_log
 
 
 def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dict, price_date: str, my_pf_status: list = None):
@@ -8530,7 +8561,7 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
     return retro
 
 
-def build_signal_verification_pipeline(active_stocks: list, payload: dict, price_date: str) -> dict:
+def build_signal_verification_pipeline(active_stocks: list, payload: dict, price_date: str, tg_dispatch_log: dict = None) -> dict:
     """
     [v80.61] 신호 성과 검증 파이프라인 (검증 층위)
     - 영속성: payload["SIGNAL_VERIFY"] 임베드(GitHub Actions data.json 커밋백) + signal_history.json 동기화
@@ -8785,6 +8816,27 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         "retroEvents": retro_events,
         "dailyLog": active_daily_log,
     }
+
+    # [v81.35] 당일(price_date) 이벤트에 텔레그램 BUY/SELL 콜 발송 여부·시각·실패 사유·[시장 폭 주의] 포함 여부 기록
+    _tg_map = tg_dispatch_log if isinstance(tg_dispatch_log, dict) else {}
+    _align_r_sv = _sv_parse_float(part.get("weeklyAlignedRatio"))
+    _breadth_warn_sv = (_align_r_sv is not None and _align_r_sv < BREADTH_ENTRY_MIN_PCT)
+    for _ev in live_events:
+        if not isinstance(_ev, dict):
+            continue
+        if str(_ev.get("date") or "") == str(price_date):
+            _etk = str(_ev.get("ticker") or "").zfill(6)
+            if _etk in _tg_map:
+                _ev["telegram"] = dict(_tg_map[_etk])
+            elif not _ev.get("telegram"):
+                _ev["telegram"] = {
+                    "callType": "NONE",
+                    "sent": False,
+                    "sentAt": None,
+                    "error": "",
+                    "breadthWarnAttached": False,
+                    "reason": "BUY 콜 상위3·엄격필터(점수≥10.5·RS≥85) 미해당" if str(_ev.get("grade") or "").upper() == "B" else "관찰(W) 등급 — BUY 콜 비대상",
+                }
 
     try:
         with open(hist_path, "w", encoding="utf-8") as f:
