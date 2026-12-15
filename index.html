@@ -12086,7 +12086,8 @@
       if (capEl) {
         const fT = pts.length ? String(pts[0].t || '').slice(0, 7) : '';
         const lT = pts.length ? String(pts[pts.length - 1].t || '').slice(0, 7) : '';
-        capEl.textContent = fT && lT ? `${sel.name} · ${fT} ~ ${lT} (${pts.length}일)` : `${sel.name} 일간 중앙값 추이 (${pts.length}일)`;
+        const baseCap = fT && lT ? `${sel.name} · ${fT} ~ ${lT} (${pts.length}일)` : `${sel.name} 일간 중앙값 추이 (${pts.length}일)`;
+        capEl.textContent = allPts.length < gpuDays ? `${baseCap} · 누적 수집 중 (${allPts.length}/365일)` : baseCap;
       }
 
       const canvas = document.getElementById('macroGpuPriceChart');
@@ -12272,7 +12273,9 @@
       if (capEl) {
         const firstT = viewPts.length ? String(viewPts[0].t || '').slice(0, 7) : '';
         const lastT = viewPts.length ? String(viewPts[viewPts.length - 1].t || '').slice(0, 7) : '';
-        capEl.textContent = firstT && lastT ? `${firstT} ~ ${lastT} (${viewPts.length}개 구간)` : `${activeS.label} (${viewPts.length}개 구간)`;
+        const baseCap = firstT && lastT ? `${firstT} ~ ${lastT} (${viewPts.length}개 구간)` : `${activeS.label} (${viewPts.length}개 구간)`;
+        const isSpotAccum = _selectedMemKey !== 'ppi' && activeS.pts.length < 365 && (rangeDays === 0 || activeS.pts.length < rangeDays);
+        capEl.textContent = isSpotAccum ? `${baseCap} · 일간 누적 수집 중 (${activeS.pts.length}/365일)` : baseCap;
       }
 
       const canvas = document.getElementById('macroMemoryPriceChart');
@@ -17842,7 +17845,11 @@
 
       if (hasTrend) {
         if (emptyEl) emptyEl.classList.add('hidden');
-        if (badgeEl) badgeEl.textContent = `OpenRouter 공식 API · ${Math.min(st.win, trend.dates.length)}일 추이`;
+        if (badgeEl) {
+          badgeEl.textContent = st.win > trend.dates.length
+            ? `OpenRouter 공식 API · 누적 수집 중 (${trend.dates.length}/365일)`
+            : `OpenRouter 공식 API · ${Math.min(st.win, trend.dates.length)}일 추이`;
+        }
         const sliceLen = Math.min(st.win, trend.dates.length);
         const startIdx = trend.dates.length - sliceLen;
         const labels = trend.dates.slice(startIdx).map(dt => String(dt).slice(5));
