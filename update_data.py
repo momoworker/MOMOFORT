@@ -5221,15 +5221,24 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     try:
         _since_cnn = (datetime.now(timezone(timedelta(hours=9))) - timedelta(days=30)).strftime("%Y-%m-%d")
         _cnn_url = f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{_since_cnn}"
-        _cnn_resp = requests.get(
-            _cnn_url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-                "Accept": "application/json",
-                "Referer": "https://edition.cnn.com/"
-            },
-            timeout=12
-        )
+        _cnn_resp = None
+        try:
+            _w_resp = requests.get("https://momofort.com/api/cnn-fg", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+            if _w_resp.status_code == 200 and '"fear_and_greed"' in _w_resp.text:
+                _cnn_resp = _w_resp
+        except Exception:
+            pass
+        if _cnn_resp is None:
+            _cnn_resp = requests.get(
+
+                _cnn_url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                    "Accept": "application/json",
+                    "Referer": "https://edition.cnn.com/"
+                },
+                timeout=12
+            )
         _cnn_j = {}
         if _cnn_resp.status_code == 200:
             _cnn_j = _cnn_resp.json() or {}
