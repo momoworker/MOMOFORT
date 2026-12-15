@@ -7385,6 +7385,46 @@ def main():
     except Exception as _sve:
         print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
 
+    # [v81.25] 파이프라인 무중단 헬스체크: 핵심 섹션 결측·급감 감지 및 텔레그램 자동 경보
+    _hc_warns = []
+    try:
+        _st_cnt = len(payload.get("STOCKS_DATA") or [])
+        if _st_cnt < 100:
+            _hc_warns.append(f"STOCKS_DATA 급감({_st_cnt}개)")
+        _ms_chk = payload.get("MARKET_SUPPLY_TOP") or {}
+        if not (_ms_chk.get("foreignTop") or []) or not (_ms_chk.get("instTop") or []):
+            _hc_warns.append(f"MARKET_SUPPLY_TOP 공백(외인 {len(_ms_chk.get('foreignTop') or [])} / 기관 {len(_ms_chk.get('instTop') or [])})")
+        _fs_chk = payload.get("FLOW_STREAKS") or {}
+        if not (_fs_chk.get("foreignTop10") or []) or not (_fs_chk.get("instTop10") or []):
+            _hc_warns.append(f"FLOW_STREAKS 공백(외인 {len(_fs_chk.get('foreignTop10') or [])} / 기관 {len(_fs_chk.get('instTop10') or [])})")
+        _mac_cnt = len(payload.get("MACRO_YIELDS") or [])
+        if _mac_cnt < 15:
+            _hc_warns.append(f"MACRO_YIELDS 부족({_mac_cnt}개)")
+        _exp_chk = payload.get("EXPORT_RADAR") or {}
+        if not (_exp_chk.get("items") or _exp_chk.get("monthly") or []):
+            _hc_warns.append("EXPORT_RADAR 수출 데이터 공백")
+        if not isinstance(payload.get("PARTICIPATION"), dict) or not payload["PARTICIPATION"].get("totalScanned"):
+            _hc_warns.append("PARTICIPATION 시장 참여도 누락")
+        payload["PIPELINE_HEALTH"] = {
+            "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+            "ok": len(_hc_warns) == 0,
+            "warnings": _hc_warns,
+        }
+        if _hc_warns:
+            print(f"[v81.25 HEALTHCHECK WARN] {', '.join(_hc_warns)}")
+            _tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+            _tg_cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+            if _tg_tok and _tg_cid:
+                _hc_lines = [
+                    f"[MOMOFORT 파이프라인 결측 경보] {PRICE_SESSION['priceDate']}",
+                    "아래 핵심 섹션에서 데이터 공백/급감이 감지되었습니다:",
+                ] + [f"- {w}" for w in _hc_warns]
+                _send_telegram_text_chunks(_tg_tok, _tg_cid, _hc_lines)
+        else:
+            print("[v81.25 HEALTHCHECK] 핵심 6대 섹션 정상 확인")
+    except Exception as _hce:
+        print(f"[v81.25 HEALTHCHECK] 경고: {_hce}")
+
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(serialized.encode("utf-8")) > MAX_SAFE_JSON_BYTES:
