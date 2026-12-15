@@ -9475,11 +9475,17 @@
       _liveCnnFgBusy = true;
       try {
         const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-        // [v81.44] Safari CORS 프리플라이트(Cache-Control 헤더 거부) 방지를 위해 순수 Simple GET 호출
-        let res = await fetch(`https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`);
-        if (!res.ok) {
-          res = await fetch('https://production.dataviz.cnn.io/index/fearandgreed/graphdata');
+        // [v81.45] 동일 출처 /api/cnn-fg 우선 호출(CSP·봇차단 완전 우회), 미배포 시 CNN 공식 API 직접 폴백
+        let res = null;
+        try {
+          res = await fetch('/api/cnn-fg');
+        } catch (e) { res = null; }
+        if (!res || !res.ok) {
+          try {
+            res = await fetch(`https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`);
+          } catch (e) { res = null; }
         }
+        if (!res || !res.ok) return;
         if (!res.ok) return;
         const j = await res.json();
         const f = j && j.fear_and_greed;
