@@ -85,12 +85,14 @@ async function verifyScopedPinWithLockout(env, request, scope, expectedPin, inpu
   const LOCK_MS = 30 * 60 * 1000;
   const policyWarn = checkPinStrengthWarning(expectedPin);
 
+  let hadIpFail = false;
   if (kvStore) {
     try {
       const [ipRec, glRec] = await Promise.all([
         kvStore.get(ipFailKey, "json"),
         kvStore.get(globalFailKey, "json")
       ]);
+      hadIpFail = Boolean(ipRec && ((ipRec.count || 0) > 0 || ipRec.lockedUntil));
       if (ipRec && ipRec.lockedUntil && nowMs < ipRec.lockedUntil) {
         const remMin = Math.max(1, Math.ceil((ipRec.lockedUntil - nowMs) / 60000));
         return { ok: false, status: 429, error: `보안 잠금: PIN ${MAX_IP_FAILS}회 이상 오입력으로 약 ${remMin}분간 차단되었습니다.`, policyWarn };
@@ -125,7 +127,7 @@ async function verifyScopedPinWithLockout(env, request, scope, expectedPin, inpu
     return { ok: false, status: 401, error: `PIN이 일치하지 않습니다.${remMsg}`, policyWarn };
   }
 
-  if (kvStore) {
+  if (kvStore && hadIpFail) {
     try { await kvStore.delete(ipFailKey); } catch (_e) {}
   }
   return { ok: true, status: 200, policyWarn };
@@ -589,44 +591,47 @@ export default {
               byTime.set(hhmm, { t: hhmm, ind: toEok(indW), frg: toEok(frgW), ins: toEok(insW), etc: toEok(etcW) });
             }
           }
-          // [v73.20] 당일 KV 누적 병합으로 오전(09:00~12:44) 구간 누락 원천 방지
+          // [v81.32] KV 단일 키 병합(latestSpotKey) + 영속 updatedAt 20분 쓰로틀 + 메모리 폴백(429 무중단)
           const spotBiz = latestBiz || todayYmd;
           const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
-          const spotKvKey = `naver_spot_${marketType.toLowerCase()}_${spotBiz}`;
+          const latestSpotKey = `naver_spot_${marketType.toLowerCase()}_latest`;
+          if (!globalThis.__mfSpotMem) globalThis.__mfSpotMem = new Map();
+          let prevSaved = null;
           let prevSpotSig = "";
+          let prevUpdatedAt = 0;
           if (kv) {
             try {
-              const prevSpot = await kv.get(spotKvKey, "json");
-              if (Array.isArray(prevSpot)) {
-                const lastP = prevSpot[prevSpot.length - 1];
-                prevSpotSig = `${prevSpot.length}:${lastP ? `${lastP.t}:${lastP.frg}:${lastP.ins}` : ""}`;
-                for (const pr of prevSpot) {
-                  if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
-                }
-              }
+              prevSaved = await kv.get(latestSpotKey, "json");
             } catch (e) {}
           }
+          if (!prevSaved) {
+            prevSaved = globalThis.__mfSpotMem.get(latestSpotKey) || null;
+          }
+          if (prevSaved && Array.isArray(prevSaved.rows)) {
+            prevUpdatedAt = Number(prevSaved.updatedAt || 0);
+            if (String(prevSaved.bizdate || "") === spotBiz) {
+              const lastP = prevSaved.rows[prevSaved.rows.length - 1];
+              prevSpotSig = `${prevSaved.rows.length}:${lastP ? `${lastP.t}:${lastP.frg}:${lastP.ins}` : ""}`;
+              for (const pr of prevSaved.rows) {
+                if (pr && pr.t && !byTime.has(pr.t)) byTime.set(pr.t, pr);
+              }
+            }
+          }
           let rows = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
-          const latestSpotKey = `naver_spot_${marketType.toLowerCase()}_latest`;
-          if (kv && rows.length) {
+          if (rows.length) {
+            const nowMs = Date.now();
+            globalThis.__mfSpotMem.set(latestSpotKey, { bizdate: spotBiz, updatedAt: nowMs, rows });
             const lastR = rows[rows.length - 1];
             const nextSpotSig = `${rows.length}:${lastR ? `${lastR.t}:${lastR.frg}:${lastR.ins}` : ""}`;
-            if (nextSpotSig !== prevSpotSig && canWriteKv(spotKvKey, 900000)) {
+            const kvIntervalElapsed = (nowMs - prevUpdatedAt) >= 1200000; // 20분 전역 쓰로틀
+            if (kv && nextSpotSig !== prevSpotSig && kvIntervalElapsed && canWriteKv(latestSpotKey, 1200000)) {
               try {
-                await kv.put(spotKvKey, JSON.stringify(rows), { expirationTtl: 7 * 86400 });
-                if (canWriteKv(latestSpotKey, 3600000)) {
-                  await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, rows }), { expirationTtl: 14 * 86400 });
-                }
+                await kv.put(latestSpotKey, JSON.stringify({ bizdate: spotBiz, updatedAt: nowMs, rows }), { expirationTtl: 14 * 86400 });
               } catch (e) {}
             }
-          } else if (kv && !rows.length) {
-            try {
-              const lastSaved = await kv.get(latestSpotKey, "json");
-              if (lastSaved && Array.isArray(lastSaved.rows) && lastSaved.rows.length) {
-                rows = lastSaved.rows;
-                if (!latestBiz && lastSaved.bizdate) latestBiz = String(lastSaved.bizdate);
-              }
-            } catch (e) {}
+          } else if (prevSaved && Array.isArray(prevSaved.rows) && prevSaved.rows.length) {
+            rows = prevSaved.rows;
+            if (!latestBiz && prevSaved.bizdate) latestBiz = String(prevSaved.bizdate);
           }
           return { rows, bizdate: latestBiz };
         } catch (e) {
@@ -648,37 +653,47 @@ export default {
         const kstDay = kstNow.getUTCDay();
         const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
         const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550);
-        const kvKey = `kis_deriv_eok_series_${todayYmd}`;
+        // [v81.32] 파생 KV 단일 키 병합(latestDerivKey) + 영속 updatedAt 20분 쓰로틀 + 메모리 폴백
+        const latestDerivKey = "kis_deriv_eok_series_latest";
         let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
+        let prevDerivObj = null;
+        let prevDerivUpdatedAt = 0;
         if (kv) {
           try {
-            const prev = await kv.get(kvKey, "json");
-            if (prev && typeof prev === "object") stored = { ...stored, ...prev };
+            prevDerivObj = await kv.get(latestDerivKey, "json");
           } catch (e) {}
         }
-        const latestDerivKey = "kis_deriv_eok_series_latest";
+        if (!prevDerivObj && globalThis.__mfDerivMem) {
+          prevDerivObj = globalThis.__mfDerivMem;
+        }
+        if (prevDerivObj && prevDerivObj.series && typeof prevDerivObj.series === "object") {
+          prevDerivUpdatedAt = Number(prevDerivObj.updatedAt || 0);
+          if (String(prevDerivObj.bizdate || "") === todayYmd) {
+            stored = { ...stored, ...prevDerivObj.series };
+          }
+        }
         let hasStored = Object.values(stored).some(arr => Array.isArray(arr) && arr.length > 0);
-        if (!isDerivLiveWin && hasStored) {
-          return { enabled: true, ok: true, unit: "억원", series: stored, error: "", marketClosed: true };
-        }
-        if (!isDerivLiveWin && !hasStored && kv) {
-          try {
-            const lastDeriv = await kv.get(latestDerivKey, "json");
-            if (lastDeriv && lastDeriv.series && Object.values(lastDeriv.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
-              stored = { ...stored, ...lastDeriv.series };
-              hasStored = true;
-              return { enabled: true, ok: true, unit: "억원", series: stored, bizdate: lastDeriv.bizdate || "", error: "", marketClosed: true };
-            }
-          } catch (e) {}
+        if (!isDerivLiveWin) {
+          if (hasStored) {
+            return { enabled: true, ok: true, unit: "억원", series: stored, bizdate: todayYmd, error: "", marketClosed: true };
+          }
+          if (prevDerivObj && prevDerivObj.series && Object.values(prevDerivObj.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
+            stored = { ...stored, ...prevDerivObj.series };
+            return { enabled: true, ok: true, unit: "억원", series: stored, bizdate: prevDerivObj.bizdate || "", error: "", marketClosed: true };
+          }
         }
 
-        // 1) Access Token (KV 캐시 우선 -> 1분 1회 발급 제한 보호)
+        // 1) Access Token (메모리 캐시 -> KV 캐시 -> 1분 1회 발급 제한 보호)
         let token = "";
-        if (kv) {
+        if (globalThis.__mfKisToken && globalThis.__mfKisToken.token && Number(globalThis.__mfKisToken.exp || 0) > Date.now() + 300000) {
+          token = globalThis.__mfKisToken.token;
+        }
+        if (!token && kv) {
           try {
             const cached = await kv.get("kis_access_token_v1", "json");
             if (cached && cached.token && Number(cached.exp || 0) > Date.now() + 300000) {
               token = cached.token;
+              globalThis.__mfKisToken = { token, exp: Number(cached.exp) };
             }
           } catch (e) {}
         }
@@ -694,9 +709,11 @@ export default {
           if (!token) {
             return { enabled: true, ok: false, error: `KIS 토큰 발급 실패: ${tj.error_description || tj.msg1 || tr.status}` };
           }
+          const expMs = Date.now() + 18 * 3600 * 1000;
+          globalThis.__mfKisToken = { token, exp: expMs };
           if (kv) {
             try {
-              await kv.put("kis_access_token_v1", JSON.stringify({ token, exp: Date.now() + 18 * 3600 * 1000 }), { expirationTtl: 19 * 3600 });
+              await kv.put("kis_access_token_v1", JSON.stringify({ token, exp: expMs }), { expirationTtl: 19 * 3600 });
             } catch (e) {}
           }
         }
@@ -772,25 +789,20 @@ export default {
           stored[item.key] = Array.from(byT.values()).sort((a, b) => a.t.localeCompare(b.t)).slice(-300);
         }
 
-        if (gotAny && kv) {
+        if (gotAny) {
+          const nowMs = Date.now();
+          globalThis.__mfDerivMem = { bizdate: todayYmd, updatedAt: nowMs, series: stored };
           const nextDerivSig = _derivSig(stored);
-          if ((nextDerivSig !== prevDerivSig || !hasStored) && canWriteKv(kvKey, 900000)) {
+          const kvIntervalElapsed = (nowMs - prevDerivUpdatedAt) >= 1200000; // 20분 전역 쓰로틀
+          if (kv && (nextDerivSig !== prevDerivSig || !hasStored) && kvIntervalElapsed && canWriteKv(latestDerivKey, 1200000)) {
             try {
-              if (isDerivLiveWin || !hasStored) {
-                await kv.put(kvKey, JSON.stringify(stored), { expirationTtl: 7 * 86400 });
-              }
-              if (canWriteKv(latestDerivKey, 3600000)) {
-                await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, series: stored }), { expirationTtl: 14 * 86400 });
-              }
+              await kv.put(latestDerivKey, JSON.stringify({ bizdate: todayYmd, updatedAt: nowMs, series: stored }), { expirationTtl: 14 * 86400 });
             } catch (e) {}
           }
-        } else if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && kv) {
-          try {
-            const lastDeriv = await kv.get(latestDerivKey, "json");
-            if (lastDeriv && lastDeriv.series && Object.values(lastDeriv.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
-              stored = { ...stored, ...lastDeriv.series };
-            }
-          } catch (e) {}
+        } else if (!gotAny && !Object.values(stored).some(arr => arr.length > 0) && prevDerivObj && prevDerivObj.series) {
+          if (Object.values(prevDerivObj.series).some(arr => Array.isArray(arr) && arr.length > 0)) {
+            stored = { ...stored, ...prevDerivObj.series };
+          }
         }
 
         return {
@@ -900,7 +912,7 @@ export default {
             "12:00": buildReport("12:00", "12:00 장중 중간 수급 리포트"),
             "16:15": buildReport("16:15", "16:15 장 마감 종합 수급 리포트")
           }
-        }, 10);
+        }, (kstNow.getUTCDay() >= 1 && kstNow.getUTCDay() <= 5 && (kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes()) >= 855 && (kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes()) <= 1550) ? 30 : 300);
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }), {
           status: 500,
@@ -3805,8 +3817,25 @@ export default {
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8" },
         });
       } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
+        const errMsg = String(err && err.message ? err.message : err);
+        const isQuota = /429|limit|quota|exceeded/i.test(errMsg);
+        if (request.method === "GET") {
+          return new Response(JSON.stringify({
+            ok: true,
+            kvBound: true,
+            degraded: true,
+            posts: [],
+            notice: isQuota ? "일시적으로 방명록 저장소 한도에 도달해 잠시 조회가 지연되고 있습니다." : "방명록을 불러오는 중 일시적 오류가 발생했습니다."
+          }), {
+            status: 200,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+        return new Response(JSON.stringify({
+          ok: false,
+          error: isQuota ? "일시적으로 저장소 일일 쓰기 한도에 도달했습니다. 잠시 후 다시 시도해 주세요." : errMsg
+        }), {
+          status: isQuota ? 503 : 500,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
         });
       }
@@ -3863,9 +3892,12 @@ export default {
           });
         }
         if (kv && action === "clear") {
-          await kv.put(VISIT_KEY, "[]");
+          try { await kv.put(VISIT_KEY, "[]"); } catch (_e) {}
         }
-        const raw = kv ? await kv.get(VISIT_KEY) : "[]";
+        let raw = "[]";
+        if (kv) {
+          try { raw = (await kv.get(VISIT_KEY)) || "[]"; } catch (_e) { raw = "[]"; }
+        }
         const list = raw ? JSON.parse(raw) : [];
         const rows = Array.isArray(list) ? list : [];
         const uniqIps = new Set(rows.map(r => r.ip)).size;
@@ -3944,7 +3976,7 @@ export default {
       if (/\.(py|toml|env|yml|yaml|sh|bak|zip|md|sql|log|key|pem|ini)$/i.test(url.pathname) || /^\/(worker\.js|wrangler\.jsonc?|preview_[^/]*|\.git\/|\.github\/)/i.test(url.pathname)) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
-      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "orders", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
       const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
@@ -3966,21 +3998,31 @@ export default {
           : (/Windows/i.test(ua) ? "Windows" : (isBot ? "Bot" : "Other")))));
         const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " ");
         console.log(`[VISIT] ${nowKst} | ${ip} | ${loc} | ${url.pathname} | ${device}`);
-        // [v81.04] 봇/크롤러·빈 UA는 KV PUT 제외 + 동일 IP 60분(3600초) 중복 제외로 KV 일일 쓰기 한도 보호
+        // [v81.32] 방문자 KV PUT 대폭 절감: 동일 IP 24시간 중복 제외 + 전역 10분 쓰로틀 + 메모리 선차단
         if (!isBot && env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
-          ctx.waitUntil((async () => {
-            try {
-              const VISIT_KEY = "momofort_visits_v1";
-              const raw = await env.GUESTBOOK_KV.get(VISIT_KEY);
-              const list = raw ? JSON.parse(raw) : [];
-              const arr = Array.isArray(list) ? list : [];
-              const nowMs = Date.now();
-              const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 3600000);
-              if (recentSame) return;
-              const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 100);
-              await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
-            } catch (e) {}
-          })());
+          if (!globalThis.__mfVisitIpTs) globalThis.__mfVisitIpTs = new Map();
+          const nowVisitMs = Date.now();
+          const memLastIp = globalThis.__mfVisitIpTs.get(ip) || 0;
+          const memLastGlobal = globalThis.__mfVisitGlobalTs || 0;
+          if ((nowVisitMs - memLastIp) >= 86400000 && (nowVisitMs - memLastGlobal) >= 600000) {
+            globalThis.__mfVisitIpTs.set(ip, nowVisitMs);
+            if (globalThis.__mfVisitIpTs.size > 500) globalThis.__mfVisitIpTs.clear();
+            ctx.waitUntil((async () => {
+              try {
+                const VISIT_KEY = "momofort_visits_v1";
+                const raw = await env.GUESTBOOK_KV.get(VISIT_KEY);
+                const list = raw ? JSON.parse(raw) : [];
+                const arr = Array.isArray(list) ? list : [];
+                const nowMs = Date.now();
+                if (arr.length && (nowMs - (arr[0].ts || 0)) < 600000) return;
+                const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 86400000);
+                if (recentSame) return;
+                globalThis.__mfVisitGlobalTs = nowMs;
+                const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 100);
+                await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
+              } catch (e) {}
+            })());
+          }
         }
       }
       const assetResp = await env.ASSETS.fetch(request);
