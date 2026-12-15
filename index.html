@@ -9475,7 +9475,11 @@
       _liveCnnFgBusy = true;
       try {
         const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-        const res = await fetch(`https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`, { mode: 'cors', cache: 'no-store' });
+        // [v81.44] Safari CORS 프리플라이트(Cache-Control 헤더 거부) 방지를 위해 순수 Simple GET 호출
+        let res = await fetch(`https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`);
+        if (!res.ok) {
+          res = await fetch('https://production.dataviz.cnn.io/index/fearandgreed/graphdata');
+        }
         if (!res.ok) return;
         const j = await res.json();
         const f = j && j.fear_and_greed;
@@ -9483,9 +9487,9 @@
 
         const score = Math.round(Number(f.score) * 10) / 10;
         const prev = (f.previous_close != null && isFinite(Number(f.previous_close))) ? Math.round(Number(f.previous_close) * 10) / 10 : FEAR_GREED_DATA.US.prevClose;
-        const w1 = (f.previous_1_week != null && isFinite(Number(f.previous_1_week))) ? Math.round(Number(f.previous_1_week) * 10) / 10 : FEAR_GREED_DATA.US.weekAgo;
-        const m1 = (f.previous_1_month != null && isFinite(Number(f.previous_1_month))) ? Math.round(Number(f.previous_1_month) * 10) / 10 : FEAR_GREED_DATA.US.monthAgo;
-        const y1 = (f.previous_1_year != null && isFinite(Number(f.previous_1_year))) ? Math.round(Number(f.previous_1_year) * 10) / 10 : FEAR_GREED_DATA.US.yearAgo;
+        const w1 = (f.previous_1_week != null && isFinite(Number(f.previous_1_week))) ? Math.round(Number(f.previous_1_week) * 10) / 10 : FEAR_GREED_DATA.US.week1Ago;
+        const m1 = (f.previous_1_month != null && isFinite(Number(f.previous_1_month))) ? Math.round(Number(f.previous_1_month) * 10) / 10 : FEAR_GREED_DATA.US.month1Ago;
+        const y1 = (f.previous_1_year != null && isFinite(Number(f.previous_1_year))) ? Math.round(Number(f.previous_1_year) * 10) / 10 : FEAR_GREED_DATA.US.year1Ago;
         const diff = (prev != null && isFinite(Number(prev))) ? Math.round((score - Number(prev)) * 10) / 10 : 0;
 
         const lblOf = (s) => s < 25 ? ['극단적 공포 (Extreme Fear)', 'extreme_fear']
@@ -9499,12 +9503,13 @@
         const us = FEAR_GREED_DATA.US;
         us.score = score;
         us.change = diff;
+        us.status = lbl;
         us.label = lbl;
         us.labelCode = code;
         us.prevClose = prev;
-        us.weekAgo = w1;
-        us.monthAgo = m1;
-        us.yearAgo = y1;
+        us.week1Ago = w1;
+        us.month1Ago = m1;
+        us.year1Ago = y1;
         if (typeof us.summary === 'string') {
           const tail = us.summary.includes('—') ? us.summary.slice(us.summary.indexOf('—')) : '';
           us.summary = `CNN 공식 Fear & Greed ${score}pt('${lbl}') ${tail}`.trim();
