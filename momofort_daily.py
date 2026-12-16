@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""MOMOFORT 숫자보장 — 규칙 일지 (종이/도면 질감 · 평일 5장 + 금요일 복기 1장).
+"""MOMOFORT 숫자보장 — 규칙 일지 (종이/도면 질감 · 평일 기본 5~6장 + 금요일 복기 1장).
 
 차별화 방향: 시황 대시보드가 아니라 '내 규칙이 오늘 뭐라고 했고, 내일 뭘 하고 뭘 안 할 건가'를 적는 규칙 일지.
-- 평일(월~목) 5장:
-  1. 01_today_verdict.png       : 오늘의 판정 (판정 한 문장 + 도장 + 내일 할 것 / 내일 안 할 것 + 하단 핵심 3숫자)
-  2. 02_plan_vs_result.png      : 어제 계획, 오늘 결과 (어제 1장 계획 문장 그대로 대조, 빗나간 날도 기록)
-  3. 03_lifecycle.png           : 들어온 놈, 버티는 놈, 나간 놈 (생애주기 · 초입 주차/나이 · 한 단어 이탈 사유)
-  4. 04_waiting_map.png         : 기다림의 지도 (밴드 안 + 밴드 밖 눌림까지 남은 거리 %)
-  5. 05_defense_and_breadth.png : 지킬 것 (방어선 이탈=재점검) + 시장 폭 (주봉 정배열 순환 위치 해석)
-- 금요일 6장 추가:
-  6. 06_weekly_review.png       : 이번 주 복기 (계획 이행 요약 + 실측·소급 신호 기록, 나쁜 구간·표본 수 명시)
+- 평일(월~목) 동적 장표 구성:
+  · 01_today_verdict.png       : 오늘의 판정 (판정 한 문장 + 도장 + 내일 할 것 / 내일 안 할 것 + 하단 핵심 3숫자)
+  · 02_plan_vs_result.png      : 어제 계획, 오늘 결과 (어제 1장 계획 문장 그대로 대조, 빗나간 날도 기록)
+  · 03_lifecycle_inout.png     : 오늘 진입 · 이탈 종목 (B등급 초입 신규 진입 · 추세 이탈 전수)
+  · 04_lifecycle_stay.png      : 초입 유지 전수 (홈피 stage 기준 유지 종목 · RS 1~99)
+  · 05_band_inside.png         : 매수밴드 안 종목 (눌림/적정권 진입 후보)
+  · 06_band_outside.png        : 눌림 대기 종목 (밴드 상단까지 남은 거리 %)
+  · 07_defense_and_breadth.png : 방어선 거리 (이탈=재점검) + 시장 폭 (주봉 정배열 순환 위치 해석)
+- 금요일 추가 장표:
+  · weekly_review.png          : 이번 주 복기 (계획 이행 요약 + 실측·소급 신호 기록, 나쁜 구간·표본 수 명시)
 
 원칙:
-- 데이 모드(종이/도면 미색 + 연한 격자 + 먹색 글자 + 주황 강조 1색) · 장표 번호 배지 제거
-- 범용 지표(시장 체온·밸류에이션·업종 점수) 본문·장표 제외
+- 데이 모드(종이/도면 미색 + 연한 격자 + 먹색 글자 + 주황 강조 1색) · 실제 로고 아이콘(40×40px)
+- 범용 지표(시장 체온·밸류에이션·업종 점수) 본문·장표 제외 · 홈피 stage 모집단과 100% 일치
 - 보유·현금·비중 등 계좌 정보 완전 비공개 + 금지어 자동 검증 게이트
 - 서울외환시장 15:30 종가 고정 + Yahoo 외부 대조 + 종가 확정 전 생성 금지
 """
@@ -1107,7 +1109,7 @@ def render_chart_entered_exited(ctx: dict, out_path: str, chart_key: str = "ente
         ax,
         f"초입 {ctx['onset_count']}(B {ctx['onset_b_count']}·W {ctx['onset_w_count']}·확산 {ctx['onset_spread_count']}) + "
         f"진행 {ctx['progress_count']}(진행 {ctx['progress_pure_count']}·경계 {ctx['progress_warning_count']}·장기 {ctx['progress_longterm_count']}) = {n_total}종목\n"
-        f"홈피 stage 기준 (신규 {n_in} + 유지 {n_stay} = {n_total}) · RS = 최근 주가 상대강도 백분위(0~99)",
+        f"홈피 stage 기준 (신규 {n_in} + 유지 {n_stay} = {n_total}) · RS = 최근 주가 상대강도 백분위(1~99)",
     )
     _save_fig(fig, out_path, ctx, chart_key=chart_key)
 
