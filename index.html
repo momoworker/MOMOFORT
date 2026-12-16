@@ -4430,6 +4430,27 @@
       } catch (e) {}
     }
 
+    function _holdingRoleKey(market, ticker) {
+      const mk = (market || 'KR') === 'US' ? 'US' : 'KR';
+      let tk = String(ticker || '').trim().toUpperCase();
+      if (mk === 'KR' && tk) tk = tk.replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
+      return tk ? `${mk}|${tk}` : '';
+    }
+    function _loadHoldingRoleMap() {
+      try {
+        const raw = localStorage.getItem('momofort_holding_roles_v1');
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object') ? obj : {};
+      } catch (_) { return {}; }
+    }
+    function _saveHoldingRolePref(market, ticker, role, ts) {
+      const k = _holdingRoleKey(market, ticker);
+      if (!k) return;
+      const map = _loadHoldingRoleMap();
+      map[k] = { role: role === 'core' ? 'core' : 'swing', updatedAt: Number(ts) || Date.now() };
+      try { localStorage.setItem('momofort_holding_roles_v1', JSON.stringify(map)); } catch (_) {}
+    }
+
     function saveLocalState() {
       try {
         localStorage.setItem('kr_screener_wl_v5', JSON.stringify(Array.from(state.watchlist)));
@@ -4643,7 +4664,37 @@
             || (Array.isArray(d.journalEntries) && d.journalEntries.length > 0)
             || (Array.isArray(d.watchlist) && d.watchlist.length > 0);
           if (hasCloudData || showAlert) {
-            if (Array.isArray(d.myHoldings)) state.myHoldings = d.myHoldings;
+            if (Array.isArray(d.myHoldings)) {
+              const _prevMap = new Map();
+              (state.myHoldings || []).forEach(lh => {
+                if (!lh) return;
+                const k = _holdingRoleKey(lh.market, lh.ticker);
+                if (k) _prevMap.set(k, lh);
+              });
+              const _roleMap = _loadHoldingRoleMap();
+              let _needRolePushBack = false;
+              state.myHoldings = d.myHoldings.map(ch => {
+                if (!ch) return ch;
+                const k = _holdingRoleKey(ch.market, ch.ticker);
+                const lh = k ? _prevMap.get(k) : null;
+                const pref = k ? _roleMap[k] : null;
+                const cloudTs = Number(ch.roleUpdatedAt || 0);
+                const lhTs = Number(lh && lh.roleUpdatedAt || 0);
+                const prefTs = Number(pref && pref.updatedAt || 0);
+                const localTs = Math.max(lhTs, prefTs);
+                if (localTs > cloudTs) {
+                  const chosenRole = (lh && lhTs >= prefTs) ? (lh.role === 'core' ? 'core' : 'swing') : (pref && pref.role === 'core' ? 'core' : 'swing');
+                  if (ch.role !== chosenRole || Number(ch.roleUpdatedAt || 0) < localTs) {
+                    ch = { ...ch, role: chosenRole, roleUpdatedAt: localTs };
+                    _needRolePushBack = true;
+                  }
+                } else if (ch.role === 'core' && k) {
+                  _saveHoldingRolePref(ch.market, ch.ticker, 'core', cloudTs || Date.now());
+                }
+                return ch;
+              });
+              if (_needRolePushBack) scheduleGoogleDriveAutoSave();
+            }
             if (Array.isArray(d.journalEntries)) state.journalEntries = d.journalEntries;
             if (Array.isArray(d.watchlist)) state.watchlist = new Set(d.watchlist);
             try {
@@ -13392,7 +13443,11 @@
       const wtEl = document.getElementById(`edit-hold-wt-${id}`);
       const thEl = document.getElementById(`edit-hold-thesis-${id}`);
       const ivEl = document.getElementById(`edit-hold-inv-${id}`);
-      if (rEl) h.role = rEl.value || 'swing';
+      if (rEl) {
+        h.role = rEl.value === 'core' ? 'core' : 'swing';
+        h.roleUpdatedAt = Date.now();
+        _saveHoldingRolePref(h.market, h.ticker, h.role, h.roleUpdatedAt);
+      }
       if (wtEl) h.targetWeightPct = Number(wtEl.value || 0) || 0;
       if (thEl) h.thesis = String(thEl.value || '').trim();
       if (ivEl) h.invalidationRule = String(ivEl.value || '').trim();
@@ -13403,6 +13458,11 @@
       }
       _editingHoldingId = null;
       saveLocalState();
+      try {
+        if (_gdriveSaveTimer) { clearTimeout(_gdriveSaveTimer); _gdriveSaveTimer = null; }
+        const cfg = getGDriveConfig();
+        if (cfg && cfg.url && cfg.pin) syncToGoogleDrive(false);
+      } catch (e) {}
       renderJournalTab();
     }
 
@@ -14337,6 +14397,14 @@
             const prev = deduped[prevIdx];
             if (!(Number(prev.stopPrice) > 0) && Number(h.stopPrice) > 0) prev.stopPrice = h.stopPrice;
             if (!prev.thesis && h.thesis) prev.thesis = h.thesis;
+            if (!prev.invalidationRule && h.invalidationRule) prev.invalidationRule = h.invalidationRule;
+            if (!(Number(prev.targetWeightPct) > 0) && Number(h.targetWeightPct) > 0) prev.targetWeightPct = h.targetWeightPct;
+            if (Number(h.roleUpdatedAt || 0) > Number(prev.roleUpdatedAt || 0)) {
+              prev.role = h.role === 'core' ? 'core' : 'swing';
+              prev.roleUpdatedAt = h.roleUpdatedAt;
+            } else if (prev.role !== 'core' && h.role === 'core' && !prev.roleUpdatedAt) {
+              prev.role = 'core';
+            }
             if (Number(h.currentPrice) > 0 && !(Number(prev.currentPrice) > 0)) prev.currentPrice = h.currentPrice;
           } else {
             const ni = deduped.length;
@@ -14366,6 +14434,11 @@
             if (!merged.some(x => x.ticker === gh.ticker)) merged.push(gh);
           });
         }
+        merged.sort((a, b) => {
+          const ra = (a && a.role === 'core') ? 1 : 0;
+          const rb = (b && b.role === 'core') ? 1 : 0;
+          return ra - rb;
+        });
         const _unrecCnt = merged.filter(x => !String(x.thesis || '').trim() || !String(x.invalidationRule || '').trim()).length;
         const _unrecBadge = document.getElementById('unrecorded-thesis-badge');
         if (_unrecBadge) {
@@ -17810,6 +17883,7 @@
                 delete pendingStops[tk];
                 pendingStopsChanged = true;
               }
+              const _savedRolePref = _loadHoldingRoleMap()[_holdingRoleKey('KR', tk)];
               state.myHoldings.unshift({
                 id: Date.now() + i,
                 market: 'KR',
@@ -17819,7 +17893,8 @@
                 qty: Number(kh.qty),
                 currentPrice: Number(kh.currentPrice) || 0,
                 stopPrice: _pendingStop,
-                role: 'swing',
+                role: (_savedRolePref && _savedRolePref.role === 'core') ? 'core' : 'swing',
+                roleUpdatedAt: (_savedRolePref && _savedRolePref.updatedAt) ? _savedRolePref.updatedAt : 0,
                 thesis: '',
                 invalidationRule: '',
                 targetWeightPct: 0,
