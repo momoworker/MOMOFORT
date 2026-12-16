@@ -3875,7 +3875,7 @@
           <button id="blog-sub-btn-study" type="button" role="tab" aria-selected="false" onclick="setBlogSubTab('study')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <span>공부노트</span>
-            <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">8</span>
+            <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">20</span>
           </button>
         </div>
         <span id="blog-sub-hint" class="text-[11px] text-gray-500 hidden sm:inline">시황 노트와 투자 기초 공부노트를 한곳에서 볼 수 있습니다.</span>
@@ -3927,10 +3927,16 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/80">
-          <div id="study-cat-filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
-          <div class="flex items-center gap-2 w-full sm:w-auto">
-            <input aria-label="공부노트 제목·키워드 검색..." id="study-search-input" type="text" oninput="renderStudyNotesList()" placeholder="주제·지표 검색 (예: CPI, ATR, VIX)..." class="w-full sm:w-60 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500" />
+        <div class="flex flex-col gap-2 pt-2 border-t border-gray-800/80">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="study-cat-filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input aria-label="공부노트 제목·키워드 검색..." id="study-search-input" type="text" oninput="renderStudyNotesList()" placeholder="주제·용어 검색 (예: PER, 환율, 유가, 만기)..." class="w-full sm:w-64 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="text-gray-500 mr-1">난이도:</span>
+            <div id="study-level-filters" class="flex items-center gap-1"></div>
           </div>
         </div>
 
@@ -19684,18 +19690,20 @@
     }
 
     // =========================================================================
-    // [v81.51] 공부노트 (블로그 서브탭) — 거시·물가 / 체온·수급 / 모모포트 전략 / 실적·수출
+    // [v81.52] 공부노트 20편 (블로그 서브탭) — 입문~중급 + 모모포트 화면 가이드 & 실시간 연동
     // =========================================================================
     let _blogSubTab = 'posts'; // 'posts' | 'study'
     let _studyCatFilter = 'ALL';
+    let _studyLevelFilter = 'ALL'; // 'ALL' | '입문' | '중급'
     let _studyActiveNoteId = null;
 
     const STUDY_CATEGORIES = [
       { key: 'ALL', label: '전체', badgeCls: 'bg-blue-600/20 text-blue-300 border-blue-500/40' },
+      { key: 'basics', label: '기초 · 차트', badgeCls: 'bg-teal-500/15 text-teal-300 border-teal-500/35' },
       { key: 'macro', label: '거시 · 물가', badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' },
       { key: 'sentiment', label: '체온 · 수급', badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
       { key: 'strategy', label: '모모포트 전략', badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
-      { key: 'earnings', label: '실적 · 수출', badgeCls: 'bg-purple-500/15 text-purple-300 border-purple-500/35' }
+      { key: 'earnings', label: '실적 · 수출 · ETF', badgeCls: 'bg-purple-500/15 text-purple-300 border-purple-500/35' }
     ];
 
     function studyCatMeta(key) {
@@ -19717,20 +19725,304 @@
       return null;
     }
 
+    function _studyFmtVal(v, suffix, signed) {
+      if (v === null || v === undefined || v === '') return '—';
+      if (typeof v === 'number' && !Number.isNaN(v)) {
+        const s = (signed && v > 0 ? '+' : '') + (Number.isInteger(v) ? String(v) : v.toFixed(1));
+        return s + (suffix || '');
+      }
+      const str = String(v).trim();
+      if (!str) return '—';
+      if (/^-?\d+(\.\d+)?$/.test(str)) {
+        const num = Number(str);
+        const s = (signed && num > 0 ? '+' : '') + str;
+        return s + (suffix || '');
+      }
+      return str;
+    }
+
     const STUDY_NOTES_DATA = [
+      // ===================== 1. 기초 · 차트 (4편) =====================
+      {
+        id: 'basics-mcap-volume',
+        cat: 'basics',
+        level: '입문',
+        readMin: 3,
+        title: '시가총액 · 거래대금 · 호가창 — 차트 보기 전 꼭 알아야 할 기본기',
+        subtitle: '주가가 5,000원이라고 싼 게 아닙니다. 기업 덩치(시가총액)와 유동성(거래대금)을 읽는 첫걸음입니다.',
+        tags: ['시가총액', '거래대금', '호가창', '슬리피지', '유동성', '초보', '기초'],
+        whereInApp: '주도주 초입·진행 탭에서 각 종목 카드의 시가총액과 거래대금을 먼저 확인하세요. 모모포트는 유동성이 부족한 초소형 잡주를 걸러 시총 2,000억 이상 종목 중심으로 선별합니다.',
+        summary: [
+          '시가총액(= 주가 × 총 발행주식수)이 기업의 진짜 몸값입니다. 1주당 가격이 낮아도 주식 수가 많으면 초대형주이고, 가격이 높아도 주식 수가 적으면 소형주입니다.',
+          '거래대금(= 주가 × 거래량)은 시장의 관심과 돈이 몰리는 크기입니다. 하루 거래대금이 너무 적은 종목은 사고팔 때 원하는 가격에 체결되지 않는 슬리피지 위험이 큽니다.',
+          '호가창의 매수·매도 잔량은 단기 수급 심리를 보여주지만 허수 주문도 많으므로, 호가창만 보고 추격하기보다 일·주봉 거래대금 추세를 함께 봐야 합니다.'
+        ],
+        liveLink: { tab: 'onset', label: '주도주 초입 탭에서 시총·거래대금 보기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const prog = _studyGetStageCount('progress');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '모모포트 초입 후보', value: onset != null ? (onset + '종목') : '—', sub: '시총·유동성 필터 통과' },
+            { label: '추세 진행 종목', value: prog != null ? (prog + '종목') : '—', sub: '주도 유동성 집중' },
+            { label: '기준 거래일', value: dt, sub: '일·주봉 데이터 반영' }
+          ];
+        },
+        flowTitle: '초보가 종목을 고르기 전 거쳐야 할 기본 필터',
+        flowNodes: [
+          { title: '시가총액 확인', sub: '기업의 실제 덩치 파악', tone: 'sky' },
+          { title: '거래대금 체크', sub: '충분한 매매 유동성', tone: 'amber' },
+          { title: '호가 스프레드 확인', sub: '체결 오차(슬리피지) 최소화', tone: 'emerald' },
+          { title: '차트 · 실적 분석', sub: '본격 종목 검토 시작', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 주가(1주 가격)가 아니라 시가총액을 보세요',
+            bullets: [
+              'A기업(주가 10,000원 × 1억 주 = 시총 1조원)과 B기업(주가 100,000원 × 200만 주 = 시총 2,000억 원) 중 A기업이 5배 더 큰 회사입니다.',
+              '초보들이 흔히 "1만 원짜리라 싸서 샀다"고 하지만, 비싸고 싼 기준은 1주 가격이 아니라 시가총액과 기업 이익의 비율입니다.'
+            ]
+          },
+          {
+            heading: '2. 거래량보다 "거래대금"이 더 정확합니다',
+            bullets: [
+              '1,000원짜리 동전주 100만 주(거래대금 10억)보다 10만 원짜리 주도주 50만 주(거래대금 500억)에 훨씬 큰 자금이 들어온 것입니다.',
+              '기관과 외국인이 들어올 수 있는 주도주는 보통 하루 거래대금이 수백억~수천억 원 이상으로 탄탄합니다.'
+            ]
+          },
+          {
+            heading: '3. 호가창과 시장가 주문 주의점',
+            bullets: [
+              '호가 간격이 듬성듬성한 종목에 "시장가"로 크게 주문하면 내 주문 때문에 체결가가 1~2%씩 밀리는 슬리피지가 발생합니다.',
+              '초보는 가급적 "지정가" 주문을 습관화하고, 장 시작 직후 5분(09:00~09:05)의 극심한 변동성 추격은 피하는 편이 안전합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '주가가 3,000원짜리 주식이 30만 원짜리 주식보다 2배 오르기 쉽다.',
+            reality: '상승 난이도는 1주 가격이 아니라 시가총액과 매물대·실적 성장성에 달려 있습니다. 1주 가격이 낮다는 이유만으로 오르지 않습니다.'
+          },
+          {
+            myth: '매수 호가에 큰 물량이 받쳐져 있으면 절대 안 떨어진다.',
+            reality: '받쳐둔 매수 잔량은 주가가 내려올 때 순식간에 취소되는 "허수 물량"인 경우가 흔합니다. 호가 잔량보다 실제 체결 강도와 추세를 봐야 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'basics-candle-ma',
+        cat: 'basics',
+        level: '입문',
+        readMin: 3,
+        title: '봉차트(캔들) · 이동평균선 · 거래량 — 주가의 언어를 읽는 법',
+        subtitle: '양봉·음봉, 윗꼬리·아랫꼬리, 이동평균선과 지지·저항의 기본 원리를 한 번에 정리합니다.',
+        tags: ['캔들', '봉차트', '양봉', '음봉', '이동평균선', '이평선', '거래량', '지지', '저항'],
+        whereInApp: '주도주 초입·진행 탭에서 아무 종목이나 클릭하면 주봉 캔들과 4개 이동평균선, 거래량 막대, ATR 방어선이 한 화면에 표시됩니다.',
+        summary: [
+          '캔들(봉) 하나에는 시가·고가·저가·종가 4가지 정보가 담깁니다. 종가가 시가보다 높으면 양봉(매수 우위), 낮으면 음봉(매도 우위)입니다.',
+          '이동평균선(이평선)은 일정 기간 투자자들의 평균 매수 단가입니다. 주가가 이평선 위에 있으면 수익 중인 사람이 많아 지지선이 되고, 아래에 있으면 본전 매물이 쌓여 저항선이 됩니다.',
+          '거래량은 가격 움직임의 "진심"을 검증합니다. 거래량이 실린 돌파는 진짜 추세 시작일 확률이 높고, 거래량 없는 반등은 다시 밀리기 쉽습니다.'
+        ],
+        liveLink: { tab: 'onset', label: '주도주 차트 바로 열어보기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const prog = _studyGetStageCount('progress');
+          const lt = _studyGetStageCount('longterm');
+          return [
+            { label: '정배열 초입', value: onset != null ? (onset + '종목') : '—', sub: '이평선 상향 돌파 구간' },
+            { label: '추세 진행', value: prog != null ? (prog + '종목') : '—', sub: '이평선 지지 상승' },
+            { label: '장기 강세', value: lt != null ? (lt + '종목') : '—', sub: '장기 이평선 우상향' }
+          ];
+        },
+        flowTitle: '캔들 · 거래량 · 이평선으로 추세 확인하기',
+        flowNodes: [
+          { title: '거래량 급증 양봉', sub: '큰손 자금 유입 신호', tone: 'sky' },
+          { title: '직전 저항선 돌파', sub: '본전 매물대 소화', tone: 'amber' },
+          { title: '이동평균선 정배열', sub: '평균 단가 우상향', tone: 'emerald' },
+          { title: '눌림목 지지 확인', sub: '추세 지속 구간', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 캔들의 꼬리가 말해주는 심리',
+            bullets: [
+              '긴 윗꼬리: 장중에 크게 올랐다가 고점에서 차익 매물이 쏟아져 밀렸다는 뜻입니다. 고점권에서 대량 거래량과 함께 나오면 단기 피로 신호일 수 있습니다.',
+              '긴 아랫꼬리: 장중에 크게 떨어졌지만 저가 매수세가 강하게 들어와 끌어올렸다는 뜻입니다. 지지선 부근에서 나오면 반등 시도가 강하다는 신호입니다.'
+            ]
+          },
+          {
+            heading: '2. 정배열 vs 역배열, 왜 중요한가?',
+            bullets: [
+              '정배열(단기선 > 중기선 > 장기선): 최근에 산 사람도, 예전에 산 사람도 대부분 수익 중이라 매도 압력이 가볍고 상승 탄력이 좋습니다.',
+              '역배열(단기선 < 중기선 < 장기선): 위쪽에 물린 투자자가 겹겹이 쌓여 있어 조금만 올라도 본전 매도가 쏟아집니다. 초보는 역배열 바닥 잡기를 피하는 것이 정석입니다.'
+            ]
+          },
+          {
+            heading: '3. 일봉에 흔들릴 때 주봉을 보는 이유',
+            bullets: [
+              '일봉에서는 며칠 음봉이 나오며 무너질 것 같아도, 주봉으로 펼쳐보면 깔끔한 상승 추세의 작은 숨고르기인 경우가 많습니다.',
+              '모모포트가 주봉 차트를 기본으로 보여주는 이유도 하루하루의 노이즈에서 벗어나 큰 추세를 보게 하기 위해서입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '거래량이 터진 장대양봉이 나오면 무조건 다음 날도 급등한다.',
+            reality: '이미 몇 달간 크게 오른 고점에서 역대급 거래량이 터지며 윗꼬리가 길다면 세력·기관의 차익실현(분산)일 수도 있습니다. 반드시 차트의 위치(바닥 돌파 vs 과열 고점)를 함께 봐야 합니다.'
+          },
+          {
+            myth: '이동평균선이 깨지면 바로 끝장이다.',
+            reality: '단기선(5일·10일)은 상승장에서도 수시로 깨졌다가 회복합니다. 추세의 생명선은 일봉 단기선보다 주봉 중심선(20주선)과 ATR 방어선으로 판단하는 편이 정확합니다.'
+          }
+        ]
+      },
+      {
+        id: 'basics-valuation',
+        cat: 'basics',
+        level: '입문',
+        readMin: 3,
+        title: 'PER · PBR · ROE — "싼 주식 vs 비싼 주식" 제대로 구분하기',
+        subtitle: '재무제표에서 가장 자주 등장하는 밸류에이션 3대 지표를 실전 감각으로 쉽게 풀어냅니다.',
+        tags: ['PER', 'PBR', 'ROE', '밸류에이션', '저평가', '성장주', '가치주', '재무제표'],
+        whereInApp: '종목 상세 화면의 재무·실적 지표와 일정·실적 탭을 볼 때, PER이 낮다고 무조건 좋은지 아니면 이익 성장률(YoY)과 ROE가 뒷받침되는지 함께 비교해 보세요.',
+        summary: [
+          'PER(주가수익비율)은 "현재 이익으로 시가총액을 벌려면 몇 년 걸리는가"입니다. 성장 속도가 빠른 기업은 미래 이익이 커질 것이므로 높은 PER을 부여받습니다.',
+          'PBR(주가순자산비율)은 회사의 순자산(청산가치) 대비 주가 수준입니다. PBR 1배 미만은 장부가치보다 싸다는 뜻이지만, 돈을 못 버는 기업은 만년 저PBR에 머뭅니다.',
+          'ROE(자기자본이익률)는 자기 돈으로 매년 몇 %의 이익을 내는지를 보여주는 "기업의 수익성 체력"입니다. ROE가 높아지는 기업이 결국 높은 PBR·PER을 정당화합니다.'
+        ],
+        liveLink: { tab: 'calendar', label: '일정 · 실적 탭에서 실적 흐름 보기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const lt = _studyGetStageCount('longterm');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '주도주 초입 후보', value: onset != null ? (onset + '종목') : '—', sub: '실적·추세 동반 확인' },
+            { label: '장기 강세 종목', value: lt != null ? (lt + '종목') : '—', sub: '높은 ROE·성장 유지군' },
+            { label: '기준일', value: dt, sub: '종목 상세에서 재무 확인' }
+          ];
+        },
+        flowTitle: '주가가 재평가(리레이팅)되는 공식: 주가 = EPS × PER',
+        flowNodes: [
+          { title: 'ROE 상승 · 이익 증가', sub: '주당순이익(EPS) 성장', tone: 'sky' },
+          { title: '시장 기대감 상향', sub: '성장성 프리미엄 부여', tone: 'amber' },
+          { title: 'PER 멀티플 확장', sub: '같은 이익에도 더 비싸게 평가', tone: 'emerald' },
+          { title: '주가 탄력 급상승', sub: '실적 × 멀티플 시너지', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. PER 읽을 때 꼭 알아야 할 함정 2가지',
+            bullets: [
+              '같은 업종끼리 비교해야 합니다: 은행·자동차는 보통 PER 5~8배, 소프트웨어·바이오·AI 성장주는 20~40배가 자연스럽습니다. 업종이 다른데 PER 숫자만 단순 비교하면 오판합니다.',
+              '과거 PER보다 "선행(Forward) PER": 주식은 올해·내년 예상 이익을 보고 움직입니다. 지금 PER이 30배라도 내년 이익이 2배로 뛰면 선행 PER은 15배로 뚝 떨어집니다.'
+            ]
+          },
+          {
+            heading: '2. 저PBR의 함정(Value Trap) 피하기',
+            bullets: [
+              'PBR이 0.4배라도 ROE가 2~3%에 불과하고 사업이 사양길이라면, 시장은 그 자산이 앞으로도 돈을 못 벌 것이라 판단해 주가를 올려주지 않습니다.',
+              '저PBR이 진짜 기회가 되려면 ROE 개선, 자사주 매입·소각, 배당 확대 등 자본 효율을 높이는 변화가 동반되어야 합니다.'
+            ]
+          },
+          {
+            heading: '3. 초보를 위한 한 줄 공식',
+            bullets: [
+              'PER이 낮고 이익이 줄어드는 회사(역성장)보다, PER이 적당하거나 다소 높아도 영업이익과 ROE가 매년 우상향하는 회사가 주도주가 됩니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: 'PER이 5배 이하인 종목은 무조건 싸니까 사서 버티면 오른다.',
+            reality: '경기민감주(해운·철강·반도체 등)는 업황이 꼭지일 때 이익이 최대치라 PER이 가장 낮아 보입니다. 이익이 꺾이기 직전의 저PER은 오히려 고점 신호일 수 있습니다.'
+          },
+          {
+            myth: 'PER이 30배 이상이면 거품이라 절대 사면 안 된다.',
+            reality: '이익 성장률이 연 40~50% 이상인 초기 주도주는 고PER 상태에서 시작해 실적이 따라오면서 주가가 몇 배씩 오르는 경우가 흔합니다.'
+          }
+        ]
+      },
+      {
+        id: 'basics-disclosures',
+        cat: 'basics',
+        level: '입문',
+        readMin: 3,
+        title: '유상증자 · 전환사채(CB) · 배당락 · 액면분할 — 초보가 꼭 알아야 할 공시',
+        subtitle: '차트가 멀쩡해 보여도 공시 하나로 급락하는 경우를 피하고, 이벤트성 가격 변동을 구분합니다.',
+        tags: ['유상증자', '무상증자', '전환사채', 'CB', '배당락', '액면분할', '자사주', '공시'],
+        whereInApp: '일정·실적 탭과 종목별 공시·경고 신호를 함께 확인하세요. 유상증자·CB 발행이 잦은 종목은 주봉 추세가 좋아 보여도 급락 백스톱 위험이 큽니다.',
+        summary: [
+          '유상증자(주주배정·일반공모)와 전환사채(CB) 발행은 새 주식이 늘어나 기존 주주의 지분 가치가 희석되므로 단기 악재로 작용하는 경우가 많습니다.',
+          '배당락일은 배당 받을 권리가 사라지는 날로, 배당금만큼 주가가 이론적으로 내려 출발합니다. 액면분할은 1주를 쪼개는 것일 뿐 기업 가치는 그대로입니다.',
+          '반대로 자사주 매입 후 "소각"은 발행주식 수를 영구히 줄여 주당 가치를 높이는 대표적인 주주환원 호재입니다.'
+        ],
+        liveLink: { tab: 'calendar', label: '일정 · 실적 탭 확인하기' },
+        getLiveMetrics: () => {
+          const discCnt = (typeof MAJOR_DISCLOSURES !== 'undefined' && Array.isArray(MAJOR_DISCLOSURES)) ? MAJOR_DISCLOSURES.length : null;
+          const bbCnt = (typeof BUYBACK_DATA !== 'undefined' && Array.isArray(BUYBACK_DATA)) ? BUYBACK_DATA.length : null;
+          const warn = _studyGetStageCount('warning');
+          return [
+            { label: '주요 공시 포착', value: discCnt != null ? (discCnt + '건') : '—', sub: '최근 공시 모니터링' },
+            { label: '자사주 매입·소각', value: bbCnt != null ? (bbCnt + '건') : '—', sub: '주주환원 체크' },
+            { label: '경고 단계 종목', value: warn != null ? (warn + '종목') : '—', sub: '급변동 방어선 점검' }
+          ];
+        },
+        flowTitle: '주식 수 변화 공시가 주가에 미치는 방향',
+        flowNodes: [
+          { title: '유상증자 · CB 발행', sub: '주식 수 증가(희석) → 악재 경향', tone: 'rose' },
+          { title: '액면분할 · 무상증자', sub: '기업가치 불변 · 유동성 효과', tone: 'amber' },
+          { title: '배당락일 도래', sub: '배당금만큼 이론가 조정', tone: 'sky' },
+          { title: '자사주 매입 · 소각', sub: '주식 수 감소 → 주당가치 상승', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 초보가 가장 조심해야 할 악재 공시: 유상증자와 CB',
+            bullets: [
+              '운영자금·채무상환 목적의 주주배정 유상증자: 회사가 돈이 부족해 주주에게 손을 벌리는 경우가 많아 발표 직후 급락하는 패턴이 흔합니다.',
+              '전환사채(CB)·신주인수권부사채(BW): 채권자가 나중에 주식으로 바꿔 시장에 팔 수 있는 "잠재 매도 폭탄(오버행)"입니다. 특히 적자 기업이 반복 발행하면 주의해야 합니다.',
+              '예외: 대기업·글로벌 파트너가 참여하는 "제3자 배정 유상증자"나 확실한 성장 설비투자(CAPEX) 목적은 호재로 해석되기도 합니다.'
+            ]
+          },
+          {
+            heading: '2. 헷갈리기 쉬운 이벤트: 배당락 · 액면분할 · 무상증자',
+            bullets: [
+              '배당 기준일(배당락): 배당을 받으려면 기준일보다 최소 2영업일 전(국내 T+2 결제 기준)에 매수해야 합니다. 배당락일에 주가가 떨어져 보여도 배당금만큼 조정된 것입니다.',
+              '액면분할(예: 5만 원 1주 → 1만 원 5주): 내 계좌 총액은 그대로입니다. 접근성이 좋아져 단기 관심을 끌 수 있지만 본질 가치 변화는 없습니다.'
+            ]
+          },
+          {
+            heading: '3. 진짜 호재: 자사주 소각과 주주환원',
+            bullets: [
+              '단순 자사주 "매입"만 하고 나중에 다시 팔면 효과가 반감되지만, 매입 후 "소각"까지 확정하면 전체 주식 수가 줄어 EPS(주당순이익)가 영구히 올라갑니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '무상증자는 공짜 주식을 주니까 내 재산이 늘어난다.',
+            reality: '주식 수가 2배로 늘어나는 대신 권리락일에 주가가 정확히 절반으로 조정됩니다. 본질 가치 변화 없이 단기 수급 테마로 급등락하는 경우가 많아 추격 매수는 위험합니다.'
+          },
+          {
+            myth: '배당 수익률이 8%인 주식을 배당락 전날 사서 다음 날 팔면 공짜로 8% 번다.',
+            reality: '배당락일 시초가에 배당금만큼 주가가 낮아져 출발하며, 배당소득세(15.4%)까지 떼므로 단기 차익은 쉽지 않습니다. 배당 후 주가가 회복될 수 있는 실적 탄탄한 기업을 골라야 합니다.'
+          }
+        ]
+      },
+
+      // ===================== 2. 거시 · 물가 (5편) =====================
       {
         id: 'cpi-pce-inflation',
         cat: 'macro',
+        level: '입문',
         readMin: 3,
         title: 'CPI · PCE와 물가의 관계 — 시장이 물가에 민감한 이유',
         subtitle: '소비자물가(CPI)와 연준의 기준(PCE)이 금리 경로와 주식 밸류에이션(PER)을 어떻게 움직이는지 정리합니다.',
         tags: ['CPI', 'PCE', '인플레이션', '실질금리', '기대인플레', '연준', 'FOMC'],
+        whereInApp: '매크로 탭 상단의 "10년 기대인플레이션(T10YIE)"과 "10년 실질금리(DFII10)" 카드를 확인하세요. CPI 발표 후 이 두 숫자가 튀어 오르면 주식 시장에 부담이 커집니다.',
         summary: [
           'CPI는 소비자가 직접 체감하는 장바구니 물가이고, PCE는 소비 대체 효과와 주거비 비중 차이를 반영해 연준(Fed)이 통화정책 기준으로 삼는 물가입니다.',
           '물가가 시장 예상보다 높게 나오면 금리 인하 지연 또는 인상 우려로 국채금리가 뛰고, 성장주·기술주의 미래 이익 할인율이 커져 주가 멀티플(PER)이 눌립니다.',
           '실전에서는 헤드라인 수치보다 변동성이 큰 식품·에너지를 뺀 근원(Core) 수치와 전월비(MoM) 추세, 그리고 10년 기대인플레이션(T10YIE)의 반응을 함께 봐야 합니다.'
         ],
-        liveLink: { tab: 'macro', label: '매크로 탭에서 지표 보기' },
+        liveLink: { tab: 'macro', label: '매크로 탭에서 물가·금리 지표 보기' },
         getLiveMetrics: () => {
           const t10yie = _studyFindMacro('macro-t10yie');
           const dfii10 = _studyFindMacro('macro-dfii10');
@@ -19786,10 +20078,12 @@
       {
         id: 'rates-spread-dxy',
         cat: 'macro',
+        level: '중급',
         readMin: 3,
         title: '국채금리 · 장단기 금리차 · 달러(DXY)가 주식에 미치는 힘',
         subtitle: '채권과 외환 시장이 주식보다 먼저 보내는 경기·유동성 신호를 읽는 법을 정리합니다.',
-        tags: ['국채금리', '10년물', '장단기금리차', 'DXY', '달러', '환율', '외국인'],
+        tags: ['국채금리', '10년물', '장단기금리차', 'DXY', '달러', '채권'],
+        whereInApp: '매크로 탭에서 미국 10년물 국채금리, 장단기 금리차(10Y−2Y), 달러인덱스(DXY)의 1개월 변화폭을 확인하세요. 금리·달러가 동시에 급등할 때는 보수적으로 대응합니다.',
         summary: [
           '미국 10년물 국채금리는 글로벌 자산의 기준 할인율입니다. 급등 속도가 빠를수록 주식(특히 고PER 성장주)의 밸류에이션 부담이 커집니다.',
           '장단기 금리차(10년물 − 2년물)는 경기 사이클의 선행 지표로, 역전(음수) 자체보다 역전 이후 정상화(양수 전환)되는 구간에서 실물 경기 둔화가 현실화되는 경우가 많습니다.',
@@ -19825,14 +20119,14 @@
             heading: '2. 장단기 금리차(10Y−2Y) 역전과 정상화',
             bullets: [
               '2년물은 연준의 단기 기준금리 전망을, 10년물은 장기 성장·물가 전망을 반영합니다.',
-              '금리차가 마이너스(역전)일 때는 긴축이 강하다는 경고이고, 이후 경기 둔화 우려로 연준이 금리를 내리며 2년물이 급락해 플러스로 돌아서는 "불 스티프닝(Bull Steepening)" 시점에 변동성이 커지는 패턴이 잦습니다.'
+              '금리차가 마이너스(역전)일 때는 긴축이 강하다는 경고이고, 이후 경기 둔화 우려로 연준이 금리를 내리며 2년물이 급락해 플러스로 돌아서는 시점에 변동성이 커지는 패턴이 잦습니다.'
             ]
           },
           {
             heading: '3. 달러(DXY)와 한국 증시 수급',
             bullets: [
               'DXY가 105 이상으로 치솟고 원/달러 환율이 급등하면 외국인 입장에서 한국 주식 보유 시 환차손이 커져 대형주 매도가 나오기 쉽습니다.',
-              '반대로 수출 비중이 높은 조선·자동차·방산·전력기기 등은 적정 수준의 강달러가 실적(환율 효과)에 보탬이 되기도 하므로 업종별 민감도를 구분해 봐야 합니다.'
+              '반대로 수출 비중이 높은 조선·자동차·방산·전력기기 등은 적정 수준의 강달러가 실적(환율 효과)에 보탬이 되기도 합니다.'
             ]
           }
         ],
@@ -19848,12 +20142,212 @@
         ]
       },
       {
+        id: 'fx-usdkrw-export',
+        cat: 'macro',
+        level: '입문',
+        readMin: 3,
+        title: '원/달러 환율 — 환율이 오를 때 외국인 수급과 수출주가 갈리는 이유',
+        subtitle: '환율 상승이 한국 주식에 악재인지 호재인지 헷갈릴 때, 수급(단기)과 실적(중기)으로 나눠 보면 명쾌합니다.',
+        tags: ['환율', '원달러', '강달러', '외국인', '환차손', '수출주', '내수주'],
+        whereInApp: '매크로 탭의 달러인덱스(DXY)와 수출 동향 탭, 그리고 신용·수급 탭의 외국인 흐름을 함께 놓고 보면 환율 변화가 시장에 미치는 방향이 한눈에 보입니다.',
+        summary: [
+          '원/달러 환율 상승(원화 약세)은 단기적으로 외국인의 환차손 우려를 자극해 코스피 대형주 매도(지수 압박)로 이어지기 쉽습니다.',
+          '반면 중기 실적 관점에서는 달러로 돈을 버는 자동차·조선·반도체·방산·전력기기 등 수출 기업에 원화 환산 매출·영업이익 증가 효과를 줍니다.',
+          '결국 환율의 절대 숫자보다 "급등 속도"가 핵심입니다. 급등기에는 외국인 이탈을 경계하고, 환율이 고점을 찍고 진정되는 구간에서 외국인 재유입이 강하게 나타납니다.'
+        ],
+        liveLink: { tab: 'macro', label: '매크로 탭에서 달러(DXY) 흐름 보기' },
+        getLiveMetrics: () => {
+          const dxy = _studyFindMacro('macro-dxy');
+          const dgs10 = _studyFindMacro('macro-dgs10');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '달러인덱스 (DXY)', value: dxy ? dxy.current : '—', sub: dxy ? (dxy.change1m || dxy.badge || '') : '원/달러 동행 지표' },
+            { label: '미국 10년물 금리', value: dgs10 ? dgs10.current : '—', sub: '한미 금리차 배경' },
+            { label: '데이터 기준일', value: dt, sub: '매크로·수출 탭 연동' }
+          ];
+        },
+        flowTitle: '원/달러 환율 상승의 양면성 (수급 vs 실적)',
+        flowNodes: [
+          { title: '달러 강세 · 환율 상승', sub: '한미 금리차 · 위험회피', tone: 'sky' },
+          { title: '단기: 외국인 환차손', sub: '코스피 대형주 매도 압력', tone: 'rose' },
+          { title: '중기: 수출주 실적 호조', sub: '자동차·조선·방산·반도체', tone: 'emerald' },
+          { title: '환율 고점 진정 시', sub: '외국인 재유입 + 실적 랠리', tone: 'amber' }
+        ],
+        sections: [
+          {
+            heading: '1. 환율이 급등하면 외국인이 주식을 파는 이유',
+            bullets: [
+              '미국 투자자가 달러를 원화로 바꿔 삼성전자를 샀는데, 주가는 그대로여도 원/달러 환율이 10% 오르면 달러로 다시 바꿀 때 10% 손실(환차손)이 납니다.',
+              '그래서 환율이 가파르게 치솟는 구간에서는 외국인이 한국 비중을 줄이며 지수가 무거워집니다.'
+            ]
+          },
+          {
+            heading: '2. 업종별 유불리 구분하기',
+            bullets: [
+              '수혜 업종(수출 비중 높음): 자동차, 조선, 방산, 전력기기, 반도체, K-뷰티·식품 수출주 — 달러 매출을 원화로 환산할 때 이익이 커집니다.',
+              '부담 업종(달러 결제·원자재 수입): 항공(유류비·리스료), 전력·가스(연료 수입), 식품·화학 원재료 수입 비중이 큰 내수주 — 원가 부담이 커집니다.'
+            ]
+          },
+          {
+            heading: '3. 실전 체크포인트',
+            bullets: [
+              '환율이 높게 유지되더라도 변동성이 잦아들고 횡보·하향 안정화되면, 수출주는 고환율 실적 혜택을 누리면서 외국인 수급까지 돌아오는 최고의 조합이 만들어집니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '환율이 1,400원 이상이면 한국 주식은 무조건 하락장이다.',
+            reality: '환율의 절대 레벨보다 "방향과 속도"가 중요합니다. 1,400원대라도 급등이 멈추고 안정되면 수출 대형주를 중심으로 강한 상승장이 열릴 수 있습니다.'
+          },
+          {
+            myth: '강달러는 모든 수출 기업에 무조건 호재다.',
+            reality: '글로벌 경기 침체 공포로 달러가 급등하는 "위기형 강달러"에서는 환율 효과보다 해외 주문(수요) 자체가 줄어들어 수출주도 함께 타격을 받습니다.'
+          }
+        ]
+      },
+      {
+        id: 'oil-commodities',
+        cat: 'macro',
+        level: '입문',
+        readMin: 3,
+        title: '국제 유가(WTI)와 원자재 — "좋은 상승"과 "나쁜 상승" 구분하기',
+        subtitle: '유가가 오를 때 에너지주가 오르는 날도 있고 증시 전체가 빠지는 날도 있는 이유를 정리합니다.',
+        tags: ['유가', 'WTI', '브렌트유', '원자재', 'OPEC', '구리', '인플레이션'],
+        whereInApp: '매크로 탭의 10년 기대인플레이션(T10YIE)과 미국 10년물 금리를 함께 보세요. 유가가 급등할 때 기대인플레가 같이 치솟으면 증시 전체에 악재로 번집니다.',
+        summary: [
+          '국제 유가(WTI·브렌트유)는 글로벌 경기(수요)와 OPEC+ 감산·중동 지정학(공급)의 힘겨루기로 움직입니다.',
+          '경기가 좋아져 원유 수요가 늘며 완만하게 오르는 "수요 견인 상승"은 정유·조선·에너지·산업재에 호재지만, 전쟁·감산으로 급등하는 "공급 충격"은 인플레이션과 금리 부담을 키워 증시 전반을 누릅니다.',
+          '구리(Dr. Copper)는 경기 선행 지표, 금(Gold)은 실질금리 하락·지정학 불안 헤지 자산으로 성격이 다르므로 원자재별로 의미를 구분해 봐야 합니다.'
+        ],
+        liveLink: { tab: 'macro', label: '매크로 탭에서 기대인플레·금리 보기' },
+        getLiveMetrics: () => {
+          const t10yie = _studyFindMacro('macro-t10yie');
+          const dgs10 = _studyFindMacro('macro-dgs10');
+          const vix = _studyFindMacro('macro-vix');
+          return [
+            { label: '10년 기대인플레 (T10YIE)', value: t10yie ? t10yie.current : '—', sub: '유가→물가 전이 체크' },
+            { label: '미국 10년물 금리', value: dgs10 ? dgs10.current : '—', sub: '금리 자극 여부 확인' },
+            { label: '변동성 지수 (VIX)', value: vix ? vix.current : '—', sub: '지정학 충격 반영' }
+          ];
+        },
+        flowTitle: '공급 충격 유가 급등이 증시를 압박하는 경로',
+        flowNodes: [
+          { title: '지정학 · OPEC+ 감산', sub: '유가 단기 급등', tone: 'rose' },
+          { title: '헤드라인 CPI · 기대물가↑', sub: '인플레이션 재점화 우려', tone: 'amber' },
+          { title: '금리 인하 지연 · 원가↑', sub: '기업 마진·할인율 압박', tone: 'sky' },
+          { title: '에너지 강세 vs 성장·항공 약세', sub: '업종 간 극명한 차별화', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 수요 견인 유가 상승 vs 공급 충격 유가 급등',
+            bullets: [
+              '수요 견인(완만한 상승): 제조업 가동률과 물동량이 늘며 유가가 오를 때는 경기 확장 신호라 주식 시장 전반이 견조하고 조선·정유·기계·산업재가 강합니다.',
+              '공급 충격(단기 15~20% 이상 급등): 중동 분쟁이나 감산으로 유가가 갑자기 치솟으면 소비자 가처분소득이 줄고 기업 운송·원자재 비용이 뛰어 경기 둔화 + 물가 상승(스태그플레이션 우려)을 부릅니다.'
+            ]
+          },
+          {
+            heading: '2. 업종별 영향 한눈에 보기',
+            bullets: [
+              '유가 상승 수혜: 정유(재고평가이익·정제마진), 해양플랜트·조선(에너지 투자 확대), 대체에너지·방산(지정학 연동).',
+              '유가 상승 부담: 항공·해운(연료비 직격탄), 석유화학(납사 원가 상승), 유틸리티(발전 단가 상승).'
+            ]
+          },
+          {
+            heading: '3. 함께 보면 좋은 원자재 2가지: 구리와 금',
+            bullets: [
+              '구리: 전력망·AI 데이터센터·제조업 전반에 쓰여 "닥터 코퍼(경기 박사)"로 불립니다. 구리 가격 우상향은 실물 경기 회복 신호입니다.',
+              '금: 이자가 나오지 않으므로 실질금리(DFII10)가 내려가거나 달러 신뢰·지정학 불안이 커질 때 강세를 보입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '유가가 오르면 정유주는 무조건 크게 오른다.',
+            reality: '정유사 이익의 핵심은 유가 자체보다 "정제마진(휘발유·경유 가격 − 원유 가격)"입니다. 경기 침체 우려로 유가만 오르고 제품 수요가 부진하면 정제마진이 줄어 정유주도 약할 수 있습니다.'
+          },
+          {
+            myth: '유가가 폭락하면 기업 원가가 싸져서 증시에 무조건 좋다.',
+            reality: '유가가 단기간에 급락하는 배경이 글로벌 경기 침체(수요 급감)라면 주식 시장 역시 동반 하락하는 경우가 많습니다.'
+          }
+        ]
+      },
+      {
+        id: 'rate-cycle-fomc',
+        cat: 'macro',
+        level: '중급',
+        readMin: 3,
+        title: '금리 인상 · 인하 사이클(FOMC) — 보험성 인하 vs 침체형 인하',
+        subtitle: '"금리를 내리면 주가가 오른다"는 단순 공식이 통할 때와 통하지 않을 때의 결정적 차이를 정리합니다.',
+        tags: ['금리인상', '금리인하', 'FOMC', '점도표', '연준', '보험성인하', '침체형인하', '피벗'],
+        whereInApp: '매크로 탭의 미국 기준금리(DFF), 장단기 금리차(10Y−2Y), 하이일드 OAS(HY OAS)를 함께 보세요. 금리 인하 시기에 HY OAS가 4% 아래로 안정되어 있으면 주식에 우호적입니다.',
+        summary: [
+          '중앙은행 통화정책은 보통 "인상 → 동결(고점 유지) → 인하 → 저금리 회복"의 4단계로 순환하며, 각 구간마다 주도 업종과 시장 성격이 달라집니다.',
+          '인상 종료 후 동결기에는 긴축 종료 안도감으로 의외로 강한 랠리가 자주 나오며, 진짜 승부처는 금리 인하의 "이유"입니다.',
+          '물가 안정에 따른 예방적(보험성) 인하는 증시에 강한 호재지만, 고용 급락·경기 침체 때문에 급하게 내리는 침체형 인하는 초기 주가 조정이 동반되는 경우가 많습니다.'
+        ],
+        liveLink: { tab: 'macro', label: '매크로 탭에서 기준금리·HY OAS 보기' },
+        getLiveMetrics: () => {
+          const dff = _studyFindMacro('macro-dff');
+          const sp = _studyFindMacro('macro-sp-10y2y');
+          const oas = _studyFindMacro('macro-hy-oas');
+          return [
+            { label: '미국 기준금리 (DFF)', value: dff ? dff.current : '—', sub: 'FOMC 정책 금리' },
+            { label: '장단기 금리차 (10Y−2Y)', value: sp ? sp.current : '—', sub: '사이클 전환 신호' },
+            { label: '하이일드 OAS', value: oas ? oas.current : '—', sub: '침체형 여부 판별' }
+          ];
+        },
+        flowTitle: '금리 사이클 4단계와 주식 시장의 반응',
+        flowNodes: [
+          { title: '1. 금리 인상기', sub: 'PER 압축 · 소수 실적주', tone: 'rose' },
+          { title: '2. 동결 · 고점 유지', sub: '긴축 종료 안도 랠리', tone: 'amber' },
+          { title: '3. 금리 인하 초입', sub: '보험성(호재) vs 침체형(조정)', tone: 'sky' },
+          { title: '4. 완화 · 유동성 장세', sub: '성장주·중소형주 확산', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 보험성 인하 vs 침체형 인하 구별법',
+            bullets: [
+              '보험성(예방적) 인하: 물가가 목표치(2%) 근처로 내려와 경기가 꺾이기 전에 미리 금리를 정상화하는 인하입니다. 실업률이 낮고 기업 이익 추정치가 유지되므로 증시가 강하게 오릅니다.',
+              '침체형 인하: 실업률이 급등하고 기업 부도 위험(HY OAS 5% 이상 급등)이 커져 급하게 불을 끄려는 인하입니다. 금리를 내려도 실물 회복까지 시차가 있어 초기에는 주가가 크게 흔들립니다.'
+            ]
+          },
+          {
+            heading: '2. FOMC에서 시장이 실제로 보는 2가지',
+            bullets: [
+              '당일 금리 결정보다 "점도표(Dot Plot)"와 기자회견 톤: 시장은 이미 당일 결정을 선반영합니다. 앞으로 1년 동안 몇 번 더 내릴지(또는 올릴지)에 대한 힌트가 주가를 움직입니다.',
+              '선반영의 법칙: 실제 금리 인하 발표 날보다 "인하 기대감이 커지던 직전 1~3개월"에 주가가 미리 오르는 경우가 많습니다.'
+            ]
+          },
+          {
+            heading: '3. 모모포트 실전 대응',
+            bullets: [
+              'FOMC 회의 주간에는 추격 매수를 자제하고, 발표 다음 날 채권금리(2년물·10년물)와 시장 체온계가 안정되는지 확인한 뒤 주도주 초입 종목에 접근하세요.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '금리를 0.5%p(빅컷) 한 번에 크게 내리면 주식에 엄청난 호재다.',
+            reality: '시장이 "경기가 생각보다 심각해서 연준이 급하게 0.5%p를 내렸나?"라고 해석하면 오히려 공포 매도가 쏟아질 수 있습니다. 인하 폭보다 경기 체력이 중요합니다.'
+          },
+          {
+            myth: '금리 인상이 시작되면 주식은 무조건 다 팔고 떠나야 한다.',
+            reality: '금리 인상 초중반은 대개 경기가 뜨겁고 기업 실적이 좋을 때입니다. 지수가 흔들려도 실적 성장이 확실한 업종 주도주는 강세를 이어가는 경우가 많습니다.'
+          }
+        ]
+      },
+
+      // ===================== 3. 체온 · 수급 (4편) =====================
+      {
         id: 'thermometer-vix-oas',
         cat: 'sentiment',
+        level: '입문',
         readMin: 3,
         title: '시장 체온계 · 공포탐욕 · VIX · 하이일드 OAS로 위험 구간 읽기',
         subtitle: '개별 종목 차트가 좋아 보여도 시장 전체의 위험 신호를 먼저 점검해야 하는 이유입니다.',
         tags: ['시장체온계', '공포탐욕', 'VIX', '하이일드', 'OAS', '리스크관리', '레짐'],
+        whereInApp: '모모포트에 접속하면 가장 먼저 "시장 체온계 · 공포탐욕" 탭을 열어 시장 온도를 확인하세요. 매크로 탭의 VIX·하이일드 OAS와 교차하면 공격할 장인지 방어할 장인지 바로 감이 잡힙니다.',
         summary: [
           '개별 종목 수익률의 상당 부분은 시장 전체의 방향(레짐)에 좌우됩니다. 체온계와 변동성·신용 지표는 지금이 공격할 장인지 방어할 장인지를 알려줍니다.',
           'VIX는 주식 옵션 시장의 단기 공포를, 하이일드 스프레드(HY OAS)는 채권 시장의 기업 부도 위험(신용 경색)을 보여줍니다. 둘이 동시에 급등하면 진짜 위험 신호입니다.',
@@ -19861,8 +20355,8 @@
         ],
         liveLink: { tab: 'feargreed', label: '체온계 · 공포탐욕 탭 보기' },
         getLiveMetrics: () => {
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? (Number(DATA_META.thermometerScore).toFixed(1) + '점') : '—';
-          const fgKr = (typeof FEAR_GREED_DATA !== 'undefined' && FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score != null) ? (Number(FEAR_GREED_DATA.KR.score).toFixed(1) + '점') : '—';
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? _studyFmtVal(DATA_META.thermometerScore, '점') : '—';
+          const fgKr = (typeof FEAR_GREED_DATA !== 'undefined' && FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score != null) ? _studyFmtVal(FEAR_GREED_DATA.KR.score, '점') : '—';
           const vix = _studyFindMacro('macro-vix');
           const oas = _studyFindMacro('macro-hy-oas');
           return [
@@ -19916,10 +20410,12 @@
       {
         id: 'credit-deposit-flow',
         cat: 'sentiment',
+        level: '입문',
         readMin: 3,
         title: '신용잔고 · 고객예탁금과 외국인 · 기관 수급의 본질',
         subtitle: '빚투(신용융자)와 대기 자금(예탁금)의 균형, 그리고 수급 주체별 매매 성격을 이해합니다.',
         tags: ['신용잔고', '고객예탁금', '반대매매', '외국인', '기관', '수급'],
+        whereInApp: '신용·수급 탭에서 신용융자 잔고의 1개월 변화율과 투자자 예탁금 추이를 한눈에 확인할 수 있습니다. 예탁금 대비 신용이 급증할 때는 단기 과열을 경계하세요.',
         summary: [
           '고객예탁금은 증시에 들어와 매수를 기다리는 대기 자금(총알)이고, 신용융자 잔고는 증권사에서 돈을 빌려 산 레버리지(잠재 매도 물량)입니다.',
           '예탁금 대비 신용잔고 비율이 과도하게 높아진 상태에서 지수가 꺾이면 담보부족 반대매매가 연쇄 출회되어 하락 폭을 키웁니다.',
@@ -19928,9 +20424,9 @@
         liveLink: { tab: 'credit', label: '신용 · 수급 탭에서 현황 보기' },
         getLiveMetrics: () => {
           const cd = (typeof CREDIT_DATA !== 'undefined' && CREDIT_DATA) ? CREDIT_DATA : null;
-          const tot = cd && cd.totalTrillion != null ? (Number(cd.totalTrillion).toFixed(1) + '조원') : '—';
-          const chg = cd && cd.chg1m != null ? ((Number(cd.chg1m) >= 0 ? '+' : '') + Number(cd.chg1m).toFixed(1) + '%') : '—';
-          const dep = cd && cd.depositTrillion != null ? (Number(cd.depositTrillion).toFixed(1) + '조원') : '—';
+          const tot = cd ? _studyFmtVal(cd.totalTrillion, '조원') : '—';
+          const chg = cd ? _studyFmtVal(cd.chg1m, '%', true) : '—';
+          const dep = cd ? _studyFmtVal(cd.depositTrillion, '조원') : '—';
           return [
             { label: '신용융자 잔고', value: tot, sub: cd && cd.date ? ('기준 ' + cd.date) : '' },
             { label: '신용잔고 1개월 변화', value: chg, sub: '단기 과열 여부 체크' },
@@ -19956,7 +20452,7 @@
             heading: '2. 외국인 · 기관 · 개인 수급의 역할 차이',
             bullets: [
               '외국인: 글로벌 매크로(환율·미국 증시·반도체 사이클)와 펀더멘털을 보고 대형 주도주에 추세적으로 자금을 싣습니다.',
-              '기관(연기금·투신·사모): 실적 컨센서스 상향과 업종 로테이션에 민감하며, 종목별 리레이팅 구간에서 외국인 수급과 쌍끌이가 나올 때 가장 강한 추세가 형성됩니다.',
+              '기관(연기금·투신·사모): 실적 컨센서스 상향과 업종 로테이션에 민감하며, 외국인 수급과 쌍끌이가 나올 때 가장 강한 추세가 형성됩니다.',
               '개인: 변동성 구간에서 역추세(하락 시 저가매수, 상승 시 차익실현) 성향이 강해, 주도주 초입에서는 외국인·기관 매집과 개인 매도가 엇갈리는 경우가 많습니다.'
             ]
           },
@@ -19964,7 +20460,7 @@
             heading: '3. 실전 수급 체크포인트',
             bullets: [
               '특정 종목의 신용융자 비율이 7~10% 이상으로 과도하면 작은 악재에도 투매가 쏟아질 수 있어 주의가 필요합니다.',
-              '반대로 시장 급락 후 신용잔고가 크게 꺾이며 반대매매가 소화된 시점은 오히려 좋은 주도주들이 가볍게 튀어 오르는 출발점이 되곤 합니다.'
+              '반대로 시장 급락 후 신용잔고가 크게 꺾이며 반대매매가 소화된 시점은 좋은 주도주들이 가볍게 튀어 오르는 출발점이 되곤 합니다.'
             ]
           }
         ],
@@ -19980,12 +20476,213 @@
         ]
       },
       {
+        id: 'derivatives-expiry',
+        cat: 'sentiment',
+        level: '중급',
+        readMin: 3,
+        title: '선물 · 옵션 만기일(네 마녀의 날)과 프로그램 매매 · 롤오버',
+        subtitle: '매달 둘째 주 목요일, 특히 3·6·9·12월에 장 막판 주가가 갑자기 요동치는 이유를 정리합니다.',
+        tags: ['선물', '옵션', '만기일', '네마녀의날', '동시만기', '프로그램매매', '베이시스', '롤오버'],
+        whereInApp: '일정·실적 탭에서 옵션·선물 만기 일정을 미리 체크하고, 파생·수급 지표에서 외국인 선물 포지션 흐름을 확인하세요. 만기 당일 장 막판 변동성은 노이즈로 걸러내는 것이 핵심입니다.',
+        summary: [
+          '한국 증시는 매월 둘째 주 목요일이 옵션 만기일이며, 3·6·9·12월 둘째 주 목요일은 주가지수·개별주식 선물과 옵션 4가지가 모두 만기되는 "네 마녀의 날(동시만기)"입니다.',
+          '만기일에는 기관·외국인이 선물과 현물의 가격 차(베이시스)를 이용해 쌓아둔 프로그램 차익거래 물량이 한꺼번에 청산되거나 다음 월물로 이월(롤오버)되며 장 막판 거래대금이 폭증합니다.',
+          '만기 당일 동시호가의 급등락은 기업 실적과 무관한 수급 노이즈인 경우가 많으므로, 당일 추격보다 다음 날(금요일) 방향성과 주봉 종가를 보고 대응하는 것이 안전합니다.'
+        ],
+        liveLink: { tab: 'derivatives', label: '파생 · 선물/옵션 탭 바로가기' },
+        getLiveMetrics: () => {
+          const vix = _studyFindMacro('macro-vix');
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? _studyFmtVal(DATA_META.thermometerScore, '점') : '—';
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '변동성 지수 (VIX)', value: vix ? vix.current : '—', sub: '파생 변동성 환경' },
+            { label: '시장 체온계', value: thermo, sub: '현물 추세 강도' },
+            { label: '기준일', value: dt, sub: '매월 둘째 목요일 체크' }
+          ];
+        },
+        flowTitle: '선옵 만기일 장 막판 변동성이 발생하는 구조',
+        flowNodes: [
+          { title: '선물 · 현물 가격차', sub: '베이시스(콘탱고/백워데이션)', tone: 'sky' },
+          { title: '프로그램 차익거래 누적', sub: '만기 전 포지션 쌓임', tone: 'amber' },
+          { title: '만기일 동시호가 청산', sub: '롤오버 vs 현물 일괄 매매', tone: 'rose' },
+          { title: '익일 방향성 재확립', sub: '새 월물 추세 확인', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 한국과 미국의 만기 일정',
+            bullets: [
+              '한국: 매월 둘째 주 목요일(옵션 만기), 3·6·9·12월 둘째 주 목요일(선물·옵션 동시만기, 네 마녀의 날).',
+              '미국: 매월 셋째 주 금요일(옵션 만기), 3·6·9·12월 셋째 주 금요일(Quadruple Witching). 미국 만기 전후의 변동성이 다음 주 월요일 한국장 시초가에도 영향을 줍니다.'
+            ]
+          },
+          {
+            heading: '2. 베이시스와 프로그램 매매, 쉽게 이해하기',
+            bullets: [
+              '선물이 현물(코스피200)보다 비싸면(콘탱고) 기관은 비싼 선물을 팔고 싼 현물을 사두는 "매수 차익거래"를 쌓아둡니다.',
+              '만기일이 되면 이 물량을 다음 월물로 연장(롤오버)할지, 아니면 현물을 팔아 현금화(청산)할지 결정하면서 장 막판 15:20~15:30 동시호가에 수천억~조 단위 물량이 쏟아집니다.'
+            ]
+          },
+          {
+            heading: '3. 초보 투자자 실전 수칙',
+            bullets: [
+              '만기일 장 막판에 내 종목이 이유 없이 2~3% 급락하거나 급등해도 공포 매도·추격 매수하지 마세요. 다음 날 아침 원래 자리로 되돌아오는 경우가 흔합니다.',
+              '모모포트가 주봉 확정 이탈을 "금요일 종가" 기준으로 삼는 것도 목요일 만기 노이즈를 하루 더 소화한 뒤 진짜 추세를 판정하는 장점이 있습니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '네 마녀의 날에는 주가가 무조건 폭락한다.',
+            reality: '만기일은 방향(상승/하락)이 아니라 "변동성과 거래대금"이 커지는 날입니다. 롤오버가 우호적이면 장 막판에 오히려 급등 마감하는 경우도 많습니다.'
+          },
+          {
+            myth: '나는 개별 중소형주만 하니까 선물·옵션 만기는 상관없다.',
+            reality: '직접 영향은 코스피200 대형주가 가장 크지만, 만기일 지수가 크게 흔들리면 시장 심리 전체가 출렁여 중소형주 호가도 얇아지고 변동성이 커집니다.'
+          }
+        ]
+      },
+      {
+        id: 'market-breadth',
+        cat: 'sentiment',
+        level: '중급',
+        readMin: 3,
+        title: '시장 폭(신고가 · 신저가 · 참여도) — 지수는 오르는데 내 종목만 빠지는 이유',
+        subtitle: '소수 초대형주가 지수를 끌어올리는 착시(쏠림장)와 건강한 광범위 상승장을 구별하는 법입니다.',
+        tags: ['시장폭', 'Breadth', '신고가', '신저가', '참여도', '상승종목비율', '쏠림'],
+        whereInApp: '참여도·신고가 탭에서 상승 종목 비율과 52주 신고가/신저가 종목 수를 확인하세요. 지수가 올라도 상승 비율이 30% 아래라면 극심한 소수 쏠림장입니다.',
+        summary: [
+          '코스피·나스닥 같은 시가총액 가중 지수는 상위 2~3개 초대형주만 크게 올라도 상승하는 것처럼 보입니다. 이때 시장 내부 체력을 보여주는 지표가 "시장 폭(Breadth)"입니다.',
+          '건강한 강세장은 상승 종목 비율이 높고 52주 신고가 종목이 신저가보다 압도적으로 많습니다. 반대로 지수는 고점인데 신저가가 늘면 "다이버전스(약화 신호)"입니다.',
+          '시장 폭이 좁은 쏠림장에서는 분산 투자할수록 수익이 안 나므로, RS(상대강도)가 최상위인 진짜 주도주 몇 개에만 집중하거나 비중을 줄여야 합니다.'
+        ],
+        liveLink: { tab: 'participation', label: '참여도 · 신고가 탭 보기' },
+        getLiveMetrics: () => {
+          const p = (typeof PARTICIPATION !== 'undefined' && PARTICIPATION) ? PARTICIPATION : null;
+          const up = p && p.upRatio != null ? _studyFmtVal(p.upRatio, '%') : '—';
+          const h52 = p && p.high52 != null ? _studyFmtVal(p.high52, '종목') : '—';
+          const l52 = p && p.low52 != null ? _studyFmtVal(p.low52, '종목') : '—';
+          return [
+            { label: '상승 종목 비율', value: up, sub: p && p.marketName ? (p.marketName + ' 기준') : '시장 참여도' },
+            { label: '52주 신고가', value: h52, sub: '강세 확산 정도' },
+            { label: '52주 신저가', value: l52, sub: '내부 약화 경계' }
+          ];
+        },
+        flowTitle: '지수와 시장 폭(Breadth) 조합으로 장세 읽기',
+        flowNodes: [
+          { title: '지수↑ + 참여도↑', sub: '건강한 광범위 강세장', tone: 'emerald' },
+          { title: '지수↑ + 참여도↓', sub: '소수 대형주 쏠림 · 경계', tone: 'amber' },
+          { title: '지수↓ + 신저가 급증', sub: '본격 하락장 · 현금 방어', tone: 'rose' },
+          { title: '지수 횡보 + 신고가↑', sub: '새 주도주 탄생 신호', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 왜 지수만 보면 속기 쉬운가?',
+            bullets: [
+              '한국 코스피에서 삼성전자·SK하이닉스 등 상위 몇 개 종목이 지수에서 차지하는 비중이 매우 큽니다. 이들이 3% 오르면 나머지 700개 종목이 떨어져도 지수는 빨간불이 켜집니다.',
+              '그래서 "지수가 올랐는데 왜 내 계좌는 파란불이지?"라는 현상이 생깁니다. 참여도 탭을 보면 시장의 진짜 체감 온도를 바로 알 수 있습니다.'
+            ]
+          },
+          {
+            heading: '2. 52주 신고가 vs 신저가 비율 활용법',
+            bullets: [
+              '신고가 종목이 늘어나기 시작할 때(특히 지수가 아직 바닥권에서 횡보할 때)가 다음 상승장을 이끌 주도 섹터가 고개를 드는 최고의 포착 타이밍입니다.',
+              '반대로 지수는 신고가 근처인데 신저가 종목이 슬금슬금 늘어나면 시장 내부의 체력이 빠지고 있다는 경고이므로 신규 매수를 줄여야 합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '52주 신고가 종목은 이미 너무 비싸서 사면 물린다.',
+            reality: '진짜 주도주는 52주 신고가를 한 번 찍고 끝나는 게 아니라 신고가를 계속 경신하며 큰 추세를 만듭니다. 반대로 52주 신저가 종목은 싸 보이지만 악재가 계속 이어지는 경우가 많습니다.'
+          },
+          {
+            myth: '지수가 오르면 아무 종목이나 분산해서 사도 다 오른다.',
+            reality: '시장 폭이 좁은 장세에서는 상위 10~20% 주도 업종만 오르고 나머지는 소외됩니다. 참여도가 낮을수록 종목 선별 기준을 더 엄격하게 잡아야 합니다.'
+          }
+        ]
+      },
+
+      // ===================== 4. 모모포트 전략 (4편) =====================
+      {
+        id: 'momofort-daily-routine',
+        cat: 'strategy',
+        level: '입문',
+        readMin: 3,
+        title: '모모포트 화면 읽는 법 — 초보를 위한 매일 5분 실전 루틴',
+        subtitle: '홈페이지에 메뉴가 많아 어디서부터 봐야 할지 막막할 때, 딱 4단계 순서로 점검하는 루틴입니다.',
+        tags: ['모모포트', '사용법', '루틴', '초입', '진행', '경고', '이탈', '체온계'],
+        whereInApp: '이 노트 자체가 모모포트 전체 사용 지도입니다. ① 체온계·매크로(시장 환경) → ② 초입·진행(후보 탐색) → ③ 종목 상세(주봉·방어선·실적) → ④ 경고·이탈(보유 종목 관리) 순서로 둘러보세요.',
+        summary: [
+          '주식은 "어떤 종목을 살까"보다 "오늘 시장이 매수해도 되는 날씨인가"를 먼저 보는 순서(Top-Down)가 실패를 크게 줄입니다.',
+          '모모포트의 5단계(초입 → 진행 → 장기강세 → 경고 → 이탈)는 종목의 생애주기입니다. 신규 매수는 "초입·진행"에서, 보유 종목 위험 관리는 "경고·이탈"에서 확인합니다.',
+          '매일 장 마감 후 5분이면 충분합니다. 체온계로 시장 날씨를 보고, 내 관심/보유 종목이 2.5×ATR 주봉 방어선 위에 있는지 체크하는 습관만 들여도 뇌동매매가 사라집니다.'
+        ],
+        liveLink: { tab: 'onset', label: '주도주 초입 탭부터 시작하기' },
+        getLiveMetrics: () => {
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? _studyFmtVal(DATA_META.thermometerScore, '점') : '—';
+          const onset = _studyGetStageCount('onset');
+          const warn = _studyGetStageCount('warning');
+          return [
+            { label: '1단계: 시장 체온계', value: thermo, sub: '오늘 시장 날씨 확인' },
+            { label: '2단계: 초입 후보', value: onset != null ? (onset + '종목') : '—', sub: '신규 주도주 탐색' },
+            { label: '4단계: 경고 점검', value: warn != null ? (warn + '종목') : '—', sub: '방어선 근접 체크' }
+          ];
+        },
+        flowTitle: '모모포트 매일 5분 점검 4단계 루틴',
+        flowNodes: [
+          { title: '1. 체온계 · 매크로', sub: '시장 날씨(공격/방어)', tone: 'sky' },
+          { title: '2. 초입 · 수출 · 업종', sub: '돈 몰리는 주도주 탐색', tone: 'emerald' },
+          { title: '3. 차트 · 실적 확인', sub: '주봉 정배열 · RS · OPM', tone: 'amber' },
+          { title: '4. 방어선 · 보유감시', sub: 'ATR 손절선 이탈 체크', tone: 'rose' }
+        ],
+        sections: [
+          {
+            heading: '1단계 (1분): 체온계 & 매크로로 "시장 날씨" 보기',
+            bullets: [
+              '체온계·공포탐욕 탭과 매크로 탭을 열어 VIX·환율·10년물 금리가 급등하지 않았는지 훑습니다.',
+              '시장이 폭풍우(체온계 급락, VIX 30 돌파)일 때는 신규 진입을 쉬고 현금을 지키는 것만으로 상위 10%의 방어가 됩니다.'
+            ]
+          },
+          {
+            heading: '2단계 (2분): 초입 · 진행 · 수출 탭에서 후보 좁히기',
+            bullets: [
+              '초입 탭(정배열 시작 1~6주)에서 RS가 높고, 수출 동향이나 업종 흐름과 맞물리는 종목 2~3개를 고릅니다.',
+              '같은 업종 종목이 여러 개 동시에 초입에 떴다면 개별 테마가 아니라 "업종 주도 랠리"일 가능성이 높습니다.'
+            ]
+          },
+          {
+            heading: '3단계 (1분): 종목 상세에서 주봉 차트와 ATR 방어선 확인',
+            bullets: [
+              '종목 카드를 눌러 현재가와 1차 방어선(2.5×ATR)의 거리를 봅니다. 방어선까지 거리가 너무 멀다면(단기 급등 직후) 추격하지 말고 눌림을 기다립니다.'
+            ]
+          },
+          {
+            heading: '4단계 (1분): 보유 감시 & 경고/이탈 체크',
+            bullets: [
+              '이미 보유한 종목이 주중에 3.5×ATR 급락 백스톱을 깨지 않았는지, 그리고 금요일 종가 기준으로 2.5×ATR 주봉 방어선을 지켰는지 기계적으로 점검합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '초입 탭에 뜬 종목은 아무거나 다 사면 오른다.',
+            reality: '초입은 "관심 후보 리스트(1차 필터)"입니다. 그중에서도 시장 체온계가 양호할 때, 실적·수출 모멘텀과 업종 동반 강세가 확인되는 종목을 골라 분할로 접근해야 합니다.'
+          },
+          {
+            myth: '하루 종일 호가창을 들여다봐야 수익이 난다.',
+            reality: '주봉 기반 추세 전략은 장중에 자주 볼수록 흔들려서 일찍 팔게 됩니다. 장 마감 후 5분, 특히 금요일 마감 점검만 꾸준히 지키는 편이 성과가 훨씬 좋습니다.'
+          }
+        ]
+      },
+      {
         id: 'ma-alignment-rs',
         cat: 'strategy',
+        level: '입문',
         readMin: 3,
         title: '주봉 4선 정배열과 RS(상대강도)로 주도주 초입 잡기',
         subtitle: '모모포트가 일봉 노이즈 대신 주봉 정배열과 시장 대비 상대강도(RS)를 핵심 필터로 쓰는 이유입니다.',
         tags: ['주봉', '정배열', 'RS', '상대강도', '주도주', '초입', '모모포트'],
+        whereInApp: '주도주 초입·진행 탭의 종목 리스트에서 RS 점수와 주봉 정배열 주차(1~6주)를 확인하세요. RS가 높을수록 시장 대비 자금이 강하게 쏠린 종목입니다.',
         summary: [
           '주봉 4선 정배열(단기 > 중기 > 장기 이동평균선)은 몇 주~몇 달에 걸친 기관·외국인의 매집과 실적 개선이 가격 구조로 완성되었다는 뜻입니다.',
           'RS(Relative Strength, 상대강도)는 시장 지수(KOSPI/KOSDAQ) 대비 종목이 얼마나 더 강한지를 측정합니다. 지수가 흔들릴 때 덜 빠지고, 반등할 때 가장 먼저 신고가를 내는 종목이 진짜 주도주입니다.',
@@ -20046,10 +20743,12 @@
       {
         id: 'dual-atr-stop',
         cat: 'strategy',
+        level: '중급',
         readMin: 3,
         title: '2단 ATR 손절(2.5× 주봉 확정 + 3.5× 급락 백스톱)의 원리',
         subtitle: '주중 흔들림에 승자를 조기 매도하지 않으면서, 급락 리스크만 방어하는 2단 방어선 구조입니다.',
         tags: ['ATR', '손절', '트레일링스톱', '주봉확정', '백스톱', '2.5배', '3.5배'],
+        whereInApp: '종목 상세 차트에 표시되는 점선(2.5×ATR 주봉 방어선)과 하단 비상선(3.5×ATR 급락 백스톱), 그리고 보유 감시 탭의 상태 배지로 매일 자동 확인할 수 있습니다.',
         summary: [
           'ATR(Average True Range)은 종목 고유의 평균 변동폭입니다. 모든 종목에 일괄 -7% 같은 고정 손절을 쓰면 변동성이 큰 주도주는 정상적인 숨고르기에도 바로 털려 나갑니다.',
           '1차 방어선(20주 고점 − 2.5×ATR)은 주중 장중 흔들림을 무시하고 주봉 마지막 거래일(금요일) 종가 기준으로 이탈을 확정해 추세 보유력을 높입니다.',
@@ -20085,7 +20784,7 @@
             heading: '2. 주봉 확정 이탈이 일별 이탈보다 유리한 이유',
             bullets: [
               '한국장은 주중(화~목) 수급 쏠림이나 미국장 일시 조정으로 2.5×ATR 선을 잠깐 깼다가 금요일에 다시 회복해 신고가로 가는 "휘둘림(Whipsaw)"이 잦습니다.',
-              '주봉 마감(금요일 종가)으로 판정을 미루면 이런 가짜 이탈을 걸러내 대박 추세를 끝까지 보유할 확률이 높아집니다. 단, 2022년 같은 전면 약세장에서는 매도가 며칠 늦어져 손실이 조금 더 커질 수 있다는 트레이드오프를 인지해야 합니다.'
+              '주봉 마감(금요일 종가)으로 판정을 미루면 이런 가짜 이탈을 걸러내 대박 추세를 끝까지 보유할 확률이 높아집니다. 단, 전면 약세장에서는 매도가 며칠 늦어져 손실이 조금 더 커질 수 있다는 트레이드오프를 인지해야 합니다.'
             ]
           },
           {
@@ -20108,12 +20807,82 @@
         ]
       },
       {
+        id: 'position-sizing-rr',
+        cat: 'strategy',
+        level: '입문',
+        readMin: 3,
+        title: '분할매수 · 비중 조절 · 손익비 — 계좌를 지키는 자금관리 원칙',
+        subtitle: '종목을 잘 골라도 한 번의 몰빵과 물타기로 계좌가 무너지는 이유, 그리고 프로들이 쓰는 비중 계산법입니다.',
+        tags: ['분할매수', '비중조절', '손익비', '포지션사이징', '물타기', '불타기', '자금관리', '손절'],
+        whereInApp: '보유 감시·매매 복기 탭에서 내 종목별 비중과 방어선까지의 손실 폭을 점검하세요. 1종목 손절 시 전체 계좌 손실이 1~2%를 넘지 않게 비중을 맞추는 것이 핵심입니다.',
+        summary: [
+          '계좌가 -50% 손실 나면 원금 복구에는 +100%가 필요합니다. 주식에서 오래 살아남는 비결은 "대박 종목 찾기"보다 "한 번 틀려도 치명상을 입지 않는 비중 조절"입니다.',
+          '손익비(기대 수익 ÷ 예상 손실)가 2:1 이상인 자리에서만 진입하면 승률이 40%만 되어도 계좌는 우상향합니다. 반대로 손절을 안 하고 물타기만 하면 한 번의 실수로 수년 수익이 날아갑니다.',
+          '내려가는 종목에 돈을 더 넣는 "물타기"보다, 내 판단이 맞아서 추세가 확인된 종목에 비중을 늘리는 "분할 진입·불타기"가 추세 전략의 정석입니다.'
+        ],
+        liveLink: { tab: 'portfolio', label: '보유 감시 탭에서 내 비중 점검하기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const warn = _studyGetStageCount('warning');
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? _studyFmtVal(DATA_META.thermometerScore, '점') : '—';
+          return [
+            { label: '시장 체온계', value: thermo, sub: '총 투자 비중 기준' },
+            { label: '초입 후보 수', value: onset != null ? (onset + '종목') : '—', sub: '분산 후보 풀' },
+            { label: '경고 단계 종목', value: warn != null ? (warn + '종목') : '—', sub: '리스크 점검 대상' }
+          ];
+        },
+        flowTitle: '1회 매매 리스크 1~2% 원칙 계산 흐름',
+        flowNodes: [
+          { title: '진입가 − 방어선 확인', sub: '예: 손절 폭 -10%', tone: 'sky' },
+          { title: '허용 손실(계좌의 1~2%)', sub: '예: 1,000만 중 15만 원', tone: 'amber' },
+          { title: '적정 투자금 역산', sub: '15만 ÷ 10% = 150만 원', tone: 'emerald' },
+          { title: '2~3회 분할 진입', sub: '추세 확인 후 비중 완성', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 손실 비대칭의 무서움',
+            bullets: [
+              '-10% 손실 → 복구에 +11.1% 필요 / -20% 손실 → +25% 필요 / -50% 손실 → +100% 필요.',
+              '그래서 추세 전략에서는 작은 손실(-5~-10%)을 기꺼이 끊어내고, 큰 추세(+30~+100% 이상)를 길게 끌고 가는 구조로 계좌를 키웁니다.'
+            ]
+          },
+          {
+            heading: '2. 적정 종목 수와 1종목 최대 비중',
+            bullets: [
+              '초보가 1~2종목에 몰빵하면 변동성을 심리적으로 버티지 못하고, 반대로 20~30종목에 쪼개면 관리가 안 되어 지수 수익률만도 못합니다.',
+              '보통 5~10종목 내외(1종목당 10~20% 이내)로 분산하되, 같은 업종(예: 반도체 4종목)에 쏠리면 실질적으로 1종목 몰빵과 같으므로 업종 분산까지 함께 챙겨야 합니다.'
+            ]
+          },
+          {
+            heading: '3. 물타기 vs 분할매수의 결정적 차이',
+            bullets: [
+              '계획된 분할매수: 처음부터 "100만 원을 50만+50만으로 나눠 사겠다"고 정해두고, 방어선이 깨지면 계획대로 손절합니다.',
+              '위험한 물타기: 원래 비중을 다 샀는데 떨어지니까 평단가를 낮추려고 현금을 계속 추가 투입하다가 계좌 절반이 한 종목에 묶이는 패턴입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '승률이 70~80%는 되어야 주식에서 돈을 번다.',
+            reality: '추세 추종 전략의 실제 승률은 보통 35~45%대입니다. 틀렸을 때 작게 잃고, 맞았을 때 크게 먹는 "손익비"가 수익의 본질입니다.'
+          },
+          {
+            myth: '안 팔면 손실이 아니니까 본전 올 때까지 존버하면 된다.',
+            reality: '기회비용과 시간 손실이 가장 큰 비용입니다. 추세가 꺾인 종목에 묶여 있는 동안 다른 주도주들이 2배 오르는 기회를 모두 놓치게 됩니다.'
+          }
+        ]
+      },
+
+      // ===================== 5. 실적 · 수출 · ETF (3편) =====================
+      {
         id: 'earnings-opm-consensus',
         cat: 'earnings',
+        level: '입문',
         readMin: 3,
         title: '영업이익 YoY · OPM과 컨센서스 상향이 주가를 끄는 구조',
         subtitle: '실적 숫자가 좋게 나왔는데도 주가가 빠지는 이유와, 진짜 주가를 밀어 올리는 실적 패턴을 정리합니다.',
         tags: ['영업이익', 'YoY', 'OPM', '영업이익률', '컨센서스', '어닝서프라이즈', '실적'],
+        whereInApp: '일정·실적 탭에서 주요 기업의 실적 발표 일정과 컨센서스 흐름을 확인하고, 주도주 초입 종목의 영업이익 성장률(YoY)과 OPM 개선 여부를 교차 점검하세요.',
         summary: [
           '주가는 "과거 실적의 절대 크기"보다 "시장 기대치(컨센서스) 대비 얼마나 더 좋아지고 있는가"에 반응합니다.',
           '매출 성장과 함께 영업이익률(OPM)이 동반 상승하는 구간은 고정비 레버리지나 가격 결정력이 작동한다는 증거로, 주가 멀티플(PER) 확장까지 동반되는 경우가 많습니다.',
@@ -20174,10 +20943,12 @@
       {
         id: 'korea-export-leading',
         cat: 'earnings',
+        level: '중급',
         readMin: 3,
         title: '한국 수출 데이터(10일 · 월간)로 주도 업종 선행 포착하기',
         subtitle: '분기 실적 발표보다 한두 달 앞서 한국 기업의 매출 방향을 미리 보는 수출 지표 활용법입니다.',
         tags: ['수출', '관세청', '10일수출', '잠정치', '반도체', '변압기', '화장품', '주도업종'],
+        whereInApp: '수출 동향 탭에서 품목별 YoY 성장률과 추세를 확인한 뒤, 업종 탭·주도주 초입 탭에서 해당 품목 관련주들이 실제로 주봉 정배열에 진입했는지 교차 확인하세요.',
         summary: [
           '한국 상장사(특히 KOSPI 대형주 및 핵심 제조업) 이익의 절대 비중은 수출에서 나옵니다. 관세청 수출 데이터는 분기 실적 발표보다 1~2개월 먼저 나오는 최고의 선행 지표입니다.',
           '매월 1일(전월 확정 잠정치), 11일(1~10일), 21일(1~20일)에 발표되는 품목별 수출 증감률은 조업일수 차이를 보정한 "일평균 수출액" 기준으로 읽어야 정확합니다.',
@@ -20234,6 +21005,71 @@
             reality: '주식은 실적보다 수출 선행 지표를 먼저 반영합니다. 수출 증가율 둔화가 2~3개월 이어지면 분기 실적이 좋게 나와도 주가가 선제적으로 꺾이는 경우가 흔합니다.'
           }
         ]
+      },
+      {
+        id: 'etf-sector-rotation',
+        cat: 'earnings',
+        level: '입문',
+        readMin: 3,
+        title: 'ETF 기초와 업종 순환매(섹터 로테이션) — 지수 · 테마 ETF 활용법',
+        subtitle: '개별 종목 선택이 부담스러울 때 업종 전체를 사는 ETF의 장단점과, 레버리지·인버스 주의점을 정리합니다.',
+        tags: ['ETF', '업종', '섹터', '순환매', '레버리지', '인버스', '음의복리', '분산투자'],
+        whereInApp: 'ETF 탭과 업종 탭에서 지금 자금이 몰리는 상위 섹터를 확인하세요. 개별 종목 리스크(유상증자·실적 쇼크)를 피하고 싶을 때 주도 업종 ETF는 훌륭한 대안이 됩니다.',
+        summary: [
+          'ETF(상장지수펀드)는 특정 지수나 업종(반도체·조선·방산·전력기기 등)을 묶어 주식처럼 실시간으로 사고파는 상품입니다. 개별 기업 악재(횡령·유상증자)를 피할 수 있습니다.',
+          '증시 자금은 한 업종에 영원히 머물지 않고 경기·금리·실적 사이클에 따라 주도 섹터가 교체되는 "순환매(섹터 로테이션)"를 거칩니다.',
+          '2배 레버리지·인버스 ETF는 일별 수익률을 2배 추종하므로 횡보장에서 원금이 서서히 녹는 "음의 복리(변동성 끌림)"가 발생해 장기 보유에는 부적합합니다.'
+        ],
+        liveLink: { tab: 'etf', label: 'ETF 탭에서 주도 섹터 보기' },
+        getLiveMetrics: () => {
+          const indCnt = (typeof INDUSTRY_DATA !== 'undefined' && Array.isArray(INDUSTRY_DATA)) ? INDUSTRY_DATA.length : null;
+          const onset = _studyGetStageCount('onset');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '추적 업종 수', value: indCnt ? (indCnt + '개 업종') : '—', sub: '업종·ETF 탭 연동' },
+            { label: '주도주 초입 종목', value: onset != null ? (onset + '종목') : '—', sub: '주도 업종 군집 확인' },
+            { label: '기준일', value: dt, sub: '섹터 로테이션 추적' }
+          ];
+        },
+        flowTitle: '업종 순환매 포착과 ETF 활용 흐름',
+        flowNodes: [
+          { title: '업종 · ETF 탭 확인', sub: '강세 섹터 순위 포착', tone: 'sky' },
+          { title: '개별주 vs ETF 선택', sub: '집중 수익 vs 리스크 분산', tone: 'amber' },
+          { title: '거래대금 · 보수 확인', sub: '괴리율 적은 대표 ETF', tone: 'emerald' },
+          { title: '주도 섹터 교체 대응', sub: '추세 이탈 시 다음 섹터로', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 초보에게 섹터 ETF가 좋은 이유',
+            bullets: [
+              '"AI 전력기기가 좋을 것 같은데 A사, B사, C사 중 뭘 살지 모르겠다"면 관련 업종 ETF 하나로 대표 기업들에 자동 분산 투자할 수 있습니다.',
+              '고르는 기준: 같은 테마 ETF가 여러 개라면 순자산(AUM)과 하루 거래대금이 크고, 총보수(수수료)가 낮으며, 상위 구성 종목이 내가 원하는 핵심 기업들로 채워진 상품을 고르세요.'
+            ]
+          },
+          {
+            heading: '2. 레버리지(2X) · 인버스 ETF를 조심해야 하는 이유',
+            bullets: [
+              '지수가 +10% 올랐다가 -9.09% 떨어지면 본전(100)이지만, 2배 레버리지는 +20% → -18.18%가 되어 98.18로 원금이 줄어듭니다. 이를 "음의 복리"라 합니다.',
+              '따라서 레버리지·인버스 상품은 뚜렷한 단기 추세 구간에서만 짧게 활용하고, 장기 적립·보유는 1배수 현물 ETF가 정석입니다.'
+            ]
+          },
+          {
+            heading: '3. 모모포트에서 업종 순환매 읽기',
+            bullets: [
+              '업종 탭과 주도주 초입 탭을 함께 보면, 특정 업종 종목들이 무더기로 초입에 진입하는 시점이 바로 다음 주도 섹터로 돈이 이동하는 순간입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: 'ETF는 여러 종목에 분산되어 있으니 절대 손절할 필요가 없다.',
+            reality: '특정 테마·섹터 ETF는 업황이 꺾이면 개별주 못지않게 -40~-50% 하락할 수 있습니다. 테마 ETF도 지수 ETF와 달리 추세 이탈 시 리스크 관리가 필요합니다.'
+          },
+          {
+            myth: '인버스 ETF를 사두면 하락장 보험으로 오래 들고 있어도 된다.',
+            reality: '장기적으로 주식 시장은 우상향 경향이 있고 인버스는 횡보장에서도 음의 복리와 비용이 쌓입니다. 하락장 방어는 인버스 베팅보다 "현금 비중 확대"가 초보에게 훨씬 안전합니다.'
+          }
+        ]
       }
     ];
 
@@ -20275,6 +21111,7 @@
         if (blogList) blogList.classList.add('hidden');
         if (blogRead) blogRead.classList.add('hidden');
         renderStudyCatFilters();
+        renderStudyLevelFilters();
         if (_studyActiveNoteId) {
           openStudyNote(_studyActiveNoteId, silent);
         } else {
@@ -20289,6 +21126,14 @@
       _studyActiveNoteId = null;
       closeStudyReader(true);
       renderStudyCatFilters();
+      renderStudyNotesList();
+    }
+
+    function setStudyLevelFilter(lv) {
+      _studyLevelFilter = lv || 'ALL';
+      _studyActiveNoteId = null;
+      closeStudyReader(true);
+      renderStudyLevelFilters();
       renderStudyNotesList();
     }
 
@@ -20307,19 +21152,46 @@
       }).join('');
     }
 
+    function renderStudyLevelFilters() {
+      const bar = document.getElementById('study-level-filters');
+      if (!bar) return;
+      const levels = [
+        { key: 'ALL', label: '전체' },
+        { key: '입문', label: '입문 (초보 추천)' },
+        { key: '중급', label: '중급 (실전 심화)' }
+      ];
+      bar.innerHTML = levels.map(lv => {
+        const active = _studyLevelFilter === lv.key;
+        const cls = active
+          ? 'px-2 py-0.5 rounded-md bg-blue-600/30 border border-blue-500/60 text-blue-200 font-bold transition'
+          : 'px-2 py-0.5 rounded-md bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+        return `<button type="button" onclick="setStudyLevelFilter('${lv.key}')" class="${cls}">${escapeHtml(lv.label)}</button>`;
+      }).join('');
+    }
+
     function getFilteredStudyNotes() {
       const q = (document.getElementById('study-search-input')?.value || '').trim().toLowerCase();
       return STUDY_NOTES_DATA.filter(n => {
         if (_studyCatFilter !== 'ALL' && n.cat !== _studyCatFilter) return false;
+        if (_studyLevelFilter !== 'ALL' && n.level !== _studyLevelFilter) return false;
         if (!q) return true;
         const hay = [
           n.title,
           n.subtitle,
+          n.level || '',
+          n.whereInApp || '',
           (n.tags || []).join(' '),
           (n.summary || []).join(' ')
         ].join(' ').toLowerCase();
         return hay.includes(q);
       });
+    }
+
+    function _studyLevelBadge(level) {
+      if (level === '중급') {
+        return `<span class="px-1.5 py-0.5 rounded border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 text-[10px] font-semibold">중급</span>`;
+      }
+      return `<span class="px-1.5 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">입문</span>`;
     }
 
     function renderStudyNotesList() {
@@ -20343,10 +21215,13 @@
           <div role="button" tabindex="0" onclick="openStudyNote('${n.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStudyNote('${n.id}');}" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-emerald-500/60 hover:bg-[#131922] cursor-pointer transition group flex flex-col justify-between gap-3">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="px-2 py-0.5 rounded-full border font-semibold ${cm.badgeCls}">${escapeHtml(cm.label)}</span>
-                <span class="font-mono text-gray-500 flex items-center gap-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full border font-semibold ${cm.badgeCls}">${escapeHtml(cm.label)}</span>
+                  ${_studyLevelBadge(n.level)}
+                </div>
+                <span class="font-mono text-gray-500 flex items-center gap-1 shrink-0">
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  ${n.readMin}분 읽기
+                  ${n.readMin}분
                 </span>
               </div>
               <h3 class="text-sm font-bold text-white group-hover:text-emerald-300 leading-snug transition">${escapeHtml(n.title)}</h3>
@@ -20380,8 +21255,8 @@
         parts.push(
           `<g>` +
           `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${p.fill}" stroke="${p.stroke}" stroke-width="1.4" stroke-opacity="0.75"/>` +
-          `<text x="${x + w / 2}" y="${y + 28}" text-anchor="middle" fill="${p.title}" font-size="12" font-weight="700" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.title)}</text>` +
-          `<text x="${x + w / 2}" y="${y + 49}" text-anchor="middle" fill="${p.sub}" font-size="10.5" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.sub || '')}</text>` +
+          `<text x="${x + w / 2}" y="${y + 28}" text-anchor="middle" fill="${p.title}" font-size="11.5" font-weight="700" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.title)}</text>` +
+          `<text x="${x + w / 2}" y="${y + 49}" text-anchor="middle" fill="${p.sub}" font-size="10.2" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.sub || '')}</text>` +
           `</g>`
         );
         if (i < nodes.length - 1) {
@@ -20422,7 +21297,7 @@
       const navEl = document.getElementById('study-reader-nav');
 
       if (metaEl) {
-        metaEl.innerHTML = `<span class="font-mono flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${note.readMin}분 읽기</span>`;
+        metaEl.innerHTML = `${_studyLevelBadge(note.level)}<span class="font-mono flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${note.readMin}분 읽기</span>`;
       }
       if (catEl) {
         catEl.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${cm.badgeCls}">${escapeHtml(cm.label)}</span>`;
@@ -20448,6 +21323,9 @@
         const jumpBtn = note.liveLink
           ? `<button type="button" onclick="switchTab('${note.liveLink.tab}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 transition flex items-center gap-1">${escapeHtml(note.liveLink.label)} <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`
           : '';
+        const whereHtml = note.whereInApp
+          ? `<div class="p-3 rounded-lg bg-emerald-950/20 border border-emerald-800/35 text-xs text-emerald-100/90 leading-relaxed flex items-start gap-2"><svg class="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><div><span class="font-bold text-emerald-300 mr-1">모모포트에서 보는 법:</span>${escapeHtml(note.whereInApp)}</div></div>`
+          : '';
         liveEl.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
@@ -20456,6 +21334,7 @@
             </div>
             ${jumpBtn}
           </div>
+          ${whereHtml}
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             ${metrics.map(m => `
               <div class="p-3 rounded-lg bg-[#161b22] border border-gray-800/90 space-y-0.5">
@@ -20534,7 +21413,6 @@
       if (listSec) listSec.classList.remove('hidden');
       if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-
 
     function renderResearchTab() {
       if (!_guestbookLoadedOnce) loadGuestbook(false);
