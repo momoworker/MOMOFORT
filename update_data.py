@@ -5850,6 +5850,9 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
             atr_stop = parse_int_digits(st.get("trailingStopPrice"))
             hard_stop = parse_int_digits(st.get("trailingStopHardPrice"))
+            if hard_stop <= 0:
+                _wc_pf = st.get("weeklyCandles") or []
+                hard_stop = int(_wc_pf[-1].get("tstopHard") or 0) if _wc_pf else 0
             name = h.get("name") or st.get("name") or tk
         else:
             df = fetch_ohlcv_fast(tk, market="KOSPI", count=60, overlay_krx_close=True)
@@ -7346,6 +7349,16 @@ def main():
 
     # [v71.8] 전 추적 종목에 기간별 RS(1M/3M/6M/12M) + 미너비니 MTT 필드 일괄 주입
     for _st in active_stocks:
+        # [v81.51] 전 추적 종목(진행/장기/경계/이탈 포함) 급락 백스톱(3.5×ATR) 필드 일괄 보장
+        if not _st.get("trailingStopHardPrice"):
+            _wc_th = _st.get("weeklyCandles") or []
+            _th_v = _wc_th[-1].get("tstopHard") if _wc_th else None
+            if _th_v and int(_th_v) > 0:
+                _th_i = int(_th_v)
+                _lc_i = parse_int_digits(_st.get("price") or _st.get("lastClose"))
+                _th_pct = round((_th_i / _lc_i - 1.0) * 100.0, 1) if _lc_i > 0 else 0.0
+                _st["trailingStopHardPrice"] = f"{_th_i:,}원"
+                _st["trailingStopHardBadge"] = f"급락 백스톱 {_th_i:,}원 ({_th_pct:+.1f}%)"
         _tk = str(_st.get("ticker", "")).zfill(6)
         _rs_fb = int(_st.get("rsPercentile") or rs_map.get(_tk, 50))
         _st["rs1m"] = int(rs1m_map.get(_tk, _st.get("rs1m", _rs_fb)))
