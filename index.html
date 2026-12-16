@@ -1275,6 +1275,18 @@
       .t2-sub-hint {
         display: none;
       }
+      /* [v81.58] 모바일 모든 일반 버튼 최소 38px 터치 영역 보장 */
+      main button:not(.study-term-btn):not(.popover-close-btn):not([data-compact-btn]),
+      #rules-guide-modal button:not(.popover-close-btn),
+      #exp-phase-filters button,
+      #exp-item-pills button,
+      #etf-top-inflow button,
+      #etf-top-outflow button,
+      #stage-subfilter-bar button {
+        min-height: 38px !important;
+        display: inline-flex;
+        align-items: center;
+      }
       .stock-card-modern {
         padding: 12px 13px !important;
       }
@@ -1651,7 +1663,7 @@
 
   <!-- Sticky Top Header (leader.starfolio.io 스타일) -->
   <header class="sticky top-0 z-30 bg-[#0d1117]/95 backdrop-blur border-b border-gray-800">
-    <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-1 sm:py-1.5">
+    <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-0.5 sm:py-1">
       <!-- Modern Clean Top Bar -->
       <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 py-0.5 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -1731,7 +1743,7 @@
       </div>
 
       <!-- 1단 통합 메인 네비게이션 ([v80.76] 탐색 | 시장 | 기타 그룹핑 · 미국장 비활성 고정) -->
-      <nav id="tier1-nav-bar" class="mt-1 flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5" aria-label="메인 네비게이션">
+      <nav id="tier1-nav-bar" class="mt-0.5 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="메인 네비게이션">
         <span class="nav-group-lbl" aria-hidden="true">탐색</span>
         <button id="tab-hub" type="button" onclick="openHubMenu()" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           주도주·매매
@@ -1762,7 +1774,7 @@
       </nav>
 
       <!-- [v80.76] 주도주·매매 통합 하위 탭 바 (공개 탐색: 초입·진행·이탈 | 개인 영역: 보유 감시·매매 복기) -->
-      <nav id="hub-sub-nav-bar" class="mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
+      <nav id="hub-sub-nav-bar" class="mt-0.5 pt-0.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
         <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 시작(1~6주) 신규 주도주 후보">
           초입<span class="t2-sub-hint">정배열 시작</span>
         </button>
@@ -1925,12 +1937,12 @@
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
       <!-- [v80.97] 시장 주봉 정배열 비율(브레드스) 15% 미만 시 시장 폭 주의 배너 (차단 없음) -->
-      <section id="breadth-entry-guard-banner" class="hidden rounded-2xl bg-amber-950/30 border border-amber-500/45 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" role="status" aria-live="polite">
+      <section id="breadth-entry-guard-banner" class="hidden rounded-xl bg-amber-950/30 border border-amber-500/45 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
         <div class="flex items-start gap-2.5 min-w-0">
           <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] font-extrabold shrink-0 mt-0.5">시장 폭 주의</span>
           <div class="min-w-0 space-y-0.5">
             <div id="breadth-guard-title" class="text-xs sm:text-sm font-bold text-amber-200">시장 주봉 정배열 비율 15% 미만 — 신규 진입 주의</div>
-            <div id="breadth-guard-sub" class="text-[11px] text-gray-300 leading-relaxed">중기 정배열 종목이 적은 구간은 단기 반등 후 헛돌파·변동성 확대 위험이 큽니다. 추격 매수보다 비중 축소·선별 진입에 유의하세요.</div>
+            <div id="breadth-guard-sub" class="text-[11px] text-gray-300 leading-snug line-clamp-1">중기 정배열 종목이 적은 구간은 헛돌파 위험이 큽니다. 선별 진입에 유의하세요.</div>
           </div>
         </div>
         <button type="button" onclick="switchTab('participation')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-semibold text-amber-200 shrink-0 transition">시장 진단 확인</button>
@@ -1984,11 +1996,9 @@
       </section>
 
       <!-- [v31 A] 데이터 신뢰성 상태 바 + 30초 MARKET PULSE 대시보드 -->
-      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2.5 sm:p-3 space-y-2">
-        
-
+      <div class="bg-[#161b22] rounded-xl border border-gray-800 p-2 space-y-1.5">
         <!-- 30초 MARKET PULSE 핵심 4대 지표 + 참고 비중 -->
-        <div class="grid grid-cols-3 lg:grid-cols-5 gap-2 font-mono">
+        <div class="grid grid-cols-3 lg:grid-cols-5 gap-1.5 font-mono">
           <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('feargreed')" class="cursor-pointer bg-[#0d1117] hover:bg-[#181a20] border border-gray-800 rounded-xl p-2.5 transition">
             <div class="text-[11px] text-gray-400">시장 체온</div>
             <div id="mp-temp" class="text-base font-extrabold text-white mt-0.5">—</div>
@@ -2028,20 +2038,25 @@
       </div>
 
       <!-- [v81.53] 홈 첫 화면 공부노트 진입 안내 카드 -->
-      <div id="home-study-entry-card" class="study-home-banner px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-7 h-7 rounded-lg bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <div id="home-study-entry-card" class="study-home-banner px-2.5 py-1 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 h-6 rounded-md bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           </span>
-          <div class="min-w-0 text-xs leading-snug">
-            <span class="font-bold text-white mr-1.5">처음이라면 이 순서로</span>
-            <span class="text-gray-400">주식 기초부터 ATR 방어선·매크로까지, 모모포트 화면과 함께 3분 공부노트로 익혀보세요.</span>
+          <div class="min-w-0 text-xs leading-snug truncate">
+            <span class="font-bold text-white mr-1.5">처음이라면</span>
+            <span class="hidden sm:inline text-gray-400">기초부터 ATR 방어선·매크로까지 3분 공부노트</span>
           </div>
         </div>
-        <button type="button" onclick="openStudyRoute()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0 inline-flex items-center gap-1">
-          <span>공부노트 시작하기</span>
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openStudyRoute()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition inline-flex items-center gap-1">
+            <span>공부노트</span>
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" data-compact-btn="1" onclick="(function(){var c=document.getElementById('home-study-entry-card');if(c)c.classList.add('hidden');try{localStorage.setItem('momofort_study_banner_dismissed','1');}catch(e){}})()" aria-label="공부노트 안내 닫기" title="안내 숨기기" class="p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-800/80 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
 
             <!-- Search, Sector & Breakout-Imminent Filter Bar -->
@@ -3645,8 +3660,8 @@
     </div>
 
     <!-- [v74.0] 매수·매도 규칙 및 가이드 모달 (상단 '?' 버튼) -->
-    <div id="rules-guide-modal" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-6" onclick="if(event.target===this) closeRulesGuideModal()">
-      <div class="max-w-4xl mx-auto bg-[#0d1117] border border-gray-700 rounded-2xl shadow-2xl overflow-hidden my-2 sm:my-6">
+    <div id="rules-guide-modal" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm overflow-y-auto overscroll-contain p-3 sm:p-6" style="-webkit-overflow-scrolling:touch;" onclick="if(event.target===this) closeRulesGuideModal()">
+      <div class="max-w-4xl mx-auto bg-[#0d1117] border border-gray-700 rounded-2xl shadow-2xl overflow-x-clip my-2 sm:my-6">
         <div class="sticky top-0 z-10 bg-[#161b22] border-b border-gray-800">
           <div class="flex items-center justify-between px-4 sm:px-5 py-3">
             <div class="flex items-center gap-2">
@@ -4916,7 +4931,14 @@
       if (!US_DATA_LOADED) {
         const box = document.getElementById('stock-cards-container');
         if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-gray-400">🇺🇸 미국 S&amp;P 500 · 나스닥 100 주도주 데이터를 불러오는 중...</div>';
-        ['mp-temp', 'mp-align', 'mp-nhl'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '—'; });
+        ['mp-temp', 'mp-align', 'mp-nhl', 'exp-stock-pct', 'exp-cash-pct', 'exp-max-single', 'cnt-onset', 'cnt-progress', 'cnt-exit'].forEach(id => {
+          const el = document.getElementById(id); if (el) el.textContent = '—';
+        });
+        ['mp-temp-sub', 'mp-ma20-sub', 'mp-fg-sub'].forEach(id => {
+          const el = document.getElementById(id); if (el) el.textContent = '미국장 로딩 중';
+        });
+        const _eb = document.getElementById('exp-bar-stock'); if (_eb) _eb.style.width = '0%';
+        const _bb = document.getElementById('breadth-entry-guard-banner'); if (_bb) _bb.classList.add('hidden');
         const _rp = document.getElementById('exp-regime-pill'); if (_rp) _rp.textContent = '미국장 로딩중';
         try {
           const resp = await fetch('us_data.json', { cache: 'default' });
@@ -5992,7 +6014,7 @@
                 </span>
                 ${_stagePillTxt ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-sans font-semibold border ${badgeStyle}">${escapeHtml(_stagePillTxt)}</span>` : ''}
                 <span class="text-[14px] font-mono font-extrabold text-white tnum" title="종합 27점 만점 (기술 12 + 수급 15)">${kpiScoreMain}</span>
-                ${stock.rsPercentile ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-[11px] font-mono font-bold text-blue-300 tnum" title="시장 전체 대비 주가 상대강도 백분위(0~99)">RS ${stock.rsPercentile}</span>` : ''}
+                ${(stock.rsPercentile && !String(kpiScoreMain).includes('RS')) ? `<span data-glossary-key="RS" class="study-term-btn px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-[11px] font-mono font-bold text-blue-300 tnum" title="시장 전체 대비 주가 상대강도 백분위(0~99)">RS ${stock.rsPercentile}</span>` : ''}
                 ${statusPillHtml}
               </div>
               <button type="button" id="btn-card-extra-${stock.id}" aria-expanded="false" onclick="event.stopPropagation(); toggleStockCardExtra('${stock.id}')" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-sans font-semibold text-gray-200 transition shrink-0">상세 지표 ▾</button>
@@ -10047,6 +10069,9 @@
         if (typeof renderExposureGauge === 'function') {
           renderExposureGauge();
         }
+        if (typeof renderMarketSignalLight === 'function') {
+          try { renderMarketSignalLight(); } catch (_) {}
+        }
         if (typeof state !== 'undefined' && state.activeTab === 'feargreed') {
           renderFearGreedTab();
         }
@@ -11592,7 +11617,8 @@
       const onsetTotal = items.reduce((a, b) => a + ((b.stockStats && b.stockStats.onsetCount) || 0), 0);
 
       const expBadge = document.getElementById('export-hot-badge');
-      if (expBadge) expBadge.textContent = er.okCount > 0 ? `${accelTurnCnt}/${er.totalCount}확장` : `HS${er.totalCount || 12}`;
+      const _expActualCnt = items.length || er.totalCount || 8;
+      if (expBadge) expBadge.textContent = er.okCount > 0 ? `${accelTurnCnt}/${_expActualCnt}확장` : `HS${_expActualCnt}`;
 
       // 4국면 필터 칩
       const pfEl = document.getElementById('exp-phase-filters');
@@ -12998,7 +13024,7 @@
 
       // 참고 비중 & 참고 상한: 구간이 실제로 바뀐 날에만 전일 대비 변동 표시
       try {
-        const _allocKey = `momofort_alloc_prev_v1_${state.market === 'US' ? 'US' : 'KR'}`;
+        const _allocKey = `momofort_alloc_prev_v1_${state.marketCountry === 'US' ? 'US' : 'KR'}`;
         const _savedAlloc = JSON.parse(localStorage.getItem(_allocKey) || 'null');
         let _prevStockPct = null, _prevMaxSingle = null;
         if (_savedAlloc && _savedAlloc.date && _curDataDate && _savedAlloc.date !== _curDataDate) {
@@ -20418,7 +20444,7 @@
             <strong class="text-xs font-bold text-blue-400">${escapeHtml(entry.term)}</strong>
             <span class="px-1.5 py-0.5 rounded bg-blue-600/15 text-[10px] font-medium text-blue-300">${escapeHtml(entry.cat || '용어')}</span>
           </div>
-          <button type="button" onclick="closeStudyGlossaryPopover()" aria-label="닫기" class="text-gray-400 hover:text-white p-0.5 shrink-0">
+          <button type="button" onclick="closeStudyGlossaryPopover()" aria-label="닫기" class="popover-close-btn text-gray-400 hover:text-white p-1 shrink-0">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -20454,11 +20480,23 @@
     if (typeof document !== 'undefined' && !window._studyPopoverListenersBound) {
       window._studyPopoverListenersBound = true;
       document.addEventListener('click', (ev) => {
+        const gBtn = ev.target && ev.target.closest && ev.target.closest('[data-glossary-key]');
+        if (gBtn) {
+          ev.stopPropagation();
+          openStudyGlossaryPopover(gBtn, gBtn.getAttribute('data-glossary-key'));
+          return;
+        }
         const pop = document.getElementById('study-glossary-popover');
         if (!pop || pop.classList.contains('hidden')) return;
         if (pop.contains(ev.target) || (ev.target && ev.target.closest && ev.target.closest('.study-term-btn'))) return;
         closeStudyGlossaryPopover();
       });
+      try {
+        if (localStorage.getItem('momofort_study_banner_dismissed') === '1') {
+          const _sb = document.getElementById('home-study-entry-card');
+          if (_sb) _sb.classList.add('hidden');
+        }
+      } catch (_) {}
       document.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape') closeStudyGlossaryPopover();
       });
