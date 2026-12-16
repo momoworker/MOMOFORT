@@ -12939,29 +12939,96 @@
         }
       }
 
-      // [v70.20] 데이터 상태 바 & Market Pulse 타일 갱신
+      // [v70.20 + v81.57] 데이터 상태 바 & Market Pulse 타일 갱신 (전일 대비 변동량 Δ 표시)
       const _thView = computeThermometerView();
       const tempVal = _thView.score;
       const netHl = Number((PARTICIPATION && PARTICIPATION.netHighLow) || 0);
       const usFg = Number((FEAR_GREED_DATA && FEAR_GREED_DATA.US && FEAR_GREED_DATA.US.score) || 50);
+
+      // 전일 기준값 추출: DATA_META.prevDay 우선 -> breadthSeries / historySeries / dailyLog 폴백
+      const _curDataDate = String((DATA_META && DATA_META.priceDate) || (PARTICIPATION && PARTICIPATION.date) || '');
+      const _metaPrev = (DATA_META && DATA_META.prevDay && typeof DATA_META.prevDay === 'object') ? DATA_META.prevDay : null;
+      const _bSeries = (PARTICIPATION && Array.isArray(PARTICIPATION.breadthSeries)) ? PARTICIPATION.breadthSeries : [];
+      const _prevBs = _bSeries.length >= 2
+        ? ([..._bSeries].reverse().find(x => x && String(x.time || '') !== _curDataDate) || _bSeries[_bSeries.length - 2])
+        : null;
+      const _prevTemp = (_metaPrev && Number.isFinite(Number(_metaPrev.thermometerScore)))
+        ? Number(_metaPrev.thermometerScore)
+        : (() => {
+            try {
+              const dl = (typeof SIGNAL_VERIFY !== 'undefined' && SIGNAL_VERIFY && Array.isArray(SIGNAL_VERIFY.dailyLog)) ? SIGNAL_VERIFY.dailyLog : [];
+              const prevDl = [...dl].reverse().find(x => x && String(x.date || '') !== _curDataDate && Number.isFinite(Number(x.marketTemp)));
+              return prevDl ? Number(prevDl.marketTemp) : null;
+            } catch (_) { return null; }
+          })();
+      const _prevAlign = (_metaPrev && Number.isFinite(Number(_metaPrev.alignedPct)))
+        ? Number(_metaPrev.alignedPct)
+        : (_prevBs && Number.isFinite(Number(_prevBs.alignedPct)) ? Number(_prevBs.alignedPct) : null);
+      const _prevMa20 = (_metaPrev && Number.isFinite(Number(_metaPrev.ma20Pct)))
+        ? Number(_metaPrev.ma20Pct)
+        : (_prevBs && Number.isFinite(Number(_prevBs.ma20Pct)) ? Number(_prevBs.ma20Pct) : null);
+      const _prevNhl = (_metaPrev && Number.isFinite(Number(_metaPrev.netHighLow)))
+        ? Number(_metaPrev.netHighLow)
+        : (_prevBs && Number.isFinite(Number(_prevBs.netHighLow)) ? Number(_prevBs.netHighLow) : null);
+
+      const _fmtMpDelta = (cur, prev, unit = '', digits = 1, hideZero = false, compact = false) => {
+        if (prev === null || prev === undefined || !Number.isFinite(Number(cur)) || !Number.isFinite(Number(prev))) return '';
+        const diff = Number(cur) - Number(prev);
+        const eps = digits === 0 ? 0.5 : 0.05;
+        if (Math.abs(diff) < eps) {
+          if (hideZero) return '';
+          return `<span class="ml-1 ${compact ? 'text-[9.5px]' : 'text-[10px]'} font-medium text-gray-500">보합</span>`;
+        }
+        const up = diff > 0;
+        const cls = up ? 'text-red-400' : 'text-blue-400';
+        const arrow = up ? '▲' : '▼';
+        return `<span class="ml-1 ${compact ? 'text-[9.5px]' : 'text-[10.5px]'} font-bold ${cls}">${arrow}${Math.abs(diff).toFixed(digits)}${unit}</span>`;
+      };
+
       const mpT = document.getElementById('mp-temp');
-      if (mpT) mpT.textContent = tempVal.toFixed(1) + 'pt';
+      if (mpT) mpT.innerHTML = `${tempVal.toFixed(1)}점${_fmtMpDelta(tempVal, _prevTemp, '', 1, false, false)}`;
       const mpTSub = document.getElementById('mp-temp-sub');
       if (mpTSub) mpTSub.textContent = _thView.label;
       const mpA = document.getElementById('mp-align');
       if (mpA) {
-        mpA.textContent = alignR.toFixed(1) + '%';
+        mpA.innerHTML = `${alignR.toFixed(1)}%${_fmtMpDelta(alignR, _prevAlign, '%p', 1, false, false)}`;
         mpA.classList.toggle('text-amber-400', alignR < BREADTH_ENTRY_MIN_PCT);
       }
       const mpM20 = document.getElementById('mp-ma20-sub');
-      if (mpM20) mpM20.textContent = `20일선 상회 ${ma20.toFixed(1)}%`;
+      if (mpM20) mpM20.innerHTML = `20일선 상회 ${ma20.toFixed(1)}%${_fmtMpDelta(ma20, _prevMa20, '%p', 1, false, true)}`;
       const mpN = document.getElementById('mp-nhl');
       if (mpN) {
-        mpN.textContent = `${netHl >= 0 ? '+' : ''}${netHl.toFixed(1)}%p`;
+        mpN.innerHTML = `${netHl >= 0 ? '+' : ''}${netHl.toFixed(1)}%p${_fmtMpDelta(netHl, _prevNhl, '%p', 1, false, false)}`;
         mpN.className = `text-base font-extrabold mt-0.5 ${netHl >= 0 ? 'text-red-400' : 'text-blue-400'}`;
       }
       const mpFg = document.getElementById('mp-fg-sub');
       if (mpFg) mpFg.textContent = `공탐 韓 ${krFg.toFixed(1)} · 美 ${usFg.toFixed(1)}`;
+
+      // 참고 비중 & 참고 상한: 구간이 실제로 바뀐 날에만 전일 대비 변동 표시
+      try {
+        const _allocKey = `momofort_alloc_prev_v1_${state.market === 'US' ? 'US' : 'KR'}`;
+        const _savedAlloc = JSON.parse(localStorage.getItem(_allocKey) || 'null');
+        let _prevStockPct = null, _prevMaxSingle = null;
+        if (_savedAlloc && _savedAlloc.date && _curDataDate && _savedAlloc.date !== _curDataDate) {
+          _prevStockPct = Number(_savedAlloc.stockPct);
+          _prevMaxSingle = Number(_savedAlloc.maxSingle);
+          localStorage.setItem(_allocKey, JSON.stringify({
+            date: _curDataDate, stockPct, maxSingle,
+            prevDate: _savedAlloc.date, prevStockPct: _prevStockPct, prevMaxSingle: _prevMaxSingle
+          }));
+        } else if (_savedAlloc && _savedAlloc.date === _curDataDate) {
+          if (Number.isFinite(Number(_savedAlloc.prevStockPct))) _prevStockPct = Number(_savedAlloc.prevStockPct);
+          if (Number.isFinite(Number(_savedAlloc.prevMaxSingle))) _prevMaxSingle = Number(_savedAlloc.prevMaxSingle);
+        } else if (_curDataDate) {
+          localStorage.setItem(_allocKey, JSON.stringify({ date: _curDataDate, stockPct, maxSingle }));
+        }
+        if (_prevStockPct !== null && Number.isFinite(_prevStockPct) && _prevStockPct !== stockPct) {
+          stEl.innerHTML = `${stockPct}%${_fmtMpDelta(stockPct, _prevStockPct, '%p', 0, true, true)}`;
+        }
+        if (msEl && _prevMaxSingle !== null && Number.isFinite(_prevMaxSingle) && _prevMaxSingle !== maxSingle) {
+          msEl.innerHTML = `최대 ${maxSingle}%${_fmtMpDelta(maxSingle, _prevMaxSingle, '%p', 0, true, true)}`;
+        }
+      } catch (_) {}
 
       const dhKrx = document.getElementById('dh-krx');
       const dhSup = document.getElementById('dh-supply');
