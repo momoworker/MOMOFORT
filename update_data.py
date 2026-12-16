@@ -43,7 +43,41 @@ LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
 WARNING_MDD_PCT = 12
 BREADTH_ENTRY_MIN_PCT = 15.0  # [v80.97] 시장 주봉 정배열 비율 15% 미만 시 신규 진입 주의(차단 없음)
-KR_MARKET_HOLIDAYS = set()  # [v81.49] 예: {"2026-12-25"} 형식. 비어 있으면 금요일만 주봉 확정일로 인정
+# [v81.54] KRX 정규장 공식 휴장일 (2026~2027 · 연말휴장일 12/31 포함, 환경변수 KR_MARKET_HOLIDAYS_EXTRA로 추가 가능)
+KR_MARKET_HOLIDAYS = {
+    # 2026년 KRX 휴장일
+    "2026-01-01",  # 신정
+    "2026-02-16", "2026-02-17", "2026-02-18",  # 설날 연휴
+    "2026-03-02",  # 삼일절 대체공휴일
+    "2026-05-01",  # 근로자의 날
+    "2026-05-05",  # 어린이날
+    "2026-05-25",  # 부처님오신날 대체공휴일
+    "2026-06-03",  # 지방선거(임시공휴일)
+    "2026-08-17",  # 광복절 대체공휴일
+    "2026-09-24", "2026-09-25",  # 추석 연휴
+    "2026-10-05",  # 개천절 대체공휴일
+    "2026-10-09",  # 한글날
+    "2026-12-25",  # 성탄절
+    "2026-12-31",  # KRX 연말 휴장일
+    # 2027년 KRX 휴장일
+    "2027-01-01",  # 신정
+    "2027-02-08", "2027-02-09",  # 설날 연휴 (대체공휴일 포함)
+    "2027-03-01",  # 삼일절
+    "2027-05-05",  # 어린이날
+    "2027-05-13",  # 부처님오신날
+    "2027-08-16",  # 광복절 대체공휴일
+    "2027-09-14", "2027-09-15", "2027-09-16",  # 추석 연휴
+    "2027-10-04",  # 개천절 대체공휴일
+    "2027-10-11",  # 한글날 대체공휴일
+    "2027-12-27",  # 성탄절 대체공휴일
+    "2027-12-31",  # KRX 연말 휴장일
+}
+_extra_hol = os.environ.get("KR_MARKET_HOLIDAYS_EXTRA", "").strip()
+if _extra_hol:
+    for _h in _extra_hol.split(","):
+        _h = _h.strip()
+        if _h:
+            KR_MARKET_HOLIDAYS.add(_h)
 
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
@@ -5781,19 +5815,41 @@ def fetch_major_disclosures_v77(days: int = 45) -> list:
 # [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
 # =============================================================================
 def is_week_last_trading_day(d) -> bool:
-    """[v81.49] d가 그 주(월~금)의 마지막 거래일이면 True. 금요일이거나, 목요일이면서 다음날(금)이 KR_MARKET_HOLIDAYS에 있으면 True."""
+    """[v81.54] d가 그 주(월~금)의 마지막 거래일이면 True.
+    d 자신이 휴장일/주말이면 False이며, d 다음 날부터 그 주 금요일까지의 모든 평일이 KR_MARKET_HOLIDAYS에 포함되면 True.
+    (예: 2026-12-24(목 · 12/25 휴장), 2026-12-30(수 · 12/31·1/1 휴장) 모두 True)"""
     try:
         ts = pd.Timestamp(d)
     except Exception:
         return False
     wd = ts.weekday()
-    if wd == 4:
-        return True
-    if wd == 3:
-        next_fri = (ts + timedelta(days=1)).strftime("%Y-%m-%d")
-        if next_fri in KR_MARKET_HOLIDAYS:
-            return True
-    return False
+    if wd >= 5:
+        return False
+    d_str = ts.strftime("%Y-%m-%d")
+    if d_str in KR_MARKET_HOLIDAYS:
+        return False
+    for offset in range(1, 5 - wd):
+        nxt = (ts + timedelta(days=offset)).strftime("%Y-%m-%d")
+        if nxt not in KR_MARKET_HOLIDAYS:
+            return False
+    return True
+
+
+def is_kr_weekly_close_confirmed(price_date_str=None, now_kst=None) -> bool:
+    """[v81.54] 주봉 확정 여부 판정 (휴장 주 마지막 거래일 반영 + 장중 오확정 원천 차단).
+    - price_date가 그 주 마지막 거래일이 아니면 False
+    - price_date가 오늘(now_kst)과 같다면 정규장 마감(15:30 KST) 이후에만 True
+    - price_date가 오늘보다 이전 날짜(주말·휴일 실행 포함)라면 이미 마감된 거래일이므로 True"""
+    if now_kst is None:
+        now_kst = datetime.now(KST)
+    today_s = now_kst.strftime("%Y-%m-%d")
+    pdate = str(price_date_str or today_s).strip()[:10]
+    if not is_week_last_trading_day(pdate):
+        return False
+    if pdate == today_s:
+        hm_int = now_kst.hour * 100 + now_kst.minute
+        return hm_int >= 1530
+    return pdate < today_s
 
 
 def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
@@ -5837,7 +5893,7 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
 
     by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
     # [v81.49] 주봉 확정일(그 주 마지막 거래일) 여부를 루프 밖에서 1회 계산
-    week_confirm = is_week_last_trading_day(PRICE_SESSION.get("priceDate") or TODAY_STR)
+    week_confirm = is_kr_weekly_close_confirmed(PRICE_SESSION.get("priceDate") or TODAY_STR, datetime.now(KST))
     results = []
     for h in holdings:
         tk = str(h.get("ticker", "")).zfill(6)
@@ -5868,11 +5924,13 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         tp1 = round_krx_tick(avg_p + risk_u * 2)
         stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
 
-        # [v81.49] 한국장 2단 손절 판정: 급락 백스톱(3.5×ATR) 즉시 → 주봉 확정(2.5×ATR) 또는 사용자 고정 손절가 즉시 → 일시 이탈 대기
+        # [v81.54] 한국장 2단 손절 판정: 급락 백스톱(3.5×ATR) 즉시 → 사용자 고정 손절가 즉시(문구 분리) → 주봉 확정(2.5×ATR) → 일시 이탈 대기
         alert = "정상 보유"
         if hard_stop > 0 and cur_p <= hard_stop:
             alert = "🚨 급락 백스톱 이탈"
-        elif cur_p <= stop_p and (week_confirm or not use_atr_stop):
+        elif not use_atr_stop and cur_p <= stop_p:
+            alert = "🔴 고정 손절가 이탈"
+        elif cur_p <= stop_p and week_confirm:
             alert = "🔴 손절선 이탈(주봉 확정)"
         elif cur_p <= stop_p:
             alert = "🟡 방어선 일시 이탈(주봉 확정 대기)"
@@ -6859,7 +6917,8 @@ def main():
                 cd["upsideText"] = f"{up_sign}{up_pct:.1f}%"
 
         w = build_weekly_df(df)
-        upd = evaluate_stage_and_health(st, w, IS_FRIDAY_OR_FORCED)
+        _wk_conf_now = is_kr_weekly_close_confirmed(PRICE_SESSION.get("priceDate") or TODAY_STR, datetime.now(KST))
+        upd = evaluate_stage_and_health(st, w, _wk_conf_now)
         st.update(upd)
 
         align_w, prep_w = compute_align_and_prep_weeks(w)
@@ -8833,7 +8892,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
     now_kst = datetime.now(KST)
     now_iso = now_kst.isoformat()
     hm_int = now_kst.hour * 100 + now_kst.minute
-    is_weekly_confirmed = (now_kst.weekday() == 4 and hm_int >= 1530) or (now_kst.weekday() >= 5) or bool(globals().get("IS_FRIDAY_OR_FORCED"))
+    is_weekly_confirmed = is_kr_weekly_close_confirmed(price_date or TODAY_STR, now_kst)
     confirm_type = "weekly_confirmed" if is_weekly_confirmed else "intraday_provisional"
 
     # 직전 20거래일(최근 20개 기록일) 이내 B/W 출현 이력 조회
