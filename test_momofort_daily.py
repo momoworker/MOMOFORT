@@ -2,6 +2,7 @@
 """momofort_daily.py 단위·회귀 테스트 (v8: 홈피 모집단 일치 + 대표 아이콘 + 코멘트 축약 + 2026-12-16 영구 회귀)."""
 import os
 import tempfile
+import copy
 import unittest
 from datetime import date
 from unittest.mock import patch
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import momofort_daily as md
 
 
-class TestMomofortDailyV8(unittest.TestCase):
+class TestMomofortDailyV9(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         md.setup_fonts()
@@ -116,10 +117,10 @@ class TestMomofortDailyV8(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             md.render_all_charts(ctx, td)
 
-        # Day 1 계획 장표 없음, 경계 종목(케이씨텍·한국화장품제조) 및 IPARK현대산업개발 정식명칭 포함
-        self.assertFalse(any("plan" in fn for fn in ctx["chart_files"]))
+        # 정확히 4장 고정, 유지·눌림대기·방어선 전체 나열 없음, 핵심 종목 및 B등급 초입 표기 포함
+        self.assertEqual(ctx["chart_files"], list(md.FIXED_FOUR_CHARTS))
         all_chart_text = "\n".join(ctx["chart_texts"])
-        for nm in ("IPARK현대산업개발", "케이씨텍", "한국화장품제조", "B등급 초입"):
+        for nm in ("IPARK현대산업개발", "NHN", "한진칼", "B등급 초입", "유지 6종목"):
             self.assertIn(nm, all_chart_text)
         self.assertNotIn("외 ", all_chart_text)
 
@@ -149,8 +150,7 @@ class TestMomofortDailyV8(unittest.TestCase):
         momo_bad["STAGE_COUNTS"] = {"onset": 20, "progress": 3, "warning": 7, "longterm": 0}
         rep = md.run_verification_gate(ctx, post_md, momo_bad)
         failed = {f["check"] for f in rep["failed_checks"]}
-        self.assertIn("homepage_onset_count_match", failed)
-        self.assertIn("homepage_progress_count_match", failed)
+        self.assertIn("homepage_stage_parity", failed)
 
     def test_missing_icon_asset_aborts_loudly(self):
         """아이콘 자산이 없으면 이모지·도형으로 대체하지 않고 FileNotFoundError로 즉시 중단."""
@@ -172,7 +172,7 @@ class TestMomofortDailyV8(unittest.TestCase):
         rep = md.run_verification_gate(ctx, bad_md, momo)
         failed = {f["check"] for f in rep["failed_checks"]}
         self.assertIn("comment_no_forbidden_adjectives_or_preaching", failed)
-        self.assertIn("comment_post_paragraph_max_2_sentences", failed)
+        self.assertIn("post_max_4_paras_and_2_sentences", failed)
         self.assertIn("comment_abbrev_defined_once", failed)
 
     def test_regression_nhn_zero_breach_and_entry_breach_gate_blocks(self):
@@ -213,41 +213,49 @@ class TestMomofortDailyV8(unittest.TestCase):
         rep = md.run_verification_gate(ctx, post_md, momo)
         self.assertIn("pullback_no_4plus_repeat", {f["check"] for f in rep["failed_checks"]})
 
-    def test_regression_day2_plan_single_chart_and_truncation_block(self):
-        """회귀: 전일 저장 6건 원문이 있으면 계획 대조 장표 1장 생성·전수 대조; 누락/중복 시 실패."""
+    def test_v9_four_charts_row_cap_homepage_once_and_no_breadth_dup(self):
+        """v9 신규 게이트: 4장 초과·전체 나열·8행 초과·홈피 안내 0/2회·시장폭 수치 중복·원고 5문단 차단."""
         momo = self._sample_momo_20261216()
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
-        prev_do = ["밴드 안 4종목만 분할 접근", "신규 초입 2종목 정배열·방어선 확인", "방어선 이탈 0·근접 1종목 재점검"]
-        prev_dont = ["밴드 밖(눌림 대기 5종목) 추격 매수 금지", "레버리지·공격적 확대 금지", "방어선 이탈 시 자동 매도 금지"]
-        prev_history = [{
-            "date": "2026-12-15",
-            "do_list": prev_do,
-            "dont_list": prev_dont,
-            "item_count": 6,
-            "plan_sha256": md.compute_plan_sha256("2026-12-15", prev_do, prev_dont),
-            "onset_count": 9,
-            "in_band_count": 4,
-            "breadth_total": 18.0,
-        }]
-        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"}, history=prev_history)
-        self.assertEqual(len(ctx["plan_compare"]["rows"]), 6)
-
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
         with tempfile.TemporaryDirectory() as td:
             md.render_all_charts(ctx, td)
+        post_md, post_html = md.build_post_markdown(ctx)
+        self.assertIn('href="https://momofort.com"', post_html)
 
-        self.assertEqual(sum(1 for fn in ctx["chart_files"] if "plan" in fn), 1)
-        post_md, _ = md.build_post_markdown(ctx)
         rep = md.run_verification_gate(ctx, post_md, momo)
         self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
 
-        ctx["plan_compare"]["rows"] = ctx["plan_compare"]["rows"][:3]
-        rep_trunc = md.run_verification_gate(ctx, post_md, momo)
-        self.assertIn("plan_verbatim_full_compare", {f["check"] for f in rep_trunc["failed_checks"]})
+        # 1) 5장 이상 + 전체 나열 장표 차단
+        ctx_5 = copy.deepcopy(ctx)
+        ctx_5["chart_files"].append("05_staying_all.png")
+        failed_5 = {f["check"] for f in md.run_verification_gate(ctx_5, post_md, momo)["failed_checks"]}
+        self.assertIn("exact_four_charts", failed_5)
+        self.assertIn("no_full_list_charts", failed_5)
 
-        ctx["chart_files"].append("99_plan_extra.png")
-        rep_dup = md.run_verification_gate(ctx, post_md, momo)
-        self.assertIn("plan_chart_single_and_no_dup", {f["check"] for f in rep_dup["failed_checks"]})
+        # 2) 장표당 8행 초과 및 모집단 합계 불일치 차단
+        ctx_row = copy.deepcopy(ctx)
+        ctx_row["chart_row_audits"][0]["displayed_rows"] = 9
+        failed_row = {f["check"] for f in md.run_verification_gate(ctx_row, post_md, momo)["failed_checks"]}
+        self.assertIn("chart_max_8_rows_and_population_parity", failed_row)
+
+        # 3) 홈피 안내 0회 및 2회 차단
+        failed_hp0 = {f["check"] for f in md.run_verification_gate(ctx, post_md.replace("momofort.com", ""), momo)["failed_checks"]}
+        self.assertIn("homepage_guide_exact_once", failed_hp0)
+        failed_hp2 = {f["check"] for f in md.run_verification_gate(ctx, post_md + "\nmomofort.com", momo)["failed_checks"]}
+        self.assertIn("homepage_guide_exact_once", failed_hp2)
+
+        # 4) 시장 폭 장표 내 동일 핵심 수치 중복 차단
+        ctx_dup = copy.deepcopy(ctx)
+        ctx_dup["chart_texts_by_key"]["04_market_breadth"].append("전체 8.0%")
+        failed_dup = {f["check"] for f in md.run_verification_gate(ctx_dup, post_md, momo)["failed_checks"]}
+        self.assertIn("no_duplicate_key_metric_in_breadth_chart", failed_dup)
+
+        # 5) 원고 5문단 초과 차단
+        md_5p = post_md + "\n다섯 번째 문단이다.\n"
+        failed_5p = {f["check"] for f in md.run_verification_gate(ctx, md_5p, momo)["failed_checks"]}
+        self.assertIn("post_max_4_paras_and_2_sentences", failed_5p)
 
     def test_regression_internal_text_omission_and_verdict_phrase_blocks(self):
         """회귀: journal_history.json·icon-512.png 내부 문구 노출, '외 9종목' 생략, '좁은 장' 2회 이상 차단."""
@@ -267,8 +275,7 @@ class TestMomofortDailyV8(unittest.TestCase):
         rep = md.run_verification_gate(ctx, bad_md, momo)
         failed = {f["check"] for f in rep["failed_checks"]}
         self.assertIn("no_internal_text_exposure", failed)
-        self.assertIn("no_stock_omission_pattern", failed)
-        self.assertIn("all_stock_full_names_displayed", failed)
+        self.assertIn("no_vague_omission_pattern", failed)
         self.assertIn("verdict_phrase_combined_max_once", failed)
         self.assertIn("post_no_plan_declaration", failed)
 
@@ -323,7 +330,7 @@ class TestMomofortDailyV8(unittest.TestCase):
         self.assertTrue(ctx["is_friday"])
         with tempfile.TemporaryDirectory() as td:
             md.render_all_charts(ctx, td)
-        self.assertTrue(any("weekly_review" in fn for fn in ctx["chart_files"]))
+        self.assertEqual(ctx["chart_files"], list(md.FIXED_FOUR_CHARTS))
         post_md, _ = md.build_post_markdown(ctx)
         rep = md.run_verification_gate(ctx, post_md, momo)
         self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
