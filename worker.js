@@ -1878,7 +1878,66 @@ export default {
         return Number.isFinite(n) ? n : NaN;
       };
 
-      // 1) Primary: Naver domestic realtime batch endpoint (1-shot for all tickers)
+      const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+      const kstDay = nowKst.getUTCDay();
+      const kstHm = nowKst.getUTCHours() * 100 + nowKst.getUTCMinutes();
+      const isWeekday = kstDay >= 1 && kstDay <= 5;
+      const topSession = !isWeekday
+        ? "CLOSED"
+        : (kstHm >= 800 && kstHm < 900)
+          ? "NXT_PRE"
+          : (kstHm >= 900 && kstHm < 1530)
+            ? "KRX"
+            : (kstHm >= 1530 && kstHm < 2000)
+              ? "NXT_AFTER"
+              : "CLOSED";
+
+      const parseSignedChg = (rawPct, dirCode) => {
+        let v = toNum(rawPct);
+        if (!Number.isFinite(v)) return 0;
+        const dc = String(dirCode || "");
+        if ((dc === "4" || dc === "5") && v > 0) v = -v;
+        if ((dc === "1" || dc === "2") && v < 0) v = Math.abs(v);
+        return Number(v.toFixed(2));
+      };
+
+      const pickQuote = (d) => {
+        const regPrice = toNum(d?.closePriceRaw ?? d?.closePrice);
+        const regChg = parseSignedChg(d?.fluctuationsRatioRaw ?? d?.fluctuationsRatio, d?.compareToPreviousPrice?.code);
+        const mktSt = String(d?.marketStatus || "");
+        const over = d?.overMarketPriceInfo;
+        const overPrice = toNum(over?.overPrice);
+        const overType = String(over?.tradingSessionType || "");
+        const overSt = String(over?.overMarketStatus || "");
+        const useNxt =
+          mktSt !== "OPEN" &&
+          Number.isFinite(overPrice) && overPrice > 0 &&
+          (
+            overSt === "OPEN" ||
+            (topSession === "NXT_PRE" && overType === "PRE_MARKET") ||
+            (topSession === "NXT_AFTER" && overType === "AFTER_MARKET")
+          );
+        if (useNxt) {
+          const overChg = parseSignedChg(over?.fluctuationsRatio, over?.compareToPreviousPrice?.code);
+          const sess = overType === "PRE_MARKET" ? "NXT_PRE" : (overType === "AFTER_MARKET" ? "NXT_AFTER" : topSession);
+          return {
+            price: Math.round(overPrice),
+            changePct: overChg,
+            marketStatus: `NXT_${overType || "OVER"}`,
+            session: sess,
+            regularClose: Number.isFinite(regPrice) && regPrice > 0 ? Math.round(regPrice) : undefined,
+          };
+        }
+        if (!Number.isFinite(regPrice) || regPrice <= 0) return null;
+        return {
+          price: Math.round(regPrice),
+          changePct: regChg,
+          marketStatus: mktSt,
+          session: mktSt === "OPEN" ? "KRX" : "CLOSED",
+        };
+      };
+
+      // 1) Primary: Naver domestic realtime batch endpoint (1-shot for all tickers, includes NXT overMarketPriceInfo)
       try {
         const batchUrl = `https://polling.finance.naver.com/api/realtime/domestic/stock/${tickers.join(",")}`;
         const r = await fetch(batchUrl, {
@@ -1893,22 +1952,9 @@ export default {
           const list = Array.isArray(j?.datas) ? j.datas : (Array.isArray(j) ? j : []);
           for (const d of list) {
             const code = String(d?.itemCode || d?.stockCode || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
-            if (!/^\d{6}$/.test(code)) continue;
-            const price = toNum(d?.closePriceRaw ?? d?.closePrice);
-            if (!Number.isFinite(price) || price <= 0) continue;
-            let chgPct = toNum(d?.fluctuationsRatioRaw ?? d?.fluctuationsRatio);
-            const dirCode = String(d?.compareToPreviousPrice?.code || "");
-            if (Number.isFinite(chgPct)) {
-              if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
-              if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
-            } else {
-              chgPct = 0;
-            }
-            quotes[code] = {
-              price: Math.round(price),
-              changePct: Number(chgPct.toFixed(2)),
-              marketStatus: String(d?.marketStatus || ""),
-            };
+            if (!/^[0-9A-Z]{6}$/.test(code)) continue;
+            const q = pickQuote(d);
+            if (q) quotes[code] = q;
           }
         }
       } catch (e) {}
@@ -1927,30 +1973,16 @@ export default {
               });
               if (!r.ok) return;
               const d = await r.json();
-              const price = toNum(d?.closePrice);
-              if (!Number.isFinite(price) || price <= 0) return;
-              let chgPct = toNum(d?.fluctuationsRatio);
-              const dirCode = String(d?.compareToPreviousPrice?.code || "");
-              if (Number.isFinite(chgPct)) {
-                if ((dirCode === "4" || dirCode === "5") && chgPct > 0) chgPct = -chgPct;
-                if ((dirCode === "1" || dirCode === "2") && chgPct < 0) chgPct = Math.abs(chgPct);
-              } else {
-                chgPct = 0;
-              }
-              quotes[tk] = {
-                price: Math.round(price),
-                changePct: Number(chgPct.toFixed(2)),
-                marketStatus: String(d?.marketStatus || ""),
-              };
+              const q = pickQuote(d);
+              if (q) quotes[tk] = q;
             } catch (e) {}
           })
         );
       }
 
-      const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
       const hhmmss = nowKst.toISOString().slice(11, 19);
       return new Response(
-        JSON.stringify({ ok: Object.keys(quotes).length > 0, count: Object.keys(quotes).length, kstTime: hhmmss, quotes }),
+        JSON.stringify({ ok: Object.keys(quotes).length > 0, count: Object.keys(quotes).length, kstTime: hhmmss, session: topSession, quotes }),
         {
           status: 200,
           headers: {
