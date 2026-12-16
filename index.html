@@ -12992,14 +12992,14 @@
       const mpA = document.getElementById('mp-align');
       if (mpA) {
         mpA.innerHTML = `${alignR.toFixed(1)}%${_fmtMpDelta(alignR, _prevAlign, '%p', 1, false, false)}`;
-        mpA.classList.toggle('text-amber-400', alignR < BREADTH_ENTRY_MIN_PCT);
+        mpA.className = 'text-base font-extrabold text-white mt-0.5';
       }
       const mpM20 = document.getElementById('mp-ma20-sub');
       if (mpM20) mpM20.innerHTML = `20일선 상회 ${ma20.toFixed(1)}%${_fmtMpDelta(ma20, _prevMa20, '%p', 1, false, true)}`;
       const mpN = document.getElementById('mp-nhl');
       if (mpN) {
         mpN.innerHTML = `${netHl >= 0 ? '+' : ''}${netHl.toFixed(1)}%p${_fmtMpDelta(netHl, _prevNhl, '%p', 1, false, false)}`;
-        mpN.className = `text-base font-extrabold mt-0.5 ${netHl >= 0 ? 'text-red-400' : 'text-blue-400'}`;
+        mpN.className = 'text-base font-extrabold text-white mt-0.5';
       }
       const mpFg = document.getElementById('mp-fg-sub');
       if (mpFg) mpFg.textContent = `공탐 韓 ${krFg.toFixed(1)} · 美 ${usFg.toFixed(1)}`;
