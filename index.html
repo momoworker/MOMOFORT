@@ -1357,6 +1357,12 @@
     .study-reader-wrap {
       max-width: 780px;
       margin: 0 auto;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+    .study-card {
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
     .study-summary-box {
       background: rgba(49, 130, 246, 0.07);
@@ -20339,16 +20345,16 @@
         liveLink: { tab: 'onset', label: '주도주 초입 화면 보기' },
         getLiveMetrics: () => {
           const thermoNum = (typeof DATA_META !== 'undefined' && DATA_META && Number.isFinite(Number(DATA_META.thermometerScore))) ? Number(DATA_META.thermometerScore) : null;
-          const thermo = _studySafeVal(thermoNum, 'pt');
+          const thermo = _studySafeVal(thermoNum, '점');
           const thermoNote = thermoNum == null ? '시장 온도 집계 중' : (thermoNum >= 60 ? '강세 우호 구간 참고' : (thermoNum >= 40 ? '중립·경계 구간 참고' : '위험 구간 참고 — 보수적 대응 검토'));
           const onset = _studyGetStageCount('onset');
           const onsetNote = onset == null ? '초입 후보 스캔 중' : '시총 2,000억↑ · 주봉 정배열 1~6주 후보';
           const warn = _studyGetStageCount('warning');
           const warnNote = warn == null ? '경계 종목 점검 중' : (warn > 0 ? '고점 대비 변동이 커진 종목 점검 참고' : '현재 경계 구간 진입 종목 없음');
           return [
-            { label: '1단계 · 시장 체온', value: thermo, interp: thermoNote, tab: 'feargreed', linkText: '체온계 보기' },
-            { label: '2단계 · 초입 후보', value: _studySafeVal(onset, '종목'), interp: onsetNote, tab: 'onset', linkText: '초입 보기' },
-            { label: '4단계 · 경계 종목', value: _studySafeVal(warn, '종목'), interp: warnNote, tab: 'progress', linkText: '진행·경계 보기' }
+            { label: '시장 체온', value: thermo, interp: thermoNote, tab: 'feargreed', linkText: '체온계 보기' },
+            { label: '초입 후보', value: _studySafeVal(onset, '종목'), interp: onsetNote, tab: 'onset', linkText: '초입 보기' },
+            { label: '경계 종목', value: _studySafeVal(warn, '종목'), interp: warnNote, tab: 'progress', linkText: '진행·경계 보기' }
           ];
         },
         flowTitle: '모모포트 장 마감 후 5분 점검 순서',
@@ -20360,21 +20366,21 @@
         ],
         sections: [
           {
-            heading: '1단계: 홈 상단 "시장 체온"으로 시장 환경부터 확인하기',
+            heading: '1. 홈 상단 "시장 체온"으로 시장 환경부터 확인하기',
             bullets: [
               '홈 화면 상단 대시보드에는 자체 종합 지표인 시장 체온(0~100점), 주봉 정배열 비율, 참고 주식/현금 비중이 요약돼 있습니다.',
               '시장 전반이 약할 때는 개별 종목도 함께 흔들릴 가능성이 커지므로, 시장 체온과 경고 배너를 보며 신규 진입 속도와 현금 비중을 조절하는 참고 기준으로 씁니다.'
             ]
           },
           {
-            heading: '2단계: 초입 탭의 실제 선별 조건 이해하기',
+            heading: '2. 초입 탭의 실제 선별 조건 이해하기',
             bullets: [
               '모모포트 한국장 유니버스는 시가총액 2,000억 원 이상 종목만 포함하는 하드 필터입니다. 그중 주봉 4선(4·13·26·52주선) 정배열 1~6주 구간이 초입 탭에 표시됩니다.',
               'B등급(매수 검토)은 정배열 1~6주 조건과 기술점수 8/12 이상(종합 27점 = 기술 12 + 수급 15)을 함께 충족해야 부여됩니다. 초입 1~6주는 백테스트상 평균 수익은 양수였으나 중앙값은 음수였으므로, 추격 위험을 줄이려는 선별 후보 구간으로 보고 실적·매수밴드를 교차 점검합니다.'
             ]
           },
           {
-            heading: '3단계: 종목 상세에서 매수밴드와 방어선 거리 확인',
+            heading: '3. 종목 상세에서 매수밴드와 방어선 거리 확인',
             bullets: [
               '진입 전 현재가가 매수밴드 적정권인지 이격과대인지 살피고, 1차 방어선(20주 고점 − 2.5 × 주봉 ATR14)과 2차 백스톱(20주 고점 − 3.5 × 주봉 ATR14)까지의 거리가 감당 가능한 수준인지 확인합니다.',
               '1차 방어선 이탈은 매일 장중에 반응하는 기준이 아니라 그 주 마지막 거래일 종가로 확정하고, 실제 청산은 다음 거래일 시가 기준이므로 갭 하락 위험을 염두에 둡니다.'
@@ -20774,7 +20780,7 @@
         getLiveMetrics: () => {
           const dxy = _studyFindMacro('macro-dxy');
           const dgs10 = _studyFindMacro('macro-dgs10');
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           return [
             { label: '달러인덱스 (DXY)', value: dxy ? _studySafeVal(dxy.current) : null, interp: (dxy && dxy.change1m) ? (dxy.change1m + ' · 변화 속도 점검') : '주요 6개 통화 대비 달러 강도', tab: 'macro', linkText: 'DXY 보기' },
             { label: '미국 10년물 금리', value: dgs10 ? _studySafeVal(dgs10.current) : null, interp: '글로벌 금리·환율 연동 배경', tab: 'macro', linkText: '금리 보기' },
@@ -21141,7 +21147,7 @@
           const up = p && p.upRatio != null ? _studySafeVal(p.upRatio, '%') : null;
           const vix = _studyFindMacro('macro-vix');
           return [
-            { label: '시장 체온 (자체 종합)', value: _studySafeVal(thermoNum, 'pt'), interp: '추세·참여·수급·심리·신용 종합(0~100)', tab: 'feargreed', linkText: '체온계 보기' },
+            { label: '시장 체온 (자체 종합)', value: _studySafeVal(thermoNum, '점'), interp: '추세·참여·수급·심리·신용 종합(0~100)', tab: 'feargreed', linkText: '체온계 보기' },
             { label: '상승 종목 비율 (브레드스)', value: up, interp: p && p.marketName ? (p.marketName + ' 전체 종목 확산 참고') : '시장 내부 확산 정도', tab: 'participation', linkText: '참여도 보기' },
             { label: 'VIX (외부 변동성)', value: vix ? _studySafeVal(vix.current) : null, interp: 'S&P500 30일 연율화 내재변동성', tab: 'macro', linkText: '매크로 보기' }
           ];
@@ -21150,7 +21156,7 @@
         flowNodes: [
           { title: 'VIX · 하이일드 OAS', sub: '외부 변동성·신용 스프레드 속도' },
           { title: '주봉 정배열 · 상승 비율', sub: '시장 내부 참여 체력(브레드스)' },
-          { title: '시장 체온 (자체 0~100pt)', sub: '복합 환경 참고 점수 확인' },
+          { title: '시장 체온 (자체 0~100점)', sub: '복합 환경 참고 점수 확인' },
           { title: '보수적 · 선별적 대응', sub: '경고 배너 시 집중 위험도 함께 점검' }
         ],
         sections: [
@@ -21259,7 +21265,7 @@
         getLiveMetrics: () => {
           const onset = _studyGetStageCount('onset');
           const prog = _studyGetStageCount('progress');
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           return [
             { label: '주도주 초입 후보', value: _studySafeVal(onset, '종목'), interp: '수급 전환·외국인 순매수 여부 확인', tab: 'onset', linkText: '초입 보기' },
             { label: '추세 진행 종목', value: _studySafeVal(prog, '종목'), interp: '반등 이후 추세 안착 여부 점검', tab: 'progress', linkText: '진행 보기' },
@@ -21316,7 +21322,7 @@
         liveLink: { tab: 'derivatives', label: '파생 · 선물/옵션 탭 보기' },
         getLiveMetrics: () => {
           const vix = _studyFindMacro('macro-vix');
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           const dt = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.priceDate) : null;
           return [
             { label: '변동성 지수 (VIX)', value: vix ? _studySafeVal(vix.current) : null, interp: '만기 주간 파생 변동성 배경', tab: 'macro', linkText: 'VIX 보기' },
@@ -21498,7 +21504,7 @@
         liveLink: { tab: 'etf', label: 'ETF 탭에서 주도 섹터 보기' },
         getLiveMetrics: () => {
           const indCnt = (typeof INDUSTRY_DATA !== 'undefined' && Array.isArray(INDUSTRY_DATA) && INDUSTRY_DATA.length) ? INDUSTRY_DATA.length : null;
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           const vix = _studyFindMacro('macro-vix');
           return [
             { label: '시장 체온', value: thermo, interp: '변동성·추세 국면 참고', tab: 'feargreed', linkText: '체온계 보기' },
@@ -21622,7 +21628,7 @@
         getLiveMetrics: () => {
           const onset = _studyGetStageCount('onset');
           const warn = _studyGetStageCount('warning');
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           return [
             { label: '초입 후보 점검', value: _studySafeVal(onset, '종목'), interp: '적정권 vs 이격과대 배지 구분 확인', tab: 'onset', linkText: '초입 보기' },
             { label: '경계 종목', value: _studySafeVal(warn, '종목'), interp: '과열 후 되돌림이 커진 종목 체크', tab: 'progress', linkText: '경계 보기' },
@@ -21680,7 +21686,7 @@
         liveLink: { tab: 'onset', label: '밴드 적정권 초입 종목 찾기' },
         getLiveMetrics: () => {
           const onset = _studyGetStageCount('onset');
-          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, 'pt') : null;
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
           const warn = _studyGetStageCount('warning');
           return [
             { label: '시장 체온 (참고 비중)', value: thermo, interp: '홈 상단 참고 비중·단일 상한과 연동', tab: 'onset', linkText: '참고 비중 보기' },
@@ -22034,8 +22040,8 @@
               : '';
             return `
               <div class="study-flow-step ${isFinal ? 'is-final' : ''} flex flex-col justify-between gap-1.5">
-                <div class="flex items-center gap-2">
-                  <span class="study-flow-num">${numStr}</span>
+                <div class="flex items-start gap-2">
+                  <span class="study-flow-num mt-0.5">${numStr}</span>
                   <div class="study-flow-title text-[13px] font-bold ${isFinal ? 'text-white' : 'text-gray-100'} leading-snug">${escapeHtml(nd.title)}</div>
                 </div>
                 <div class="study-flow-sub text-[11.5px] ${isFinal ? 'text-blue-200/90' : 'text-gray-400'} leading-relaxed pl-7">${escapeHtml(nd.sub || '')}</div>
@@ -22163,7 +22169,7 @@
           <div class="study-section-box space-y-3">
             <h3 class="text-[15.5px] sm:text-[16px] font-bold text-white leading-snug flex items-center gap-2">
               <span class="study-flow-num">${String(idx + 1).padStart(2, '0')}</span>
-              <span>${escapeHtml(sec.heading.replace(/^\d+\.\s*/, ''))}</span>
+              <span>${escapeHtml(sec.heading.replace(/^(?:\d+\.\s*|\d+단계\s*[:·]\s*)/, ''))}</span>
             </h3>
             <div class="space-y-2.5 text-[14px] sm:text-[15px] text-gray-300 leading-[1.75] pl-0 sm:pl-7">
               ${(sec.bullets || []).map(b => `<p>${ann(b)}</p>`).join('')}
