@@ -43,6 +43,7 @@ LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
 WARNING_MDD_PCT = 12
 BREADTH_ENTRY_MIN_PCT = 15.0  # [v80.97] 시장 주봉 정배열 비율 15% 미만 시 신규 진입 주의(차단 없음)
+KR_MARKET_HOLIDAYS = set()  # [v81.49] 예: {"2026-12-25"} 형식. 비어 있으면 금요일만 주봉 확정일로 인정
 
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
@@ -343,6 +344,22 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
         stops.append(round_krx_tick(cur_stop))
         prev_stop = cur_stop
     w["ATRStop"] = stops
+
+    # [v81.49] 급락 백스톱선 (High20 - 3.5 * ATR14, 동일 단조 증가 + 본선 이하 클램프)
+    raw_stop_hard = (w["High20"] - 3.5 * w["ATR14"]).clip(lower=0)
+    stops_hard = []
+    prev_stop_hard = 0.0
+    for idx_i in range(len(w)):
+        rsh_v = float(raw_stop_hard.iloc[idx_i])
+        c_v = float(w["Close"].iloc[idx_i])
+        is_al = bool(w["Aligned"].iloc[idx_i])
+        if not is_al or prev_stop_hard <= 0 or c_v < prev_stop_hard:
+            cur_stop_hard = rsh_v
+        else:
+            cur_stop_hard = max(prev_stop_hard, rsh_v)
+        stops_hard.append(round_krx_tick(cur_stop_hard))
+        prev_stop_hard = cur_stop_hard
+    w["ATRStopHard"] = np.minimum(w["ATRStop"].values, np.array(stops_hard))
 
     w["Turnover"] = w["Close"] * w["Volume"]
     w["TurnMA4"] = w["Turnover"].rolling(4, min_periods=1).mean()
@@ -1539,6 +1556,9 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
             "ma52": int(row["MA52"]),
             "tstop": int(row["ATRStop"])
         })
+    if candles and "ATRStopHard" in w.columns:
+        # [v81.49] payload 증가 최소화: 마지막 봉 1개에만 백스톱 값 저장
+        candles[-1]["tstopHard"] = int(w["ATRStopHard"].iloc[-1])
     if len(candles) >= 5:
         bo_idx = max(0, len(candles) - 1 - min(len(candles) - 2, max(1, int(align_w or 10))))
         candles[bo_idx]["marker"] = "BREAKOUT"
@@ -5760,6 +5780,22 @@ def fetch_major_disclosures_v77(days: int = 45) -> list:
 # =============================================================================
 # [v27 TRADING OS #2] 내 보유 종목 (my_portfolio.json) 자동 감시 & 경보 판정
 # =============================================================================
+def is_week_last_trading_day(d) -> bool:
+    """[v81.49] d가 그 주(월~금)의 마지막 거래일이면 True. 금요일이거나, 목요일이면서 다음날(금)이 KR_MARKET_HOLIDAYS에 있으면 True."""
+    try:
+        ts = pd.Timestamp(d)
+    except Exception:
+        return False
+    wd = ts.weekday()
+    if wd == 4:
+        return True
+    if wd == 3:
+        next_fri = (ts + timedelta(days=1)).strftime("%Y-%m-%d")
+        if next_fri in KR_MARKET_HOLIDAYS:
+            return True
+    return False
+
+
 def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
     """
     [v32 보안 강화]
@@ -5800,6 +5836,8 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         return []
 
     by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
+    # [v81.49] 주봉 확정일(그 주 마지막 거래일) 여부를 루프 밖에서 1회 계산
+    week_confirm = is_week_last_trading_day(PRICE_SESSION.get("priceDate") or TODAY_STR)
     results = []
     for h in holdings:
         tk = str(h.get("ticker", "")).zfill(6)
@@ -5811,22 +5849,30 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         if st:
             cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
             atr_stop = parse_int_digits(st.get("trailingStopPrice"))
+            hard_stop = parse_int_digits(st.get("trailingStopHardPrice"))
             name = h.get("name") or st.get("name") or tk
         else:
             df = fetch_ohlcv_fast(tk, market="KOSPI", count=60, overlay_krx_close=True)
             cur_p = round_krx_tick(df["Close"].iloc[-1]) if not df.empty else int(avg_p)
             atr_stop = round_krx_tick(cur_p * 0.92)
+            hard_stop = 0
             name = h.get("name") or tk
 
+        use_atr_stop = (int(h.get("stopPrice") or 0) == 0)
         stop_p = int(h.get("stopPrice") or 0) or atr_stop or round_krx_tick(avg_p * 0.92)
         pnl_pct = round((cur_p / avg_p - 1.0) * 100.0, 1)
         risk_u = max(1, avg_p - stop_p)
         tp1 = round_krx_tick(avg_p + risk_u * 2)
         stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
 
+        # [v81.49] 한국장 2단 손절 판정: 급락 백스톱(3.5×ATR) 즉시 → 주봉 확정(2.5×ATR) 또는 사용자 고정 손절가 즉시 → 일시 이탈 대기
         alert = "정상 보유"
-        if cur_p <= stop_p:
-            alert = "🚨 손절선 이탈"
+        if hard_stop > 0 and cur_p <= hard_stop:
+            alert = "🚨 급락 백스톱 이탈"
+        elif cur_p <= stop_p and (week_confirm or not use_atr_stop):
+            alert = "🔴 손절선 이탈(주봉 확정)"
+        elif cur_p <= stop_p:
+            alert = "🟡 방어선 일시 이탈(주봉 확정 대기)"
         elif stop_gap <= 4.0:
             alert = "⚠️ 방어선 근접"
         elif cur_p >= tp1:
@@ -5845,6 +5891,8 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "qty": qty,
             "currentPrice": int(cur_p),
             "stopPrice": int(stop_p),
+            "stopHardPrice": int(hard_stop),
+            "weekConfirm": bool(week_confirm),
             "tp1Price": int(tp1),
             "pnlPct": pnl_pct,
             "stopGapPct": stop_gap,
@@ -6825,6 +6873,13 @@ def main():
             stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else 0.0
             st["trailingStopPrice"] = f"{stop_p:,}원"
             st["trailingStopBadge"] = f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)"
+            # [v81.49] 급락 백스톱(3.5×ATR) 카드 필드 노출
+            stop_hard = candles[-1].get("tstopHard")
+            if stop_hard and int(stop_hard) > 0:
+                stop_hard_i = int(stop_hard)
+                stop_hard_pct = round((stop_hard_i / last_c - 1.0) * 100.0, 1) if last_c > 0 else 0.0
+                st["trailingStopHardPrice"] = f"{stop_hard_i:,}원"
+                st["trailingStopHardBadge"] = f"급락 백스톱 {stop_hard_i:,}원 ({stop_hard_pct:+.1f}%)"
 
     with ThreadPoolExecutor(max_workers=20) as ex1:
         futs1 = [ex1.submit(_update_active_one, st) for st in active_stocks]
@@ -6959,6 +7014,8 @@ def main():
         candles = build_candles_with_markers(w_full, "onset", cand["align_w"], max_bars=105)
         stop_p = candles[-1]["tstop"] if candles else round_krx_tick(last_c * 0.90)
         stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
+        stop_hard_i = int(candles[-1].get("tstopHard") or 0) if candles else 0
+        stop_hard_pct = round((stop_hard_i / last_c - 1.0) * 100.0, 1) if (last_c > 0 and stop_hard_i > 0) else 0.0
         sup5 = fetch_naver_real_supply_5d(tk, cand["marcap"])
         sec_name = yoy.get("sector") or cand["sector"] or "미분류"
         if re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", sec_name):
@@ -7006,6 +7063,7 @@ def main():
             "investorDetail": sup5.get("investorDetail") or ({"summaryBadge": sup5["badge"]} if sup5["badge"] else None),
             "trailingStopPrice": f"{stop_p:,}원",
             "trailingStopBadge": f"🛡️ 주봉 ATR방어선 {stop_p:,}원 ({stop_pct:+.1f}%)",
+            **({"trailingStopHardPrice": f"{stop_hard_i:,}원", "trailingStopHardBadge": f"급락 백스톱 {stop_hard_i:,}원 ({stop_hard_pct:+.1f}%)"} if stop_hard_i > 0 else {}),
             "rsPercentile": rs_val,
             "fullAligned52": bool(cand.get("full_aligned_52")),
             "dist52wHighPct": cand["dist_52w"],
@@ -7989,7 +8047,7 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: list = None, participation: dict = None) -> dict:
     """
     [v81.35] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송 + 웹 검증용 발송 이력(dict) 반환
-    - SELL 콜: 보유 감시 종목 중 ATR 손절선 이탈 / 방어선 4% 이내 근접 / 1차 익절(1:2) 도달 / 이탈(EXIT) / 주의공시 발생 시 종목별 발송
+    - SELL 콜: [v81.49] 급락 백스톱(3.5×ATR) 이탈 즉시 발송 / 주봉 확정 ATR 손절선 이탈 발송 / 월~목 일시 이탈은 개별 콜 생략(마감 리포트에서만 표시) / 방어선 근접·1차 익절·EXIT·주의공시 발송
     - BUY 콜: 초입(2,000억+ · 완전정배열) 중 주의공시 없음 · 점수>=10.5 · RS>=85 · 손절폭<=13% · 4주선 이격(-3%~+6.5%) · 수급 양호 종목 최대 3건 개별 발송
     """
     dispatch_log = {}
@@ -8023,16 +8081,36 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
         if al == "정상 보유" or not al:
             continue
         tk = str(p.get("ticker", "")).zfill(6)
+        # [v81.49] 월~목 주봉 확정 대기(일시 이탈)는 개별 콜 생략하고 발송 이력에만 skipped 기록
+        if "일시 이탈" in al:
+            dispatch_log[tk] = {
+                "callType": "SELL",
+                "sent": False,
+                "sentAt": None,
+                "error": "",
+                "breadthWarnAttached": False,
+                "reason": al,
+                "skipped": "주봉 확정 대기",
+            }
+            continue
+
         cur_p = int(p.get("currentPrice") or 0)
         avg_p = int(p.get("avgPrice") or 0)
         stop_p = int(p.get("stopPrice") or 0)
+        stop_hard_p = int(p.get("stopHardPrice") or 0)
         tp1_p = int(p.get("tp1Price") or 0)
         pnl = float(p.get("pnlPct") or 0.0)
         gap = float(p.get("stopGapPct") or 0.0)
 
-        if "손절선 이탈" in al:
+        extra_stop_lines = []
+        if "급락 백스톱" in al:
+            header = f"🔴 [SELL 콜 · 급락 백스톱] {p['name']}({tk})"
+            action = "주봉 확정을 기다리지 않는 폭락 방어선입니다. 즉시 손절/축소 비중을 검토하세요."
+            if stop_hard_p > 0:
+                extra_stop_lines.append(f"• 급락 백스톱: {stop_hard_p:,}원")
+        elif "손절선 이탈" in al:
             header = f"🔴 [SELL 콜 · 방어선 이탈] {p['name']}({tk})"
-            action = "주봉 ATR 방어선을 하향 이탈했습니다. 매도 전 4문 체크(근거 훼손·비중) 후 손절/축소 대응하세요."
+            action = "주봉 확정(그 주 마지막 거래일) 종가가 ATR 방어선을 밑돌았습니다. 매도 전 4문 체크(근거 훼손·비중) 후 손절/축소 대응하세요."
         elif "1차 익절" in al:
             header = f"🎯 [익절 점검 · 1:2 목표 도달] {p['name']}({tk})"
             action = f"1차 익절 목표가({tp1_p:,}원)에 도달했습니다. 분할 익절 또는 ATR 트레일링 상향을 검토하세요."
@@ -8045,6 +8123,7 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
             f"• 기준일: {price_date}",
             f"• 현재가: {cur_p:,}원 (평단 {avg_p:,}원 · 수익률 {pnl:+.1f}%)",
             f"• 주봉 ATR 방어선: {stop_p:,}원 (방어선 대비 {gap:+.1f}%)",
+            *extra_stop_lines,
             f"• 대응: {action}",
             f"🔗 차트 점검: https://momofort.com/{tk}"
         ])
