@@ -26,11 +26,11 @@ KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
-# [v74.3] 단계 분류 규칙 프리셋 (2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+# [v81.60] 단계 분류 규칙 프리셋 (중기 3선 52주 장기주도주 + 경계 MDD 20% 원본 복귀)
 # 원복(스타폴리오 원본) 시: LONGTERM_USE_MID3=False, LONGTERM_MIN_WEEKS=53, WARNING_MDD_PCT=20
 LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
-WARNING_MDD_PCT = 12
+WARNING_MDD_PCT = 20
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     "Accept": "application/json,text/html,*/*",
@@ -429,6 +429,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     tr = pd.concat([(h - l), (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
     atr14 = tr.rolling(14, min_periods=5).mean().bfill()
     tstop = (c.rolling(6, min_periods=1).max() - atr14 * 2.2).clip(lower=0.01)
+    tstop_hard = (c.rolling(6, min_periods=1).max() - atr14 * 3.5).clip(lower=0.01)  # [v81.49] 표시용 백스톱(미국장 손절 규칙 불변)
 
     aligned = (m4 >= m13) & (m13 >= m26) & (m26 >= m52)
     cur_aligned = bool(aligned.iloc[-1])
@@ -513,7 +514,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     mtt_base_score = int(mtt_c1) + int(mtt_c2) + int(mtt_c3) + int(mtt_c4) + int(mtt_c5) + int(mtt_c6) + int(mtt_c7)
     avg_turn_m = round((turn_ma4 / 5.0) / 1_000_000.0, 1) if turn_ma4 > 0 else 0.0
 
-    # 단계 판정 ([v74.3] 2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+    # 단계 판정 (중기 3선 52주 장기주도주 + 경계 MDD 20%)
     mdd_52w_abs = max(0.0, -dist_52w)
     eff_mdd = max(mdd_since_onset, mdd_52w_abs)
     is_lt = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
@@ -624,6 +625,9 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         candles.append(rec)
 
     stop_p = round(float(tstop.iloc[-1]), 2)
+    stop_hard_p = round(float(min(float(tstop.iloc[-1]), float(tstop_hard.iloc[-1]))), 2) if pd.notna(tstop_hard.iloc[-1]) else 0.0
+    if candles and stop_hard_p > 0:
+        candles[-1]["tstopHard"] = stop_hard_p  # [v81.49] 마지막 봉만 저장
     stop_pct = round((stop_p / last_c - 1.0) * 100.0, 1) if last_c > 0 else -10.0
 
     return {
@@ -643,6 +647,7 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
         "ma52_rising": ma52_rising,
         "close_strength": close_strength,
         "stop_p": stop_p,
+        "stop_hard_p": stop_hard_p,
         "stop_pct": stop_pct,
         "priceDate": str(df["date"].iloc[-1]),
         "candles": candles,
@@ -1196,6 +1201,7 @@ def main():
             "oscStatus": "중립 상태",
             "supplyLine": f"52주 고점 대비 {r['dist_52w']:.1f}%",
             "trailingStopPrice": f"${r['stop_p']:,.2f}",
+            **({"trailingStopHardPrice": f"${r['stop_hard_p']:,.2f}"} if r.get("stop_hard_p") else {}),
             "trailingStopBadge": f"🛡️ 주봉 ATR방어선 ${r['stop_p']:,.2f} ({r['stop_pct']:+.1f}%)",
             "rsPercentile": rs_v,
             "rs1m": rs1m_map.get(tk, rs_v),
@@ -1234,6 +1240,8 @@ def main():
         + buckets["longterm"][:15]
         + buckets["exit"][:30]
     )
+    # [v81.59] 절단 후 실제 카드 수(stocks_out)와 STAGE_COUNTS 배지 일치
+    stage_counts_out = {k: sum(1 for s in stocks_out if s.get("stage") == k) for k in buckets}
 
     # 최종 선별된 미국 주도주(초입·진행·경계·장기 최대 80종목)의 실제 분기 실적 및 월가 컨센서스 병렬 수집
     active_us = [s for s in stocks_out if s.get("stage") in ("onset", "progress", "warning", "longterm")]
@@ -1527,7 +1535,7 @@ def main():
             "thermometerScore": round(ma20_r * 0.40 + min(100.0, al_r * 3) * 0.35 + 50 * 0.25, 1),
             "thermometerBasis": "3축(20일선 40%·주봉정배열 35%·공탐 25%) · 공탐 중립 50 가정",
         },
-        "STAGE_COUNTS": stage_counts,
+        "STAGE_COUNTS": stage_counts_out,
         "BRIDGE_QUOTES": us_bridge_quotes,
         "CREDIT_DATA": us_credit_data,
         "PARTICIPATION": us_participation,
