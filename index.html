@@ -595,6 +595,11 @@
     .hdr-pill:not(#font-size-label) {
       font-size: 0.74rem !important;
     }
+    @media (min-width: 640px) {
+      #btn-mobile-search-toggle {
+        display: none !important;
+      }
+    }
     .t1-btn {
       font-size: 0.82rem !important;
     }
@@ -1142,10 +1147,14 @@
       font-size: 10px;
       font-weight: 700;
       color: var(--text-muted);
-      padding: 0 4px;
-      letter-spacing: 0.02em;
+      opacity: 0.72;
+      padding: 2px 6px 2px 2px;
+      margin-right: 2px;
+      border-right: 1px solid rgba(148, 163, 184, 0.25);
+      letter-spacing: 0.04em;
       flex-shrink: 0;
       user-select: none;
+      pointer-events: none;
     }
     .t2-sub-hint {
       font-size: 10px;
@@ -1208,8 +1217,8 @@
         padding-bottom: 3px !important;
       }
       #btn-mkt-kr, #btn-mkt-us {
-        min-height: 28px !important;
-        padding: 3px 9px !important;
+        min-height: 36px !important;
+        padding: 4px 10px !important;
         font-size: 11px !important;
       }
       .hdr-pill,
@@ -1217,22 +1226,27 @@
       #btn-kiwoom-cart-open,
       #btn-mobile-search-toggle,
       #btn-mobile-tools-toggle {
-        min-height: 30px !important;
-        height: 30px !important;
+        min-height: 38px !important;
+        height: 38px !important;
         display: inline-flex;
         align-items: center;
       }
       .t1-btn {
-        min-height: 32px !important;
-        padding: 4px 10px !important;
+        min-height: 40px !important;
+        padding: 6px 12px !important;
         display: inline-flex;
         align-items: center;
       }
       .t2-btn {
-        min-height: 30px !important;
-        padding: 3px 9px !important;
+        min-height: 38px !important;
+        padding: 5px 11px !important;
         display: inline-flex;
         align-items: center;
+      }
+      #tier1-nav-bar, #hub-sub-nav-bar, #market-sub-nav-bar {
+        -webkit-mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+        mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+        padding-right: 18px;
       }
       /* 본문 필터·정렬·카드 펼침·푸터·모달 닫기 버튼 44px 터치 영역 확보 (상단 헤더는 슬림 유지) */
       .preset-btn,
@@ -1922,7 +1936,7 @@
         <button type="button" onclick="switchTab('participation')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-semibold text-amber-200 shrink-0 transition">시장 진단 확인</button>
       </section>
       <!-- [v80.76] P2-3-1 비로그인 신규 방문자 가치 제안 배너 (닫기 상태 localStorage 기억) -->
-      <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-4 sm:p-5 space-y-3" aria-label="모모포트 서비스 안내">
+      <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[#161b22] border border-blue-500/35 p-3 sm:p-3.5 space-y-2" aria-label="모모포트 서비스 안내">
         <div class="flex items-start justify-between gap-3">
           <div class="space-y-1">
             <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-400">
@@ -2014,7 +2028,7 @@
       </div>
 
       <!-- [v81.53] 홈 첫 화면 공부노트 진입 안내 카드 -->
-      <div id="home-study-entry-card" class="study-home-banner px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div id="home-study-entry-card" class="study-home-banner px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <span class="w-7 h-7 rounded-lg bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -2743,11 +2757,11 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
           <div class="rounded-xl bg-[#0d1117] border border-red-500/25 p-3">
-            <div class="text-[11px] font-semibold text-red-400 mb-1.5">자금 유입 상위 (강세 ETF)</div>
+            <div class="text-[11px] font-semibold text-red-400 mb-1.5">수익률 상위 (강세 ETF)</div>
             <div id="etf-top-inflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
           <div class="rounded-xl bg-[#0d1117] border border-blue-500/25 p-3">
-            <div class="text-[11px] font-semibold text-blue-400 mb-1.5">자금 이탈 하위 (약세 ETF)</div>
+            <div class="text-[11px] font-semibold text-blue-400 mb-1.5">수익률 하위 (약세 ETF)</div>
             <div id="etf-top-outflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
         </div>
@@ -3933,7 +3947,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-sm sm:text-base font-bold text-white">한국 수출 선행 레이더 (관세청 12대 주도 품목)</h2>
+              <h2 class="text-sm sm:text-base font-bold text-white">한국 수출 선행 레이더 (관세청 <span id="exp-item-count-lbl">주요</span> 주도 품목)</h2>
               <span id="exp-meta-badge" class="text-xs font-mono text-gray-400"></span>
             </div>
             <p class="text-[11px] text-gray-400 mt-0.5">3개월 가속도 기반 수출 사이클 4국면과 MOMOFORT 초입·진행 종목 RS를 결합해 매매 우선순위를 판별합니다.</p>
@@ -4902,6 +4916,8 @@
       if (!US_DATA_LOADED) {
         const box = document.getElementById('stock-cards-container');
         if (box) box.innerHTML = '<div class="p-8 text-center text-xs text-gray-400">🇺🇸 미국 S&amp;P 500 · 나스닥 100 주도주 데이터를 불러오는 중...</div>';
+        ['mp-temp', 'mp-align', 'mp-nhl'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '—'; });
+        const _rp = document.getElementById('exp-regime-pill'); if (_rp) _rp.textContent = '미국장 로딩중';
         try {
           const resp = await fetch('us_data.json', { cache: 'default' });
           if (resp.ok) {
@@ -5897,7 +5913,7 @@
         // 4칸 핵심 숫자 KPI 그리드
         const kpiScoreMain = stock.totalScore27
           ? `${stock.totalScore27}`
-          : (stock.rsPercentile ? `RS ${stock.rsPercentile}` : (techClean || '—'));
+          : (techClean ? `기술 ${techClean}` : `정배열 ${stock.alignWeeks || 0}주`);
         const kpiScoreSub = stock.totalScore27
           ? `RS ${stock.rsPercentile || '—'} · 기술 ${techClean} + 수급 ${supScore}`
           : (stock.stage === 'exit' ? (stock.statusLabel || 'MDD 30%') : `정배열 ${stock.alignWeeks || 0}주`);
@@ -10028,6 +10044,9 @@
           _dbLive.textContent = `韓${Math.round(FEAR_GREED_DATA.KR.score)}·美${Math.round(score)}`;
         }
         _liveCnnFgFetchedAt = Date.now();
+        if (typeof renderExposureGauge === 'function') {
+          renderExposureGauge();
+        }
         if (typeof state !== 'undefined' && state.activeTab === 'feargreed') {
           renderFearGreedTab();
         }
@@ -11558,6 +11577,8 @@
       const filteredItems = _expPhaseFilter === 'ALL' ? items : items.filter(x => x.phase === _expPhaseFilter);
       const filteredLive = filteredItems.filter(x => x.expM !== null && x.expM !== undefined);
 
+      const cntLblEl = document.getElementById('exp-item-count-lbl');
+      if (cntLblEl && items.length) cntLblEl.textContent = `${items.length}대`;
       const metaEl = document.getElementById('exp-meta-badge');
       if (metaEl) metaEl.textContent = er.latestYm && er.latestYm !== '승인 대기' ? `${er.latestYm} 확정` : '';
 
@@ -23427,7 +23448,9 @@
       m.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       if (focusSection === 'glossary') {
-        setTimeout(function () { jumpRulesSection('rules-sec-glossary'); }, 60);
+        requestAnimationFrame(function () {
+          setTimeout(function () { jumpRulesSection('rules-sec-glossary'); }, 120);
+        });
       }
     }
 
@@ -25119,11 +25142,12 @@
         box.innerHTML = '';
         return;
       }
-      box.classList.remove('hidden');
       if (!_bottomCheckData || !_bottomCheckData.ok) {
+        box.classList.add('hidden');
         box.innerHTML = '';
         return;
       }
+      box.classList.remove('hidden');
       const d = _bottomCheckData;
       const toneCls = d.metCount >= 4
         ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
@@ -26216,9 +26240,19 @@ document.addEventListener('keydown', (e) => {
     };
 
     window.jumpRulesSection = function (secId) {
+      const modal = document.getElementById('rules-guide-modal');
       const el = document.getElementById(secId);
-      if (el) {
-        try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      if (modal && el) {
+        try {
+          const stickyHdr = modal.querySelector('.sticky');
+          const hdrH = stickyHdr ? stickyHdr.offsetHeight : 110;
+          const modalRect = modal.getBoundingClientRect();
+          const elRect = el.getBoundingClientRect();
+          const targetTop = modal.scrollTop + (elRect.top - modalRect.top) - hdrH - 12;
+          modal.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+        } catch (e) {
+          try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+        }
       }
     };
 
