@@ -1464,7 +1464,7 @@
         <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           일정 · 실적
         </button>
-        <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그</button>
+        <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[#161b22]">블로그 · 공부</button>
       </nav>
 
       <!-- [v80.76] 주도주·매매 통합 하위 탭 바 (공개 탐색: 초입·진행·이탈 | 개인 영역: 보유 감시·매매 복기) -->
@@ -3863,8 +3863,24 @@
           <div id="tab-meta-macro" class="tab-meta-bar"></div>
     </div>
 
-    <!-- TAB: BLOG (모모포트 자체 시황 & 생각 노트 리더) -->
+    <!-- TAB: BLOG & STUDY (모모포트 블로그 & 공부노트) -->
     <div id="view-blog" class="hidden space-y-4">
+      <!-- [v81.51] 블로그 / 공부노트 서브탭 바 -->
+      <div id="blog-sub-nav-bar" class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#161b22] border border-gray-800" role="tablist" aria-label="블로그 및 공부노트 전환">
+          <button id="blog-sub-btn-posts" type="button" role="tab" aria-selected="true" onclick="setBlogSubTab('posts')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>블로그</span>
+          </button>
+          <button id="blog-sub-btn-study" type="button" role="tab" aria-selected="false" onclick="setBlogSubTab('study')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>공부노트</span>
+            <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">8</span>
+          </button>
+        </div>
+        <span id="blog-sub-hint" class="text-[11px] text-gray-500 hidden sm:inline">시황 노트와 투자 기초 공부노트를 한곳에서 볼 수 있습니다.</span>
+      </div>
+
       <section id="blog-list-section" class="p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
@@ -3897,6 +3913,63 @@
         </div>
         <div id="blog-reader-body" class="text-sm sm:text-[15px] text-gray-200 leading-8 break-words pt-3 border-t border-gray-800/70 space-y-3"></div>
         <div id="blog-reader-nav" class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-800 text-xs"></div>
+      </article>
+
+      <!-- [v81.51] 공부노트 목록 -->
+      <section id="study-list-section" class="hidden p-4 sm:p-5 rounded-2xl bg-[#161b22] border border-gray-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="space-y-1">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <svg class="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span>모모포트 공부노트 · 거시 · 수급 · 전략 실전 가이드</span>
+            </h2>
+            <p class="text-xs text-gray-400">핵심 개념을 3분 분량으로 정리하고, 모모포트의 실시간 지표와 바로 연결해 확인할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/80">
+          <div id="study-cat-filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input aria-label="공부노트 제목·키워드 검색..." id="study-search-input" type="text" oninput="renderStudyNotesList()" placeholder="주제·지표 검색 (예: CPI, ATR, VIX)..." class="w-full sm:w-60 px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div id="study-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- [v81.51] 공부노트 리더 -->
+      <article id="study-reader-section" class="hidden p-5 sm:p-7 rounded-2xl bg-[#161b22] border border-gray-800 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800">
+          <button type="button" onclick="closeStudyReader()" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700 hover:border-emerald-500/60 text-xs font-semibold text-gray-200 hover:text-emerald-300 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            <span>공부노트 목록</span>
+          </button>
+          <div id="study-reader-meta" class="flex items-center gap-2 text-xs text-gray-400"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div id="study-reader-cat"></div>
+          <h2 id="study-reader-title" class="text-lg sm:text-xl font-bold text-white leading-snug"></h2>
+          <p id="study-reader-subtitle" class="text-xs sm:text-sm text-gray-400 leading-relaxed"></p>
+        </div>
+
+        <!-- 3줄 핵심 요약 -->
+        <div id="study-reader-summary" class="p-4 rounded-xl bg-blue-950/25 border border-blue-800/40 space-y-2"></div>
+
+        <!-- 실시간 모모포트 현황 연동 -->
+        <div id="study-reader-live" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-3"></div>
+
+        <!-- 인과관계 흐름도 (SVG) -->
+        <div id="study-reader-flow" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5"></div>
+
+        <!-- 핵심 개념 & 실전 체크포인트 -->
+        <div id="study-reader-sections" class="space-y-3.5"></div>
+
+        <!-- 자주 헷갈리는 오해 -->
+        <div id="study-reader-myths" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 space-y-3"></div>
+
+        <!-- 이전/다음 네비게이션 -->
+        <div id="study-reader-nav" class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-800 text-xs"></div>
       </article>
     </div>
 
@@ -19474,13 +19547,7 @@
     }
 
     function renderBlogTab() {
-      if (!_blogLoadedOnce) {
-        loadBlogPosts(false);
-      } else if (_blogActivePostId) {
-        openBlogPost(_blogActivePostId);
-      } else {
-        closeBlogReader(true);
-      }
+      setBlogSubTab(_blogSubTab || 'posts', true);
     }
 
     function setBlogCatFilter(cat) {
@@ -19615,6 +19682,859 @@
         box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-300 space-y-2.5"><div>글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div><button type="button" onclick="loadBlogPosts(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold transition">다시 시도</button></div>`;
       }
     }
+
+    // =========================================================================
+    // [v81.51] 공부노트 (블로그 서브탭) — 거시·물가 / 체온·수급 / 모모포트 전략 / 실적·수출
+    // =========================================================================
+    let _blogSubTab = 'posts'; // 'posts' | 'study'
+    let _studyCatFilter = 'ALL';
+    let _studyActiveNoteId = null;
+
+    const STUDY_CATEGORIES = [
+      { key: 'ALL', label: '전체', badgeCls: 'bg-blue-600/20 text-blue-300 border-blue-500/40' },
+      { key: 'macro', label: '거시 · 물가', badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' },
+      { key: 'sentiment', label: '체온 · 수급', badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
+      { key: 'strategy', label: '모모포트 전략', badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
+      { key: 'earnings', label: '실적 · 수출', badgeCls: 'bg-purple-500/15 text-purple-300 border-purple-500/35' }
+    ];
+
+    function studyCatMeta(key) {
+      return STUDY_CATEGORIES.find(c => c.key === key) || STUDY_CATEGORIES[0];
+    }
+
+    function _studyFindMacro(id) {
+      if (typeof MACRO_YIELDS === 'undefined' || !Array.isArray(MACRO_YIELDS)) return null;
+      return MACRO_YIELDS.find(m => m && m.id === id) || null;
+    }
+
+    function _studyGetStageCount(stage) {
+      if (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[stage] != null) {
+        return STAGE_COUNTS[stage];
+      }
+      if (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA)) {
+        return STOCKS_DATA.filter(s => s && s.stage === stage).length;
+      }
+      return null;
+    }
+
+    const STUDY_NOTES_DATA = [
+      {
+        id: 'cpi-pce-inflation',
+        cat: 'macro',
+        readMin: 3,
+        title: 'CPI · PCE와 물가의 관계 — 시장이 물가에 민감한 이유',
+        subtitle: '소비자물가(CPI)와 연준의 기준(PCE)이 금리 경로와 주식 밸류에이션(PER)을 어떻게 움직이는지 정리합니다.',
+        tags: ['CPI', 'PCE', '인플레이션', '실질금리', '기대인플레', '연준', 'FOMC'],
+        summary: [
+          'CPI는 소비자가 직접 체감하는 장바구니 물가이고, PCE는 소비 대체 효과와 주거비 비중 차이를 반영해 연준(Fed)이 통화정책 기준으로 삼는 물가입니다.',
+          '물가가 시장 예상보다 높게 나오면 금리 인하 지연 또는 인상 우려로 국채금리가 뛰고, 성장주·기술주의 미래 이익 할인율이 커져 주가 멀티플(PER)이 눌립니다.',
+          '실전에서는 헤드라인 수치보다 변동성이 큰 식품·에너지를 뺀 근원(Core) 수치와 전월비(MoM) 추세, 그리고 10년 기대인플레이션(T10YIE)의 반응을 함께 봐야 합니다.'
+        ],
+        liveLink: { tab: 'macro', label: '매크로 탭에서 지표 보기' },
+        getLiveMetrics: () => {
+          const t10yie = _studyFindMacro('macro-t10yie');
+          const dfii10 = _studyFindMacro('macro-dfii10');
+          const dff = _studyFindMacro('macro-dff');
+          return [
+            { label: '10년 기대인플레 (T10YIE)', value: t10yie ? t10yie.current : '—', sub: t10yie ? (t10yie.change1m || t10yie.badge || '') : '매크로 탭 연동' },
+            { label: '10년 실질금리 (DFII10)', value: dfii10 ? dfii10.current : '—', sub: dfii10 ? (dfii10.change1m || dfii10.badge || '') : '' },
+            { label: '미국 기준금리 (DFF)', value: dff ? dff.current : '—', sub: dff ? (dff.change1m || dff.badge || '') : '' }
+          ];
+        },
+        flowTitle: '물가 서프라이즈가 주가로 전달되는 경로',
+        flowNodes: [
+          { title: 'CPI · PCE 발표', sub: '예상치 대비 상회/하회', tone: 'sky' },
+          { title: '연준 금리 경로 재조정', sub: '인하 지연 vs 완화 기대', tone: 'amber' },
+          { title: '실질금리 · 국채금리 변동', sub: '할인율(WACC) 변화', tone: 'rose' },
+          { title: '주식 멀티플(PER) 재평가', sub: '성장주 민감도 최대', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. CPI vs PCE, 무엇이 다른가?',
+            bullets: [
+              'CPI(소비자물가지수): 미국 노동통계국(BLS)이 발표하며 주거비(Shelter) 비중이 약 35% 안팎으로 매우 큽니다. 월 중순에 먼저 발표되어 시장의 1차 충격을 만듭니다.',
+              'PCE(개인소비지출 물가지수): 상무부(BEA)가 발표하며 소비자가 비싼 품목 대신 싼 품목으로 갈아타는 대체 효과를 반영합니다. 주거비 비중이 CPI보다 낮아(약 15~18%) 연준의 2% 공식 목표치로 쓰입니다.'
+            ]
+          },
+          {
+            heading: '2. 시장이 보는 진짜 핵심 3가지',
+            bullets: [
+              '전년비(YoY)보다 전월비(MoM): YoY는 1년 전 기저효과가 섞입니다. 근원 CPI/PCE 전월비가 0.2% 이하로 안착해야 연율 2%대 복귀 신호로 봅니다.',
+              '주거비와 슈퍼코어(주거비 제외 근원 서비스): 상품 물가는 공급망이 풀리면 빨리 내리지만, 임금과 연동된 서비스 물가는 끈적해서 연준이 가장 경계합니다.',
+              '명목금리 = 실질금리 + 기대인플레이션: 물가 자체보다 기대인플레이션(T10YIE)이 2.5%를 넘어 튀는지, 실질금리(DFII10)가 2%대 중반 이상으로 치솟는지가 주식에 더 직접적입니다.'
+            ]
+          },
+          {
+            heading: '3. 모모포트 실전 체크포인트',
+            bullets: [
+              'CPI 발표 직전 2~3일은 변동성이 커지므로 신규 추격 매수는 피하고, 발표 후 채권금리(10년물)와 달러(DXY)가 진정되는지 확인한 뒤 진입하는 편이 유리합니다.',
+              '물가 둔화가 경기 침체(수요 붕괴) 때문이라면 금리가 내려도 실적 전망이 꺾여 주가가 약할 수 있습니다. 물가 하락과 실적 컨센서스 유지를 반드시 세트로 확인하세요.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '물가(CPI)가 내려가면 주식은 무조건 오른다.',
+            reality: '완만한 둔화(디스인플레이션)는 호재지만, 경기 침체로 수요가 꺾이며 물가가 급락하면 기업 이익 감소 우려가 금리 하락 효과를 덮어버립니다.'
+          },
+          {
+            myth: 'CPI가 2%대로 내려오면 물가(가격 수준)가 예전처럼 싸진다.',
+            reality: 'CPI 2%는 가격이 내려간다는 뜻이 아니라 상승 속도가 연 2%로 완만해진다는 뜻입니다. 시장은 절대 가격보다 상승 속도와 예상치 대비 차이에 반응합니다.'
+          }
+        ]
+      },
+      {
+        id: 'rates-spread-dxy',
+        cat: 'macro',
+        readMin: 3,
+        title: '국채금리 · 장단기 금리차 · 달러(DXY)가 주식에 미치는 힘',
+        subtitle: '채권과 외환 시장이 주식보다 먼저 보내는 경기·유동성 신호를 읽는 법을 정리합니다.',
+        tags: ['국채금리', '10년물', '장단기금리차', 'DXY', '달러', '환율', '외국인'],
+        summary: [
+          '미국 10년물 국채금리는 글로벌 자산의 기준 할인율입니다. 급등 속도가 빠를수록 주식(특히 고PER 성장주)의 밸류에이션 부담이 커집니다.',
+          '장단기 금리차(10년물 − 2년물)는 경기 사이클의 선행 지표로, 역전(음수) 자체보다 역전 이후 정상화(양수 전환)되는 구간에서 실물 경기 둔화가 현실화되는 경우가 많습니다.',
+          '달러인덱스(DXY) 강세는 신흥국 통화 약세와 외국인 자금 이탈 압력으로 이어져 한국 증시(KOSPI/KOSDAQ)의 수급에 직접적인 부담을 줍니다.'
+        ],
+        liveLink: { tab: 'macro', label: '매크로 탭에서 금리·달러 보기' },
+        getLiveMetrics: () => {
+          const dgs10 = _studyFindMacro('macro-dgs10');
+          const sp = _studyFindMacro('macro-sp-10y2y');
+          const dxy = _studyFindMacro('macro-dxy');
+          return [
+            { label: '미국 10년물 금리', value: dgs10 ? dgs10.current : '—', sub: dgs10 ? (dgs10.change1m || dgs10.badge || '') : '' },
+            { label: '장단기 금리차 (10Y−2Y)', value: sp ? sp.current : '—', sub: sp ? (sp.change1m || sp.badge || '') : '' },
+            { label: '달러인덱스 (DXY)', value: dxy ? dxy.current : '—', sub: dxy ? (dxy.change1m || dxy.badge || '') : '' }
+          ];
+        },
+        flowTitle: '금리·달러 변화가 한국 증시에 미치는 연쇄 반응',
+        flowNodes: [
+          { title: '미 10년물 · 2년물', sub: '경기·인플레 기대 반영', tone: 'sky' },
+          { title: '금리차 · 달러(DXY)', sub: '자금 이동 방향 결정', tone: 'amber' },
+          { title: '원/달러 환율 변동', sub: '외국인 환차손익 영향', tone: 'rose' },
+          { title: '국내 외국인 수급 · 업종', sub: '수출주 vs 내수/성장주', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 금리의 절대 수준보다 "상승 원인"과 "속도"',
+            bullets: [
+              '좋은 금리 상승: 경기 확장과 기업 이익 증가 기대로 금리가 완만히 오를 때는 은행·산업재·반도체 등 경기민감주가 함께 강세를 보입니다.',
+              '나쁜 금리 상승: 인플레이션 재점화나 재정 적자(국채 발행 부담)로 10년물이 단기간에 30~50bp 이상 급등하면 주식 시장 전반이 조정을 받습니다.'
+            ]
+          },
+          {
+            heading: '2. 장단기 금리차(10Y−2Y) 역전과 정상화',
+            bullets: [
+              '2년물은 연준의 단기 기준금리 전망을, 10년물은 장기 성장·물가 전망을 반영합니다.',
+              '금리차가 마이너스(역전)일 때는 긴축이 강하다는 경고이고, 이후 경기 둔화 우려로 연준이 금리를 내리며 2년물이 급락해 플러스로 돌아서는 "불 스티프닝(Bull Steepening)" 시점에 변동성이 커지는 패턴이 잦습니다.'
+            ]
+          },
+          {
+            heading: '3. 달러(DXY)와 한국 증시 수급',
+            bullets: [
+              'DXY가 105 이상으로 치솟고 원/달러 환율이 급등하면 외국인 입장에서 한국 주식 보유 시 환차손이 커져 대형주 매도가 나오기 쉽습니다.',
+              '반대로 수출 비중이 높은 조선·자동차·방산·전력기기 등은 적정 수준의 강달러가 실적(환율 효과)에 보탬이 되기도 하므로 업종별 민감도를 구분해 봐야 합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '장단기 금리차가 역전되면 다음 달 바로 폭락장이 온다.',
+            reality: '역전 이후 실제 경기 침체까지는 보통 6~18개월의 시차가 존재하며, 역전 기간 중에도 증시가 강한 상승 랠리를 이어간 사례가 많습니다.'
+          },
+          {
+            myth: '금리가 높으면 모든 주식이 떨어진다.',
+            reality: '고금리 환경에서는 부채가 많고 먼 미래 이익에 의존하는 기업이 타격을 받지만, 현금흐름이 탄탄하고 가격 결정력이 있는 주도주·가치주는 오히려 아웃퍼폼하기도 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'thermometer-vix-oas',
+        cat: 'sentiment',
+        readMin: 3,
+        title: '시장 체온계 · 공포탐욕 · VIX · 하이일드 OAS로 위험 구간 읽기',
+        subtitle: '개별 종목 차트가 좋아 보여도 시장 전체의 위험 신호를 먼저 점검해야 하는 이유입니다.',
+        tags: ['시장체온계', '공포탐욕', 'VIX', '하이일드', 'OAS', '리스크관리', '레짐'],
+        summary: [
+          '개별 종목 수익률의 상당 부분은 시장 전체의 방향(레짐)에 좌우됩니다. 체온계와 변동성·신용 지표는 지금이 공격할 장인지 방어할 장인지를 알려줍니다.',
+          'VIX는 주식 옵션 시장의 단기 공포를, 하이일드 스프레드(HY OAS)는 채권 시장의 기업 부도 위험(신용 경색)을 보여줍니다. 둘이 동시에 급등하면 진짜 위험 신호입니다.',
+          '모모포트 시장 체온계와 공포탐욕 지수가 극단적 공포 구간에 들어간 뒤 바닥을 다질 때는 역발상 기회이지만, 떨어지는 칼날 구간에서는 현금 비중을 지키는 것이 우선입니다.'
+        ],
+        liveLink: { tab: 'feargreed', label: '체온계 · 공포탐욕 탭 보기' },
+        getLiveMetrics: () => {
+          const thermo = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.thermometerScore != null) ? (Number(DATA_META.thermometerScore).toFixed(1) + '점') : '—';
+          const fgKr = (typeof FEAR_GREED_DATA !== 'undefined' && FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.score != null) ? (Number(FEAR_GREED_DATA.KR.score).toFixed(1) + '점') : '—';
+          const vix = _studyFindMacro('macro-vix');
+          const oas = _studyFindMacro('macro-hy-oas');
+          return [
+            { label: '모모포트 시장 체온계', value: thermo, sub: '시장 전반 추세 온도' },
+            { label: '한국 공포·탐욕 지수', value: fgKr, sub: (typeof FEAR_GREED_DATA !== 'undefined' && FEAR_GREED_DATA && FEAR_GREED_DATA.KR && FEAR_GREED_DATA.KR.summary) ? FEAR_GREED_DATA.KR.summary : '' },
+            { label: 'VIX / 하이일드 OAS', value: (vix ? vix.current : '—') + ' / ' + (oas ? oas.current : '—'), sub: '변동성 · 신용위험' }
+          ];
+        },
+        flowTitle: '위험 구간 판별 3단계 필터',
+        flowNodes: [
+          { title: 'VIX (단기 공포)', sub: '20 이하 안정 · 30↑ 경계', tone: 'sky' },
+          { title: 'HY OAS (신용 스트레스)', sub: '4% 미만 양호 · 5%↑ 위험', tone: 'amber' },
+          { title: '체온계 · 공포탐욕', sub: '시장 참여도·심리 확인', tone: 'rose' },
+          { title: '포지션 크기 조절', sub: '공격 진입 vs 현금 방어', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. VIX(공포지수) 구간별 해석',
+            bullets: [
+              '12~18 구간: 안정적인 상승장 환경. 추세 추종과 돌파 매매의 성공률이 가장 높습니다.',
+              '20~28 구간: 경계 및 조정 구간. 장중 흔들림이 커지므로 손절선 여유와 분할 진입이 중요해집니다.',
+              '30 이상 구간: 패닉 매도 구간. 단기 반등도 세지만 변동성이 극심하므로 VIX가 고점을 찍고 꺾이는 확인 전까지는 무리한 레버리지를 피해야 합니다.'
+            ]
+          },
+          {
+            heading: '2. 채권 시장의 경보기, 하이일드 OAS',
+            bullets: [
+              '하이일드 OAS는 투기등급(BB 이하) 회사채 금리에서 안전한 미국 국채 금리를 뺀 가산금리입니다.',
+              '주가가 잠시 흔들려도 HY OAS가 3~4%대에서 잠잠하다면 일시적 조정일 가능성이 높지만, HY OAS가 5%를 향해 가파르게 치솟으면 유동성 위기나 경기 침체 가능성을 진지하게 경계해야 합니다.'
+            ]
+          },
+          {
+            heading: '3. 시장 체온계 활용법',
+            bullets: [
+              '체온계가 높고 주도주 초입·진행 종목 수가 풍부할 때는 종목 선별의 기대값이 높습니다.',
+              '체온계가 낮아지고 이탈 종목이 급증하는 구간에서는 아무리 차트가 좋아 보이는 종목도 시장 하락에 같이 밀리므로 현금 비중을 자연스럽게 늘리는 기준선으로 삼습니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '공포탐욕 지수가 "극단적 공포"에 들어오자마자 풀매수하면 된다.',
+            reality: '극단적 공포는 며칠에서 몇 주 동안 이어질 수 있습니다. 바닥을 예단하기보다 VIX 하락 전환과 지수·주도주의 추세 복귀를 확인한 뒤 진입하는 편이 안전합니다.'
+          },
+          {
+            myth: 'VIX가 낮으면 하락 위험이 전혀 없다.',
+            reality: 'VIX는 향후 30일 예상 변동성일 뿐, 갑작스러운 외부 충격을 미리 예고하지는 못합니다. VIX가 지나치게 낮을 때(11~12)는 오히려 시장의 안일함이 쌓여 있을 수 있습니다.'
+          }
+        ]
+      },
+      {
+        id: 'credit-deposit-flow',
+        cat: 'sentiment',
+        readMin: 3,
+        title: '신용잔고 · 고객예탁금과 외국인 · 기관 수급의 본질',
+        subtitle: '빚투(신용융자)와 대기 자금(예탁금)의 균형, 그리고 수급 주체별 매매 성격을 이해합니다.',
+        tags: ['신용잔고', '고객예탁금', '반대매매', '외국인', '기관', '수급'],
+        summary: [
+          '고객예탁금은 증시에 들어와 매수를 기다리는 대기 자금(총알)이고, 신용융자 잔고는 증권사에서 돈을 빌려 산 레버리지(잠재 매도 물량)입니다.',
+          '예탁금 대비 신용잔고 비율이 과도하게 높아진 상태에서 지수가 꺾이면 담보부족 반대매매가 연쇄 출회되어 하락 폭을 키웁니다.',
+          '한국 시장은 외국인·기관의 연속 순매수가 추세를 만들고 유지하는 핵심 동력입니다. 단발성 하루 매수보다 5~20거래일 누적 수급과 주도 업종 집중도를 봐야 합니다.'
+        ],
+        liveLink: { tab: 'credit', label: '신용 · 수급 탭에서 현황 보기' },
+        getLiveMetrics: () => {
+          const cd = (typeof CREDIT_DATA !== 'undefined' && CREDIT_DATA) ? CREDIT_DATA : null;
+          const tot = cd && cd.totalTrillion != null ? (Number(cd.totalTrillion).toFixed(1) + '조원') : '—';
+          const chg = cd && cd.chg1m != null ? ((Number(cd.chg1m) >= 0 ? '+' : '') + Number(cd.chg1m).toFixed(1) + '%') : '—';
+          const dep = cd && cd.depositTrillion != null ? (Number(cd.depositTrillion).toFixed(1) + '조원') : '—';
+          return [
+            { label: '신용융자 잔고', value: tot, sub: cd && cd.date ? ('기준 ' + cd.date) : '' },
+            { label: '신용잔고 1개월 변화', value: chg, sub: '단기 과열 여부 체크' },
+            { label: '투자자 예탁금', value: dep, sub: '증시 대기 유동성' }
+          ];
+        },
+        flowTitle: '신용 과열 시 반대매매 악순환 구조',
+        flowNodes: [
+          { title: '신용잔고 급증', sub: '개인 레버리지 누적', tone: 'sky' },
+          { title: '외부 충격 · 주가 하락', sub: '담보비율 140% 위협', tone: 'amber' },
+          { title: '반대매매 강제 청산', sub: '장초반 하한가 투매', tone: 'rose' },
+          { title: '수급 클린업 후 바닥', sub: '신용 감소 = 반등 토대', tone: 'emerald' }
+        ],
+        sections: [
+          {
+            heading: '1. 신용잔고와 예탁금, 같이 봐야 보이는 것',
+            bullets: [
+              '신용잔고 절대 금액만 보면 시장 규모가 커지면서 자연히 늘어나는 착시가 생깁니다. 반드시 시가총액이나 고객예탁금 대비 비율, 그리고 1개월 증감 속도를 함께 봅니다.',
+              '강세장 초중반에는 예탁금과 신용이 함께 늘며 유동성이 확장되지만, 예탁금은 정체·감소하는데 신용만 가파르게 늘면 단기 과열 신호입니다.'
+            ]
+          },
+          {
+            heading: '2. 외국인 · 기관 · 개인 수급의 역할 차이',
+            bullets: [
+              '외국인: 글로벌 매크로(환율·미국 증시·반도체 사이클)와 펀더멘털을 보고 대형 주도주에 추세적으로 자금을 싣습니다.',
+              '기관(연기금·투신·사모): 실적 컨센서스 상향과 업종 로테이션에 민감하며, 종목별 리레이팅 구간에서 외국인 수급과 쌍끌이가 나올 때 가장 강한 추세가 형성됩니다.',
+              '개인: 변동성 구간에서 역추세(하락 시 저가매수, 상승 시 차익실현) 성향이 강해, 주도주 초입에서는 외국인·기관 매집과 개인 매도가 엇갈리는 경우가 많습니다.'
+            ]
+          },
+          {
+            heading: '3. 실전 수급 체크포인트',
+            bullets: [
+              '특정 종목의 신용융자 비율이 7~10% 이상으로 과도하면 작은 악재에도 투매가 쏟아질 수 있어 주의가 필요합니다.',
+              '반대로 시장 급락 후 신용잔고가 크게 꺾이며 반대매매가 소화된 시점은 오히려 좋은 주도주들이 가볍게 튀어 오르는 출발점이 되곤 합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '신용잔고가 사상 최고치면 무조건 당장 폭락한다.',
+            reality: '지수 자체가 역사적 고점을 경신하는 강세장에서는 신용잔고도 함께 최고치를 경신합니다. 절대 금액보다 단기 급증 기울기와 예탁금 대비 비율을 봐야 합니다.'
+          },
+          {
+            myth: '외국인이 하루 크게 샀으니 내일도 오른다.',
+            reality: '선물 만기·리밸런싱·프로그램 매매로 하루 수급은 쉽게 왜곡됩니다. 최소 1~4주 단위의 누적 순매수 방향과 거래대금 동반 여부를 확인해야 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'ma-alignment-rs',
+        cat: 'strategy',
+        readMin: 3,
+        title: '주봉 4선 정배열과 RS(상대강도)로 주도주 초입 잡기',
+        subtitle: '모모포트가 일봉 노이즈 대신 주봉 정배열과 시장 대비 상대강도(RS)를 핵심 필터로 쓰는 이유입니다.',
+        tags: ['주봉', '정배열', 'RS', '상대강도', '주도주', '초입', '모모포트'],
+        summary: [
+          '주봉 4선 정배열(단기 > 중기 > 장기 이동평균선)은 몇 주~몇 달에 걸친 기관·외국인의 매집과 실적 개선이 가격 구조로 완성되었다는 뜻입니다.',
+          'RS(Relative Strength, 상대강도)는 시장 지수(KOSPI/KOSDAQ) 대비 종목이 얼마나 더 강한지를 측정합니다. 지수가 흔들릴 때 덜 빠지고, 반등할 때 가장 먼저 신고가를 내는 종목이 진짜 주도주입니다.',
+          '모모포트의 "초입" 탭은 정배열이 막 시작된 1~6주 구간을 포착해, 이미 너무 많이 올라 추격 위험이 큰 종목보다 손익비가 좋은 구간을 우선 선별합니다.'
+        ],
+        liveLink: { tab: 'onset', label: '주도주 초입 탭 바로가기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const prog = _studyGetStageCount('progress');
+          const lt = _studyGetStageCount('longterm');
+          return [
+            { label: '초입 (정배열 시작)', value: onset != null ? (onset + '종목') : '—', sub: '1~6주차 신규 후보' },
+            { label: '추세 진행', value: prog != null ? (prog + '종목') : '—', sub: '정배열 추세 유지' },
+            { label: '장기 강세', value: lt != null ? (lt + '종목') : '—', sub: '장기 주도 흐름' }
+          ];
+        },
+        flowTitle: '모모포트 주도주 선별 파이프라인',
+        flowNodes: [
+          { title: '유동성 · 시총 필터', sub: '기관 진입 가능 규모', tone: 'sky' },
+          { title: '주봉 4선 정배열', sub: '중장기 추세 구조 완성', tone: 'amber' },
+          { title: 'RS 상대강도 상위', sub: '시장 대비 초과 강세', tone: 'emerald' },
+          { title: '초입(1~6주) 포착', sub: '손익비 유리한 진입', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 왜 일봉이 아니라 주봉인가?',
+            bullets: [
+              '일봉 차트는 하루 이틀의 뉴스, 프로그램 매매, 개미 털기(휘둘림)에 노이즈가 매우 많습니다.',
+              '주봉은 5거래일의 힘겨루기가 압축된 결과이므로, 주봉 이동평균선이 정배열로 돌아섰다는 것은 단기 테마가 아니라 구조적인 자금 유입이 시작됐다는 신호입니다.'
+            ]
+          },
+          {
+            heading: '2. RS(상대강도)가 "싸 보이는 주식"을 이기는 이유',
+            bullets: [
+              '많이 떨어진 종목은 싸 보이지만, 위쪽에 본전 매물대(물린 투자자)가 두껍게 쌓여 있어 반등할 때마다 매도가 쏟아집니다.',
+              '반면 RS가 높은 주도주는 저항 매물이 가볍고, 실적이나 업황 모멘텀이 살아 있어 시장이 회복될 때 자금이 가장 먼저 집중됩니다.'
+            ]
+          },
+          {
+            heading: '3. 초입 탭 실전 활용 팁',
+            bullets: [
+              '초입 종목 중에서도 거래대금이 평소보다 늘며 직전 박스권을 뚫는 종목, 그리고 같은 업종 내 2~3개 종목이 동시에 초입에 뜨는 "업종 동반 강세"를 최우선으로 살펴보세요.',
+              '정배열 초입이라도 20주선 대비 이격도가 단기간에 너무 벌어졌다면 추격 매수보다 눌림목이나 주봉 안착을 기다리는 것이 안전합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '정배열이 완성된 종목은 이미 너무 올라서 늦었다.',
+            reality: '진짜 대형 주도주는 주봉 정배열이 막 시작된 시점이 상승 파동의 초반인 경우가 많습니다. 바닥을 맞히려다 역배열 하락 추세에 물리는 것보다 추세 확인 후 진입이 훨씬 효율적입니다.'
+          },
+          {
+            myth: 'RS가 높으면 무조건 안 빠진다.',
+            reality: 'RS는 "시장 대비 상대적 강세"일 뿐 절대 수익을 보장하지 않습니다. 하락장에서는 주도주도 마지막에 동반 조정을 받을 수 있으므로 반드시 손절 방어선과 함께 운용해야 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'dual-atr-stop',
+        cat: 'strategy',
+        readMin: 3,
+        title: '2단 ATR 손절(2.5× 주봉 확정 + 3.5× 급락 백스톱)의 원리',
+        subtitle: '주중 흔들림에 승자를 조기 매도하지 않으면서, 급락 리스크만 방어하는 2단 방어선 구조입니다.',
+        tags: ['ATR', '손절', '트레일링스톱', '주봉확정', '백스톱', '2.5배', '3.5배'],
+        summary: [
+          'ATR(Average True Range)은 종목 고유의 평균 변동폭입니다. 모든 종목에 일괄 -7% 같은 고정 손절을 쓰면 변동성이 큰 주도주는 정상적인 숨고르기에도 바로 털려 나갑니다.',
+          '1차 방어선(20주 고점 − 2.5×ATR)은 주중 장중 흔들림을 무시하고 주봉 마지막 거래일(금요일) 종가 기준으로 이탈을 확정해 추세 보유력을 높입니다.',
+          '2차 백스톱(20주 고점 − 3.5×ATR)은 주중에 악재·급락이 터졌을 때 금요일까지 기다리다 큰 손실을 입는 재난을 막기 위한 일별 종가 비상 브레이크입니다.'
+        ],
+        liveLink: { tab: 'progress', label: '추세 진행 탭에서 방어선 보기' },
+        getLiveMetrics: () => {
+          const warn = _studyGetStageCount('warning');
+          const exit = _studyGetStageCount('exit');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '경고 단계 종목', value: warn != null ? (warn + '종목') : '—', sub: '방어선 근접 점검' },
+            { label: '이탈 단계 종목', value: exit != null ? (exit + '종목') : '—', sub: '추세 이탈 확정' },
+            { label: '데이터 기준일', value: dt, sub: '주봉 ATR14 추적 반영' }
+          ];
+        },
+        flowTitle: '2단 ATR 방어선 작동 흐름',
+        flowNodes: [
+          { title: '20주 고점 갱신', sub: '방어선 자동 상향 추적', tone: 'emerald' },
+          { title: '주중 2.5×ATR 일시 이탈', sub: '노이즈 무시 · 보유 유지', tone: 'sky' },
+          { title: '금요일 종가 2.5×ATR 이탈', sub: '1차 추세 이탈 확정', tone: 'amber' },
+          { title: '일별 종가 3.5×ATR 이탈', sub: '2차 급락 백스톱 즉시 발동', tone: 'rose' }
+        ],
+        sections: [
+          {
+            heading: '1. 왜 고정 %가 아니라 ATR(변동성) 기준인가?',
+            bullets: [
+              '하루에 1% 움직이는 대형 유틸리티주와 하루에 5~6% 움직이는 반도체·바이오 성장주에 같은 -7% 손절을 적용하면, 전자는 추세가 완전히 무너진 뒤에야 팔리고 후자는 정상 조정에도 매일 손절됩니다.',
+              'ATR14 기반 추적 손절선(Chandelier Exit)은 각 종목의 실제 숨 쉬는 폭에 맞춰 방어선 거리를 자동 조절하고, 주가가 신고가를 경신할수록 방어선도 함께 올라가 수익을 지킵니다.'
+            ]
+          },
+          {
+            heading: '2. 주봉 확정 이탈이 일별 이탈보다 유리한 이유',
+            bullets: [
+              '한국장은 주중(화~목) 수급 쏠림이나 미국장 일시 조정으로 2.5×ATR 선을 잠깐 깼다가 금요일에 다시 회복해 신고가로 가는 "휘둘림(Whipsaw)"이 잦습니다.',
+              '주봉 마감(금요일 종가)으로 판정을 미루면 이런 가짜 이탈을 걸러내 대박 추세를 끝까지 보유할 확률이 높아집니다. 단, 2022년 같은 전면 약세장에서는 매도가 며칠 늦어져 손실이 조금 더 커질 수 있다는 트레이드오프를 인지해야 합니다.'
+            ]
+          },
+          {
+            heading: '3. 3.5×ATR 급락 백스톱의 역할',
+            bullets: [
+              '주봉 확정만 믿고 있다가 월요일·화요일에 유상증자, 어닝쇼크, 지정학 충격으로 폭락이 나오면 금요일까지 속수무책으로 맞을 수 있습니다.',
+              '3.5×ATR 일별 종가 백스톱은 수익률을 끌어올리는 장치가 아니라, 치명적 계좌 훼손(Tail Risk)을 끊어내는 "재난 보험"으로 이해하는 것이 정확합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '주봉 확정 이탈은 손실을 줄여주는 방어 장치다.',
+            reality: '주봉 확정은 손실 방어 장치라기보다 "추세 보유 연장 장치"입니다. 상승·횡보장에서는 승자를 덜 털어내 유리하지만, 하락장에서는 일별 손절보다 매도가 늦어질 수 있습니다.'
+          },
+          {
+            myth: '백스톱(3.5×ATR)을 달면 수익률도 무조건 더 높아진다.',
+            reality: '극단적 변동성 끝에 V자 반등하는 일부 대박 종목은 백스톱에 잘릴 수 있습니다. 백스톱은 평균 수익 극대화보다 계좌의 최대 낙폭과 심리적 붕괴를 막는 안전장치입니다.'
+          }
+        ]
+      },
+      {
+        id: 'earnings-opm-consensus',
+        cat: 'earnings',
+        readMin: 3,
+        title: '영업이익 YoY · OPM과 컨센서스 상향이 주가를 끄는 구조',
+        subtitle: '실적 숫자가 좋게 나왔는데도 주가가 빠지는 이유와, 진짜 주가를 밀어 올리는 실적 패턴을 정리합니다.',
+        tags: ['영업이익', 'YoY', 'OPM', '영업이익률', '컨센서스', '어닝서프라이즈', '실적'],
+        summary: [
+          '주가는 "과거 실적의 절대 크기"보다 "시장 기대치(컨센서스) 대비 얼마나 더 좋아지고 있는가"에 반응합니다.',
+          '매출 성장과 함께 영업이익률(OPM)이 동반 상승하는 구간은 고정비 레버리지나 가격 결정력이 작동한다는 증거로, 주가 멀티플(PER) 확장까지 동반되는 경우가 많습니다.',
+          '실적 발표 직후의 단기 급등락보다, 발표 이후 애널리스트들의 향후 1년 영업이익 추정치(컨센서스)가 상향 조정되는지 여부가 중기 추세를 결정합니다.'
+        ],
+        liveLink: { tab: 'calendar', label: '일정 · 실적 탭 바로가기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          const prog = _studyGetStageCount('progress');
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          return [
+            { label: '주도주 초입 후보', value: onset != null ? (onset + '종목') : '—', sub: '실적·추세 교차 점검' },
+            { label: '추세 진행 종목', value: prog != null ? (prog + '종목') : '—', sub: '실적 지속성 확인' },
+            { label: '최근 업데이트', value: dt, sub: '일정·실적 탭에서 확인' }
+          ];
+        },
+        flowTitle: '실적 개선이 주가 리레이팅으로 이어지는 구조',
+        flowNodes: [
+          { title: '매출 · OPM 동반 개선', sub: '영업 레버리지 작동', tone: 'sky' },
+          { title: '어닝 서프라이즈', sub: '컨센서스 상회 발표', tone: 'amber' },
+          { title: '향후 추정치 상향', sub: 'EPS 전망치 상향 조정', tone: 'emerald' },
+          { title: 'EPS × PER 동시 확장', sub: '강력한 주도주 랠리', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. YoY(전년 동기 대비)와 QoQ(전분기 대비) 구분하기',
+            bullets: [
+              'YoY는 계절성(성수기·비수기)을 제거해 기업의 본질적인 성장 속도를 보여줍니다.',
+              'QoQ는 업황의 턴어라운드(바닥 통과)나 피크아웃(고점 통과) 변곡점을 가장 먼저 포착할 때 유용합니다. 반도체·조선·소재 같은 시클리컬 업종은 QoQ 방향 전환이 핵심입니다.'
+            ]
+          },
+          {
+            heading: '2. 영업이익률(OPM) 상승이 강력한 이유',
+            bullets: [
+              '매출이 20% 늘었는데 영업이익이 50% 늘고 OPM이 10% → 13%로 올라간다면, 경쟁 우위로 판가를 올렸거나 고정비 부담을 넘어선 구간입니다.',
+              '반대로 매출만 늘고 OPM이 계속 깎이는 기업은 출혈 경쟁이나 원가 부담에 시달리고 있을 가능성이 커 주가가 쉽게 탄력을 받지 못합니다.'
+            ]
+          },
+          {
+            heading: '3. 실적 시즌 실전 체크포인트',
+            bullets: [
+              '호실적 발표 후 주가가 하락("셀 온 뉴스")했다면, 이미 주가에 선반영되었거나 다음 분기 가이던스가 기대에 못 미쳤을 가능성이 높습니다.',
+              '실적 발표 1~2주 뒤에도 주봉 추세가 깨지지 않고 컨센서스 추정치가 계속 올라가는 종목이 진짜 기관 매집 주도주입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: 'PER이 낮고 실적이 잘 나오면 무조건 저평가 매수 기회다.',
+            reality: '경기민감주는 업황이 꼭지(피크아웃)일 때 이익이 최대치라 PER이 가장 낮아 보입니다. 현재 PER보다 내년 이익이 늘어나는지 줄어드는지가 훨씬 중요합니다.'
+          },
+          {
+            myth: '당기순이익이 크게 늘었으니 본업이 대박 났다.',
+            reality: '부동산 매각, 환차익, 지분 평가익 같은 일회성 영업외수익으로 순이익만 튈 수 있습니다. 본업의 체력은 반드시 영업이익과 영업현금흐름으로 확인해야 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'korea-export-leading',
+        cat: 'earnings',
+        readMin: 3,
+        title: '한국 수출 데이터(10일 · 월간)로 주도 업종 선행 포착하기',
+        subtitle: '분기 실적 발표보다 한두 달 앞서 한국 기업의 매출 방향을 미리 보는 수출 지표 활용법입니다.',
+        tags: ['수출', '관세청', '10일수출', '잠정치', '반도체', '변압기', '화장품', '주도업종'],
+        summary: [
+          '한국 상장사(특히 KOSPI 대형주 및 핵심 제조업) 이익의 절대 비중은 수출에서 나옵니다. 관세청 수출 데이터는 분기 실적 발표보다 1~2개월 먼저 나오는 최고의 선행 지표입니다.',
+          '매월 1일(전월 확정 잠정치), 11일(1~10일), 21일(1~20일)에 발표되는 품목별 수출 증감률은 조업일수 차이를 보정한 "일평균 수출액" 기준으로 읽어야 정확합니다.',
+          '특정 품목(반도체, 전력기기, 화장품, 방산, 조선 등)의 수출이 2~3개월 연속 YoY 강세를 보이면서 관련 종목들이 주봉 초입에 동시에 등장하면 업종 주도 랠리 확률이 크게 높아집니다.'
+        ],
+        liveLink: { tab: 'export', label: '수출 동향 탭 바로가기' },
+        getLiveMetrics: () => {
+          const dt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : '—';
+          const dxy = _studyFindMacro('macro-dxy');
+          const onset = _studyGetStageCount('onset');
+          return [
+            { label: '수출 · 시장 기준일', value: dt, sub: '수출 동향 탭 연동' },
+            { label: '달러인덱스 (DXY)', value: dxy ? dxy.current : '—', sub: '수출 환율 환경 참고' },
+            { label: '주도주 초입 종목', value: onset != null ? (onset + '종목') : '—', sub: '수출 강세 업종과 대조' }
+          ];
+        },
+        flowTitle: '수출 데이터 → 업종 주도주 포착 흐름',
+        flowNodes: [
+          { title: '관세청 10일·월간 수출', sub: '일평균 YoY 증감 확인', tone: 'sky' },
+          { title: '품목 · 국가별 집중도', sub: '미국·글로벌 수요 검증', tone: 'amber' },
+          { title: '컨센서스 선행 상향', sub: '실적 발표 전 이익 반영', tone: 'emerald' },
+          { title: '업종 동반 정배열', sub: '초입 탭 주도주 군집', tone: 'sky' }
+        ],
+        sections: [
+          {
+            heading: '1. 수출 데이터 읽을 때 반드시 챙길 2가지',
+            bullets: [
+              '조업일수 보정(일평균 수출): 명절(설·추석)이나 공휴일 때문에 전년보다 영업일이 하루만 달라도 총수출 증감률이 5~10%p씩 왜곡됩니다. 항상 "일평균 수출 YoY"를 먼저 보세요.',
+              '단가(P) vs 물량(Q): 수출 금액이 늘 때 판매 단가가 오른 것인지, 물량 자체가 늘어난 것인지 구분하면 마진(OPM) 개선 폭까지 가늠할 수 있습니다.'
+            ]
+          },
+          {
+            heading: '2. 10일 잠정치 vs 월간 데이터 활용법',
+            bullets: [
+              '1~10일, 1~20일 잠정치는 선박 인도 일정 등 일시적 쏠림으로 변동성이 큽니다. 하루치 서프라이즈에 흥분하기보다 2~3개월 누적 추세가 우상향하는지 확인하는 용도로 씁니다.',
+              '특정 국가(예: 미국향 변압기·화장품·라면, 유럽향 방산)로 수출이 폭발하는 품목은 관세청 품목 코드(HS코드) 기반 데이터에서 실적 발표 전부터 뚜렷한 궤적을 남깁니다.'
+            ]
+          },
+          {
+            heading: '3. 모모포트에서 수출 + 차트 결합하기',
+            bullets: [
+              '수출 동향 탭에서 YoY 성장률이 가속되는 품목을 먼저 체크한 뒤, 주도주 초입·진행 탭에서 해당 업종 종목들이 실제로 주봉 정배열과 RS 상위권에 올라왔는지 교차 확인하세요.',
+              '수출 숫자가 좋아도 주가가 이미 6개월 이상 급등해 피크아웃 우려가 나오면 주봉 방어선이 먼저 꺾입니다. 숫자와 가격 추세가 같은 방향을 가리킬 때가 가장 안전합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '10일 수출이 전년비 +30% 나왔으니 무조건 대호황이다.',
+            reality: '전년 같은 기간에 공휴일이 끼어 조업일수가 적었다면 착시일 수 있습니다. 반드시 일평균 수출액과 20일·월간 누적 흐름을 함께 확인해야 합니다.'
+          },
+          {
+            myth: '수출이 꺾이기 시작해도 다음 분기 실적은 잘 나올 테니 들고 있어도 된다.',
+            reality: '주식은 실적보다 수출 선행 지표를 먼저 반영합니다. 수출 증가율 둔화가 2~3개월 이어지면 분기 실적이 좋게 나와도 주가가 선제적으로 꺾이는 경우가 흔합니다.'
+          }
+        ]
+      }
+    ];
+
+    function setBlogSubTab(sub, silent) {
+      _blogSubTab = (sub === 'study') ? 'study' : 'posts';
+      const btnPosts = document.getElementById('blog-sub-btn-posts');
+      const btnStudy = document.getElementById('blog-sub-btn-study');
+      const blogList = document.getElementById('blog-list-section');
+      const blogRead = document.getElementById('blog-reader-section');
+      const studyList = document.getElementById('study-list-section');
+      const studyRead = document.getElementById('study-reader-section');
+      const countEl = document.getElementById('study-sub-count');
+      if (countEl) countEl.textContent = String(STUDY_NOTES_DATA.length);
+
+      const activeCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
+      const idleCls = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white';
+      if (btnPosts) {
+        btnPosts.className = _blogSubTab === 'posts' ? activeCls : idleCls;
+        btnPosts.setAttribute('aria-selected', _blogSubTab === 'posts' ? 'true' : 'false');
+      }
+      if (btnStudy) {
+        btnStudy.className = _blogSubTab === 'study' ? activeCls : idleCls;
+        btnStudy.setAttribute('aria-selected', _blogSubTab === 'study' ? 'true' : 'false');
+      }
+
+      if (_blogSubTab === 'posts') {
+        if (studyList) studyList.classList.add('hidden');
+        if (studyRead) studyRead.classList.add('hidden');
+        if (!_blogLoadedOnce) {
+          if (blogList) blogList.classList.remove('hidden');
+          if (blogRead) blogRead.classList.add('hidden');
+          loadBlogPosts(false);
+        } else if (_blogActivePostId) {
+          openBlogPost(_blogActivePostId);
+        } else {
+          closeBlogReader(true);
+        }
+      } else {
+        if (blogList) blogList.classList.add('hidden');
+        if (blogRead) blogRead.classList.add('hidden');
+        renderStudyCatFilters();
+        if (_studyActiveNoteId) {
+          openStudyNote(_studyActiveNoteId, silent);
+        } else {
+          closeStudyReader(true);
+          renderStudyNotesList();
+        }
+      }
+    }
+
+    function setStudyCatFilter(cat) {
+      _studyCatFilter = cat || 'ALL';
+      _studyActiveNoteId = null;
+      closeStudyReader(true);
+      renderStudyCatFilters();
+      renderStudyNotesList();
+    }
+
+    function renderStudyCatFilters() {
+      const bar = document.getElementById('study-cat-filters');
+      if (!bar) return;
+      bar.innerHTML = STUDY_CATEGORIES.map(c => {
+        const cnt = c.key === 'ALL'
+          ? STUDY_NOTES_DATA.length
+          : STUDY_NOTES_DATA.filter(n => n.cat === c.key).length;
+        const active = _studyCatFilter === c.key;
+        const cls = active
+          ? 'px-2.5 py-1 rounded-full bg-emerald-600 text-white font-bold transition'
+          : 'px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+        return `<button type="button" onclick="setStudyCatFilter('${c.key}')" class="${cls}">${escapeHtml(c.label)} <span class="opacity-75 font-mono text-[10px]">${cnt}</span></button>`;
+      }).join('');
+    }
+
+    function getFilteredStudyNotes() {
+      const q = (document.getElementById('study-search-input')?.value || '').trim().toLowerCase();
+      return STUDY_NOTES_DATA.filter(n => {
+        if (_studyCatFilter !== 'ALL' && n.cat !== _studyCatFilter) return false;
+        if (!q) return true;
+        const hay = [
+          n.title,
+          n.subtitle,
+          (n.tags || []).join(' '),
+          (n.summary || []).join(' ')
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderStudyNotesList() {
+      const box = document.getElementById('study-cards-container');
+      if (!box) return;
+      const list = getFilteredStudyNotes();
+      if (!list.length) {
+        box.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-gray-500">검색 조건에 맞는 공부노트가 없습니다.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(n => {
+        const cm = studyCatMeta(n.cat);
+        let livePreview = '';
+        try {
+          const ms = typeof n.getLiveMetrics === 'function' ? n.getLiveMetrics() : [];
+          if (ms && ms.length && ms[0].value && ms[0].value !== '—') {
+            livePreview = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#161b22] border border-gray-800 text-[11px] text-gray-300 font-mono"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(ms[0].label.split(' ')[0])} ${escapeHtml(ms[0].value)}</span>`;
+          }
+        } catch (_) {}
+        return `
+          <div role="button" tabindex="0" onclick="openStudyNote('${n.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStudyNote('${n.id}');}" class="p-4 rounded-xl bg-[#0d1117] border border-gray-800 hover:border-emerald-500/60 hover:bg-[#131922] cursor-pointer transition group flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="px-2 py-0.5 rounded-full border font-semibold ${cm.badgeCls}">${escapeHtml(cm.label)}</span>
+                <span class="font-mono text-gray-500 flex items-center gap-1">
+                  <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  ${n.readMin}분 읽기
+                </span>
+              </div>
+              <h3 class="text-sm font-bold text-white group-hover:text-emerald-300 leading-snug transition">${escapeHtml(n.title)}</h3>
+              <p class="text-xs text-gray-400 leading-relaxed line-clamp-2">${escapeHtml(n.subtitle)}</p>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-800/70">
+              <div class="flex flex-wrap items-center gap-1.5">${livePreview || `<span class="text-[11px] text-gray-500">${escapeHtml((n.tags || []).slice(0, 3).map(t => '#' + t).join(' '))}</span>`}</div>
+              <span class="text-[11px] font-semibold text-gray-400 group-hover:text-emerald-300 transition flex items-center gap-0.5 shrink-0">읽기 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStudyFlowSvg(nodes) {
+      if (!Array.isArray(nodes) || !nodes.length) return '';
+      const palette = {
+        sky:     { fill: '#0c2238', stroke: '#38bdf8', title: '#e0f2fe', sub: '#94a3b8' },
+        amber:   { fill: '#2b1f0b', stroke: '#f59e0b', title: '#fef3c7', sub: '#cbd5e1' },
+        rose:    { fill: '#2d121a', stroke: '#fb7185', title: '#ffe4e6', sub: '#cbd5e1' },
+        emerald: { fill: '#0c291f', stroke: '#34d399', title: '#d1fae5', sub: '#cbd5e1' }
+      };
+      const w = 166, h = 68, gap = 26, pad = 6;
+      const totalW = pad * 2 + nodes.length * w + (nodes.length - 1) * gap;
+      const totalH = h + pad * 2;
+      let parts = [];
+      nodes.forEach((nd, i) => {
+        const x = pad + i * (w + gap);
+        const y = pad;
+        const p = palette[nd.tone] || palette.sky;
+        parts.push(
+          `<g>` +
+          `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${p.fill}" stroke="${p.stroke}" stroke-width="1.4" stroke-opacity="0.75"/>` +
+          `<text x="${x + w / 2}" y="${y + 28}" text-anchor="middle" fill="${p.title}" font-size="12" font-weight="700" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.title)}</text>` +
+          `<text x="${x + w / 2}" y="${y + 49}" text-anchor="middle" fill="${p.sub}" font-size="10.5" font-family="system-ui, -apple-system, sans-serif">${escapeHtml(nd.sub || '')}</text>` +
+          `</g>`
+        );
+        if (i < nodes.length - 1) {
+          const ax1 = x + w + 4;
+          const ax2 = x + w + gap - 5;
+          const ay = y + h / 2;
+          parts.push(
+            `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#64748b" stroke-width="1.6"/>` +
+            `<polyline points="${ax2 - 5},${ay - 4} ${ax2},${ay} ${ax2 - 5},${ay + 4}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+          );
+        }
+      });
+      return `<div class="overflow-x-auto pb-1"><svg viewBox="0 0 ${totalW} ${totalH}" class="w-full min-w-[600px] h-auto" role="img" aria-label="인과관계 흐름도">${parts.join('')}</svg></div>`;
+    }
+
+    function openStudyNote(noteId, silent) {
+      const list = getFilteredStudyNotes();
+      let idx = list.findIndex(n => n.id === noteId);
+      const note = idx >= 0 ? list[idx] : STUDY_NOTES_DATA.find(n => n.id === noteId);
+      if (!note) return;
+      _studyActiveNoteId = note.id;
+
+      const listSec = document.getElementById('study-list-section');
+      const readSec = document.getElementById('study-reader-section');
+      if (listSec) listSec.classList.add('hidden');
+      if (readSec) readSec.classList.remove('hidden');
+
+      const cm = studyCatMeta(note.cat);
+      const metaEl = document.getElementById('study-reader-meta');
+      const catEl = document.getElementById('study-reader-cat');
+      const titleEl = document.getElementById('study-reader-title');
+      const subEl = document.getElementById('study-reader-subtitle');
+      const sumEl = document.getElementById('study-reader-summary');
+      const liveEl = document.getElementById('study-reader-live');
+      const flowEl = document.getElementById('study-reader-flow');
+      const secEl = document.getElementById('study-reader-sections');
+      const mythEl = document.getElementById('study-reader-myths');
+      const navEl = document.getElementById('study-reader-nav');
+
+      if (metaEl) {
+        metaEl.innerHTML = `<span class="font-mono flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${note.readMin}분 읽기</span>`;
+      }
+      if (catEl) {
+        catEl.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${cm.badgeCls}">${escapeHtml(cm.label)}</span>`;
+      }
+      if (titleEl) titleEl.textContent = note.title;
+      if (subEl) subEl.textContent = note.subtitle;
+
+      if (sumEl) {
+        sumEl.innerHTML = `
+          <div class="flex items-center gap-1.5 text-xs font-bold text-blue-300">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>3줄 핵심 요약</span>
+          </div>
+          <ul class="space-y-1.5 text-xs sm:text-[13.5px] text-gray-200 leading-relaxed">
+            ${(note.summary || []).map(s => `<li class="flex items-start gap-2"><span class="mt-2 w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0"></span><span>${escapeHtml(s)}</span></li>`).join('')}
+          </ul>
+        `;
+      }
+
+      if (liveEl) {
+        let metrics = [];
+        try { metrics = typeof note.getLiveMetrics === 'function' ? note.getLiveMetrics() : []; } catch (_) {}
+        const jumpBtn = note.liveLink
+          ? `<button type="button" onclick="switchTab('${note.liveLink.tab}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 transition flex items-center gap-1">${escapeHtml(note.liveLink.label)} <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`
+          : '';
+        liveEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span>지금 모모포트 실시간 현황</span>
+            </div>
+            ${jumpBtn}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            ${metrics.map(m => `
+              <div class="p-3 rounded-lg bg-[#161b22] border border-gray-800/90 space-y-0.5">
+                <div class="text-[11px] text-gray-400">${escapeHtml(m.label)}</div>
+                <div class="text-sm font-bold font-mono text-white">${escapeHtml(m.value || '—')}</div>
+                ${m.sub ? `<div class="text-[11px] text-gray-500 truncate">${escapeHtml(m.sub)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (flowEl) {
+        flowEl.innerHTML = `
+          <div class="flex items-center gap-1.5 text-xs font-bold text-gray-200">
+            <svg class="w-4 h-4 shrink-0 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>${escapeHtml(note.flowTitle || '핵심 인과관계 흐름')}</span>
+          </div>
+          ${renderStudyFlowSvg(note.flowNodes || [])}
+        `;
+      }
+
+      if (secEl) {
+        secEl.innerHTML = (note.sections || []).map(sec => `
+          <div class="p-4 rounded-xl bg-[#0d1117]/70 border border-gray-800/80 space-y-2">
+            <h3 class="text-sm font-bold text-white">${escapeHtml(sec.heading)}</h3>
+            <ul class="space-y-2 text-xs sm:text-[13.5px] text-gray-300 leading-relaxed">
+              ${(sec.bullets || []).map(b => `<li class="flex items-start gap-2"><span class="mt-2 w-1.5 h-1.5 rounded-full bg-gray-500 shrink-0"></span><span>${escapeHtml(b)}</span></li>`).join('')}
+            </ul>
+          </div>
+        `).join('');
+      }
+
+      if (mythEl) {
+        mythEl.innerHTML = `
+          <div class="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>자주 헷갈리는 오해 vs 실전 해석</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${(note.myths || []).map(m => `
+              <div class="p-3.5 rounded-lg bg-[#161b22] border border-gray-800 space-y-2 text-xs leading-relaxed">
+                <div class="flex items-start gap-1.5 text-rose-300 font-semibold">
+                  <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <span>${escapeHtml(m.myth)}</span>
+                </div>
+                <div class="flex items-start gap-1.5 text-gray-300">
+                  <svg class="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>${escapeHtml(m.reality)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (navEl) {
+        const navList = idx >= 0 ? list : STUDY_NOTES_DATA;
+        const navIdx = navList.findIndex(n => n.id === note.id);
+        const prev = navIdx > 0 ? navList[navIdx - 1] : null;
+        const next = (navIdx >= 0 && navIdx < navList.length - 1) ? navList[navIdx + 1] : null;
+        navEl.innerHTML = `
+          <div>${prev ? `<button type="button" onclick="openStudyNote('${prev.id}')" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800 hover:border-emerald-500/60 text-gray-300 hover:text-emerald-300 transition text-left">← 이전: ${escapeHtml(prev.title.length > 24 ? prev.title.slice(0, 24) + '…' : prev.title)}</button>` : ''}</div>
+          <div>${next ? `<button type="button" onclick="openStudyNote('${next.id}')" class="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-gray-800 hover:border-emerald-500/60 text-gray-300 hover:text-emerald-300 transition text-right">다음: ${escapeHtml(next.title.length > 24 ? next.title.slice(0, 24) + '…' : next.title)} →</button>` : ''}</div>
+        `;
+      }
+
+      if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeStudyReader(silent) {
+      _studyActiveNoteId = null;
+      const listSec = document.getElementById('study-list-section');
+      const readSec = document.getElementById('study-reader-section');
+      if (readSec) readSec.classList.add('hidden');
+      if (listSec) listSec.classList.remove('hidden');
+      if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
 
     function renderResearchTab() {
       if (!_guestbookLoadedOnce) loadGuestbook(false);
