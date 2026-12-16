@@ -1340,6 +1340,11 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     failed = [c for c in checks if not c["passed"]]
     return {
         "date": ctx["date_str"],
+        "meta": {
+            "priceDate": meta.get("priceDate"),
+            "priceSession": meta.get("priceSession"),
+            "updatedAt": meta.get("updatedAt"),
+        },
         "verified_at_kst": datetime.now(KST).isoformat(),
         "status": "PASSED" if not failed else "FAILED",
         "total_checks": len(checks),
