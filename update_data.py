@@ -4164,43 +4164,355 @@ def fetch_export_provisional_10d(prev_prov: dict = None) -> dict:
 
 def update_export_radar(payload: dict, active_stocks: list):
     """
-    [v42 한국 증시 선행 수출 레이더 — 관세청 품목별 수출입실적(GW) 공식 OpenAPI]
+    [v81.61 한국 증시 선행 수출 레이더 — 관세청 품목별 수출입실적(GW) 공식 OpenAPI 28대 품목 확장]
     - https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList
     - 기존 공공데이터포털 인증키(CUSTOMS_API_KEY 또는 KOFIA_API_KEY) 재사용 (무료·자동승인)
-    - 증시 8대 핵심 HS 코드(반도체·변압기·화장품·조선·라면·의료기기·자동차·양극재)의
-      최근 14개월 월별 수출액($M)·YoY(%)·MoM(%) 및 MOMOFORT 초입/진행 종목 자동 매칭
+    - 증시 28대 핵심 HS 코드(6개 업종 카테고리)의 최근 14개월 월별 수출액($M)·YoY(%)·MoM(%) 및
+      MOMOFORT 초입/진행 종목 자동 매칭 + 대표 관련주(약 90종목) 매핑
     """
     hs_specs = [
-        {"id": "semi", "hs": "8542", "name": "반도체 (집적회로)", "icon": "💾", "secRegex": r"반도체|웨이퍼|장비"},
-        {"id": "power", "hs": "8504", "name": "변압기·전력기기", "icon": "⚡", "secRegex": r"전기장비|전기제품|전력|변압|자본재"},
-        {"id": "cosmetics", "hs": "3304", "name": "화장품·K-뷰티", "icon": "💄", "secRegex": r"화장품|가정용품|미용|생활"},
-        {"id": "ship", "hs": "8901", "name": "조선·선박", "icon": "🚢", "secRegex": r"조선|선박|해운"},
-        {"id": "food", "hs": "190230", "name": "라면·K-푸드", "icon": "🍜", "secRegex": r"식품|음식료|음료"},
-        {"id": "med", "hs": "9021", "name": "의료·치과기기", "icon": "🩺", "secRegex": r"의료|바이오|제약|건강관리|헬스케어"},
-        {"id": "auto", "hs": "8703", "name": "자동차·부품", "icon": "🚗", "secRegex": r"자동차|운송장비"},
-        {"id": "battery", "hs": "2841", "name": "2차전지·양극재", "icon": "🔋", "secRegex": r"이차전지|2차전지|축전지|배터리|화학"},
+        # 1) 반도체·IT (7)
+        {
+            "id": "semi", "hs": "8542", "name": "반도체 (집적회로)", "icon": "💾",
+            "category": "반도체·IT", "approx": True,
+            "secRegex": r"반도체|웨이퍼|칩|파운드리",
+            "relatedStocks": [
+                {"ticker": "005930", "name": "삼성전자"},
+                {"ticker": "000660", "name": "SK하이닉스"},
+                {"ticker": "000990", "name": "DB하이텍"},
+            ],
+        },
+        {
+            "id": "dram", "hs": "854232", "name": "메모리·HBM (DRAM/NAND)", "icon": "🧠",
+            "category": "반도체·IT", "approx": False,
+            "secRegex": r"반도체|메모리|HBM|하이닉스",
+            "relatedStocks": [
+                {"ticker": "000660", "name": "SK하이닉스"},
+                {"ticker": "005930", "name": "삼성전자"},
+                {"ticker": "042700", "name": "한미반도체"},
+            ],
+        },
+        {
+            "id": "semi_equip", "hs": "8486", "name": "반도체 장비", "icon": "⚙️",
+            "category": "반도체·IT", "approx": True,
+            "secRegex": r"반도체.*장비|전공정|후공정|리노공업|주성엔지니어링|한미반도체|HPSP",
+            "relatedStocks": [
+                {"ticker": "042700", "name": "한미반도체"},
+                {"ticker": "058470", "name": "리노공업"},
+                {"ticker": "036930", "name": "주성엔지니어링"},
+                {"ticker": "403870", "name": "HPSP"},
+            ],
+        },
+        {
+            "id": "pcb", "hs": "8534", "name": "인쇄회로·기판 (PCB)", "icon": "🟩",
+            "category": "반도체·IT", "approx": True,
+            "secRegex": r"인쇄회로|기판|PCB|이수페타시스|대덕전자|심텍|코리아써키트",
+            "relatedStocks": [
+                {"ticker": "007660", "name": "이수페타시스"},
+                {"ticker": "353200", "name": "대덕전자"},
+                {"ticker": "222800", "name": "심텍"},
+            ],
+        },
+        {
+            "id": "ssd", "hs": "847170", "name": "SSD·기억장치", "icon": "💿",
+            "category": "반도체·IT", "approx": False,
+            "secRegex": r"저장장치|기억장치|SSD|파두|반도체",
+            "relatedStocks": [
+                {"ticker": "005930", "name": "삼성전자"},
+                {"ticker": "000660", "name": "SK하이닉스"},
+                {"ticker": "440110", "name": "파두"},
+            ],
+        },
+        {
+            "id": "display", "hs": "8524", "name": "OLED·디스플레이", "icon": "🖥️",
+            "category": "반도체·IT", "approx": True,
+            "secRegex": r"디스플레이|OLED|패널|덕산네오룩스|솔루스",
+            "relatedStocks": [
+                {"ticker": "034220", "name": "LG디스플레이"},
+                {"ticker": "213420", "name": "덕산네오룩스"},
+                {"ticker": "336370", "name": "솔루스첨단소재"},
+            ],
+        },
+        {
+            "id": "telecom", "hs": "8517", "name": "통신장비·스마트폰 부품", "icon": "📡",
+            "category": "반도체·IT", "approx": True,
+            "secRegex": r"통신장비|핸드셋|스마트폰|전자부품|삼성전기|LG이노텍",
+            "relatedStocks": [
+                {"ticker": "009150", "name": "삼성전기"},
+                {"ticker": "011070", "name": "LG이노텍"},
+                {"ticker": "032500", "name": "케이엠더블유"},
+            ],
+        },
+        # 2) 전력·에너지 (4)
+        {
+            "id": "power", "hs": "8504", "name": "변압기·전력기기", "icon": "⚡",
+            "category": "전력·에너지", "approx": True,
+            "secRegex": r"전기장비|전기제품|전력|변압|일렉트릭|산일전기|효성중공업",
+            "relatedStocks": [
+                {"ticker": "267260", "name": "HD현대일렉트릭"},
+                {"ticker": "298040", "name": "효성중공업"},
+                {"ticker": "010120", "name": "LS ELECTRIC"},
+                {"ticker": "062040", "name": "산일전기"},
+            ],
+        },
+        {
+            "id": "cable", "hs": "8544", "name": "전선·해저케이블", "icon": "🔌",
+            "category": "전력·에너지", "approx": True,
+            "secRegex": r"전선|케이블|대한전선|가온전선|LS에코",
+            "relatedStocks": [
+                {"ticker": "006260", "name": "LS"},
+                {"ticker": "001440", "name": "대한전선"},
+                {"ticker": "000500", "name": "가온전선"},
+            ],
+        },
+        {
+            "id": "turbine", "hs": "8406", "name": "가스터빈·발전설비", "icon": "🌀",
+            "category": "전력·에너지", "approx": True,
+            "secRegex": r"원자력|원전|발전|터빈|두산에너빌리티|비에이치아이|한전기술",
+            "relatedStocks": [
+                {"ticker": "034020", "name": "두산에너빌리티"},
+                {"ticker": "083650", "name": "비에이치아이"},
+                {"ticker": "052690", "name": "한전기술"},
+            ],
+        },
+        {
+            "id": "solar", "hs": "854143", "name": "태양광 모듈·셀", "icon": "☀️",
+            "category": "전력·에너지", "approx": False,
+            "secRegex": r"태양광|신재생|에너지솔루션|한화솔루션|OCI",
+            "relatedStocks": [
+                {"ticker": "009830", "name": "한화솔루션"},
+                {"ticker": "322000", "name": "HD현대에너지솔루션"},
+                {"ticker": "010060", "name": "OCI홀딩스"},
+            ],
+        },
+        # 3) 조선·방산·기계 (5)
+        {
+            "id": "ship", "hs": "8901", "name": "조선·선박 (LNG선)", "icon": "🚢",
+            "category": "조선·방산·기계", "approx": True,
+            "secRegex": r"조선|선박|해운|한화오션|삼성중공업|현대중공업",
+            "relatedStocks": [
+                {"ticker": "009540", "name": "HD한국조선해양"},
+                {"ticker": "042660", "name": "한화오션"},
+                {"ticker": "010140", "name": "삼성중공업"},
+                {"ticker": "329180", "name": "HD현대중공업"},
+            ],
+        },
+        {
+            "id": "defense", "hs": "9301", "name": "방산·무기류", "icon": "🛡️",
+            "category": "조선·방산·기계", "approx": True,
+            "secRegex": r"방산|우주항공과국방|국방|한화에어로|LIG넥스원|현대로템|풍산",
+            "relatedStocks": [
+                {"ticker": "012450", "name": "한화에어로스페이스"},
+                {"ticker": "079550", "name": "LIG넥스원"},
+                {"ticker": "064350", "name": "현대로템"},
+                {"ticker": "047810", "name": "한국항공우주"},
+            ],
+        },
+        {
+            "id": "aero", "hs": "8807", "name": "항공기·우주 부품", "icon": "✈️",
+            "category": "조선·방산·기계", "approx": True,
+            "secRegex": r"항공|우주|에어로|켄코아|한국항공우주",
+            "relatedStocks": [
+                {"ticker": "047810", "name": "한국항공우주"},
+                {"ticker": "012450", "name": "한화에어로스페이스"},
+                {"ticker": "274090", "name": "켄코아에어로스페이스"},
+            ],
+        },
+        {
+            "id": "machinery", "hs": "8429", "name": "건설기계·굴착기", "icon": "🚜",
+            "category": "조선·방산·기계", "approx": True,
+            "secRegex": r"건설기계|기계|굴착기|두산밥캣|인프라코어",
+            "relatedStocks": [
+                {"ticker": "241560", "name": "두산밥캣"},
+                {"ticker": "042670", "name": "HD현대인프라코어"},
+                {"ticker": "267270", "name": "HD현대건설기계"},
+            ],
+        },
+        {
+            "id": "robot", "hs": "847950", "name": "산업용 로봇", "icon": "🤖",
+            "category": "조선·방산·기계", "approx": False,
+            "secRegex": r"로봇|자동화|레인보우로보|두산로보|뉴로메카",
+            "relatedStocks": [
+                {"ticker": "277810", "name": "레인보우로보틱스"},
+                {"ticker": "454910", "name": "두산로보틱스"},
+                {"ticker": "348340", "name": "뉴로메카"},
+            ],
+        },
+        # 4) 모빌리티·2차전지 (4)
+        {
+            "id": "auto", "hs": "8703", "name": "완성차·승용차", "icon": "🚗",
+            "category": "모빌리티·2차전지", "approx": True,
+            "secRegex": r"자동차(?!부품)|완성차|현대차|기아",
+            "relatedStocks": [
+                {"ticker": "005380", "name": "현대차"},
+                {"ticker": "000270", "name": "기아"},
+                {"ticker": "086280", "name": "현대글로비스"},
+            ],
+        },
+        {
+            "id": "autopart", "hs": "8708", "name": "자동차 부품", "icon": "🔧",
+            "category": "모빌리티·2차전지", "approx": True,
+            "secRegex": r"자동차부품|운송장비|현대모비스|HL만도|에스엘|현대위아",
+            "relatedStocks": [
+                {"ticker": "012330", "name": "현대모비스"},
+                {"ticker": "011210", "name": "현대위아"},
+                {"ticker": "204320", "name": "HL만도"},
+                {"ticker": "005850", "name": "에스엘"},
+            ],
+        },
+        {
+            "id": "battery_cell", "hs": "850760", "name": "리튬이온 배터리", "icon": "🔋",
+            "category": "모빌리티·2차전지", "approx": False,
+            "secRegex": r"축전지|배터리|에너지솔루션|삼성SDI|이차전지|2차전지",
+            "relatedStocks": [
+                {"ticker": "373220", "name": "LG에너지솔루션"},
+                {"ticker": "006400", "name": "삼성SDI"},
+                {"ticker": "096770", "name": "SK이노베이션"},
+            ],
+        },
+        {
+            "id": "battery", "hs": "2841", "name": "양극재·2차전지 소재", "icon": "🧪",
+            "category": "모빌리티·2차전지", "approx": True,
+            "secRegex": r"양극재|이차전지|2차전지|에코프로|포스코퓨처엠|엘앤에프",
+            "relatedStocks": [
+                {"ticker": "247540", "name": "에코프로비엠"},
+                {"ticker": "003670", "name": "포스코퓨처엠"},
+                {"ticker": "066970", "name": "엘앤에프"},
+            ],
+        },
+        # 5) 뷰티·푸드·헬스케어 (5)
+        {
+            "id": "cosmetics", "hs": "3304", "name": "화장품·K-뷰티", "icon": "💄",
+            "category": "뷰티·푸드·헬스케어", "approx": True,
+            "secRegex": r"화장품|가정용품|미용|에이피알|실리콘투|코스맥스|아모레",
+            "relatedStocks": [
+                {"ticker": "278470", "name": "에이피알"},
+                {"ticker": "257720", "name": "실리콘투"},
+                {"ticker": "090430", "name": "아모레퍼시픽"},
+                {"ticker": "192820", "name": "코스맥스"},
+            ],
+        },
+        {
+            "id": "food", "hs": "190230", "name": "라면·K-푸드", "icon": "🍜",
+            "category": "뷰티·푸드·헬스케어", "approx": False,
+            "secRegex": r"식품|음식료|음료|삼양식품|농심|오뚜기",
+            "relatedStocks": [
+                {"ticker": "003230", "name": "삼양식품"},
+                {"ticker": "004370", "name": "농심"},
+                {"ticker": "007310", "name": "오뚜기"},
+            ],
+        },
+        {
+            "id": "bio", "hs": "3002", "name": "바이오의약품·항체", "icon": "🧬",
+            "category": "뷰티·푸드·헬스케어", "approx": True,
+            "secRegex": r"바이오|제약|생물공학|셀트리온|삼성바이오|알테오젠",
+            "relatedStocks": [
+                {"ticker": "207940", "name": "삼성바이오로직스"},
+                {"ticker": "068270", "name": "셀트리온"},
+                {"ticker": "196170", "name": "알테오젠"},
+            ],
+        },
+        {
+            "id": "med", "hs": "9021", "name": "임플란트·정형 의료기기", "icon": "🩺",
+            "category": "뷰티·푸드·헬스케어", "approx": True,
+            "secRegex": r"임플란트|치과|의료기기|덴티움|파마리서치|건강관리",
+            "relatedStocks": [
+                {"ticker": "145720", "name": "덴티움"},
+                {"ticker": "214450", "name": "파마리서치"},
+                {"ticker": "214150", "name": "클래시스"},
+            ],
+        },
+        {
+            "id": "med_dev", "hs": "9018", "name": "미용의료·진단기기", "icon": "🔬",
+            "category": "뷰티·푸드·헬스케어", "approx": True,
+            "secRegex": r"의료|진단|미용기기|클래시스|원텍|루닛|뷰노",
+            "relatedStocks": [
+                {"ticker": "214150", "name": "클래시스"},
+                {"ticker": "336570", "name": "원텍"},
+                {"ticker": "328130", "name": "루닛"},
+                {"ticker": "338220", "name": "뷰노"},
+            ],
+        },
+        # 6) 소재·화학 (3)
+        {
+            "id": "petro", "hs": "2710", "name": "석유제품·정유", "icon": "⛽",
+            "category": "소재·화학", "approx": True,
+            "secRegex": r"석유|정유|에너지|S-Oil|SK이노베이션|GS",
+            "relatedStocks": [
+                {"ticker": "010950", "name": "S-Oil"},
+                {"ticker": "096770", "name": "SK이노베이션"},
+                {"ticker": "078930", "name": "GS"},
+            ],
+        },
+        {
+            "id": "chem", "hs": "3901", "name": "석유화학·합성수지", "icon": "🧫",
+            "category": "소재·화학", "approx": True,
+            "secRegex": r"화학|합성수지|LG화학|롯데케미칼|금호석유",
+            "relatedStocks": [
+                {"ticker": "051910", "name": "LG화학"},
+                {"ticker": "011170", "name": "롯데케미칼"},
+                {"ticker": "011780", "name": "금호석유"},
+            ],
+        },
+        {
+            "id": "steel", "hs": "7208", "name": "철강·열연강판", "icon": "🏗️",
+            "category": "소재·화학", "approx": True,
+            "secRegex": r"철강|강판|금속|POSCO|현대제철|동국제강",
+            "relatedStocks": [
+                {"ticker": "005490", "name": "POSCO홀딩스"},
+                {"ticker": "004020", "name": "현대제철"},
+                {"ticker": "460860", "name": "동국제강"},
+            ],
+        },
     ]
 
-    # [v46 스마트 월간 캐시] 관세청 월간 수출 통계는 매월 15일경 전월치가 확정됨.
-    # 이미 최신 월간 데이터(8/8)가 캐시되어 있으면 관세청 API 재호출을 건너뛰고(0초),
-    # 오늘자 MOMOFORT 초입·진행 종목 매칭만 즉시 갱신!
+    active_by_ticker = {str(st.get("ticker") or "").strip(): st for st in active_stocks}
+
     def _match_stocks_for_spec(spec_obj):
         ms = []
+        seen_tk = set()
         for st in active_stocks:
             if st.get("stage") not in ("onset", "progress", "longterm"):
                 continue
             ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
             if re.search(spec_obj["secRegex"], ind_txt):
+                tk = str(st.get("ticker") or "").strip()
+                if tk in seen_tk:
+                    continue
+                seen_tk.add(tk)
                 ms.append({
                     "id": st.get("id"),
-                    "ticker": st.get("ticker"),
+                    "ticker": tk,
                     "name": st.get("name"),
                     "stage": "초입" if st.get("stage") == "onset" else "진행",
+                    "rs": st.get("rsPercentile"),
                     "close": st.get("lastClose", "—"),
                     "changeText": st.get("changeText", ""),
                 })
+        ms.sort(key=lambda x: (0 if x["stage"] == "초입" else 1, -(x.get("rs") or 0)))
         return ms[:6]
 
+    def _enrich_related_stocks(spec_obj):
+        out = []
+        for rs_item in (spec_obj.get("relatedStocks") or []):
+            tk = str(rs_item.get("ticker") or "").strip()
+            st = active_by_ticker.get(tk)
+            stg = None
+            if st:
+                st_raw = st.get("stage")
+                stg = "초입" if st_raw == "onset" else ("진행" if st_raw in ("progress", "longterm") else ("경계" if st_raw == "warning" else None))
+            out.append({
+                "ticker": tk,
+                "name": rs_item.get("name") or (st.get("name") if st else tk),
+                "stage": stg,
+                "rs": st.get("rsPercentile") if st else None,
+                "close": st.get("lastClose", "—") if st else "—",
+            })
+        return out
+
+    # [v81.61 스마트 월간 캐시] 관세청 월간 수출 통계는 매월 15일경 전월치가 확정됨.
+    # 이미 최신 월간 데이터(28/28)가 캐시되어 있으면 관세청 API 재호출을 건너뛰고(0초),
+    # 오늘자 MOMOFORT 초입·진행 종목 및 대표 관련주 상태만 즉시 갱신!
     prev_exp = payload.get("EXPORT_RADAR") if isinstance(payload.get("EXPORT_RADAR"), dict) else {}
     prev_items = prev_exp.get("items") or []
     prev_ok = int(prev_exp.get("okCount") or 0)
@@ -4211,7 +4523,7 @@ def update_export_radar(payload: dict, active_stocks: list):
     expected_prev_ym = f"{prev_m_tot // 12:04d}-{(prev_m_tot % 12) + 1:02d}"
 
     cache_fresh = False
-    if prev_exp.get("cacheVersion") == "v46_sum" and prev_ok >= len(hs_specs) and len(prev_items) >= len(hs_specs):
+    if prev_exp.get("cacheVersion") == "v81_61_28items" and prev_ok >= max(20, len(hs_specs) - 4) and len(prev_items) >= len(hs_specs):
         if NOW_KST.day < 15:
             # 1~14일: 이번 달에 이미 한 번 조회했으면 15일 신규 발표 전까지 캐시 유지
             if prev_fetched.startswith(cur_ym_prefix):
@@ -4226,17 +4538,20 @@ def update_export_radar(payload: dict, active_stocks: list):
         for it in prev_items:
             sp = spec_by_id.get(it.get("id"))
             if sp:
+                it["category"] = sp["category"]
+                it["approx"] = sp["approx"]
                 it["matchedStocks"] = _match_stocks_for_spec(sp)
+                it["relatedStocks"] = _enrich_related_stocks(sp)
         prev_exp["provisional10d"] = fetch_export_provisional_10d(prev_exp.get("provisional10d"))
         prev_exp["updatedAt"] = TODAY_STR
         payload["EXPORT_RADAR"] = prev_exp
-        print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 초입/진행 종목만 즉시 재매칭)")
+        print(f"[수출 레이더] 월간 캐시 재사용 (기준월 {prev_latest_ym}, {prev_ok}/{len(hs_specs)}품목 · 초입/진행·대표주 즉시 재매칭)")
         return
 
     api_key = (os.environ.get("CUSTOMS_API_KEY") or os.environ.get("KOFIA_API_KEY") or "").strip()
 
     # [v44 핵심 수정] 관세청 Itemtrade/getItemtradeList는 1회 조회기간이 최대 1년(12개월) 이내로 제한됨!
-    # 따라서 최근 11개월(청크 1) + 그 직전 4개월(청크 2)로 2회 분할 조회 후 병합해 15개월 시계열 + YoY% 확보
+    # 따라서 최근 11개월(청크 1) + 그 직전 5개월(청크 2)로 2회 분할 조회 후 병합해 15개월 시계열 + YoY% 확보
     def _shift_ym(y: int, m: int, delta_m: int) -> str:
         tot = y * 12 + (m - 1) + delta_m
         return f"{tot // 12:04d}{(tot % 12) + 1:02d}"
@@ -4259,48 +4574,52 @@ def update_export_radar(payload: dict, active_stocks: list):
         for s_ym, e_ym in chunk_ranges:
             cands = [working_sk] if working_sk else key_cands
             chunk_ok = False
-            for sk in cands:
-                url = f"{base_url}?serviceKey={sk}&strtYymm={s_ym}&endYymm={e_ym}&hsSgn={spec['hs']}"
-                try:
-                    req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
-                    with urllib.request.urlopen(req, timeout=15) as resp:
-                        raw_xml = resp.read().decode("utf-8", errors="ignore")
-                    if "SERVICE_ACCESS_DENIED" in raw_xml or "SERVICE_KEY_IS_NOT_REGISTERED" in raw_xml:
-                        last_err = "NOT_APPROVED"
-                        continue
-                    root = ET.fromstring(raw_xml)
-                    rc = (root.findtext(".//resultCode") or "").strip()
-                    rm = (root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or "").strip()
-                    chunk_sums = {}
-                    for it in root.findall(".//item"):
-                        yr_txt = (it.findtext("year") or "").strip()
-                        if not yr_txt or "총계" in yr_txt:
+            for attempt in range(2):
+                for sk in cands:
+                    url = f"{base_url}?serviceKey={sk}&strtYymm={s_ym}&endYymm={e_ym}&hsSgn={spec['hs']}"
+                    try:
+                        req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+                        with urllib.request.urlopen(req, timeout=15) as resp:
+                            raw_xml = resp.read().decode("utf-8", errors="ignore")
+                        if "SERVICE_ACCESS_DENIED" in raw_xml or "SERVICE_KEY_IS_NOT_REGISTERED" in raw_xml:
+                            last_err = "NOT_APPROVED"
                             continue
-                        ym = re.sub(r"[^0-9]", "", yr_txt)[:6]
-                        if len(ym) != 6:
-                            continue
-                        exp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("expDlr") or "0")) or 0.0)
-                        imp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("impDlr") or "0")) or 0.0)
-                        if ym not in chunk_sums:
-                            chunk_sums[ym] = [0.0, 0.0]
-                        chunk_sums[ym][0] += exp_v
-                        chunk_sums[ym][1] += imp_v
-                    found_in_chunk = len(chunk_sums)
-                    for ym, (exp_tot, imp_tot) in chunk_sums.items():
-                        if ym not in monthly:
-                            monthly[ym] = {
-                                "ym": f"{ym[:4]}-{ym[4:6]}",
-                                "expM": round(exp_tot / 1_000_000.0, 1),
-                                "impM": round(imp_tot / 1_000_000.0, 1),
-                            }
-                    if found_in_chunk > 0:
-                        working_sk = sk
-                        chunk_ok = True
-                        break
-                    if rc and rc not in ("00", "0"):
-                        last_err = f"{rc}:{rm}"
-                except Exception as e:
-                    last_err = str(e)
+                        root = ET.fromstring(raw_xml)
+                        rc = (root.findtext(".//resultCode") or "").strip()
+                        rm = (root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or "").strip()
+                        chunk_sums = {}
+                        for it in root.findall(".//item"):
+                            yr_txt = (it.findtext("year") or "").strip()
+                            if not yr_txt or "총계" in yr_txt:
+                                continue
+                            ym = re.sub(r"[^0-9]", "", yr_txt)[:6]
+                            if len(ym) != 6:
+                                continue
+                            exp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("expDlr") or "0")) or 0.0)
+                            imp_v = float(re.sub(r"[^0-9.]", "", (it.findtext("impDlr") or "0")) or 0.0)
+                            if ym not in chunk_sums:
+                                chunk_sums[ym] = [0.0, 0.0]
+                            chunk_sums[ym][0] += exp_v
+                            chunk_sums[ym][1] += imp_v
+                        found_in_chunk = len(chunk_sums)
+                        for ym, (exp_tot, imp_tot) in chunk_sums.items():
+                            if ym not in monthly:
+                                monthly[ym] = {
+                                    "ym": f"{ym[:4]}-{ym[4:6]}",
+                                    "expM": round(exp_tot / 1_000_000.0, 1),
+                                    "impM": round(imp_tot / 1_000_000.0, 1),
+                                }
+                        if found_in_chunk > 0:
+                            working_sk = sk
+                            chunk_ok = True
+                            break
+                        if rc and rc not in ("00", "0"):
+                            last_err = f"{rc}:{rm}"
+                    except Exception as e:
+                        last_err = str(e)
+                if chunk_ok:
+                    break
+                time.sleep(0.35)
             if not chunk_ok and not monthly:
                 continue
 
@@ -4314,26 +4633,13 @@ def update_export_radar(payload: dict, active_stocks: list):
     latest_ym = ""
     err_reason = ""
 
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(_fetch_hs_monthly, sp) for sp in hs_specs]
         results = [f.result() for f in futs]
 
     for spec, series, status in results:
-        matched_stocks = []
-        for st in active_stocks:
-            if st.get("stage") not in ("onset", "progress", "longterm"):
-                continue
-            ind_txt = f"{st.get('industry', '')} {st.get('subIndustry', '')} {st.get('name', '')}"
-            if re.search(spec["secRegex"], ind_txt):
-                matched_stocks.append({
-                    "id": st.get("id"),
-                    "ticker": st.get("ticker"),
-                    "name": st.get("name"),
-                    "stage": "초입" if st.get("stage") == "onset" else "진행",
-                    "close": st.get("lastClose", "—"),
-                    "changeText": st.get("changeText", ""),
-                })
-        matched_stocks = matched_stocks[:6]
+        matched_stocks = _match_stocks_for_spec(spec)
+        related_stocks = _enrich_related_stocks(spec)
 
         if status == "OK" and len(series) >= 2:
             ok_count += 1
@@ -4362,6 +4668,8 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "hs": spec["hs"],
                 "icon": spec["icon"],
                 "name": spec["name"],
+                "category": spec["category"],
+                "approx": spec["approx"],
                 "latestYm": cur["ym"],
                 "expM": cur["expM"],
                 "yoyPct": yoy_pct,
@@ -4369,7 +4677,8 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "signal": sig,
                 "signalLabel": sig_lbl,
                 "series": series[-13:],
-                "matchedStocks": matched_stocks
+                "matchedStocks": matched_stocks,
+                "relatedStocks": related_stocks,
             })
         else:
             if not err_reason:
@@ -4379,6 +4688,8 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "hs": spec["hs"],
                 "icon": spec["icon"],
                 "name": spec["name"],
+                "category": spec["category"],
+                "approx": spec["approx"],
                 "latestYm": "",
                 "expM": None,
                 "yoyPct": None,
@@ -4386,12 +4697,13 @@ def update_export_radar(payload: dict, active_stocks: list):
                 "signal": "PENDING",
                 "signalLabel": "API 승인 대기",
                 "series": [],
-                "matchedStocks": matched_stocks
+                "matchedStocks": matched_stocks,
+                "relatedStocks": related_stocks,
             })
 
     items_out.sort(key=lambda x: (x["yoyPct"] is not None, x["yoyPct"] if x["yoyPct"] is not None else -999), reverse=True)
     payload["EXPORT_RADAR"] = {
-        "cacheVersion": "v46_sum",
+        "cacheVersion": "v81_61_28items",
         "fetchedDate": TODAY_STR,
         "updatedAt": TODAY_STR,
         "latestYm": latest_ym or "승인 대기",
@@ -4401,8 +4713,7 @@ def update_export_radar(payload: dict, active_stocks: list):
         "provisional10d": fetch_export_provisional_10d(prev_exp.get("provisional10d")),
         "items": items_out
     }
-    print(f"[수출 레이더 완료] 관세청 HS 8대 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
-
+    print(f"[수출 레이더 완료] 관세청 HS {len(hs_specs)}대 핵심 품목 {ok_count}/{len(hs_specs)} 정상 (기준월: {latest_ym or '승인대기'})")
 
 def update_credit_balance(payload: dict):
     """
@@ -8431,8 +8742,8 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         lines.append("")
     exp_items = [x for x in (exp.get("items") or []) if x.get("yoyPct") is not None]
     if exp_items:
-        lines.append(f"## 2-2. 관세청 8대 주도 품목 월간 수출 ({exp.get('latestYm', '')})")
-        for it in exp_items:
+        lines.append(f"## 2-2. 관세청 {len(exp_items)}대 주도 품목 월간 수출 상위 10 ({exp.get('latestYm', '')})")
+        for it in exp_items[:10]:
             lines.append(f"- {it.get('name')} (HS {it.get('hs')}): ${it.get('expM')}M / YoY {it.get('yoyPct'):+.1f}% / MoM {it.get('momPct')}%")
         lines.append("")
 
