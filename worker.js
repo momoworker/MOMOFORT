@@ -208,6 +208,7 @@ export default {
         { path: "/export", priority: "0.7", freq: "weekly" },
         { path: "/macro", priority: "0.9", freq: "daily" },
         { path: "/blog", priority: "0.7", freq: "weekly" },
+        { path: "/study", priority: "0.8", freq: "weekly" },
         { path: "/journal", priority: "0.7", freq: "daily" },
         { path: "/portfolio", priority: "0.7", freq: "daily" },
       ];
@@ -4160,8 +4161,8 @@ export default {
       if (/\.(py|toml|env|yml|yaml|sh|bak|zip|md|sql|log|key|pem|ini)$/i.test(url.pathname) || /^\/(worker\.js|wrangler\.jsonc?|preview_[^/]*|\.git\/|\.github\/)/i.test(url.pathname)) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
-      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "orders", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "research"]);
-      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
+      const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "orders", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "study", "research"]);
+      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^study\/[a-z0-9-]+$/i.test(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
