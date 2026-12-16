@@ -46,6 +46,6 @@ jobs:
 
       - name: Upload outputs to Google Drive
         env:
-          DRIVE_WEBHOOK_URL: ${{ secrets.DRIVE_WEBHOOK_URL }}
-          DRIVE_WEBHOOK_TOKEN: ${{ [invalid URL]_WEBHOOK_TOKEN }}
+          DRIVE_WEBHOOK_URL: ${{ secrets['DRIVE_WEBHOOK_URL'] }}
+          DRIVE_WEBHOOK_TOKEN: ${{ secrets['DRIVE_WEBHOOK_TOKEN'] }}
         run: python3 upload_to_drive.py --out output
