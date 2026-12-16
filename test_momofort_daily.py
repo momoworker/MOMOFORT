@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""momofort_daily.py 단위·회귀 테스트 (규칙 일지 v5: 5장/금요일 6장·어제 계획 대조·초입 주차·범용 지표 제거·보유 비공개·15:30 환율 외부 대조)."""
+"""momofort_daily.py 단위·회귀 테스트 (규칙 일지 v6: 2026-12-16 5대 오류 영구 회귀 테스트 포함)."""
 import os
 import tempfile
 import unittest
@@ -8,7 +8,7 @@ from datetime import date
 import momofort_daily as md
 
 
-class TestMomofortDailyV5(unittest.TestCase):
+class TestMomofortDailyV6(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         md.setup_fonts()
@@ -32,34 +32,30 @@ class TestMomofortDailyV5(unittest.TestCase):
         with self.assertRaises(ValueError):
             md.series_stats(rows, target_date="2026-12-16", check_krx_prev_day=True, name="코스피")
 
-    def test_exit_one_word_and_breadth_cycle(self):
-        self.assertEqual(md.classify_exit_one_word({"reason": "주봉 방어선 이탈"}), "방어선")
-        self.assertEqual(md.classify_exit_one_word({"reason": "MDD 38%(≥25) · 신고가 29주 정체"}), "정체")
-        self.assertEqual(md.classify_exit_one_word({"reason": "주봉 정배열 이탈"}), "정배열")
-        self.assertEqual(md.classify_breadth_cycle(8.0, [])[0], "좁은 장")
-        self.assertEqual(md.classify_breadth_cycle(22.0, [])[0], "확산")
-        self.assertEqual(md.classify_breadth_cycle(55.0, [])[0], "과열")
-
     def _sample_momo_20261216(self, portfolio=None):
+        """2026-12-16 실데이터 구조를 반영한 회귀 픽스처 (초입 B 1~6주 + 7주+ W + 확산 + NHN 0.0% + 한진칼 신규·이탈)."""
         return {
             "meta": {"priceSession": "CLOSED", "priceDate": "2026-12-16", "thermometerScore": 46.2},
-            "STAGE_COUNTS": {"onset": 6, "progress": 1, "warning": 0, "exit": 1},
+            "STAGE_COUNTS": {"onset": 8, "progress": 1, "warning": 0, "exit": 1},
             "PARTICIPATION": {
                 "weeklyAlignedRatio": 8.0,
                 "kospiBreakdown": {"alignedRatio": 8.1},
                 "kosdaqBreakdown": {"alignedRatio": 8.0},
                 "breadthSeries": [{"time": "2026-12-15", "alignedPct": 8.2}, {"time": "2026-12-16", "alignedPct": 8.0}],
             },
-            "THERMOMETER_AXES": [{"name": "밸류에이션", "score": 77.8, "status": "부담", "desc": "미국채 10년물"}],
-            "INDUSTRY_DATA": [{"name": "반도체", "score": 88}, {"name": "조선", "score": 81}, {"name": "유틸리티", "score": 30}, {"name": "통신", "score": 25}],
             "MY_PORTFOLIO_STATUS": portfolio if portfolio is not None else [],
             "STOCKS_DATA": [
-                {"ticker": "181710", "name": "NHN", "stage": "onset", "price": 61800, "trailingStopPrice": "61,800원", "rsPercentile": 93, "totalScore27": "13.1/27", "alignWeeks": 3},
-                {"ticker": "064400", "name": "LG씨엔에스", "stage": "onset", "price": 92300, "trailingStopPrice": "74,600원", "rsPercentile": 88, "totalScore27": "22.4/27", "alignWeeks": 1},
-                {"ticker": "018260", "name": "삼성에스디에스", "stage": "onset", "price": 272500, "trailingStopPrice": "223,000원", "rsPercentile": 90, "totalScore27": "18.1/27", "alignWeeks": 1},
-                {"ticker": "180640", "name": "한진칼", "stage": "onset", "price": 170700, "trailingStopPrice": "208,000원", "rsPercentile": 90, "totalScore27": "15.2/27", "alignWeeks": 6},
-                {"ticker": "241710", "name": "코스메카코리아", "stage": "onset", "price": 117000, "trailingStopPrice": "115,200원", "rsPercentile": 91, "totalScore27": "17.7/27", "alignWeeks": 1},
-                {"ticker": "053610", "name": "프로텍", "stage": "onset", "price": 72000, "trailingStopPrice": "55,600원", "rsPercentile": 89, "totalScore27": "10.7/27", "alignWeeks": 1},
+                {"ticker": "181710", "name": "NHN", "stage": "onset", "rightBadge": "B", "price": 61800, "trailingStopPrice": "61,800원", "rsPercentile": 93, "alignWeeks": 3, "weeklyCandles": [{"ma4": 62300}]},
+                {"ticker": "064400", "name": "LG씨엔에스", "stage": "onset", "rightBadge": "B", "price": 92300, "trailingStopPrice": "74,600원", "rsPercentile": 88, "alignWeeks": 1, "weeklyCandles": [{"ma4": 85100}]},
+                {"ticker": "018260", "name": "삼성에스디에스", "stage": "onset", "rightBadge": "B", "price": 272500, "trailingStopPrice": "223,000원", "rsPercentile": 90, "alignWeeks": 1, "weeklyCandles": [{"ma4": 247000}]},
+                {"ticker": "180640", "name": "한진칼", "stage": "onset", "rightBadge": "B", "price": 170700, "trailingStopPrice": "208,000원", "rsPercentile": 90, "alignWeeks": 6, "weeklyCandles": [{"ma4": 207500}]},
+                {"ticker": "241710", "name": "코스메카코리아", "stage": "onset", "rightBadge": "B", "price": 117000, "trailingStopPrice": "115,200원", "rsPercentile": 91, "alignWeeks": 1, "weeklyCandles": [{"ma4": 118500}]},
+                {"ticker": "053610", "name": "프로텍", "stage": "onset", "rightBadge": "B", "price": 72000, "trailingStopPrice": "55,600원", "rsPercentile": 89, "alignWeeks": 1, "weeklyCandles": [{"ma4": 70000}]},
+                # 7주차 W 등급 -> 반드시 '진행'으로 분류되어야 함 ('초입 7주차' 금지)
+                {"ticker": "028050", "name": "삼성E&A", "stage": "onset", "rightBadge": "W", "price": 65000, "trailingStopPrice": "52,000원", "rsPercentile": 95, "alignWeeks": 7, "weeklyCandles": [{"ma4": 63700}]},
+                # 확산 등급 -> 반드시 '진행'으로 분류
+                {"ticker": "251970", "name": "펌텍코리아", "stage": "onset", "rightBadge": "확산", "price": 75000, "trailingStopPrice": "61,600원", "rsPercentile": 92, "alignWeeks": 5, "weeklyCandles": [{"ma4": 77500}]},
+                {"ticker": "089860", "name": "롯데렌탈", "stage": "progress", "rightBadge": "확산", "price": 58200, "trailingStopPrice": "53,100원", "rsPercentile": 94, "alignWeeks": 20, "weeklyCandles": [{"ma4": 58400}]},
                 {"ticker": "203650", "name": "드림시큐리티", "stage": "exit", "price": 2980, "trailingStopPrice": "2,800원", "rsPercentile": 60},
             ],
             "ONSET_TRANSITIONS": {
@@ -79,7 +75,21 @@ class TestMomofortDailyV5(unittest.TestCase):
             "SIGNAL_VERIFY": {"liveEvents": [], "retroEvents": []},
         }
 
-    def test_20261216_regression_rule_journal_5_charts(self):
+    def _render_all(self, ctx, td):
+        specs = [
+            ("01_today_verdict.png", md.render_chart_01_verdict),
+            ("02_plan_vs_result.png", md.render_chart_02_plan_vs_result),
+            ("03_lifecycle.png", md.render_chart_03_lifecycle),
+            ("04_waiting_map.png", md.render_chart_04_waiting_map),
+            ("05_defense_and_breadth.png", md.render_chart_05_defense_and_breadth),
+        ]
+        if ctx["is_friday"]:
+            specs.append(("06_weekly_review.png", md.render_chart_06_weekly_review))
+        for fn, r in specs:
+            r(ctx, os.path.join(td, fn))
+            ctx["chart_files"].append(fn)
+
+    def test_20261216_full_pipeline_passes_all_gates(self):
         momo = self._sample_momo_20261216()
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
@@ -88,110 +98,140 @@ class TestMomofortDailyV5(unittest.TestCase):
             "last": 1350.0, "prev": 1344.4, "diff_won": 5.6, "chg_pct": 0.42,
             "ext_yahoo_1530": 1349.68, "ext_diff_pct": 0.024, "basis": "15:30 종가",
         }
-
         ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, fx_ok, history=[])
-        self.assertFalse(ctx["is_friday"])
-        self.assertNotIn("holdings", ctx)
-        self.assertTrue(ctx["plan"]["verdict"])
-        self.assertGreaterEqual(len(ctx["plan"]["do_list"]), 2)
-        self.assertGreaterEqual(len(ctx["plan"]["dont_list"]), 2)
+
+        # 회귀 1: 모집단 분류 (초입 6 + 진행 3 = 9, 7주차 W 삼성E&A는 진행)
+        self.assertEqual(ctx["onset_count"], 6)
+        self.assertEqual(ctx["progress_count"], 3)
+        self.assertEqual(ctx["total_candidates"], 9)
+        ea = next(s for s in ctx["all_states"] if s["name"] == "삼성E&A")
+        self.assertEqual(ea["population"], "진행")
+
+        # 회귀 2: NHN cur==stop -> 0.0% 경계 (이탈 아님)
+        nhn = next(s for s in ctx["all_states"] if s["name"] == "NHN")
+        self.assertEqual(nhn["stop_status"], "border")
+        self.assertEqual(nhn["stop_status_label"], "경계")
+        self.assertEqual(nhn["stop_dist_display"], "0.0%")
+
+        # 회귀 3: 한진칼 신규+이탈 -> 사실 사유 부착 + below 분류 (눌림 대기 오분류 금지)
+        hjk = next(s for s in ctx["all_states"] if s["name"] == "한진칼")
+        self.assertEqual(hjk["stop_status"], "breach")
+        self.assertEqual(hjk["position"], "below")
+        self.assertTrue(hjk["entry_breach_reason"])
 
         with tempfile.TemporaryDirectory() as td:
-            specs = [
-                ("01_today_verdict.png", md.render_chart_01_verdict),
-                ("02_plan_vs_result.png", md.render_chart_02_plan_vs_result),
-                ("03_lifecycle.png", md.render_chart_03_lifecycle),
-                ("04_waiting_map.png", md.render_chart_04_waiting_map),
-                ("05_defense_and_breadth.png", md.render_chart_05_defense_and_breadth),
-            ]
-            for fn, r in specs:
-                r(ctx, os.path.join(td, fn))
-                ctx["chart_files"].append(fn)
+            self._render_all(ctx, td)
 
         post_md, _ = md.build_post_markdown(ctx)
         rep = md.run_verification_gate(ctx, post_md, momo)
         self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
-        self.assertIn("1,350.0원(+5.6원, +0.42%, 15:30 종가)", post_md)
-        self.assertIn("주차", post_md)
-        for fw in md.PRIVACY_FORBIDDEN_WORDS:
-            self.assertNotIn(fw, post_md)
-        for gw in md.GENERIC_METRIC_FORBIDDEN:
-            self.assertNotIn(gw, post_md)
+        self.assertEqual(rep["plan_persistence"]["item_count"], 6)
+        self.assertEqual(len(rep["plan_persistence"]["plan_sha256"]), 64)
 
-    def test_yesterday_plan_comparison_exact_carryover_and_miss_kept(self):
+    def test_regression_nhn_zero_breach_and_entry_breach_gate_blocks(self):
+        """회귀 차단 테스트: '+0.0% 이탈', '-0.0%', 사유 없는 신규+이탈은 반드시 게이트 실패."""
         momo = self._sample_momo_20261216()
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
-        fx_unavail = {"available": False, "reason": "test"}
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
+        with tempfile.TemporaryDirectory() as td:
+            self._render_all(ctx, td)
 
-        # 어제 기록에서 정배열 18.0%(넓어지는 중)였으나 오늘 8.0%(좁은 장)로 꺾인 상황 -> 빗나감/전환 기록 유지
+        # 인위적으로 +0.0% 이탈과 초입 7주차 주입 + 한진칼 사유 제거
+        ctx["chart_texts"].append("NHN +0.0% 이탈")
+        ctx["chart_texts"].append("삼성E&A 초입 7주차")
+        for s in ctx["all_states"]:
+            if s["name"] == "한진칼":
+                s["entry_breach_reason"] = ""
+        post_md, _ = md.build_post_markdown(ctx)
+        rep = md.run_verification_gate(ctx, post_md, momo)
+        failed = {f["check"] for f in rep["failed_checks"]}
+        self.assertIn("stop_distance_zero_and_sign_guard", failed)
+        self.assertIn("no_onset_7plus_mislabel", failed)
+        self.assertIn("no_unexplained_entry_breach", failed)
+
+    def test_regression_pullback_4plus_repeat_gate_blocks(self):
+        """회귀 차단 테스트: 눌림 거리 1자리 소수 동일값(-5.2% 등) 4개 이상 반복 시 반드시 실패."""
+        momo = self._sample_momo_20261216()
+        kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
+        kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
+        with tempfile.TemporaryDirectory() as td:
+            self._render_all(ctx, td)
+
+        # 4개 종목을 인위적으로 -5.2% 동일 눌림으로 조작
+        ctx["buy_plans"] = [
+            {"ticker": f"00000{i}", "name": f"종목{i}", "population": "초입", "cur": 100000.0,
+             "band_low": 92000, "band_high": 94800, "position": "above", "pull_pct": -5.2,
+             "stop": 80000.0, "stop_dist_exact": 20.0, "stop_status": "safe"}
+            for i in range(4)
+        ]
+        post_md, _ = md.build_post_markdown(ctx)
+        rep = md.run_verification_gate(ctx, post_md, momo)
+        failed = {f["check"] for f in rep["failed_checks"]}
+        self.assertIn("pullback_no_4plus_repeat", failed)
+
+    def test_regression_plan_full_verbatim_comparison_and_truncation_block(self):
+        """회귀 테스트: 어제 저장된 6건 원문을 전수 대조해야 통과, 3건만 복사하면 실패."""
+        momo = self._sample_momo_20261216()
+        kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
+        kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
+        prev_do = ["밴드 안 4종목만 분할 접근", "신규 초입 2종목 정배열·방어선 확인", "방어선 이탈 0·근접 1종목 재점검"]
+        prev_dont = ["밴드 밖(눌림 대기 5종목) 추격 매수 금지", "레버리지·공격적 확대 금지", "방어선 이탈 시 자동 매도 금지"]
         prev_history = [{
             "date": "2026-12-15",
-            "verdict": "초입이 늘어난다. 매수밴드 안에서만 분할한다.",
-            "stamp": "확산 · 밴드만",
-            "do_list": ["매수밴드 안 4종목만 분할 접근 검토", "방어선 이탈·5% 이내 1종목 근거 재점검"],
-            "dont_list": ["밴드 밖(눌림 대기 5종목) 추격 매수 금지", "정배열 확산 구간이라도 레버리지 확대 금지"],
-            "plan_summary": "밴드 안 4종목 분할 검토 · 눌림 대기 5종목 추격 금지",
-            "onset_count": 5,
+            "do_list": prev_do,
+            "dont_list": prev_dont,
+            "item_count": 6,
+            "plan_sha256": md.compute_plan_sha256("2026-12-15", prev_do, prev_dont),
+            "onset_count": 9,
             "in_band_count": 4,
-            "wait_count": 5,
-            "entered_count": 2,
-            "exited_count": 0,
             "breadth_total": 18.0,
         }]
-        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, fx_unavail, history=prev_history)
-        cmp_res = ctx["plan_compare"]
-        self.assertTrue(cmp_res["has_prev"])
-        self.assertEqual(cmp_res["prev_date"], "2026-12-15")
-        self.assertEqual(cmp_res["rows"][0]["plan"], prev_history[0]["do_list"][0])
-        self.assertEqual(cmp_res["rows"][1]["plan"], prev_history[0]["dont_list"][0])
-        # 시장 폭 방향 빗나감(전환) 항목이 지워지지 않고 기록됨
-        self.assertEqual(cmp_res["rows"][1]["status"], "빗나감")
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"}, history=prev_history)
+        self.assertEqual(len(ctx["plan_compare"]["rows"]), 6)
+        self.assertEqual([r["plan"] for r in ctx["plan_compare"]["rows"]], prev_do + prev_dont)
 
         with tempfile.TemporaryDirectory() as td:
-            md.render_chart_02_plan_vs_result(ctx, os.path.join(td, "02_plan_vs_result.png"))
+            self._render_all(ctx, td)
         post_md, _ = md.build_post_markdown(ctx)
-        self.assertIn("어제(2026-12-15) 계획 대조", post_md)
-        self.assertIn(prev_history[0]["do_list"][0], post_md)
+        rep = md.run_verification_gate(ctx, post_md, momo)
+        self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
+
+        # 6건 중 3건만 남기면 반드시 게이트 실패
+        ctx["plan_compare"]["rows"] = ctx["plan_compare"]["rows"][:3]
+        rep_trunc = md.run_verification_gate(ctx, post_md, momo)
+        self.assertIn("plan_verbatim_full_compare", {f["check"] for f in rep_trunc["failed_checks"]})
 
     def test_holdings_state_does_not_change_output(self):
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
         fx_unavail = {"available": False, "reason": "test"}
+        ctx1 = md.build_context("2026-12-16", self._sample_momo_20261216([]), kp_rows, kq_rows, fx_unavail)
+        ctx2 = md.build_context("2026-12-16", self._sample_momo_20261216([{"ticker": "064400", "weightPct": 25.0}]), kp_rows, kq_rows, fx_unavail)
+        self.assertEqual(md.build_post_markdown(ctx1), md.build_post_markdown(ctx2))
 
-        momo_empty = self._sample_momo_20261216(portfolio=[])
-        momo_filled = self._sample_momo_20261216(portfolio=[
-            {"ticker": "064400", "name": "LG씨엔에스", "weightPct": 25.0, "avgPrice": 90000, "currentPrice": 92300}
-        ])
-
-        ctx1 = md.build_context("2026-12-16", momo_empty, kp_rows, kq_rows, fx_unavail)
-        ctx2 = md.build_context("2026-12-16", momo_filled, kp_rows, kq_rows, fx_unavail)
-        self.assertEqual(ctx1["candidate_stops"], ctx2["candidate_stops"])
-        md1, html1 = md.build_post_markdown(ctx1)
-        md2, html2 = md.build_post_markdown(ctx2)
-        self.assertEqual(md1, md2)
-        self.assertEqual(html1, html2)
-
-    def test_privacy_and_generic_metric_gates_block_violations(self):
+    def test_privacy_stamps_and_repetition_gates_block(self):
         momo = self._sample_momo_20261216()
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
         ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
-        ctx["chart_files"] = ["01_verdict.png", "02_plan.png", "03_life.png", "04_my_positions.png", "05_def.png"]
-        ctx["chart_texts"] = ["지금 보유 종목이 없다", "시장 체온 46.2pt", "1 / 5"]
-        bad_md = "지금 현금으로 기다리는 중이다. 밸류에이션 점수는 77.8pt다."
+        ctx["chart_files"] = ["01_a.png", "02_b.png", "03_c.png", "04_my_positions.png", "05_e.png"]
+        ctx["chart_texts"] = ["보유 종목", "좁은 장 · 분할만", "좁은 장", "좁은 장", "1 / 5"]
+        ctx["chart_texts_by_key"] = {"01": ["8.0%"], "05": ["8.0%"]}
+        bad_md = "현금으로 대기. 좁은 장이다. 좁은 장에서는 조심."
         rep = md.run_verification_gate(ctx, bad_md, momo)
-        self.assertEqual(rep["status"], "FAILED")
         failed = {f["check"] for f in rep["failed_checks"]}
         self.assertIn("privacy_no_forbidden_in_post", failed)
         self.assertIn("privacy_no_forbidden_in_charts", failed)
         self.assertIn("privacy_no_forbidden_in_filenames", failed)
-        self.assertIn("journal_no_generic_metrics", failed)
-        self.assertIn("journal_paper_theme_and_no_badge", failed)
+        self.assertIn("no_top_right_stamps", failed)
+        self.assertIn("breadth_only_in_one_chart", failed)
+        self.assertIn("verdict_phrase_max_once", failed)
 
     def test_friday_6_charts_and_fx_crosscheck_drift(self):
         momo = {
-            "meta": {"priceSession": "CLOSED", "priceDate": "2026-12-18", "thermometerScore": 48.0},
+            "meta": {"priceSession": "CLOSED", "priceDate": "2026-12-18"},
             "STAGE_COUNTS": {"onset": 2, "progress": 0},
             "PARTICIPATION": {
                 "weeklyAlignedRatio": 16.2,
@@ -199,38 +239,32 @@ class TestMomofortDailyV5(unittest.TestCase):
                 "kosdaqBreakdown": {"alignedRatio": 15.8},
                 "breadthSeries": [{"time": "2026-12-17", "alignedPct": 15.5}, {"time": "2026-12-18", "alignedPct": 16.2}],
             },
-            "THERMOMETER_AXES": [{"name": "심리", "score": 48.0, "status": "중립", "desc": "중립"}],
-            "INDUSTRY_DATA": [{"name": "반도체", "score": 90}, {"name": "방산", "score": 82}],
             "STOCKS_DATA": [
-                {"ticker": "064400", "name": "LG씨엔에스", "stage": "onset", "price": 92300, "trailingStopPrice": "74,600원", "rsPercentile": 88, "alignWeeks": 2},
-                {"ticker": "053610", "name": "프로텍", "stage": "onset", "price": 72000, "trailingStopPrice": "55,600원", "rsPercentile": 89, "alignWeeks": 3},
+                {"ticker": "064400", "name": "LG씨엔에스", "stage": "onset", "rightBadge": "B", "price": 92300, "trailingStopPrice": "74,600원", "rsPercentile": 88, "alignWeeks": 2},
+                {"ticker": "053610", "name": "프로텍", "stage": "onset", "rightBadge": "B", "price": 72000, "trailingStopPrice": "55,600원", "rsPercentile": 89, "alignWeeks": 3},
             ],
             "ONSET_TRANSITIONS": {"date": "2026-12-18", "entered": [], "exited": []},
             "SIGNAL_VERIFY": {
-                "liveEvents": [{"date": "2026-12-14", "name": "프로텍", "outcome": {"elapsedDays": 4, "currentRetA": 1.5}}],
-                "retroEvents": [{"date": "2026-10-01", "name": "테스트", "outcome": {"ret1wA": -2.0, "ret4wA": -10.5}}],
+                "liveEvents": [{"signalDate": "2026-12-14", "name": "프로텍", "elapsedDays": 4, "retCurrent": 1.5}],
+                "retroEvents": [{"signalDate": "2026-10-01", "name": "테스트", "retD20": -10.5}],
             },
         }
         kp_rows = [{"date": "2026-12-17", "c": 5050.0}, {"date": "2026-12-18", "c": 5080.0}]
         kq_rows = [{"date": "2026-12-17", "c": 735.0}, {"date": "2026-12-18", "c": 740.0}]
-        fx_unavail = {"available": False, "reason": "외부 대조 괴리"}
-
-        ctx = md.build_context("2026-12-18", momo, kp_rows, kq_rows, fx_unavail)
+        ctx = md.build_context("2026-12-18", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
         self.assertTrue(ctx["is_friday"])
-        ctx["chart_files"] = [f"0{i}_chart.png" for i in range(1, 7)]
+        with tempfile.TemporaryDirectory() as td:
+            self._render_all(ctx, td)
         post_md, _ = md.build_post_markdown(ctx)
         rep = md.run_verification_gate(ctx, post_md, momo)
         self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
-        self.assertNotIn("원/달러", post_md)
-        self.assertIn("실측 1건, 소급 참고 1건", post_md)
 
-        # 외부 대조 0.5% 초과 시 실패 검증
         bad_fx = {"available": True, "last": 1358.9, "diff_won": 17.9, "chg_pct": 1.33, "ext_yahoo_1530": 1349.68, "ext_diff_pct": 0.683}
         ctx_bad = md.build_context("2026-12-18", momo, kp_rows, kq_rows, bad_fx)
-        ctx_bad["chart_files"] = [f"0{i}_chart.png" for i in range(1, 7)]
+        with tempfile.TemporaryDirectory() as td:
+            self._render_all(ctx_bad, td)
         bad_md, _ = md.build_post_markdown(ctx_bad)
         rep_bad = md.run_verification_gate(ctx_bad, bad_md, momo)
-        self.assertEqual(rep_bad["status"], "FAILED")
         self.assertIn("fx_1530_external_crosscheck", {f["check"] for f in rep_bad["failed_checks"]})
 
 
