@@ -2,23 +2,20 @@
   {
     "date": "2026-12-16",
     "do_list": [
-      "밴드 안 5종목만 분할 접근",
+      "밴드 안 5종목 분할 접근",
       "신규 초입 6종목 정배열·방어선 확인",
       "방어선 이탈 1·경계 1·근접 1종목 재점검"
     ],
     "dont_list": [
-      "밴드 밖(눌림 대기 9종목) 추격 매수 금지",
-      "레버리지·공격적 확대 금지",
-      "방어선 이탈 시 자동 매도 금지"
+      "밴드 밖 9종목 추격 매수 제외",
+      "레버리지·공격적 확대 제외",
+      "방어선 이탈 시 자동 매도 제외"
     ],
     "item_count": 6,
-    "plan_sha256": "6297573fbafd8aec1da4560018b661397ca4ba032460ec5aaf58b2150b752323",
+    "plan_sha256": "aa30e82193b5f1573be60797e1ef87b213e6bfc7dd30e6a96ec5ece8c291277d",
     "onset_count": 15,
     "progress_count": 8,
     "in_band_count": 5,
-    "breadth_total": 8.0,
-    "compare_ok": 0,
-    "compare_checked": 0,
-    "compare_missed": 0
+    "breadth_total": 8.0
   }
 ]
