@@ -12952,24 +12952,11 @@
       const _prevBs = _bSeries.length >= 2
         ? ([..._bSeries].reverse().find(x => x && String(x.time || '') !== _curDataDate) || _bSeries[_bSeries.length - 2])
         : null;
-      const _prevTemp = (_metaPrev && Number.isFinite(Number(_metaPrev.thermometerScore)))
-        ? Number(_metaPrev.thermometerScore)
-        : (() => {
-            try {
-              const dl = (typeof SIGNAL_VERIFY !== 'undefined' && SIGNAL_VERIFY && Array.isArray(SIGNAL_VERIFY.dailyLog)) ? SIGNAL_VERIFY.dailyLog : [];
-              const prevDl = [...dl].reverse().find(x => x && String(x.date || '') !== _curDataDate && Number.isFinite(Number(x.marketTemp)));
-              return prevDl ? Number(prevDl.marketTemp) : null;
-            } catch (_) { return null; }
-          })();
-      const _prevAlign = (_metaPrev && Number.isFinite(Number(_metaPrev.alignedPct)))
-        ? Number(_metaPrev.alignedPct)
-        : (_prevBs && Number.isFinite(Number(_prevBs.alignedPct)) ? Number(_prevBs.alignedPct) : null);
-      const _prevMa20 = (_metaPrev && Number.isFinite(Number(_metaPrev.ma20Pct)))
-        ? Number(_metaPrev.ma20Pct)
-        : (_prevBs && Number.isFinite(Number(_prevBs.ma20Pct)) ? Number(_prevBs.ma20Pct) : null);
-      const _prevNhl = (_metaPrev && Number.isFinite(Number(_metaPrev.netHighLow)))
-        ? Number(_metaPrev.netHighLow)
-        : (_prevBs && Number.isFinite(Number(_prevBs.netHighLow)) ? Number(_prevBs.netHighLow) : null);
+      const _numOrNull = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
+      const _prevTemp = _numOrNull(_metaPrev && _metaPrev.thermometerScore);
+      const _prevAlign = _numOrNull(_metaPrev && _metaPrev.alignedPct) ?? _numOrNull(_prevBs && _prevBs.alignedPct);
+      const _prevMa20 = _numOrNull(_metaPrev && _metaPrev.ma20Pct) ?? _numOrNull(_prevBs && _prevBs.ma20Pct);
+      const _prevNhl = _numOrNull(_metaPrev && _metaPrev.netHighLow) ?? _numOrNull(_prevBs && _prevBs.netHighLow);
 
       const _fmtMpDelta = (cur, prev, unit = '', digits = 1, hideZero = false, compact = false) => {
         if (prev === null || prev === undefined || !Number.isFinite(Number(cur)) || !Number.isFinite(Number(prev))) return '';
@@ -18659,7 +18646,7 @@
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
                   <span class="font-bold ${c}">${Number(r.changeRate) >= 0 ? '+' : ''}${Number(r.changeRate).toFixed(1)}%</span>
-                  <span class="text-gray-300">${Number(r.netBuyAmt || 0) >= 0 ? '+' : ''}${Number(r.netBuyAmt || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원</span>
+                  <span class="text-gray-300">${(() => { const _v = Math.round(Number(r.netBuyAmt || 0)); return (_v > 0 ? '+' : '') + _v.toLocaleString('ko-KR'); })()}억원</span>
                 </div>
               </div>`;
           }).join('')}</div>`;
