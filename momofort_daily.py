@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
-"""MOMOFORT 데일리 브리프 — 모모포트 중심 6장(금요일 7장), 가독성 개편 + 수치 검증 게이트.
+"""MOMOFORT 숫자보장 — 규칙 일지 (종이/도면 질감 · 평일 5장 + 금요일 복기 1장).
 
-장표 구성 (1600x1000, 모바일 400px 축소 가독성 검증)
-- 평일(월~목) 6장:
-  1. 오늘의 모모포트 (표지 겸 요약: 한 줄 판정, 핵심 숫자 4개, 하단 지수·주봉정배열 한 줄)
-  2. 초입 진입·이탈 (신규 진입 RS·27점·정배열 주차, 이탈 사유)
-  3. 매수밴드 지도 (후보 종목 기준 밴드 안/위/아래 위치)
-  4. 내 포지션 (보유 비중 %·평단 대비·방어선 거리·1차 익절 거리, 금액 미표기, 무보유 시 메시지)
-  5. 방어선 거리 (후보 종목 ATR 방어선 거리, 보유 종목 중복 제거, 이탈=재점검)
-  6. 시장 폭과 체온 (브레드스 4~8주 추이, 시장 체온, 업종 상·하위 2개, 서울 15:30 환율 종가)
-- 금요일 7장 추가:
-  7. 신호 기록 (실측·소급 구분, 최근 경과, 중앙값 음수·표본 부족 명시)
+차별화 방향: 시황 대시보드가 아니라 '내 규칙이 오늘 뭐라고 했고, 내일 뭘 하고 뭘 안 할 건가'를 적는 규칙 일지.
+- 평일(월~목) 5장:
+  1. 01_today_verdict.png       : 오늘의 판정 (판정 한 문장 + 도장 + 내일 할 것 / 내일 안 할 것 + 하단 핵심 3숫자)
+  2. 02_plan_vs_result.png      : 어제 계획, 오늘 결과 (어제 1장 계획 문장 그대로 대조, 빗나간 날도 기록)
+  3. 03_lifecycle.png           : 들어온 놈, 버티는 놈, 나간 놈 (생애주기 · 초입 주차/나이 · 한 단어 이탈 사유)
+  4. 04_waiting_map.png         : 기다림의 지도 (밴드 안 + 밴드 밖 눌림까지 남은 거리 %)
+  5. 05_defense_and_breadth.png : 지킬 것 (방어선 이탈=재점검) + 시장 폭 (주봉 정배열 순환 위치 해석)
+- 금요일 6장 추가:
+  6. 06_weekly_review.png       : 이번 주 복기 (계획 이행 요약 + 실측·소급 신호 기록, 나쁜 구간·표본 수 명시)
 
-데이터 소스 & 안전장치
-- momofort.com/data.json : 초입·진행·이탈, 매수밴드, ATR 방어선, 보유 포지션, 브레드스, 체온, 신호 기록
-- Naver fchart (KOSPI/KOSDAQ) : KRX 15:30 정규장 공식 일봉 (직전 거래일 명시 대조)
-- Naver FX_USDKRW 15:30 KST 고정 + Yahoo KRW=X 15:25~15:30 5분봉 외부 교차 검증 (API 키 불필요)
-- 종가 확정(priceSession == CLOSED & priceDate == 오늘 KST) 전 생성 금지
-- 검증 실패 시 output/failed/ 격리 보관 후 중단·텔레그램 알림
+원칙:
+- 데이 모드(종이/도면 미색 + 연한 격자 + 먹색 글자 + 주황 강조 1색) · 장표 번호 배지 제거
+- 범용 지표(시장 체온·밸류에이션·업종 점수) 본문·장표 제외
+- 보유·현금·비중 등 계좌 정보 완전 비공개 + 금지어 자동 검증 게이트
+- 서울외환시장 15:30 종가 고정 + Yahoo 외부 대조 + 종가 확정 전 생성 금지
 """
 import argparse
 import html
@@ -65,25 +63,32 @@ KRX_HOLIDAYS = {
     "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31",
 }
 
-# 통일된 디자인 팔레트 (네이비·블루 기본 + 단일 강조색 + 단일 경고색)
-# 상승/하락 빨강·파랑은 수치 방향 표시에만 사용, 배경·박스 색으로 절대 사용 금지
-C_BG = "#0B1220"          # 전체 배경 (딥 네이비)
-C_CARD = "#121C2E"        # 카드 배경 (통일 슬레이트 네이비)
-C_CARD_ALT = "#162338"    # 보조 행 배경
-C_BORDER = "#243552"      # 카드 테두리
-C_TXT = "#F1F5F9"         # 본문 흰색
-C_SUB = "#94A3B8"         # 보조 회색
-C_MUTED = "#64748B"       # 하단/눈금 회색
-C_ACCENT = "#3B82F6"      # 단일 강조색 (모모포트 블루)
-C_WARN = "#F59E0B"        # 단일 경고색 (앰버)
-C_UP_TXT = "#F87171"      # 상승 수치 텍스트 전용
-C_DN_TXT = "#60A5FA"      # 하락 수치 텍스트 전용
+# 종이 일지 / 도면 팔레트 (미색 종이 + 연한 격자 + 먹색 글자 + 단일 주황 도장 강조)
+C_BG = "#FCFBF8"          # 종이/도면 바탕 (따뜻한 미색)
+C_GRID = "#ECE8DF"        # 연한 도면 격자선
+C_CARD = "#FFFFFF"        # 종이 카드 바탕
+C_CARD_ALT = "#F6F4EE"    # 연한 미색 줄무늬
+C_RULE = "#262522"        # 도면 먹선 구분선
+C_BORDER = "#D6D1C7"      # 제도선 테두리
+C_TXT = "#18181B"         # 먹색 본문·제목
+C_SUB = "#52525B"         # 중간 먹회색
+C_MUTED = "#71717A"       # 각주·눈금
+C_ACCENT = "#D94E1F"      # 단일 강조색 (인주/주황 — 도장·규칙·경고)
+C_ACCENT_SOFT = "#FDF1EC" # 연한 주황 틴트 (도장 배경)
+C_UP_TXT = "#C2410C"      # 상승 수치 텍스트 전용
+C_DN_TXT = "#334155"      # 하락 수치 텍스트 전용
+
+# 비공개 원칙 및 범용 지표 배제 자동 검증 상수
+PRIVACY_FORBIDDEN_WORDS = ("보유", "포지션", "현금", "비중", "평단", "계좌", "잔고")
+PRIVACY_FILENAME_FORBIDDEN = ("position", "holding", "portfolio", "cash", "balance", "보유", "포지션", "계좌")
+PRIVACY_ALLOWED_CONTEXTS: tuple[str, ...] = ()
+GENERIC_METRIC_FORBIDDEN = ("시장 체온", "밸류에이션", "업종 강세", "업종 약세")
 
 # 타이포그래피 (1600x1000 @ 100dpi -> 1pt ≈ 1.39px)
-# 제목 44px+(34pt), 종목명·핵심숫자 36px+(26pt+), 본문 28px+(20.5pt+)
+# 제목 44px+(33pt), 종목명·핵심숫자 36px+(26pt+), 본문 28px+(20.5pt+)
 FS_TITLE = 33      # ~46px
 FS_SUB = 21        # ~29px
-FS_KPI = 48        # ~67px
+FS_KPI = 44        # ~61px
 FS_HEAD = 26       # ~36px
 FS_BODY = 21       # ~29px
 FS_SMALL = 20.5    # ~28.5px (모바일 400px 축소 시 ~7.1px)
@@ -483,39 +488,6 @@ def classify_exit_reason(item: dict) -> str:
     return " · ".join(parts[:2])
 
 
-def extract_my_positions(momo: dict) -> list[dict]:
-    """MY_PORTFOLIO_STATUS에서 보유 종목 비중(%)·거리(%) 추출 (금액 절대 미포함)."""
-    raw_list = momo.get("MY_PORTFOLIO_STATUS") or []
-    if not raw_list:
-        return []
-    stock_by_ticker = {str(s.get("ticker", "")): s for s in (momo.get("STOCKS_DATA") or [])}
-    out = []
-    for h in raw_list:
-        tk = str(h.get("ticker", ""))
-        st = stock_by_ticker.get(tk, {})
-        cur = _num(h.get("currentPrice") or st.get("lastClose") or st.get("price"), 0.0) or 0.0
-        avg = _num(h.get("avgPrice") or h.get("entryPrice"), 0.0) or 0.0
-        stop = _num(h.get("stopPrice") or h.get("trailingStopPrice") or st.get("trailingStopPrice"), 0.0) or 0.0
-        tp1 = _num(h.get("tp1") or h.get("targetPrice"), 0.0) or 0.0
-        if tp1 <= 0 and avg > 0 and stop > 0 and avg > stop:
-            tp1 = avg + (avg - stop) * 2.0
-        weight = _num(h.get("weightPct") or h.get("weight"), 0.0) or 0.0
-        pnl_pct = ((cur - avg) / avg * 100.0) if (cur > 0 and avg > 0) else 0.0
-        stop_dist = ((cur - stop) / cur * 100.0) if (cur > 0 and stop > 0) else 0.0
-        tp1_dist = ((tp1 - cur) / cur * 100.0) if (cur > 0 and tp1 > 0) else 0.0
-        out.append({
-            "ticker": tk,
-            "name": str(h.get("name") or st.get("name") or tk),
-            "weight_pct": round(weight, 1),
-            "pnl_pct": round(pnl_pct, 1),
-            "stop_dist": round(stop_dist, 1),
-            "tp1_dist": round(tp1_dist, 1),
-            "breached": bool(stop > 0 and cur <= stop),
-        })
-    out.sort(key=lambda x: x["stop_dist"])
-    return out
-
-
 def summarize_signal_verify(momo: dict) -> dict:
     """SIGNAL_VERIFY 실측(live) vs 소급(retro) 분리 집계."""
     sv = momo.get("SIGNAL_VERIFY") or {}
@@ -597,17 +569,230 @@ def extract_exited_enriched(momo: dict) -> list[dict]:
     return out
 
 
-# ---------- 공통 장표 프레임 (아이콘 + 위계 + 카드) ----------
+# ---------- 이탈 한 단어 분류 + 일지 기록 저장/대조 ----------
+def classify_exit_one_word(item: dict) -> str:
+    """이탈 사유를 한 단어로 압축 (생애주기 장표용)."""
+    raw = str(item.get("reason") or "")
+    if "방어선" in raw or "손절" in raw:
+        return "방어선"
+    if "정배열" in raw and ("붕괴" in raw or "이탈" in raw or "미달" in raw):
+        return "정배열"
+    if "신고가" in raw and "정체" in raw:
+        return "정체"
+    if "MDD" in raw or "낙폭" in raw:
+        return "낙폭"
+    if "등급" in raw:
+        return "등급"
+    return "규칙"
+
+
+def classify_breadth_cycle(br: float, series: list[dict]) -> tuple[str, str]:
+    """주봉 정배열 비율의 순환 위치(좁다 / 넓어지는 중 / 과열) 해석."""
+    prev_val = None
+    if len(series) >= 6:
+        prev_val = _num(series[-6].get("alignedPct"))
+    if br >= 45.0:
+        return "과열", f"순환 위치: 과열 구간 ({br:.1f}% ≥ 45%) — 추격 금지"
+    if br >= 15.0:
+        if prev_val is not None and br >= prev_val + 2.0:
+            return "넓어지는 중", f"순환 위치: 넓어지는 중 ({prev_val:.1f}% → {br:.1f}%)"
+        return "확산", f"순환 위치: 확산 구간 ({br:.1f}% ≥ 15%) — 기준 유지"
+    if prev_val is not None and br >= prev_val + 2.5:
+        return "바닥 반등", f"순환 위치: 좁은 장 내 반등 ({prev_val:.1f}% → {br:.1f}%)"
+    return "좁은 장", f"순환 위치: 좁은 장 ({br:.1f}% < 기준 15%) — 선별·분할만"
+
+
+def load_journal_history(path: str) -> list[dict]:
+    if not path or not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return [x for x in data if isinstance(x, dict) and x.get("date")]
+    except Exception:
+        pass
+    return []
+
+
+def save_journal_history(path: str, entries: list[dict]):
+    if not path:
+        return
+    dedup = {}
+    for e in entries:
+        if e.get("date"):
+            dedup[e["date"]] = e
+    ordered = [dedup[k] for k in sorted(dedup.keys())][-60:]
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(ordered, f, ensure_ascii=False, indent=2)
+
+
+def build_daily_plan(ctx: dict) -> dict:
+    """1장 '오늘의 판정' 문장 · 도장 · 내일 할 것 / 내일 안 할 것 생성 (조건문, 계좌 비공개)."""
+    br = ctx["breadth_total"]
+    n_onset = ctx["onset_count"]
+    n_in = len(ctx["entered"])
+    n_out = len(ctx["exited"])
+    n_band = ctx["in_band_count"]
+    n_wait = max(0, n_onset - n_band)
+    breached_n = sum(1 for s in ctx["candidate_stops"] if s["dist"] <= 0.0)
+    near_n = sum(1 for s in ctx["candidate_stops"] if 0.0 < s["dist"] <= 5.0)
+    alert_n = breached_n + near_n
+
+    if br < 15.0:
+        if n_band > 0:
+            verdict = "좁은 장이다. 초입만, 분할로만 본다."
+            stamp = "좁은 장 · 분할만"
+        else:
+            verdict = "좁은 장에 자리도 없다. 눌림까지 본다."
+            stamp = "좁은 장 · 추격 금지"
+    elif br >= 45.0:
+        verdict = "넓지만 과열 구간이다. 추격하지 않는다."
+        stamp = "과열 경계 · 추격 금지"
+    else:
+        if n_band > 0:
+            verdict = "판이 넓어졌다. 밴드 안에서만 분할로 본다."
+            stamp = "확산 · 분할만"
+        else:
+            verdict = "판은 넓어졌지만 이격이 크다. 눌림을 본다."
+            stamp = "확산 · 추격 금지"
+
+    do_list = [
+        (
+            f"매수밴드 안 {n_band}종목만 분할 접근 검토"
+            if n_band > 0
+            else "밴드 안 진입 종목이 생길 때까지 조건 관찰"
+        ),
+        (
+            f"신규 초입 {n_in}종목 RS · 정배열 주차 점검"
+            if n_in > 0
+            else f"기존 초입 {n_onset}종목 정배열 유지 여부 점검"
+        ),
+        (
+            f"방어선 이탈·5% 이내 {alert_n}종목 근거 재점검"
+            if alert_n > 0
+            else "초입·진행 종목 주봉 ATR 방어선 여유 확인"
+        ),
+    ]
+
+    dont_list = [
+        (
+            f"밴드 밖(눌림 대기 {n_wait}종목) 추격 매수 금지"
+            if n_wait > 0
+            else "매수밴드 상단 돌파 추격 매수 금지"
+        ),
+        (
+            f"좁은 장({br:.1f}%) 공격적 확대·레버리지 금지"
+            if br < 15.0
+            else "정배열 확산 구간이라도 레버리지 확대 금지"
+        ),
+        "방어선 이탈 시 자동 매도 금지 (재점검 우선)",
+    ]
+
+    return {
+        "verdict": verdict,
+        "stamp": stamp,
+        "do_list": do_list,
+        "dont_list": dont_list,
+        "plan_summary": (
+            f"밴드 안 {n_band}종목 분할 검토 · 눌림 대기 {n_wait}종목 추격 금지"
+            if n_band > 0
+            else f"초입 {n_onset}종목 밴드 진입 대기 · 추격 매수 금지"
+        ),
+    }
+
+
+def compare_with_yesterday(ctx: dict, history: list[dict]) -> dict:
+    """어제 저장된 1장 계획을 그대로 가져와 오늘 결과와 대조 (빗나간 날도 그대로 기록)."""
+    prev_candidates = [h for h in history if h.get("date", "") < ctx["date_str"]]
+    if not prev_candidates:
+        return {
+            "has_prev": False,
+            "prev_date": None,
+            "prev_verdict": None,
+            "prev_stamp": None,
+            "rows": [],
+            "pass_rate_pct": None,
+        }
+
+    prev = sorted(prev_candidates, key=lambda x: x["date"])[-1]
+    prev_do = prev.get("do_list") or []
+    prev_dont = prev.get("dont_list") or []
+
+    n_band = ctx["in_band_count"]
+    prev_band = int(prev.get("in_band_count", 0))
+    n_in = len(ctx["entered"])
+    n_out = len(ctx["exited"])
+    br = ctx["breadth_total"]
+    prev_br = float(prev.get("breadth_total", br))
+    breached_n = sum(1 for s in ctx["candidate_stops"] if s["dist"] <= 0.0)
+    near_n = sum(1 for s in ctx["candidate_stops"] if 0.0 < s["dist"] <= 5.0)
+
+    rows = []
+    # 1) 어제 할 것[0] 대조 (밴드 안 후보)
+    if prev_do:
+        if prev_band > 0 and n_band > 0:
+            st, res = "유지", f"오늘 밴드 안 {n_band}종목 유지 (신규 {n_in} · 이탈 {n_out})"
+        elif prev_band > 0 and n_band == 0:
+            st, res = "빗나감", f"오늘 밴드 안 0종목으로 축소 — 조건 재확인"
+        elif prev_band == 0 and n_band > 0:
+            st, res = "전환", f"오늘 밴드 안 {n_band}종목 신규 출현"
+        else:
+            st, res = "유지", f"오늘도 밴드 안 0종목 — 관찰 계획 유지"
+        rows.append({"kind": "어제 할 것", "plan": prev_do[0], "status": st, "result": res})
+
+    # 2) 어제 할 것[2] 대조 (방어선 점검)
+    if len(prev_do) >= 3:
+        if breached_n > 0:
+            st, res = "점검", f"방어선 이탈 {breached_n} · 5% 이내 {near_n} — 재점검 대상"
+        elif near_n > 0:
+            st, res = "유지", f"방어선 이탈 0 · 5% 이내 {near_n}종목 경계"
+        else:
+            st, res = "이행", "초입·진행 전체 방어선 5% 밖 여유 유지"
+        rows.append({"kind": "어제 할 것", "plan": prev_do[2], "status": st, "result": res})
+
+    # 3) 어제 안 할 것[0] 대조 (추격 금지 / 시장 폭 변화)
+    if prev_dont:
+        if (prev_br < 15.0 and br >= 15.0):
+            st, res = "전환", f"정배열 {prev_br:.1f}% → {br:.1f}% 기준선 돌파 (규율 유지)"
+        elif (prev_br >= 15.0 and br < 15.0):
+            st, res = "빗나감", f"정배열 {prev_br:.1f}% → {br:.1f}% 기준선 재이탈"
+        else:
+            st, res = "이행", f"정배열 {prev_br:.1f}% → {br:.1f}% · 밴드 밖 {max(0, ctx['onset_count'] - n_band)}종목 추격 금지 유지"
+        rows.append({"kind": "어제 안 할 것", "plan": prev_dont[0], "status": st, "result": res})
+
+    ok_cnt = sum(1 for r in rows if r["status"] in ("이행", "유지"))
+    rate = round(ok_cnt / len(rows) * 100.0, 1) if rows else None
+
+    return {
+        "has_prev": True,
+        "prev_date": prev["date"],
+        "prev_verdict": prev.get("verdict", ""),
+        "prev_stamp": prev.get("stamp", ""),
+        "rows": rows,
+        "pass_rate_pct": rate,
+    }
+
+
+# ---------- 공통 종이/도면 장표 프레임 (연한 격자 + 먹선 + 도장 + 번호 없음) ----------
 def _new_canvas():
     fig = plt.figure(figsize=(16, 10), dpi=100, facecolor=C_BG)
     ax = fig.add_axes([0, 0, 1, 1], facecolor=C_BG)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
+    # 종이 일지 / 도면 질감: 아주 연한 모눈 격자
+    for gx in np.arange(0.025, 1.0, 0.025):
+        ax.plot([gx, gx], [0.0, 1.0], color=C_GRID, lw=0.6, alpha=0.70, zorder=0)
+    for gy in np.arange(0.04, 1.0, 0.04):
+        ax.plot([0.0, 1.0], [gy, gy], color=C_GRID, lw=0.6, alpha=0.70, zorder=0)
     return fig, ax
 
 
-def _card(ax, x, y, w, h, fc=C_CARD, ec=C_BORDER, lw=1.6, radius=0.016):
+def _card(ax, x, y, w, h, fc=C_CARD, ec=C_BORDER, lw=1.4, radius=0.010):
     patch = FancyBboxPatch(
         (x, y), w, h,
         boxstyle=f"round,pad=0,rounding_size={radius}",
@@ -617,18 +802,16 @@ def _card(ax, x, y, w, h, fc=C_CARD, ec=C_BORDER, lw=1.6, radius=0.016):
     return patch
 
 
-def _draw_brand_icon(ax, x=0.032, y=0.908, size=0.040):
-    """MOMOFORT 대표 벡터 아이콘 (이모지 금지)."""
-    # 16:10 비율 보정 (세로 size, 가로 size * 10/16)
+def _draw_brand_icon(ax, x=0.032, y=0.918, size=0.042):
+    """MOMOFORT 대표 벡터 아이콘 (먹색 바탕 + 흰 막대, 도면 일지 톤)."""
     w = size * (10.0 / 16.0)
     h = size
     box = FancyBboxPatch(
         (x, y), w, h,
-        boxstyle="round,pad=0,rounding_size=0.007",
-        facecolor=C_ACCENT, edgecolor="none", zorder=5,
+        boxstyle="round,pad=0,rounding_size=0.006",
+        facecolor=C_RULE, edgecolor="none", zorder=5,
     )
     ax.add_patch(box)
-    # 상승 막대 3개 모티프
     bw = w * 0.16
     for i, frac in enumerate((0.36, 0.56, 0.78)):
         bx = x + w * (0.18 + i * 0.24)
@@ -637,502 +820,476 @@ def _draw_brand_icon(ax, x=0.032, y=0.908, size=0.040):
         ax.add_patch(Rectangle((bx, by), bw, bh, facecolor="#FFFFFF", edgecolor="none", zorder=6))
 
 
-def _draw_header(ax, title: str, subtitle: str, date_str: str, page_idx: int, page_total: int):
-    _draw_brand_icon(ax, x=0.032, y=0.916, size=0.044)
+def _draw_stamp(ax, text: str, x_right: float = 0.968, y_center: float = 0.854):
+    """판정 문장 옆 작은 인주 도장 느낌의 판정 표시."""
+    # 글자 수에 맞춘 컴팩트 폭 계산
+    w = max(0.145, min(0.245, 0.032 + len(text) * 0.0165))
+    h = 0.056
+    x = x_right - w
+    y = y_center - h / 2.0
+    # 외곽 주황 인주 테두리 + 안쪽 얇은 이중선
+    outer = FancyBboxPatch(
+        (x, y), w, h,
+        boxstyle="round,pad=0,rounding_size=0.008",
+        facecolor=C_ACCENT_SOFT, edgecolor=C_ACCENT, linewidth=2.4, zorder=6,
+    )
+    ax.add_patch(outer)
+    inner = FancyBboxPatch(
+        (x + 0.004, y + 0.005), w - 0.008, h - 0.010,
+        boxstyle="round,pad=0,rounding_size=0.005",
+        facecolor="none", edgecolor=C_ACCENT, linewidth=0.9, alpha=0.65, zorder=7,
+    )
+    ax.add_patch(inner)
     ax.text(
-        0.068, 0.938, "MOMOFORT",
-        fontsize=20, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5,
+        x + w / 2.0, y_center, text,
+        fontsize=19, fontweight="bold", color=C_ACCENT, va="center", ha="center", zorder=8,
+    )
+
+
+def _draw_header(ax, title: str, date_str: str, stamp: str = "", section_tag: str = "규칙 일지"):
+    """규칙 일지 공통 헤더 — 번호 배지 없음, 설명형 부제 제거, 제목=판정 문장 + 선택 도장."""
+    _draw_brand_icon(ax, x=0.032, y=0.918, size=0.042)
+    ax.text(
+        0.068, 0.939, f"MOMOFORT  ·  {section_tag}",
+        fontsize=19, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5,
     )
     ax.text(
-        0.195, 0.938, f"{date_str}  ·  KRX 15:30 종가 기준",
-        fontsize=17, color=C_SUB, va="center", ha="left", zorder=5,
+        0.968, 0.939, f"{date_str}  ·  KRX 15:30 종가",
+        fontsize=18, fontweight="bold", color=C_SUB, va="center", ha="right", zorder=5,
     )
-    # 우측 페이지 배지
-    _card(ax, 0.905, 0.914, 0.063, 0.046, fc=C_CARD_ALT, ec=C_BORDER, lw=1.2, radius=0.010)
+    ax.plot([0.032, 0.968], [0.900, 0.900], color=C_RULE, lw=1.6, zorder=4)
+
+    # 판정 제목 한 문장 (44px+) + 우측 도장
     ax.text(
-        0.9365, 0.937, f"{page_idx} / {page_total}",
-        fontsize=18, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=6,
-    )
-    # 한 줄 메시지 제목 (44px+)
-    ax.text(
-        0.032, 0.858, title,
+        0.032, 0.848, title,
         fontsize=FS_TITLE, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5,
     )
-    if subtitle:
-        ax.text(
-            0.032, 0.804, subtitle,
-            fontsize=FS_SUB, color=C_SUB, va="center", ha="left", zorder=5,
-        )
-    # 구분선
-    ax.plot([0.032, 0.968], [0.774, 0.774], color=C_BORDER, lw=1.4, zorder=4)
+    if stamp:
+        _draw_stamp(ax, stamp, x_right=0.968, y_center=0.848)
+
+    ax.plot([0.032, 0.968], [0.796, 0.796], color=C_BORDER, lw=1.3, zorder=4)
 
 
 def _draw_footer(ax, text: str):
-    ax.plot([0.032, 0.968], [0.088, 0.088], color=C_BORDER, lw=1.0, zorder=4)
+    ax.plot([0.032, 0.968], [0.088, 0.088], color=C_RULE, lw=1.2, zorder=4)
     ax.text(
-        0.032, 0.050, text,
+        0.032, 0.048, text,
         fontsize=FS_SMALL, color=C_SUB, va="center", ha="left", zorder=5,
     )
 
 
-def _save_fig(fig, path: str):
+def _collect_fig_texts(fig) -> list[str]:
+    texts = []
+    for a in fig.axes:
+        for t in a.texts:
+            s = t.get_text().strip()
+            if s:
+                texts.append(s)
+    return texts
+
+
+def _save_fig(fig, path: str, ctx: dict | None = None):
+    if ctx is not None:
+        ctx.setdefault("chart_texts", []).extend(_collect_fig_texts(fig))
     fig.savefig(path, dpi=100, facecolor=C_BG)
     plt.close(fig)
 
 
-# ---------- 장표 1: 오늘의 모모포트 ----------
-def render_chart_01_today(ctx: dict, out_path: str, page_total: int):
+# ---------- 장표 1: 오늘의 판정 (KPI 카드 폐기 · 판정 한 문장 + 도장 + 할 것 / 안 할 것) ----------
+def render_chart_01_verdict(ctx: dict, out_path: str):
     fig, ax = _new_canvas()
-    n_onset = ctx["onset_count"]
-    n_in = len(ctx["entered"])
-    n_out = len(ctx["exited"])
-    br = ctx["breadth_total"]
-    verdict = ctx["verdict_line"]
+    plan = ctx["plan"]
 
     _draw_header(
         ax,
-        title=verdict,
-        subtitle="오늘 모모포트 규칙 화면의 핵심 숫자 4개",
+        title=plan["verdict"],
         date_str=ctx["date_str"],
-        page_idx=1,
-        page_total=page_total,
+        stamp=plan["stamp"],
+        section_tag="오늘의 판정",
     )
 
-    # 2x2 대형 KPI 카드 (체온 제외 — 체온은 6장)
-    kpis = [
-        ("초입 종목", f"{n_onset}개", "규칙 통과 후보군", C_ACCENT),
-        ("오늘 신규 진입", f"{n_in}개", "오늘 새로 편입" if n_in > 0 else "신규 편입 없음", C_ACCENT if n_in > 0 else C_SUB),
-        ("오늘 이탈", f"{n_out}개", "규칙 밖으로 이동" if n_out > 0 else "이탈 종목 없음", C_WARN if n_out > 0 else C_SUB),
-        ("주봉 정배열 (브레드스)", f"{br:.1f}%", "기준 15% 미만 · 좁은 장" if br < 15.0 else "기준 15% 이상 · 확산", C_WARN if br < 15.0 else C_ACCENT),
-    ]
-    cw, ch = 0.454, 0.295
-    gap_x, gap_y = 0.028, 0.036
-    for idx, (label, big_val, sub_txt, bar_col) in enumerate(kpis):
-        col = idx % 2
-        row = idx // 2
-        x = 0.032 + col * (cw + gap_x)
-        y = 0.440 - row * (ch + gap_y)
-        _card(ax, x, y, cw, ch)
-        # 상단 얇은 상태 바 (강조색 또는 경고색만)
-        ax.add_patch(Rectangle((x + 0.018, y + ch - 0.014), 0.090, 0.008, facecolor=bar_col, edgecolor="none", zorder=4))
-        ax.text(x + 0.022, y + ch - 0.058, label, fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", zorder=5)
-        ax.text(x + 0.022, y + ch * 0.46, big_val, fontsize=54, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        ax.text(x + 0.022, y + 0.048, sub_txt, fontsize=FS_BODY, color=bar_col if bar_col == C_WARN else C_SUB, va="center", zorder=5)
+    # 좌측 칸: 내일 할 것
+    _card(ax, 0.032, 0.220, 0.454, 0.545, fc=C_CARD, ec=C_BORDER, lw=1.5)
+    ax.add_patch(Rectangle((0.032, 0.755), 0.454, 0.010, facecolor=C_RULE, edgecolor="none", zorder=4))
+    ax.text(0.056, 0.715, "내일 할 것", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.plot([0.052, 0.466], [0.678, 0.678], color=C_BORDER, lw=1.1, zorder=4)
 
-    # 하단 작은 한 줄: 코스피·코스닥 종가 + 주봉 정배열 코스피·코스닥 구분
+    for i, item in enumerate(plan["do_list"][:3]):
+        ry = 0.590 - i * 0.145
+        ax.text(0.056, ry, f"0{i + 1}", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", zorder=5)
+        ax.text(0.112, ry, item, fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+        if i < 2:
+            ax.plot([0.052, 0.466], [ry - 0.072, ry - 0.072], color=C_GRID, lw=1.0, zorder=3)
+
+    # 우측 칸: 내일 안 할 것 (주황 강조 — 규율의 차별점)
+    _card(ax, 0.514, 0.220, 0.454, 0.545, fc=C_CARD, ec=C_ACCENT, lw=1.7)
+    ax.add_patch(Rectangle((0.514, 0.755), 0.454, 0.010, facecolor=C_ACCENT, edgecolor="none", zorder=4))
+    ax.text(0.538, 0.715, "내일 안 할 것", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+    ax.plot([0.534, 0.948], [0.678, 0.678], color=C_BORDER, lw=1.1, zorder=4)
+
+    for i, item in enumerate(plan["dont_list"][:3]):
+        ry = 0.590 - i * 0.145
+        ax.text(0.538, ry, "금지", fontsize=19, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+        ax.text(0.594, ry, item, fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+        if i < 2:
+            ax.plot([0.534, 0.948], [ry - 0.072, ry - 0.072], color=C_GRID, lw=1.0, zorder=3)
+
+    # 하단 핵심 숫자 3개 한 줄 (초입 수 · 밴드 안 수 · 주봉 정배열 비율)
+    _card(ax, 0.032, 0.112, 0.936, 0.084, fc=C_CARD_ALT, ec=C_BORDER, lw=1.2)
+    core3 = (
+        f"초입 {ctx['onset_count']}종목    ·    "
+        f"매수밴드 안 {ctx['in_band_count']}종목    ·    "
+        f"주봉 정배열 {ctx['breadth_total']:.1f}% "
+        f"(코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%)"
+    )
+    ax.text(0.500, 0.154, core3, fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="center", zorder=5)
+
+    # 하단 각주 (지수 + 15:30 환율 종가)
     kp, kq = ctx["kospi"], ctx["kosdaq"]
-    footer = (
-        f"코스피 {kp['last']:,.2f} ({kp['chg']:+.2f}%)  ·  "
-        f"코스닥 {kq['last']:,.2f} ({kq['chg']:+.2f}%)    |    "
-        f"주봉 정배열  코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%"
+    fx = ctx.get("fx_1530")
+    fx_txt = (
+        f"  ·  원/달러 {fx['last']:,.1f}원 ({fx['diff_won']:+.1f}원, 15:30 종가)"
+        if (fx and fx.get("available"))
+        else ""
     )
-    _draw_footer(ax, footer)
-    _save_fig(fig, out_path)
+    _draw_footer(ax, f"코스피 {kp['last']:,.2f} ({kp['chg']:+.2f}%)  ·  코스닥 {kq['last']:,.2f} ({kq['chg']:+.2f}%){fx_txt}")
+    _save_fig(fig, out_path, ctx)
 
 
-# ---------- 장표 2: 초입 진입·이탈 ----------
-def render_chart_02_changes(ctx: dict, out_path: str, page_total: int):
+# ---------- 장표 2: 어제 계획, 오늘 결과 ----------
+def render_chart_02_plan_vs_result(ctx: dict, out_path: str):
+    fig, ax = _new_canvas()
+    cmp_data = ctx["plan_compare"]
+
+    if not cmp_data["has_prev"]:
+        title = "첫 규칙 일지 기록 — 내일부터 어제 계획과 대조한다"
+        _draw_header(ax, title=title, date_str=ctx["date_str"], stamp="기준점 기록", section_tag="어제 계획 · 오늘 결과")
+
+        _card(ax, 0.032, 0.125, 0.936, 0.635, fc=C_CARD, ec=C_BORDER, lw=1.5)
+        ax.text(0.056, 0.712, "오늘 저장되는 내일 대조 기준 (1장 계획 원문)", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+        ax.plot([0.052, 0.948], [0.674, 0.674], color=C_BORDER, lw=1.2, zorder=4)
+
+        items = [
+            ("할 것", ctx["plan"]["do_list"][0]),
+            ("할 것", ctx["plan"]["do_list"][2]),
+            ("안 할 것", ctx["plan"]["dont_list"][0]),
+        ]
+        for i, (tag, txt) in enumerate(items):
+            ry = 0.575 - i * 0.135
+            col = C_ACCENT if tag == "안 할 것" else C_TXT
+            ax.text(0.060, ry, tag, fontsize=FS_BODY, fontweight="bold", color=col, va="center", zorder=5)
+            ax.text(0.200, ry, txt, fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            if i < len(items) - 1:
+                ax.plot([0.052, 0.948], [ry - 0.067, ry - 0.067], color=C_GRID, lw=1.0, zorder=3)
+
+        ax.text(
+            0.056, 0.175,
+            f"오늘 기준 스냅샷: 초입 {ctx['onset_count']} · 밴드 안 {ctx['in_band_count']} · 신규 {len(ctx['entered'])} · 이탈 {len(ctx['exited'])} · 정배열 {ctx['breadth_total']:.1f}%",
+            fontsize=FS_BODY, color=C_SUB, va="center", zorder=5,
+        )
+        _draw_footer(ax, "내일 장 마감 후 오늘 계획을 원문 그대로 불러와 이행·유지·빗나감을 기록한다")
+        _save_fig(fig, out_path, ctx)
+        return
+
+    rows = cmp_data["rows"]
+    miss_cnt = sum(1 for r in rows if r["status"] == "빗나감")
+    if miss_cnt > 0:
+        title = f"{cmp_data['prev_date']} 계획 대조 — 빗나간 {miss_cnt}건도 그대로 남긴다"
+        stamp = "빗나감 기록"
+    else:
+        title = f"{cmp_data['prev_date']} 계획과 오늘 결과를 대조했다"
+        stamp = f"이행 {cmp_data['pass_rate_pct']:.0f}%"
+
+    _draw_header(ax, title=title, date_str=ctx["date_str"], stamp=stamp, section_tag="어제 계획 · 오늘 결과")
+
+    _card(ax, 0.032, 0.125, 0.936, 0.635, fc=C_CARD, ec=C_BORDER, lw=1.5)
+    ax.text(0.056, 0.718, f"어제 판정 ({cmp_data['prev_date']}): {cmp_data['prev_verdict']}", fontsize=FS_BODY, fontweight="bold", color=C_SUB, va="center", zorder=5)
+    ax.plot([0.052, 0.948], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
+
+    for i, r in enumerate(rows[:3]):
+        ry = 0.585 - i * 0.165
+        st_col = C_ACCENT if r["status"] in ("빗나감", "점검") else C_TXT
+        ax.text(0.058, ry + 0.028, f"[{r['kind']}]  {r['plan']}", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+        ax.text(0.058, ry - 0.030, f"→  {r['result']}", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
+        ax.text(0.942, ry, r["status"], fontsize=FS_HEAD, fontweight="bold", color=st_col, va="center", ha="right", zorder=5)
+        if i < min(len(rows), 3) - 1:
+            ax.plot([0.052, 0.948], [ry - 0.082, ry - 0.082], color=C_GRID, lw=1.0, zorder=3)
+
+    _draw_footer(ax, "어제 1장 계획 문장을 수정 없이 그대로 대조 · 빗나간 날도 지우지 않고 누적 기록")
+    _save_fig(fig, out_path, ctx)
+
+
+# ---------- 장표 3: 들어온 놈, 버티는 놈, 나간 놈 (생애주기 + 초입 주차/나이) ----------
+def render_chart_03_lifecycle(ctx: dict, out_path: str):
     fig, ax = _new_canvas()
     entered = ctx["entered"]
     exited = ctx["exited"]
-    n_in, n_out = len(entered), len(exited)
+    staying = ctx["staying"]
+    n_in, n_stay, n_out = len(entered), len(staying), len(exited)
 
-    if n_in == 0 and n_out == 0:
-        title = "오늘은 초입 진입도 이탈도 없다"
-    elif n_in == 0:
-        title = f"오늘은 새로 들어온 종목이 없다 (이탈 {n_out}개)"
-    elif n_out == 0:
-        title = f"오늘 초입에 {n_in}종목 새로 들어왔다"
+    title = f"들어온 놈 {n_in} · 버티는 놈 {n_stay} · 나간 놈 {n_out}"
+    _draw_header(ax, title=title, date_str=ctx["date_str"], stamp="생애주기", section_tag="순환과 나이")
+
+    # 3열 균등 분할
+    cols = [
+        (0.032, 0.300, f"들어온 놈 ({n_in})", C_ACCENT),
+        (0.350, 0.320, f"버티는 놈 ({n_stay})", C_TXT),
+        (0.688, 0.280, f"나간 놈 ({n_out})", C_SUB),
+    ]
+    for cx, cw, label, col in cols:
+        _card(ax, cx, 0.120, cw, 0.640, fc=C_CARD, ec=C_BORDER, lw=1.4)
+        ax.text(cx + 0.020, 0.720, label, fontsize=FS_HEAD, fontweight="bold", color=col, va="center", zorder=5)
+        ax.plot([cx + 0.016, cx + cw - 0.016], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
+
+    # 1열: 들어온 놈 (초입 주차 + RS)
+    if not entered:
+        ax.text(0.182, 0.410, "신규 진입 없음", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=5)
     else:
-        title = f"오늘 초입에 {n_in}종목 들어오고 {n_out}종목 나갔다"
-
-    _draw_header(
-        ax,
-        title=title,
-        subtitle="신규 진입은 RS · 종합 27점 · 정배열 주차, 이탈은 규칙 사유 기준",
-        date_str=ctx["date_str"],
-        page_idx=2,
-        page_total=page_total,
-    )
-
-    # 좌측: 신규 진입 (폭 0.59) / 우측: 이탈 (폭 0.32)
-    _card(ax, 0.032, 0.115, 0.590, 0.630)
-    ax.text(0.054, 0.708, f"신규 진입 ({n_in})", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
-
-    if n_in == 0:
-        ax.text(
-            0.327, 0.415, "오늘은 새로 들어온 종목이 없다",
-            fontsize=30, fontweight="bold", color=C_TXT, va="center", ha="center", zorder=5,
-        )
-        ax.text(
-            0.327, 0.345, "규칙을 통과한 신규 초입 후보 없음",
-            fontsize=FS_BODY, color=C_SUB, va="center", ha="center", zorder=5,
-        )
-    else:
-        # 헤더 행
-        ax.text(0.054, 0.648, "종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-        ax.text(0.325, 0.648, "RS", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-        ax.text(0.470, 0.648, "점수(27)", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-        ax.text(0.598, 0.648, "정배열", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-        ax.plot([0.050, 0.604], [0.620, 0.620], color=C_BORDER, lw=1.2, zorder=4)
-
-        show_in = entered[:6]
-        row_h = 0.078
-        for i, it in enumerate(show_in):
-            ry = 0.570 - i * row_h
-            if i % 2 == 1:
-                ax.add_patch(Rectangle((0.044, ry - 0.034), 0.566, 0.068, facecolor=C_CARD_ALT, edgecolor="none", zorder=3))
-            name_disp = it["name"][:10]
-            ax.text(0.054, ry, name_disp, fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-            ax.text(0.325, ry, f"{it['rs']}", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
-            ax.text(0.470, ry, it["score27"], fontsize=FS_BODY, color=C_TXT, va="center", ha="right", zorder=5)
-            ax.text(0.598, ry, f"{it['align_weeks']}주", fontsize=FS_BODY, color=C_SUB, va="center", ha="right", zorder=5)
+        for i, it in enumerate(entered[:6]):
+            ry = 0.630 - i * 0.082
+            ax.text(0.052, ry, it["name"][:8], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            ax.text(0.312, ry, f"{it['align_weeks']}주차 · RS {it['rs']}", fontsize=FS_SMALL, color=C_ACCENT, va="center", ha="right", zorder=5)
         if n_in > 6:
-            ax.text(0.054, 0.145, f"외 {n_in - 6}종목", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
+            ax.text(0.052, 0.145, f"외 {n_in - 6}종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
 
-    # 우측: 이탈 카드
-    _card(ax, 0.648, 0.115, 0.320, 0.630)
-    ax.text(0.670, 0.708, f"초입 이탈 ({n_out})", fontsize=FS_HEAD, fontweight="bold", color=C_WARN, va="center", zorder=5)
-
-    if n_out == 0:
-        ax.text(
-            0.808, 0.415, "이탈 종목 없음",
-            fontsize=28, fontweight="bold", color=C_TXT, va="center", ha="center", zorder=5,
-        )
+    # 2열: 버티는 놈 (기존 초입·진행 중 RS 상위 6개 + 주차/나이)
+    if not staying:
+        ax.text(0.510, 0.410, "유지 후보 없음", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=5)
     else:
-        ax.plot([0.666, 0.950], [0.620, 0.620], color=C_BORDER, lw=1.2, zorder=4)
-        for i, it in enumerate(exited[:5]):
-            ry = 0.555 - i * 0.105
-            ax.text(0.670, ry + 0.015, it["name"][:10], fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-            ax.text(0.946, ry + 0.015, it["change_text"], fontsize=FS_BODY, fontweight="bold", color=C_DN_TXT if "▼" in it["change_text"] else C_SUB, va="center", ha="right", zorder=5)
-            ax.text(0.670, ry - 0.032, it["reason_short"][:22], fontsize=FS_SMALL, color=C_WARN, va="center", zorder=5)
-        if n_out > 5:
-            ax.text(0.670, 0.145, f"외 {n_out - 5}종목", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
+        for i, it in enumerate(staying[:6]):
+            ry = 0.630 - i * 0.082
+            st_lbl = "진행" if it["stage"] == "progress" else "초입"
+            ax.text(0.370, ry, it["name"][:8], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            ax.text(0.650, ry, f"{st_lbl} {it['align_weeks']}주차 · RS {it['rs']}", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
+        if n_stay > 6:
+            ax.text(0.370, 0.145, f"외 {n_stay - 6}종목 (RS 순 접음)", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
 
-    _draw_footer(ax, f"당일 초입 전체 {ctx['onset_count']}종목 중 신규 {n_in} · 이탈 {n_out} (data.json 기준)")
-    _save_fig(fig, out_path)
+    # 3열: 나간 놈 (한 단어 사유)
+    if not exited:
+        ax.text(0.828, 0.410, "이탈 없음", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=5)
+    else:
+        for i, it in enumerate(exited[:6]):
+            ry = 0.630 - i * 0.088
+            ax.text(0.708, ry + 0.012, it["name"][:8], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            ax.text(0.950, ry + 0.012, it["reason_word"], fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
+            ax.text(0.708, ry - 0.026, it["change_text"], fontsize=18, color=C_SUB, va="center", zorder=5)
+        if n_out > 6:
+            ax.text(0.708, 0.145, f"외 {n_out - 6}종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
+
+    _draw_footer(ax, f"주차는 주봉 정배열 유지 나이 · 이탈 사유는 핵심 원인 1단어 표기 (초입 전체 {ctx['onset_count']}종목)")
+    _save_fig(fig, out_path, ctx)
 
 
-# ---------- 장표 3: 매수밴드 지도 (후보 종목) ----------
-def render_chart_03_buy_band(ctx: dict, out_path: str, page_total: int):
+# ---------- 장표 4: 기다림의 지도 (매수밴드 · "아직 안 산 이유"와 눌림까지 거리) ----------
+def render_chart_04_waiting_map(ctx: dict, out_path: str):
     fig, ax = _new_canvas()
     plans = ctx["buy_plans"]
-    in_band = [p for p in plans if p["position"] == "in"]
-    above = [p for p in plans if p["position"] == "above"]
-    below = [p for p in plans if p["position"] == "below"]
+    in_band = sorted([p for p in plans if p["position"] == "in"], key=lambda x: -x["rs"])
+    waiting = sorted([p for p in plans if p["position"] != "in"], key=lambda x: -x["rs"])
 
-    title = f"초입 후보 중 매수밴드 안은 {len(in_band)}개"
-    subtitle = f"전체 초입 {len(plans)}종목  ·  밴드 안 {len(in_band)}  ·  눌림 대기(밴드 위) {len(above)}  ·  밴드 아래 {len(below)}"
-    _draw_header(ax, title=title, subtitle=subtitle, date_str=ctx["date_str"], page_idx=3, page_total=page_total)
+    title = f"밴드 안 {len(in_band)}개 · 아직 안 보는 눌림 대기 {len(waiting)}개"
+    _draw_header(ax, title=title, date_str=ctx["date_str"], stamp="기다림의 지도", section_tag="매수밴드")
 
-    # 밴드 안 우선 + RS 순으로 상위 7개 표시, 나머지는 "외 N종목"
-    ordered = sorted(plans, key=lambda x: (0 if x["position"] == "in" else (1 if x["position"] == "below" else 2), -x["rs"]))
-    show = ordered[:7]
-    remain = len(ordered) - len(show)
+    # 좌측 카드: 밴드 안 (분할 검토 구간)
+    _card(ax, 0.032, 0.120, 0.454, 0.640, fc=C_CARD, ec=C_ACCENT, lw=1.6)
+    ax.text(0.056, 0.720, f"밴드 안 — 분할 검토 ({len(in_band)})", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+    ax.plot([0.050, 0.468], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
 
-    _card(ax, 0.032, 0.115, 0.936, 0.630)
-    ax.text(0.056, 0.708, "후보 종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-    ax.text(0.310, 0.708, "상태", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-    ax.text(0.620, 0.708, "현재가", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.text(0.865, 0.708, "매수밴드 (2차~1차)", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.text(0.944, 0.708, "RS", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.plot([0.050, 0.950], [0.678, 0.678], color=C_BORDER, lw=1.2, zorder=4)
-
-    row_h = 0.068
-    for i, p in enumerate(show):
-        ry = 0.636 - i * row_h
-        if i % 2 == 1:
-            ax.add_patch(Rectangle((0.044, ry - 0.032), 0.912, 0.064, facecolor=C_CARD_ALT, edgecolor="none", zorder=3))
-        is_in = p["position"] == "in"
-        dot_col = C_ACCENT if is_in else C_SUB
-        ax.add_patch(Rectangle((0.048, ry - 0.018), 0.006, 0.036, facecolor=dot_col, edgecolor="none", zorder=5))
-        ax.text(0.064, ry, p["name"][:11], fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        ax.text(0.310, ry, p["pos_label"], fontsize=FS_BODY, fontweight="bold" if is_in else "normal", color=C_ACCENT if is_in else C_SUB, va="center", zorder=5)
-        ax.text(0.620, ry, f"{p['cur']:,.0f}원", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="right", zorder=5)
-        ax.text(0.865, ry, f"{p['band_low']:,.0f} ~ {p['band_high']:,.0f}", fontsize=FS_BODY, color=C_SUB, va="center", ha="right", zorder=5)
-        ax.text(0.944, ry, f"{p['rs']}", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="right", zorder=5)
-
-    if remain > 0:
-        ax.text(0.056, 0.138, f"외 {remain}종목 (모두 눌림 대기 · RS 순 접음)", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-
-    _draw_footer(ax, "초입 후보 종목 기준 매수밴드 위치 (추격 매수 회피 · 분할 진입 참고)")
-    _save_fig(fig, out_path)
-
-
-# ---------- 장표 4: 내 포지션 (신규 — 금액 미표기, 비중 %·거리 %만) ----------
-def render_chart_04_positions(ctx: dict, out_path: str, page_total: int):
-    fig, ax = _new_canvas()
-    holdings = ctx["holdings"]
-
-    if not holdings:
-        title = "지금 보유 종목이 없다. 현금으로 기다리는 중"
-        subtitle = "규칙에 맞는 자리가 올 때까지 현금 비중 100% 유지"
-        _draw_header(ax, title=title, subtitle=subtitle, date_str=ctx["date_str"], page_idx=4, page_total=page_total)
-        _card(ax, 0.032, 0.160, 0.936, 0.560)
-        ax.add_patch(Rectangle((0.450, 0.580), 0.100, 0.010, facecolor=C_ACCENT, edgecolor="none", zorder=5))
-        ax.text(
-            0.500, 0.475, "보유 종목 0개  ·  현금 대기",
-            fontsize=40, fontweight="bold", color=C_TXT, va="center", ha="center", zorder=5,
-        )
-        ax.text(
-            0.500, 0.365, "지금 보유 종목이 없다. 현금으로 기다리는 중",
-            fontsize=FS_HEAD, color=C_SUB, va="center", ha="center", zorder=5,
-        )
-        ax.text(
-            0.500, 0.275,
-            f"초입 후보 {ctx['onset_count']}개 중 매수밴드 안 {ctx['in_band_count']}개 · 브레드스 {ctx['breadth_total']:.1f}%",
-            fontsize=FS_BODY, color=C_ACCENT, va="center", ha="center", zorder=5,
-        )
-        _draw_footer(ax, "내 포지션은 비중(%)과 방어선·익절 거리(%)만 공개하며 금액은 표기하지 않음")
-        _save_fig(fig, out_path)
-        return
-
-    near_cnt = sum(1 for h in holdings if h["stop_dist"] <= 5.0)
-    breach_cnt = sum(1 for h in holdings if h["breached"])
-    if breach_cnt > 0:
-        title = f"보유 {len(holdings)}종목 중 {breach_cnt}개 방어선 이탈 — 재점검 필요"
-    elif near_cnt > 0:
-        title = f"보유 {len(holdings)}종목 중 {near_cnt}개 방어선 5% 이내 접근"
+    if not in_band:
+        ax.text(0.259, 0.420, "밴드 안 후보 없음", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=5)
+        ax.text(0.259, 0.355, "가격이 밴드 안으로 내려오면 분할 검토", fontsize=FS_BODY, color=C_SUB, va="center", ha="center", zorder=5)
     else:
-        title = f"보유 {len(holdings)}종목, 모두 방어선 위에서 진행 중"
+        for i, p in enumerate(in_band[:6]):
+            ry = 0.630 - i * 0.080
+            ax.text(0.056, ry, p["name"][:9], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            ax.text(0.355, ry, f"{p['cur']:,.0f}원", fontsize=FS_BODY, color=C_SUB, va="center", ha="right", zorder=5)
+            ax.text(0.466, ry, f"RS {p['rs']}", fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
+            if i < min(len(in_band), 6) - 1:
+                ax.plot([0.050, 0.468], [ry - 0.040, ry - 0.040], color=C_GRID, lw=0.9, zorder=3)
+        if len(in_band) > 6:
+            ax.text(0.056, 0.145, f"외 {len(in_band) - 6}종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
 
-    _draw_header(
-        ax,
-        title=title,
-        subtitle="보유 비중(%) · 평단 대비 · ATR 방어선 거리 · 1차 익절 거리 (금액 미표기)",
-        date_str=ctx["date_str"],
-        page_idx=4,
-        page_total=page_total,
-    )
+    # 우측 카드: 아직 안 보는 이유 — 눌림까지 남은 거리 (%)
+    _card(ax, 0.514, 0.120, 0.454, 0.640, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.538, 0.720, f"아직 안 보는 이유 — 눌림 대기 ({len(waiting)})", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.plot([0.532, 0.950], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
 
-    _card(ax, 0.032, 0.115, 0.936, 0.630)
-    ax.text(0.056, 0.708, "보유 종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-    ax.text(0.370, 0.708, "비중", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.text(0.530, 0.708, "평단 대비", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.text(0.760, 0.708, "방어선 거리", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.text(0.944, 0.708, "1차 익절까지", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-    ax.plot([0.050, 0.950], [0.678, 0.678], color=C_BORDER, lw=1.2, zorder=4)
+    if not waiting:
+        ax.text(0.741, 0.420, "눌림 대기 종목 없음", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", ha="center", zorder=5)
+    else:
+        for i, p in enumerate(waiting[:6]):
+            ry = 0.630 - i * 0.080
+            # 밴드 상단까지 내려와야 할 거리(%)
+            pull_pct = ((p["band_high"] - p["cur"]) / p["cur"] * 100.0) if p["cur"] > 0 else 0.0
+            dist_lbl = f"눌림 {pull_pct:+.1f}%" if pull_pct < 0 else "밴드 아래"
+            ax.text(0.538, ry, p["name"][:9], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+            ax.text(0.815, ry, f"RS {p['rs']}", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
+            ax.text(0.948, ry, dist_lbl, fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
+            if i < min(len(waiting), 6) - 1:
+                ax.plot([0.532, 0.950], [ry - 0.040, ry - 0.040], color=C_GRID, lw=0.9, zorder=3)
+        if len(waiting) > 6:
+            ax.text(0.538, 0.145, f"외 {len(waiting) - 6}종목 (추격 금지 · RS 순 접음)", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
 
-    show = holdings[:7]
-    for i, h in enumerate(show):
-        ry = 0.628 - i * 0.075
-        if i % 2 == 1:
-            ax.add_patch(Rectangle((0.044, ry - 0.032), 0.912, 0.064, facecolor=C_CARD_ALT, edgecolor="none", zorder=3))
-        is_warn = h["breached"] or h["stop_dist"] <= 5.0
-        stop_txt = f"{h['stop_dist']:+.1f}% (이탈=재점검)" if h["breached"] else f"{h['stop_dist']:+.1f}%"
-        ax.text(0.056, ry, h["name"][:11], fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        ax.text(0.370, ry, f"{h['weight_pct']:.1f}%", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="right", zorder=5)
-        ax.text(0.530, ry, f"{h['pnl_pct']:+.1f}%", fontsize=FS_BODY, fontweight="bold", color=dir_color(h["pnl_pct"]), va="center", ha="right", zorder=5)
-        ax.text(0.760, ry, stop_txt, fontsize=FS_BODY, fontweight="bold", color=C_WARN if is_warn else C_TXT, va="center", ha="right", zorder=5)
-        ax.text(0.944, ry, f"{h['tp1_dist']:+.1f}%", fontsize=FS_BODY, color=C_ACCENT, va="center", ha="right", zorder=5)
-
-    if len(holdings) > 7:
-        ax.text(0.056, 0.138, f"외 {len(holdings) - 7}종목", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-
-    _draw_footer(ax, "방어선 이탈은 자동 매도 지시가 아닌 재점검 알림 · 금액은 공개하지 않음")
-    _save_fig(fig, out_path)
+    _draw_footer(ax, "밴드 밖 종목은 추격하지 않는다 — 가격이 매수밴드 안으로 내려오면 분할로 본다")
+    _save_fig(fig, out_path, ctx)
 
 
-# ---------- 장표 5: 방어선 거리 (후보 종목 — 보유 종목 중복 제거) ----------
-def render_chart_05_stop_distance(ctx: dict, out_path: str, page_total: int):
+# ---------- 장표 5: 지킬 것 (방어선) + 시장 폭 (범용 지표 제거) ----------
+def render_chart_05_defense_and_breadth(ctx: dict, out_path: str):
     fig, ax = _new_canvas()
     stops = ctx["candidate_stops"]
     breached = [s for s in stops if s["dist"] <= 0.0]
     within5 = [s for s in stops if 0.0 < s["dist"] <= 5.0]
-    alert_n = len(breached) + len(within5)
+    br = ctx["breadth_total"]
+    cycle_tag, cycle_line = classify_breadth_cycle(br, ctx["breadth_series"])
 
     if breached:
-        title = f"후보 중 방어선 이탈 {len(breached)}개 · 5% 이내 {len(within5)}개"
+        title = f"방어선 이탈 {len(breached)}개 · 5% 이내 {len(within5)}개, 시장은 {cycle_tag}"
     elif within5:
-        title = f"후보 중 방어선 5% 이내 접근은 {len(within5)}개"
+        title = f"방어선 5% 이내 {len(within5)}개 경계, 시장은 {cycle_tag}"
     else:
-        title = f"후보 {len(stops)}종목 모두 방어선 5% 밖 여유 구간"
+        title = f"초입·진행 전체 방어선 여유, 시장은 {cycle_tag}"
 
-    subtitle = "초입·진행 후보 종목의 현재가 대비 주봉 ATR 방어선 거리 (보유 종목 제외)"
-    _draw_header(ax, title=title, subtitle=subtitle, date_str=ctx["date_str"], page_idx=5, page_total=page_total)
+    _draw_header(ax, title=title, date_str=ctx["date_str"], stamp=cycle_tag, section_tag="지킬 것 · 시장 폭")
 
-    _card(ax, 0.032, 0.115, 0.936, 0.630)
-    show = stops[:7]
+    # 좌측 카드: 초입·진행 종목 ATR 방어선 거리
+    _card(ax, 0.032, 0.120, 0.540, 0.640, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.054, 0.720, "지킬 것 — 주봉 ATR 방어선 거리", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.plot([0.048, 0.556], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
+
+    show = stops[:6]
     remain = len(stops) - len(show)
-
-    # 가로 막대 차트 영역: x=0.33 ~ 0.80 (0% 기준선 = 0.42)
-    zero_x = 0.44
+    zero_x = 0.305
     max_pos = max([s["dist"] for s in show if s["dist"] > 0] + [15.0])
     max_neg = max([abs(s["dist"]) for s in show if s["dist"] < 0] + [10.0])
 
-    ax.plot([zero_x, zero_x], [0.165, 0.705], color=C_WARN, lw=1.6, ls="--", zorder=4)
-    ax.text(zero_x, 0.722, "방어선 0%", fontsize=FS_SMALL, fontweight="bold", color=C_WARN, ha="center", va="center", zorder=5)
+    ax.plot([zero_x, zero_x], [0.195, 0.660], color=C_ACCENT, lw=1.5, ls="--", zorder=4)
 
-    row_h = 0.074
     for i, s in enumerate(show):
-        ry = 0.648 - i * row_h
+        ry = 0.620 - i * 0.078
         d = s["dist"]
         is_breach = d <= 0.0
         is_near = 0.0 < d <= 5.0
-        bar_col = C_WARN if (is_breach or is_near) else C_ACCENT
+        bar_col = C_ACCENT if (is_breach or is_near) else C_RULE
 
-        ax.text(0.056, ry, s["name"][:10], fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        st_lbl = "진행" if s["stage"] == "progress" else "초입"
-        ax.text(0.295, ry, st_lbl, fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
-
+        ax.text(0.052, ry, s["name"][:8], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
         if d >= 0:
-            bw = min(0.36, (d / max(max_pos, 15.0)) * 0.34)
-            ax.add_patch(Rectangle((zero_x, ry - 0.018), max(bw, 0.008), 0.036, facecolor=bar_col, edgecolor="none", zorder=5))
+            bw = min(0.110, (d / max(max_pos, 15.0)) * 0.105)
+            ax.add_patch(Rectangle((zero_x, ry - 0.016), max(bw, 0.006), 0.032, facecolor=bar_col, edgecolor="none", zorder=5))
         else:
-            bw = min(0.11, (abs(d) / max(max_neg, 10.0)) * 0.10)
-            ax.add_patch(Rectangle((zero_x - bw, ry - 0.018), bw, 0.036, facecolor=C_WARN, edgecolor="none", zorder=5))
+            bw = min(0.065, (abs(d) / max(max_neg, 10.0)) * 0.060)
+            ax.add_patch(Rectangle((zero_x - bw, ry - 0.016), bw, 0.032, facecolor=C_ACCENT, edgecolor="none", zorder=5))
 
         if is_breach:
-            lbl = f"{d:+.1f}% · 이탈 = 재점검"
-            ax.text(0.946, ry, lbl, fontsize=FS_BODY, fontweight="bold", color=C_WARN, va="center", ha="right", zorder=5)
+            lbl = f"{d:+.1f}% 이탈=재점검"
+            ax.text(0.554, ry, lbl, fontsize=19, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
         elif is_near:
-            ax.text(0.946, ry, f"+{d:.1f}% · 근접 주의", fontsize=FS_BODY, fontweight="bold", color=C_WARN, va="center", ha="right", zorder=5)
+            ax.text(0.554, ry, f"+{d:.1f}% 근접", fontsize=19, fontweight="bold", color=C_ACCENT, va="center", ha="right", zorder=5)
         else:
-            ax.text(0.946, ry, f"+{d:.1f}%", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="right", zorder=5)
+            ax.text(0.554, ry, f"+{d:.1f}%", fontsize=19, fontweight="bold", color=C_TXT, va="center", ha="right", zorder=5)
 
-    if remain > 0:
-        ax.text(0.056, 0.138, f"외 {remain}종목 (방어선 거리 여유 순 접음)", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
+    note_line = f"외 {remain}종목 여유 · 이탈=재점검 (자동 매도 아님)" if remain > 0 else "이탈=재점검 알림 (자동 매도 아님)"
+    ax.text(0.052, 0.145, note_line, fontsize=18.5, color=C_SUB, va="center", zorder=5)
 
-    _draw_footer(ax, "방어선 이탈은 재점검 알림이며 자동 매도 지시가 아님 (주봉 종가 확정 기준)")
-    _save_fig(fig, out_path)
+    # 우측 카드: 주봉 정배열 비율 추이 + 순환 위치 1줄 해석
+    _card(ax, 0.594, 0.120, 0.374, 0.640, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.616, 0.720, "시장 폭 — 주봉 정배열 8주", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.plot([0.610, 0.952], [0.682, 0.682], color=C_BORDER, lw=1.2, zorder=4)
 
-
-# ---------- 장표 6: 시장 폭과 체온 (배경 시장 1장 압축, 글로벌 과밀 시 제외) ----------
-def render_chart_06_breadth_temp(ctx: dict, out_path: str, page_total: int):
-    fig, ax = _new_canvas()
-    temp = ctx["market_temp"]
-    br = ctx["breadth_total"]
-
-    status_word = "좁다" if br < 15.0 else "넓어지고 있다"
-    title = f"시장 체온 {temp:.1f}pt, 주봉 정배열은 {br:.1f}%로 {status_word}"
-    subtitle = "최근 8주 브레드스 추이와 업종·환율 배경 (글로벌 지표는 과밀 방지로 생략)"
-    _draw_header(ax, title=title, subtitle=subtitle, date_str=ctx["date_str"], page_idx=6, page_total=page_total)
-
-    # 좌측 카드: 최근 8주 브레드스(주봉 정배열 %) 선 그래프
-    _card(ax, 0.032, 0.250, 0.560, 0.495)
-    ax.text(0.056, 0.708, "주봉 정배열 비율 추이 (최근 8주)", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-
-    bseries = ctx["breadth_series"][-40:]  # 약 8주 (40거래일)
+    bseries = ctx["breadth_series"][-40:]
     if len(bseries) >= 2:
-        inset = fig.add_axes([0.085, 0.305, 0.480, 0.355], facecolor=C_CARD)
+        inset = fig.add_axes([0.642, 0.310, 0.305, 0.335], facecolor=C_CARD)
         xs = np.arange(len(bseries))
         ys = np.array([float(x["alignedPct"]) for x in bseries])
-        inset.plot(xs, ys, color=C_ACCENT, lw=3.2, zorder=4)
-        inset.fill_between(xs, ys, 0, color=C_ACCENT, alpha=0.14, zorder=3)
-        # 기준선 15%
-        inset.axhline(15.0, color=C_WARN, ls="--", lw=1.8, zorder=3)
-        inset.text(xs[-1], 15.7, "진입 기준 15%", fontsize=17, fontweight="bold", color=C_WARN, va="bottom", ha="right")
-        # 마지막 점 강조
-        inset.scatter([xs[-1]], [ys[-1]], color=C_TXT, s=80, zorder=6)
-        inset.text(xs[-1], ys[-1] + 1.2, f"{ys[-1]:.1f}%", fontsize=19, fontweight="bold", color=C_TXT, ha="right")
-
-        ymax = max(20.0, float(np.max(ys)) + 4.0)
+        inset.plot(xs, ys, color=C_RULE, lw=2.8, zorder=4)
+        inset.fill_between(xs, ys, 0, color=C_BORDER, alpha=0.25, zorder=3)
+        inset.axhline(15.0, color=C_ACCENT, ls="--", lw=1.6, zorder=3)
+        inset.text(xs[-1], 15.8, "기준 15%", fontsize=16, fontweight="bold", color=C_ACCENT, va="bottom", ha="right")
+        inset.scatter([xs[-1]], [ys[-1]], color=C_ACCENT, s=75, zorder=6)
+        inset.text(xs[-1], ys[-1] + 1.3, f"{ys[-1]:.1f}%", fontsize=18, fontweight="bold", color=C_TXT, ha="right")
+        ymax = max(22.0, float(np.max(ys)) + 4.0)
         inset.set_ylim(0, ymax)
         inset.set_xlim(0, len(xs) - 1)
-        tick_idx = [0, len(xs) // 2, len(xs) - 1]
+        tick_idx = [0, len(xs) - 1]
         inset.set_xticks(tick_idx)
-        inset.set_xticklabels([bseries[i]["time"][5:] for i in tick_idx], fontsize=17, color=C_SUB)
-        inset.tick_params(axis="y", labelsize=17, colors=C_SUB)
+        inset.set_xticklabels([bseries[i]["time"][5:] for i in tick_idx], fontsize=16, color=C_SUB)
+        inset.tick_params(axis="y", labelsize=16, colors=C_SUB)
         for sp in ("top", "right"):
             inset.spines[sp].set_visible(False)
         for sp in ("left", "bottom"):
             inset.spines[sp].set_color(C_BORDER)
-        inset.grid(axis="y", color=C_BORDER, alpha=0.5, lw=0.8)
+        inset.grid(axis="y", color=C_GRID, lw=0.8)
 
-    # 우측 카드: 시장 체온 + 핵심 구성축 2개
-    _card(ax, 0.616, 0.250, 0.352, 0.495)
-    ax.text(0.640, 0.708, "시장 체온", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", zorder=5)
-    ax.text(0.640, 0.605, f"{temp:.1f}pt", fontsize=50, fontweight="bold", color=C_TXT, va="center", zorder=5)
-
-    # 간단한 체온 게이지 바 (0~100)
-    gx, gy, gw, gh = 0.640, 0.515, 0.304, 0.022
-    ax.add_patch(Rectangle((gx, gy), gw, gh, facecolor=C_CARD_ALT, edgecolor=C_BORDER, lw=1.0, zorder=4))
-    fill_w = gw * max(0.0, min(1.0, temp / 100.0))
-    ax.add_patch(Rectangle((gx, gy), fill_w, gh, facecolor=C_WARN if temp >= 65 else C_ACCENT, edgecolor="none", zorder=5))
-
-    # 체온 구성축 중 가장 극단/눈에 띄는 2개
-    axes_list = ctx["thermo_axes"][:2]
-    for i, ax_item in enumerate(axes_list):
-        ay = 0.420 - i * 0.115
-        ax.text(0.640, ay + 0.018, ax_item["name"], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        ax.text(0.944, ay + 0.018, f"{ax_item['score']:.1f} ({ax_item['status']})", fontsize=FS_BODY, fontweight="bold", color=C_WARN if ax_item["status"] in ("부담", "공포", "과열") else C_ACCENT, va="center", ha="right", zorder=5)
-        ax.text(0.640, ay - 0.028, ax_item["desc"][:24], fontsize=17, color=C_SUB, va="center", zorder=5)
-
-    # 하단 카드: 업종 상·하위 각 2개 + 환율 15:30 종가 한 줄
-    _card(ax, 0.032, 0.112, 0.936, 0.112)
-    top2 = " · ".join(f"{s['name']}({s['rs']:.0f})" for s in ctx["sectors_top2"])
-    bot2 = " · ".join(f"{s['name']}({s['rs']:.0f})" for s in ctx["sectors_bot2"])
-    ax.text(0.056, 0.186, f"업종 강세  {top2}    |    약세  {bot2}", fontsize=FS_BODY, color=C_TXT, va="center", zorder=5)
+    # 순환 위치 해석 박스
+    _card(ax, 0.614, 0.145, 0.334, 0.110, fc=C_ACCENT_SOFT, ec=C_ACCENT, lw=1.1, radius=0.008)
+    ax.text(0.630, 0.218, f"순환 위치: {cycle_tag}", fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+    ax.text(
+        0.630, 0.172,
+        f"코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%",
+        fontsize=18.5, color=C_TXT, va="center", zorder=5,
+    )
 
     fx = ctx.get("fx_1530")
-    if fx and fx.get("available"):
-        fx_line = (
-            f"원/달러 (15:30 종가)  {fx['last']:,.1f}원 "
-            f"({fx['diff_won']:+.1f}원, {fx['chg_pct']:+.2f}%)"
-        )
-        ax.text(0.056, 0.136, fx_line, fontsize=FS_BODY, fontweight="bold", color=dir_color(fx["diff_won"]), va="center", zorder=5)
-    else:
-        ax.text(0.056, 0.136, "원/달러 15:30 종가: 외부 대조 미확보로 생략", fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
-
-    _draw_footer(
-        ax,
-        f"주봉 정배열  코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%  (통합 {br:.1f}%)",
+    fx_txt = (
+        f"원/달러 {fx['last']:,.1f}원 ({fx['diff_won']:+.1f}원, {fx['chg_pct']:+.2f}%, 15:30 종가)"
+        if (fx and fx.get("available"))
+        else "원/달러 15:30 종가 미확보로 생략"
     )
-    _save_fig(fig, out_path)
+    _draw_footer(ax, f"주봉 종가 확정 기준 · {fx_txt}")
+    _save_fig(fig, out_path, ctx)
 
 
-# ---------- 장표 7 (금요일 전용): 신호 기록 ----------
-def render_chart_07_signal_record(ctx: dict, out_path: str, page_total: int):
+# ---------- 장표 6 (금요일 전용): 이번 주 복기 ----------
+def render_chart_06_weekly_review(ctx: dict, out_path: str):
     fig, ax = _new_canvas()
     sv = ctx["signal_verify"]
     live = sv["live"]
     retro = sv["retro"]
+    wk = ctx["weekly_plan_stats"]
 
-    title = f"신호 기록 누적 {sv['total_n']}건 — 실측과 소급을 나눠 본다"
-    subtitle = "주봉 확정 금요일 전용 점검 · 성과가 나쁜 구간과 표본 부족을 그대로 기록"
-    _draw_header(ax, title=title, subtitle=subtitle, date_str=ctx["date_str"], page_idx=7, page_total=page_total)
+    title = f"이번 주 복기 — 신호 {sv['total_n']}건, 계획 기록 {wk['days']}일"
+    _draw_header(ax, title=title, date_str=ctx["date_str"], stamp="주간 복기", section_tag="금요일 복기")
 
-    # 상단 2카드: 실측 vs 소급 명확 분리
-    _card(ax, 0.032, 0.495, 0.454, 0.250)
-    ax.text(0.056, 0.708, f"실측 기록  ({live['n']}건)", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+    # 상단 2카드: 주간 계획 이행 + 실측/소급 분리 기록
+    _card(ax, 0.032, 0.505, 0.454, 0.255, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.056, 0.720, "이번 주 계획 대조", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    if wk["checked"] > 0:
+        ax.text(0.056, 0.635, f"계획 이행·유지 {wk['rate']:.0f}% ({wk['ok']}/{wk['checked']})", fontsize=FS_HEAD, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+        ax.text(0.056, 0.560, f"빗나감 {wk['missed']}건도 삭제 없이 누적 보관", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
+    else:
+        ax.text(0.056, 0.635, f"이번 주 기록 {wk['days']}일 — 대조 표본 축적 중", fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
+        ax.text(0.056, 0.560, "매일 1장 계획을 저장해 다음 날 자동 대조", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
+
+    _card(ax, 0.514, 0.505, 0.454, 0.255, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.538, 0.720, f"신호 기록 (실측 {live['n']} · 소급 {retro['n']})", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    r20 = f"{retro['med_d20']:+.2f}%" if retro["med_d20"] is not None else "—"
     if live["n_d5"] == 0:
-        ax.text(0.056, 0.625, "아직 D+5/D+20 완료 표본이 적다", fontsize=FS_BODY, fontweight="bold", color=C_WARN, va="center", zorder=5)
-        cur_txt = f"진행 중 현재 중앙값 {live['med_cur']:+.2f}%" if live["med_cur"] is not None else "집계 중"
-        ax.text(0.056, 0.555, cur_txt, fontsize=FS_BODY, color=C_TXT, va="center", zorder=5)
+        ax.text(0.538, 0.635, f"실측 D+5 완료 표본 부족 (진행 {live['n']}건)", fontsize=FS_BODY, fontweight="bold", color=C_ACCENT, va="center", zorder=5)
     else:
         d5 = f"{live['med_d5']:+.2f}%" if live["med_d5"] is not None else "—"
-        d20 = f"{live['med_d20']:+.2f}%" if live["med_d20"] is not None else "—"
-        ax.text(0.056, 0.620, f"D+5 중앙값 {d5} (n={live['n_d5']})", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
-        ax.text(0.056, 0.555, f"D+20 중앙값 {d20} (n={live['n_d20']})", fontsize=FS_BODY, color=C_SUB, va="center", zorder=5)
-
-    _card(ax, 0.514, 0.495, 0.454, 0.250)
-    ax.text(0.538, 0.708, f"소급 참고  ({retro['n']}건 · 실측 아님)", fontsize=FS_HEAD, fontweight="bold", color=C_SUB, va="center", zorder=5)
-    r5 = f"{retro['med_d5']:+.2f}%" if retro["med_d5"] is not None else "—"
-    r20 = f"{retro['med_d20']:+.2f}%" if retro["med_d20"] is not None else "—"
-    ax.text(0.538, 0.620, f"D+5 중앙값 {r5}  ·  D+20 중앙값 {r20}", fontsize=FS_BODY, fontweight="bold", color=dir_color(retro["med_d20"] or 0), va="center", zorder=5)
-    neg_note = "소급 중앙값이 음수인 구간 — 기술 조건만 재현한 참고치" if (retro["med_d20"] or 0) < 0 else "기술적 정배열 전환만 재현한 참고치"
-    ax.text(0.538, 0.555, neg_note, fontsize=18, color=C_WARN if (retro["med_d20"] or 0) < 0 else C_SUB, va="center", zorder=5)
+        ax.text(0.538, 0.635, f"실측 D+5 중앙값 {d5} (n={live['n_d5']})", fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.text(0.538, 0.560, f"소급 D+20 중앙값 {r20} (음수 구간 포함 · 실측 아님)", fontsize=18.5, color=C_SUB, va="center", zorder=5)
 
     # 하단 카드: 최근 실측 5건 경과
-    _card(ax, 0.032, 0.115, 0.936, 0.355)
-    ax.text(0.056, 0.432, "최근 실측 신호 5건 경과", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
-    ax.plot([0.050, 0.950], [0.398, 0.398], color=C_BORDER, lw=1.2, zorder=4)
+    _card(ax, 0.032, 0.120, 0.936, 0.355, fc=C_CARD, ec=C_BORDER, lw=1.4)
+    ax.text(0.056, 0.438, "최근 실측 신호 5건 경과 (표본 수 명시)", fontsize=FS_HEAD, fontweight="bold", color=C_TXT, va="center", zorder=5)
+    ax.plot([0.050, 0.950], [0.402, 0.402], color=C_BORDER, lw=1.2, zorder=4)
 
     for i, ev in enumerate(sv["recent_live"][:5]):
-        ry = 0.352 - i * 0.054
+        ry = 0.355 - i * 0.054
         ax.text(0.056, ry, ev["date"][5:], fontsize=FS_SMALL, color=C_SUB, va="center", zorder=5)
         ax.text(0.175, ry, ev["name"][:10], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", zorder=5)
         ax.text(0.520, ry, f"D+{ev['elapsed']}", fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
         val = ev["ret_d5"] if ev["ret_d5"] is not None else ev["ret_cur"]
         tag = "D+5" if ev["ret_d5"] is not None else "진행중"
         vtxt = f"{val:+.2f}% ({tag})" if val is not None else "집계 전"
-        ax.text(0.944, ry, vtxt, fontsize=FS_BODY, fontweight="bold", color=dir_color(val or 0), va="center", ha="right", zorder=5)
+        ax.text(0.944, ry, vtxt, fontsize=FS_BODY, fontweight="bold", color=C_ACCENT if (val or 0) < 0 else C_TXT, va="center", ha="right", zorder=5)
 
-    _draw_footer(ax, "실측과 소급을 분리 집계 · 과거 기록은 규칙 검증용이며 미래 성과를 의미하지 않음")
-    _save_fig(fig, out_path)
+    _draw_footer(ax, "검증 기록은 나쁜 구간도 그대로 남긴다 · 과거 기록은 규칙 점검용이며 수익을 보장하지 않음")
+    _save_fig(fig, out_path, ctx)
 
 
-# ---------- 원고 생성 (모모포트 관점 · 드라이한 기록 + 촌철살인) ----------
+# ---------- 원고 생성 (제목에 감정 · 본문에 사실과 조건문 계획 · 마지막 촌철살인 고정) ----------
 def build_title_and_verdict(ctx: dict) -> tuple[str, str]:
     n_in = len(ctx["entered"])
     n_out = len(ctx["exited"])
@@ -1140,125 +1297,126 @@ def build_title_and_verdict(ctx: dict) -> tuple[str, str]:
     near_n = sum(1 for s in ctx["candidate_stops"] if s["dist"] <= 5.0)
 
     if n_in >= 3 and br < 15.0:
-        title = "초입은 늘었는데 시장은 아직 좁다"
-        verdict = f"초입 {n_in}종목 새로 들어왔다. 시장은 아직 좁다."
+        title = "초입은 늘었는데 판은 여전히 좁다 — 욕심낼 자리가 아니다"
     elif n_in == 0 and n_out > 0:
-        title = "새로 들어온 종목 없이 자리만 비워진 날"
-        verdict = f"신규 초입 0개, 이탈 {n_out}개. 기다리는 쪽이 맞다."
+        title = "새 얼굴은 없고 자리만 비었다 — 억지로 손대지 않는다"
     elif near_n >= 4:
-        title = "방어선 근처 종목이 늘어난 날"
-        verdict = f"방어선 5% 이내 후보가 {near_n}개다. 지킬 자리부터 본다."
+        title = "방어선 턱밑까지 내려온 날 — 지킬 선부터 다시 본다"
     elif br >= 15.0 and n_in >= 1:
-        title = "시장이 넓어지면서 초입도 붙기 시작했다"
-        verdict = f"주봉 정배열 {br:.1f}%, 초입 {n_in}종목 신규 진입."
+        title = "판이 조금 넓어졌다 — 그래도 규칙 밖으로는 안 나간다"
     else:
-        title = f"초입 {ctx['onset_count']}개, 규칙 안에서 자리만 확인한 날"
-        verdict = f"초입 {ctx['onset_count']}개 · 신규 {n_in} · 이탈 {n_out}. 브레드스 {br:.1f}%."
-    return title, verdict
+        title = f"초입 {ctx['onset_count']}개, 요란할 것 없이 규칙만 확인한 날"
+    return title, ctx["plan"]["verdict"]
 
 
 def build_post_markdown(ctx: dict) -> tuple[str, str]:
-    """모모포트 판정 → 진입·이탈 → 매수밴드·내 포지션·방어선 → 시장 배경 한 줄 → 촌철살인 마무리."""
+    """규칙 일지 원고: 감정 제목 → 오늘 판정(할 것/안 할 것) → 어제 대조 → 생애주기 → 기다림·방어선 → 각주 → 촌철살인."""
     title = ctx["title"]
+    plan = ctx["plan"]
+    cmp_data = ctx["plan_compare"]
     n_onset = ctx["onset_count"]
     entered = ctx["entered"]
     exited = ctx["exited"]
     in_band = [p for p in ctx["buy_plans"] if p["position"] == "in"]
-    holdings = ctx["holdings"]
+    waiting = [p for p in ctx["buy_plans"] if p["position"] != "in"]
     stops = ctx["candidate_stops"]
     breached = [s for s in stops if s["dist"] <= 0.0]
     within5 = [s for s in stops if 0.0 < s["dist"] <= 5.0]
     kp, kq = ctx["kospi"], ctx["kosdaq"]
     fx = ctx.get("fx_1530")
+    cycle_tag, _ = classify_breadth_cycle(ctx["breadth_total"], ctx["breadth_series"])
 
     lines = [f"# {title}", ""]
 
-    # 1. 오늘의 모모포트 판정
+    # 1. 오늘의 판정 + 내일 할 것 / 안 할 것
     lines.append(
-        f"{ctx['date_str']} 모모포트 초입은 {n_onset}종목이다. "
-        f"오늘 {len(entered)}종목이 새로 들어오고 {len(exited)}종목이 나갔다. "
-        f"주봉 정배열 비율은 {ctx['breadth_total']:.1f}%(코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%)로 "
-        f"{'기준선 15% 아래에 머물러 있다.' if ctx['breadth_total'] < 15.0 else '기준선 15% 위로 올라섰다.'}"
+        f"{ctx['date_str']} 규칙 일지 판정은 **{plan['verdict']}** [{plan['stamp']}]이다. "
+        f"초입 후보는 {n_onset}종목, 매수밴드 안은 {len(in_band)}종목, 주봉 정배열 비율은 "
+        f"{ctx['breadth_total']:.1f}%(코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%)로 {cycle_tag} 구간이다."
     )
+    lines.append(f"**내일 할 것**: {plan['do_list'][0]}. {plan['do_list'][2]}.")
+    lines.append(f"**내일 안 할 것**: {plan['dont_list'][0]}. {plan['dont_list'][1]}.")
     lines.append("")
 
-    # 2. 진입·이탈
+    # 2. 어제 계획, 오늘 결과
+    if cmp_data["has_prev"]:
+        summary_rows = " / ".join(f"{r['plan']} → {r['result']}({r['status']})" for r in cmp_data["rows"])
+        lines.append(f"**어제({cmp_data['prev_date']}) 계획 대조**: {summary_rows}.")
+    else:
+        lines.append("**계획 대조 기록**: 오늘 계획을 첫 기준점으로 저장했다. 내일부터 어제 계획과 오늘 결과를 같은 자리에서 대조한다.")
+    lines.append("")
+
+    # 3. 생애주기 (들어온 놈 · 버티는 놈 · 나간 놈)
     if entered:
-        in_names = ", ".join(f"{e['name']}(RS {e['rs']})" for e in entered)
-        lines.append(f"**신규 진입({len(entered)})**: {in_names}.")
+        in_txt = ", ".join(f"{e['name']}({e['align_weeks']}주차 · RS {e['rs']})" for e in entered)
+        lines.append(f"**들어온 놈({len(entered)})**: {in_txt}.")
     else:
-        lines.append("**신규 진입(0)**: 오늘은 새로 들어온 종목이 없다.")
+        lines.append("**들어온 놈(0)**: 오늘은 규칙 안으로 새로 들어온 종목이 없다.")
     if exited:
-        ex_names = ", ".join(f"{e['name']}({e['reason_short']})" for e in exited)
-        lines.append(f"**초입 이탈({len(exited)})**: {ex_names}.")
+        ex_txt = ", ".join(f"{e['name']}({e['reason_word']})" for e in exited)
+        lines.append(f"**나간 놈({len(exited)})**: {ex_txt}.")
     else:
-        lines.append("**초입 이탈(0)**: 오늘 규칙 밖으로 밀려난 종목은 없다.")
+        lines.append("**나간 놈(0)**: 오늘 규칙 밖으로 나간 종목은 없다.")
     lines.append("")
 
-    # 3. 매수밴드 · 내 포지션 · 방어선
+    # 4. 기다림의 지도 + 지킬 것 (조건문 계획)
     if in_band:
         b_names = ", ".join(p["name"] for p in in_band[:5])
         more = f" 외 {len(in_band) - 5}개" if len(in_band) > 5 else ""
         lines.append(
-            f"초입 후보 {n_onset}개 가운데 현재가가 매수밴드 안에 있는 종목은 {len(in_band)}개({b_names}{more})다. "
-            f"나머지 {n_onset - len(in_band)}개는 이격이 벌어져 눌림 대기 구간이다."
+            f"매수밴드 안에 들어온 초입 후보는 {len(in_band)}개({b_names}{more})다. "
+            f"나머지 {len(waiting)}개는 밴드 위에 있어 아직 볼 자리가 아니다. "
+            f"가격이 밴드 안으로 내려오면 분할로 접근하고, 밴드 밖에서는 추격하지 않는다."
         )
     else:
-        lines.append(f"초입 후보 {n_onset}개 가운데 매수밴드 안에 들어온 종목이 아직 없다.")
-
-    if not holdings:
-        lines.append("내 포지션은 비어 있다. 지금은 보유 종목 없이 현금으로 기다리는 중이다.")
-    else:
-        h_summary = ", ".join(
-            f"{h['name']}(비중 {h['weight_pct']:.1f}%, 방어선 {h['stop_dist']:+.1f}%)"
-            for h in holdings[:5]
+        lines.append(
+            f"초입 후보 {n_onset}개 모두 매수밴드 밖에 있다. 가격이 밴드 안으로 내려오면 분할로 본다."
         )
-        lines.append(f"내 포지션({len(holdings)}종목): {h_summary}.")
 
     if breached or within5:
-        b_txt = f"방어선 이탈(재점검 대상) {len(breached)}개" if breached else ""
+        b_txt = f"방어선 이탈(재점검) {len(breached)}개" if breached else ""
         w_txt = f"5% 이내 근접 {len(within5)}개" if within5 else ""
         joined = " · ".join(x for x in (b_txt, w_txt) if x)
-        lines.append(f"후보 종목 중 {joined}. 방어선 이탈은 자동 매도가 아니라 근거를 다시 보는 신호다.")
+        lines.append(
+            f"초입·진행 종목 중 {joined}다. 주봉 종가로 방어선을 이탈하면 자동 매도가 아니라 근거를 다시 점검한다."
+        )
     else:
-        lines.append("후보 종목은 모두 방어선에서 5% 이상 여유를 두고 있다.")
+        lines.append("초입·진행 종목 모두 주봉 ATR 방어선에서 5% 이상 떨어져 있다. 이탈하면 근거를 다시 본다.")
     lines.append("")
 
-    # 4. 시장 배경 한 줄 (지수 + 체온 + 15:30 종가 환율)
-    bg_parts = [
-        f"코스피 {kp['last']:,.2f}({kp['chg']:+.2f}%, {sign_word(kp['chg'])})",
-        f"코스닥 {kq['last']:,.2f}({kq['chg']:+.2f}%, {sign_word(kq['chg'])})",
-        f"시장 체온 {ctx['market_temp']:.1f}pt",
-    ]
-    if fx and fx.get("available"):
-        bg_parts.append(f"원/달러 {fx['last']:,.1f}원({fx['diff_won']:+.1f}원, {fx['chg_pct']:+.2f}%, 15:30 종가)")
-    lines.append("시장 배경은 한 줄이면 족하다. " + " · ".join(bg_parts) + ".")
-    lines.append("")
-
-    # 금요일 전용 신호 기록 문단
+    # 5. 금요일 전용 복기 문단
     if ctx["is_friday"]:
         sv = ctx["signal_verify"]
         live, retro = sv["live"], sv["retro"]
         r20_txt = f"{retro['med_d20']:+.2f}%" if retro["med_d20"] is not None else "—"
         lines.append(
-            f"금요일 주봉 확정 기준 신호 기록은 실측 {live['n']}건, 소급 참고 {retro['n']}건이다. "
-            f"{'실측은 아직 D+5 완료 표본이 부족해 진행 중 기록을 쌓는 단계다. ' if live['n_d5'] == 0 else ''}"
-            f"소급 D+20 중앙값은 {r20_txt}로, 기술 조건만 재현한 참고치일 뿐 실측과 섞어 보지 않는다."
+            f"금요일 주간 복기: 신호 기록은 실측 {live['n']}건, 소급 참고 {retro['n']}건이다. "
+            f"{'실측은 아직 D+5 완료 표본이 부족하다. ' if live['n_d5'] == 0 else ''}"
+            f"소급 D+20 중앙값은 {r20_txt}로 나쁜 구간까지 그대로 남기며 실측과 섞지 않는다."
         )
         lines.append("")
 
-    # 5. 촌철살인 마무리
+    # 각주 한 줄 (지수 + 15:30 환율 종가 — 범용 점수 배제)
+    foot_parts = [
+        f"코스피 {kp['last']:,.2f}({kp['chg']:+.2f}%, {sign_word(kp['chg'])})",
+        f"코스닥 {kq['last']:,.2f}({kq['chg']:+.2f}%, {sign_word(kq['chg'])})",
+    ]
+    if fx and fx.get("available"):
+        foot_parts.append(f"원/달러 {fx['last']:,.1f}원({fx['diff_won']:+.1f}원, {fx['chg_pct']:+.2f}%, 15:30 종가)")
+    lines.append("참고 지수: " + " · ".join(foot_parts) + ".")
+    lines.append("")
+
+    # 6. 촌철살인 마무리 한 줄 고정 자리
     if ctx["breadth_total"] < 15.0:
-        lines.append("종목이 몇 개 떴다고 장이 바뀐 건 아니다. 좁은 판에서는 더 세게 고르고 더 짧게 지킨다.")
+        lines.append("종목이 몇 개 떴다고 판이 바뀐 건 아니다. 좁은 날일수록 안 할 것부터 먼저 지킨다.")
     else:
-        lines.append("판이 넓어질수록 기준이 느슨해지기 쉽다. 들어갈 때보다 지킬 선을 먼저 적는다.")
+        lines.append("판이 넓어질수록 규칙이 느슨해지기 쉽다. 들어갈 이유보다 안 할 이유를 먼저 적는다.")
 
     md = "\n".join(lines).strip() + "\n"
 
-    # 네이버 블로그 복붙용 HTML
     html_parts = [f"<h2>{html.escape(title)}</h2>"]
     for idx, fn in enumerate(ctx["chart_files"], 1):
-        html_parts.append(f'<p><img src="{html.escape(fn)}" alt="장표 {idx}" style="max-width:100%;height:auto;"></p>')
+        html_parts.append(f'<p><img src="{html.escape(fn)}" alt="규칙 일지 {idx}" style="max-width:100%;height:auto;"></p>')
     for p in md.split("\n\n")[1:]:
         p_clean = p.strip()
         if not p_clean:
@@ -1268,7 +1426,7 @@ def build_post_markdown(ctx: dict) -> tuple[str, str]:
     return md, "\n".join(html_parts) + "\n"
 
 
-# ---------- 발행 전 수치 검증 게이트 ----------
+# ---------- 발행 전 수치·비공개·일지 검증 게이트 ----------
 def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     checks = []
 
@@ -1300,15 +1458,15 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     add("entered_count_match", len(ctx["entered"]) == len(ent_raw), f"{len(ctx['entered'])} == {len(ent_raw)}")
     add("exited_count_match", len(ctx["exited"]) == len(ext_raw), f"{len(ctx['exited'])} == {len(ext_raw)}")
 
-    # 4. 새 장표 수치 원본 대조 (매수밴드·내 포지션·방어선·브레드스·체온)
+    # 4. 후보 장표 수치 원본 대조
     add("buy_band_total_match", len(ctx["buy_plans"]) == len(onset_tickers), f"plans={len(ctx['buy_plans'])} == onset={len(onset_tickers)}")
-    add("market_temp_valid", ctx["market_temp"] > 0 and f"시장 체온 {ctx['market_temp']:.1f}pt" in md, f"market_temp={ctx['market_temp']:.1f}")
-    held_tickers = {h["ticker"] for h in ctx["holdings"]}
-    cand_tickers = {s["ticker"] for s in ctx["candidate_stops"]}
-    add("no_holding_dup_in_candidates", held_tickers.isdisjoint(cand_tickers), f"held={len(held_tickers)}, cand={len(cand_tickers)}")
-    add("holdings_no_amount_leaked", not bool(re.search(r"내 포지션[^\n]*\d+[만억]원", md)), "비중(%)·거리(%)만 표기")
-    if not ctx["holdings"]:
-        add("empty_holdings_message", "현금으로 기다리는" in md, "무보유 메시지 반영")
+    exp_cand_cnt = sum(
+        1 for s in (momo.get("STOCKS_DATA") or [])
+        if s.get("stage") in ("onset", "progress")
+        and (_num(s.get("lastClose") or s.get("price"), 0.0) or 0.0) > 0
+        and (_num(s.get("trailingStopPrice"), 0.0) or 0.0) > 0
+    )
+    add("candidate_stops_full_match", len(ctx["candidate_stops"]) == exp_cand_cnt, f"cand={len(ctx['candidate_stops'])} == expected={exp_cand_cnt}")
 
     # 5. 환율 15:30 종가 고정 + 외부 대조 검증
     fx = ctx.get("fx_1530")
@@ -1317,11 +1475,10 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
         add("fx_1530_external_crosscheck", fx["ext_diff_pct"] <= 0.5, f"Naver={fx['last']} vs Yahoo={fx['ext_yahoo_1530']} (diff {fx['ext_diff_pct']}%)")
         add("fx_1530_in_post", fx_printed, f"{fx['last']:,.1f}원 ({fx['diff_won']:+.1f}원)")
     else:
-        # 못 가져오면 원고에서 환율 숫자를 빼야 통과
         add("fx_omitted_when_unavailable", "원/달러" not in md, f"reason={fx.get('reason') if fx else 'none'}")
 
-    # 6. 평일 6장 / 금요일 7장 장표 개수 + 금요일 신호 기록 검증
-    expected_charts = 7 if ctx["is_friday"] else 6
+    # 6. 평일 5장 / 금요일 6장 장표 개수 + 금요일 복기 검증
+    expected_charts = 6 if ctx["is_friday"] else 5
     add("chart_count_by_weekday", len(ctx["chart_files"]) == expected_charts, f"files={len(ctx['chart_files'])}, expected={expected_charts}, is_friday={ctx['is_friday']}")
     if ctx["is_friday"]:
         sv = momo.get("SIGNAL_VERIFY") or {}
@@ -1336,6 +1493,37 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     add("no_broken_or_forbidden_tokens", len(found_bad) == 0, f"found={found_bad}")
     has_emoji = bool(re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", md))
     add("no_emoji_in_post", not has_emoji, f"has_emoji={has_emoji}")
+
+    # 8. 비공개 원칙 검증 게이트
+    def _scan_privacy(text: str) -> list[str]:
+        cleaned = text
+        for allow in PRIVACY_ALLOWED_CONTEXTS:
+            cleaned = cleaned.replace(allow, "")
+        return [w for w in PRIVACY_FORBIDDEN_WORDS if w in cleaned]
+
+    post_priv_hits = _scan_privacy(md)
+    add("privacy_no_forbidden_in_post", len(post_priv_hits) == 0, f"hits={post_priv_hits}")
+    chart_blob = "\n".join(ctx.get("chart_texts") or [])
+    chart_priv_hits = _scan_privacy(chart_blob)
+    add("privacy_no_forbidden_in_charts", len(chart_priv_hits) == 0, f"hits={chart_priv_hits}")
+    fn_priv_hits = [
+        fn for fn in ctx["chart_files"]
+        if any(tok in fn.lower() for tok in PRIVACY_FILENAME_FORBIDDEN)
+    ]
+    add("privacy_no_forbidden_in_filenames", len(fn_priv_hits) == 0, f"hits={fn_priv_hits}")
+    has_holdings_path = ("holdings" in ctx) or hasattr(sys.modules[__name__], "extract_my_positions")
+    add("privacy_no_holdings_data_path", not has_holdings_path, f"clean={not has_holdings_path}")
+
+    # 9. 규칙 일지 차별화 검증 (종이/도면 데이 모드 · 번호 없음 · 할것/안할것 · 범용 지표 제거)
+    page_badge_hits = [
+        t for t in (ctx.get("chart_texts") or [])
+        if re.fullmatch(r"\d+\s*/\s*[567]", t)
+    ]
+    add("journal_paper_theme_and_no_badge", C_BG.upper() == "#FCFBF8" and C_ACCENT.upper() == "#D94E1F" and len(page_badge_hits) == 0, f"bg={C_BG}, accent={C_ACCENT}, badges={page_badge_hits}")
+    has_do_dont = ("내일 할 것" in md) and ("내일 안 할 것" in md)
+    add("journal_verdict_and_do_dont", has_do_dont, f"has_do_dont={has_do_dont}")
+    generic_hits = [g for g in GENERIC_METRIC_FORBIDDEN if (g in md or g in chart_blob)]
+    add("journal_no_generic_metrics", len(generic_hits) == 0, f"hits={generic_hits}")
 
     failed = [c for c in checks if not c["passed"]]
     return {
@@ -1372,7 +1560,8 @@ def send_telegram_alert(message: str):
 
 # ---------- 메인 파이프라인 ----------
 def build_context(date_str: str, momo: dict, kospi_rows: list[dict], kosdaq_rows: list[dict],
-                  fx_1530: dict | None, force_friday: bool = False) -> dict:
+                  fx_1530: dict | None, force_friday: bool = False,
+                  history: list[dict] | None = None) -> dict:
     td = date.fromisoformat(date_str)
     is_friday = force_friday or (td.weekday() == 4)
 
@@ -1381,23 +1570,33 @@ def build_context(date_str: str, momo: dict, kospi_rows: list[dict], kosdaq_rows
 
     part = momo.get("PARTICIPATION") or {}
     sc = momo.get("STAGE_COUNTS") or {}
-    meta = momo.get("meta") or {}
 
     stocks = momo.get("STOCKS_DATA") or []
     onset_stocks = [s for s in stocks if s.get("stage") == "onset"]
     buy_plans = [compute_onset_buy_plan(s) for s in onset_stocks]
     in_band_count = sum(1 for p in buy_plans if p["position"] == "in")
 
-    holdings = extract_my_positions(momo)
-    held_tickers = {h["ticker"] for h in holdings}
+    entered = extract_entered_enriched(momo)
+    entered_tickers = {e["ticker"] for e in entered}
+    exited = extract_exited_enriched(momo)
+    for ex in exited:
+        ex["reason_word"] = classify_exit_one_word({"reason": ex.get("reason_short", "")})
 
+    # 버티는 놈: 신규 진입을 제외한 초입·진행 종목 (주차/나이 포함)
+    staying = []
     candidate_stops = []
     for s in stocks:
         if s.get("stage") not in ("onset", "progress"):
             continue
         tk = str(s.get("ticker", ""))
-        if tk in held_tickers:
-            continue
+        if tk not in entered_tickers:
+            staying.append({
+                "ticker": tk,
+                "name": str(s.get("name", "")),
+                "stage": str(s.get("stage", "")),
+                "rs": int(_num(s.get("rsPercentile"), 0) or 0),
+                "align_weeks": int(_num(s.get("alignWeeks"), 0) or 0),
+            })
         cur = _num(s.get("lastClose") or s.get("price"), 0.0) or 0.0
         st_p = _num(s.get("trailingStopPrice"), 0.0) or 0.0
         if cur > 0 and st_p > 0:
@@ -1409,21 +1608,8 @@ def build_context(date_str: str, momo: dict, kospi_rows: list[dict], kosdaq_rows
                 "stop": st_p,
                 "dist": round((cur - st_p) / cur * 100.0, 1),
             })
+    staying.sort(key=lambda x: (-x["rs"], -x["align_weeks"]))
     candidate_stops.sort(key=lambda x: x["dist"])
-
-    # 업종 상·하위 각 2개
-    ind_list = []
-    for it in (momo.get("INDUSTRY_DATA") or []):
-        rs = _num(it.get("score") if it.get("score") is not None else (it.get("rs") if it.get("rs") is not None else it.get("avgRs")))
-        if rs is not None:
-            ind_list.append({"name": str(it.get("name") or it.get("industry") or ""), "rs": rs})
-    ind_list.sort(key=lambda x: x["rs"], reverse=True)
-    sectors_top2 = ind_list[:2]
-    sectors_bot2 = list(reversed(ind_list[-2:])) if len(ind_list) >= 2 else ind_list
-
-    # 체온 구성축 (극단 점수순 상위 2개)
-    axes = list(momo.get("THERMOMETER_AXES") or [])
-    axes.sort(key=lambda a: abs((_num(a.get("score"), 50.0) or 50.0) - 50.0), reverse=True)
 
     ctx = {
         "date_str": date_str,
@@ -1432,34 +1618,71 @@ def build_context(date_str: str, momo: dict, kospi_rows: list[dict], kosdaq_rows
         "kosdaq": kq,
         "fx_1530": fx_1530,
         "onset_count": int(sc.get("onset", len(onset_stocks))),
-        "entered": extract_entered_enriched(momo),
-        "exited": extract_exited_enriched(momo),
+        "entered": entered,
+        "staying": staying,
+        "exited": exited,
         "buy_plans": buy_plans,
         "in_band_count": in_band_count,
-        "holdings": holdings,
         "candidate_stops": candidate_stops,
         "breadth_total": float(_num(part.get("weeklyAlignedRatio"), 0.0) or 0.0),
         "breadth_kospi": float(_num((part.get("kospiBreakdown") or {}).get("alignedRatio"), 0.0) or 0.0),
         "breadth_kosdaq": float(_num((part.get("kosdaqBreakdown") or {}).get("alignedRatio"), 0.0) or 0.0),
         "breadth_series": part.get("breadthSeries") or [],
-        "market_temp": float(_num(meta.get("thermometerScore") or meta.get("marketTemp") or (meta.get("pulseSnapshot") or {}).get("thermometerScore"), 0.0) or 0.0),
-        "thermo_axes": axes,
-        "sectors_top2": sectors_top2,
-        "sectors_bot2": sectors_bot2,
         "signal_verify": summarize_signal_verify(momo),
         "chart_files": [],
+        "chart_texts": [],
     }
+    ctx["plan"] = build_daily_plan(ctx)
+    hist_list = history if history is not None else []
+    ctx["plan_compare"] = compare_with_yesterday(ctx, hist_list)
+
+    # 최근 5영업일 주간 계획 대조 집계 (금요일 복기용)
+    recent_hist = [h for h in hist_list if h.get("date", "") <= date_str][-5:]
+    ok_sum = sum(int(h.get("compare_ok", 0)) for h in recent_hist)
+    chk_sum = sum(int(h.get("compare_checked", 0)) for h in recent_hist)
+    miss_sum = sum(int(h.get("compare_missed", 0)) for h in recent_hist)
+    if ctx["plan_compare"]["has_prev"]:
+        rows = ctx["plan_compare"]["rows"]
+        ok_sum += sum(1 for r in rows if r["status"] in ("이행", "유지"))
+        chk_sum += len(rows)
+        miss_sum += sum(1 for r in rows if r["status"] == "빗나감")
+    ctx["weekly_plan_stats"] = {
+        "days": len(recent_hist) + 1,
+        "ok": ok_sum,
+        "checked": chk_sum,
+        "missed": miss_sum,
+        "rate": round(ok_sum / chk_sum * 100.0, 1) if chk_sum > 0 else 0.0,
+    }
+
     title, verdict = build_title_and_verdict(ctx)
     ctx["title"] = title
     ctx["verdict_line"] = verdict
     return ctx
 
 
+def make_history_record(ctx: dict) -> dict:
+    cmp_rows = ctx["plan_compare"]["rows"] if ctx["plan_compare"]["has_prev"] else []
+    return {
+        "date": ctx["date_str"],
+        "verdict": ctx["plan"]["verdict"],
+        "stamp": ctx["plan"]["stamp"],
+        "do_list": ctx["plan"]["do_list"],
+        "dont_list": ctx["plan"]["dont_list"],
+        "onset_count": ctx["onset_count"],
+        "in_band_count": ctx["in_band_count"],
+        "breadth_total": ctx["breadth_total"],
+        "compare_ok": sum(1 for r in cmp_rows if r["status"] in ("이행", "유지")),
+        "compare_checked": len(cmp_rows),
+        "compare_missed": sum(1 for r in cmp_rows if r["status"] == "빗나감"),
+    }
+
+
 def main():
-    parser = argparse.ArgumentParser(description="MOMOFORT 데일리 브리프 생성기")
+    parser = argparse.ArgumentParser(description="MOMOFORT 숫자보장 규칙 일지 생성기")
     parser.add_argument("--out", default="output", help="출력 루트 디렉토리")
     parser.add_argument("--date", default="", help="대상 거래일 YYYY-MM-DD (기본: 오늘 KST)")
-    parser.add_argument("--force-friday", action="store_true", help="금요일 7장(신호 기록 포함) 강제 생성")
+    parser.add_argument("--history", default="journal_history.json", help="전일 계획 대조용 기록 JSON 경로")
+    parser.add_argument("--force-friday", action="store_true", help="금요일 6장(주간 복기 포함) 강제 생성")
     args = parser.parse_args()
 
     setup_fonts()
@@ -1481,7 +1704,6 @@ def main():
     kosdaq_rows = fetch_naver_fchart("KOSDAQ", count=30)
     fx_1530 = fetch_seoul_fx_1530(date_str)
 
-    # 생성 도중 data.json 갱신 여부 재확인 (단일 기준 시점 보장)
     momo_after = fetch_momofort()
     if (momo_after.get("meta") or {}).get("updatedAt") != meta_before.get("updatedAt"):
         msg = "[MOMOFORT 중단] 수집 도중 data.json updatedAt 변경 감지 — 기준 시점 혼합 방지"
@@ -1489,25 +1711,27 @@ def main():
         send_telegram_alert(msg)
         sys.exit(3)
 
-    ctx = build_context(date_str, momo, kospi_rows, kosdaq_rows, fx_1530, force_friday=args.force_friday)
+    history = load_journal_history(args.history)
+    ctx = build_context(
+        date_str, momo, kospi_rows, kosdaq_rows, fx_1530,
+        force_friday=args.force_friday, history=history,
+    )
 
     staging_dir = os.path.join(args.out, "_staging_" + ymd)
     os.makedirs(staging_dir, exist_ok=True)
 
-    page_total = 7 if ctx["is_friday"] else 6
     chart_specs = [
-        ("01_today_momofort.png", render_chart_01_today),
-        ("02_onset_changes.png", render_chart_02_changes),
-        ("03_buy_band_map.png", render_chart_03_buy_band),
-        ("04_my_positions.png", render_chart_04_positions),
-        ("05_stop_distance.png", render_chart_05_stop_distance),
-        ("06_breadth_temp.png", render_chart_06_breadth_temp),
+        ("01_today_verdict.png", render_chart_01_verdict),
+        ("02_plan_vs_result.png", render_chart_02_plan_vs_result),
+        ("03_lifecycle.png", render_chart_03_lifecycle),
+        ("04_waiting_map.png", render_chart_04_waiting_map),
+        ("05_defense_and_breadth.png", render_chart_05_defense_and_breadth),
     ]
     if ctx["is_friday"]:
-        chart_specs.append(("07_signal_record.png", render_chart_07_signal_record))
+        chart_specs.append(("06_weekly_review.png", render_chart_06_weekly_review))
 
     for fname, renderer in chart_specs:
-        renderer(ctx, os.path.join(staging_dir, fname), page_total)
+        renderer(ctx, os.path.join(staging_dir, fname))
         ctx["chart_files"].append(fname)
 
     md, html_doc = build_post_markdown(ctx)
@@ -1535,7 +1759,12 @@ def main():
     if os.path.exists(final_dir):
         shutil.rmtree(final_dir)
     shutil.move(staging_dir, final_dir)
-    print(f"[OK] {date_str} 생성·검증 완료 ({report['passed_checks']}/{report['total_checks']} PASSED, 장표 {page_total}장) -> {final_dir}")
+
+    # 검증 통과한 날의 계획만 journal_history.json에 누적 저장
+    history.append(make_history_record(ctx))
+    save_journal_history(args.history, history)
+
+    print(f"[OK] {date_str} 규칙 일지 생성·검증 완료 ({report['passed_checks']}/{report['total_checks']} PASSED, 장표 {len(chart_specs)}장) -> {final_dir}")
 
 
 if __name__ == "__main__":
