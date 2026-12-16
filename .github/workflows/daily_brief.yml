@@ -5,9 +5,9 @@ on:
     workflows: ["Daily Data Update"]
     types: [completed]
   schedule:
-    # 백업: 평일(월~금) 오후 5시 40분 KST (UTC 08:40)
-    - cron: "40 8 * * 1-5"
-  workflow_dispatch: # GitHub Actions 탭에서 언제든 수동 테스트 실행 가능
+    # 평일(월~금) 오후 5시 41분 KST (Asia/Seoul = UTC+9 -> UTC 08:41)
+    - cron: "41 8 * * 1-5"
+  workflow_dispatch:
 
 concurrency:
   group: momofort-daily-brief
@@ -17,6 +17,8 @@ jobs:
   build-and-upload:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
 
     steps:
       - name: Checkout repository
@@ -41,11 +43,19 @@ jobs:
             curl -fsSL https://momofort.com/icon-192.png -o assets/momofort-icon.png || true
           fi
 
-      - name: Generate 6 charts and daily brief
+      - name: Run unit & regression tests (abort on failure)
+        run: python3 -m unittest test_momofort_daily.py -v
+
+      - name: Generate 6 charts and daily brief with pre-publish gate
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets['TELEGRAM_BOT_TOKEN'] }}
+          TELEGRAM_CHAT_ID: ${{ secrets['TELEGRAM_CHAT_ID'] }}
         run: python3 momofort_daily.py
 
-      - name: Upload outputs to Google Drive
+      - name: Upload verified outputs to Google Drive
         env:
           DRIVE_WEBHOOK_URL: ${{ secrets['DRIVE_WEBHOOK_URL'] }}
           DRIVE_WEBHOOK_TOKEN: ${{ secrets['DRIVE_WEBHOOK_TOKEN'] }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets['TELEGRAM_BOT_TOKEN'] }}
+          TELEGRAM_CHAT_ID: ${{ secrets['TELEGRAM_CHAT_ID'] }}
         run: python3 upload_to_drive.py --out output
