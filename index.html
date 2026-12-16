@@ -3994,8 +3994,8 @@
       </div>
 
       <div id="exp-charts-section" class="space-y-2.5 scroll-mt-24">
-        <!-- 12대 품목 퀵 선택 알약 버튼 -->
-        <div id="exp-item-pills" class="flex flex-wrap items-center gap-1"></div>
+        <!-- [v81.62] 깔끔한 뷰를 위해 28품목 상단 알약 제거 (바 차트·매트릭스·카드 클릭으로 직접 선택) -->
+        <div id="exp-item-pills" class="hidden"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
           <div class="lg:col-span-5 bg-[#161b22] rounded-xl border border-gray-800 p-3 space-y-2">
@@ -4028,6 +4028,7 @@
       </div>
 
       <div id="exp-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+      <div id="exp-show-all-wrap" class="hidden flex justify-center pt-1"></div>
           <div id="tab-meta-export" class="tab-meta-bar"></div>
     </div>
 
@@ -11479,6 +11480,7 @@
     let _expSelectedId = null;
     let _expPhaseFilter = 'ALL';
     let _expCatFilter = 'ALL';
+    let _expShowAll = false;
 
     function setExportPhaseFilter(phase) {
       _expPhaseFilter = phase || 'ALL';
@@ -11487,6 +11489,11 @@
 
     function setExportCatFilter(cat) {
       _expCatFilter = cat || 'ALL';
+      renderExportTab();
+    }
+
+    function toggleExportShowAll() {
+      _expShowAll = !_expShowAll;
       renderExportTab();
     }
 
@@ -11756,12 +11763,15 @@
           },
         ];
         matEl.innerHTML = quads.map(q => {
+          const _matLimit = 6;
+          const _matVisible = _expShowAll ? q.list : q.list.slice(0, _matLimit);
+          const _matMore = q.list.length - _matVisible.length;
           const chips = q.list.length
-            ? q.list.map(it => {
+            ? _matVisible.map(it => {
                 const yTxt = it.yoyPct != null ? `${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%` : '';
                 const rsTxt = (it.stockStats && it.stockStats.avgRs != null) ? ` · RS${Math.round(it.stockStats.avgRs)}` : '';
                 return `<button type="button" onclick="selectExportItem('${it.id}', true)" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-blue-600/20 border border-gray-700 hover:border-blue-500/60 text-[11px] text-gray-200 font-semibold transition flex items-center gap-1"><span>${it.icon || ''} ${escapeHtml(_expShortName(it.name))}</span><span class="font-mono text-[10px] ${(it.yoyPct || 0) >= 0 ? 'text-red-400' : 'text-blue-400'}">${yTxt}${rsTxt}</span></button>`;
-              }).join('')
+              }).join('') + (_matMore > 0 ? `<button type="button" onclick="toggleExportShowAll()" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700/80 text-[11px] text-gray-400 hover:text-white font-mono transition">+${_matMore}개</button>` : '')
             : '<span class="text-[11px] text-gray-500">해당 품목 없음</span>';
           return `
             <div class="p-3 rounded-xl border ${q.border} space-y-2">
@@ -11781,31 +11791,26 @@
 
       const selItem = filteredLive.find(x => x.id === _expSelectedId) || liveItems.find(x => x.id === _expSelectedId) || filteredLive[0] || liveItems[0] || items[0];
 
-      // 0) 상단 12대 품목 퀵 선택 알약 버튼
-      const pillsEl = document.getElementById('exp-item-pills');
-      if (pillsEl) {
-        pillsEl.innerHTML = filteredItems.map(it => {
-          const isSel = selItem && selItem.id === it.id;
-          const hasYoy = it.yoyPct !== null && it.yoyPct !== undefined;
-          const yoySpan = hasYoy
-            ? `<span class="font-mono text-[11px] ${isSel ? 'text-blue-100' : (it.yoyPct >= 0 ? 'text-red-400' : 'text-blue-400')}">${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%</span>`
-            : '';
-          const cls = isSel
-            ? 'bg-blue-600 border-blue-500 text-white shadow-sm'
-            : 'bg-[#161b22] border-gray-800 text-gray-300 hover:border-blue-500/60 hover:text-white';
-          return `<button type="button" onclick="selectExportItem('${it.id}', false)" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${cls}"><span>${it.icon || ''} ${escapeHtml(_expShortName(it.name))}</span>${yoySpan}</button>`;
-        }).join('');
-      }
+      // [v81.62 1안] 전체 기본 뷰에서는 핵심 상위 8품목만 표시해 깔끔함 유지 (업종/국면 필터 또는 전체 펼치기 시 확장)
+      const _isDefaultUnfiltered = (_expCatFilter === 'ALL' && _expPhaseFilter === 'ALL');
+      const _defaultCap = 8;
+      const _cardsCollapsed = _isDefaultUnfiltered && !_expShowAll && filteredItems.length > _defaultCap;
+      const visibleCards = _cardsCollapsed ? filteredItems.slice(0, _defaultCap) : filteredItems;
 
-      // 1) YoY 비교 가로 바 차트 (14개 초과 시 상위 14품목 표시, 카테고리 선택 시 전체)
+      // 1) YoY 비교 가로 바 차트 (기본 상위 8품목으로 우측 추이 차트와 균형 유지, 펼치기 시 상위 14 / 업종 선택 시 전체)
       const rawBarList = filteredLive.length > 0 ? filteredLive : liveItems;
-      const barCapped = rawBarList.length > 14;
-      const barList = barCapped ? rawBarList.slice(0, 14) : rawBarList;
+      const barLimit = _cardsCollapsed ? _defaultCap : 14;
+      const barCapped = rawBarList.length > barLimit;
+      const barList = barCapped ? rawBarList.slice(0, barLimit) : rawBarList;
       const barSubEl = document.getElementById('exp-bar-sub');
-      if (barSubEl) barSubEl.textContent = barCapped ? `상위 14 / ${rawBarList.length}품목 (업종 필터 시 전체)` : `${barList.length}품목`;
+      if (barSubEl) {
+        barSubEl.textContent = barCapped
+          ? `상위 ${barLimit} / ${rawBarList.length}품목`
+          : `${barList.length}품목`;
+      }
       const barWrapEl = document.getElementById('exp-bar-wrap');
       if (barWrapEl && barList.length > 0) {
-        const dynH = Math.max(256, Math.min(390, barList.length * 25 + 40));
+        const dynH = _cardsCollapsed ? 256 : Math.max(256, Math.min(390, barList.length * 25 + 40));
         barWrapEl.style.height = dynH + 'px';
       }
       const barCtx = document.getElementById('exportYoyBarChart');
@@ -11983,10 +11988,10 @@
         }
       }
 
-      // 3) 12대 품목 카드 + 사이클 국면 + 1줄 해석 + RS 매칭 종목 칩
+      // 3) 핵심 품목 카드 (기본 상위 8개, 전체 펼치기/필터 시 전체 표시)
       const gridEl = document.getElementById('exp-cards-grid');
       if (gridEl) {
-        gridEl.innerHTML = filteredItems.map(it => {
+        gridEl.innerHTML = visibleCards.map(it => {
           const isSel = selItem && selItem.id === it.id;
           const yoyTxt = it.yoyPct !== null && it.yoyPct !== undefined ? `YoY ${it.yoyPct >= 0 ? '+' : ''}${it.yoyPct}%` : 'YoY 대기';
           const accTxt = it.accelPct !== null && it.accelPct !== undefined
@@ -12004,7 +12009,7 @@
           const apxTag = it.approx ? `<span class="px-1 py-0.5 rounded bg-gray-800/90 border border-gray-700/80 text-[10px] font-sans text-gray-400" title="상위 4자리 HS 코드 근사 집계">근사</span>` : '';
           const catTag = it.category ? `<span class="text-[10px] text-gray-500 font-sans">${escapeHtml(it.category)}</span>` : '';
           const relChips = (it.relatedStocks || []).length
-            ? `<div class="pt-1.5 flex flex-wrap items-center gap-1"><span class="text-[11px] text-gray-500 mr-0.5">대표주:</span>${it.relatedStocks.map(r => _renderRelStockChip(r, true)).join('')}</div>`
+            ? `<div class="pt-1 flex flex-wrap items-center gap-1"><span class="text-[11px] text-gray-500 mr-0.5">대표주:</span>${it.relatedStocks.slice(0, 3).map(r => _renderRelStockChip(r, true)).join('')}</div>`
             : '';
           return `
             <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectExportItem('${it.id}', true)" class="p-3 rounded-xl bg-[#161b22] border cursor-pointer space-y-1.5 transition ${isSel ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
@@ -12037,6 +12042,20 @@
             </div>
           `;
         }).join('');
+      }
+
+      const showAllWrap = document.getElementById('exp-show-all-wrap');
+      if (showAllWrap) {
+        if (_isDefaultUnfiltered && filteredItems.length > _defaultCap) {
+          showAllWrap.classList.remove('hidden');
+          const remain = filteredItems.length - _defaultCap;
+          showAllWrap.innerHTML = _expShowAll
+            ? `<button type="button" onclick="toggleExportShowAll()" class="px-4 py-2 rounded-xl bg-[#161b22] hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-gray-300 hover:text-white transition">핵심 ${_defaultCap}품목으로 접기 ▲</button>`
+            : `<button type="button" onclick="toggleExportShowAll()" class="px-4 py-2 rounded-xl bg-[#161b22] hover:bg-blue-600/20 border border-gray-700 hover:border-blue-500/60 text-xs font-semibold text-gray-200 hover:text-white transition">전체 ${filteredItems.length}품목 펼치기 (+${remain}개 더 보기) ▼</button>`;
+        } else {
+          showAllWrap.classList.add('hidden');
+          showAllWrap.innerHTML = '';
+        }
       }
     }
 
