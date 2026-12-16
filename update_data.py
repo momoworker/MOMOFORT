@@ -5512,6 +5512,39 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
     if "meta" not in payload:
         payload["meta"] = {}
+    # [v81.57] 전일 대비 마켓 펄스 변동량(Δ)용 직전 거래일 스냅샷 보존 (당일 재실행 시 덮어쓰기 방지)
+    _prev_meta = payload["meta"]
+    _part_cur = payload.get("PARTICIPATION") if isinstance(payload.get("PARTICIPATION"), dict) else {}
+    _cur_snap = {
+        "date": TODAY_STR,
+        "thermometerScore": round(float(total_temp), 1),
+        "alignedPct": round(float(_part_cur.get("weeklyAlignedRatio") or 0.0), 1),
+        "ma20Pct": round(float(_part_cur.get("aboveMa20Ratio") or 0.0), 1),
+        "netHighLow": round(float(_part_cur.get("netHighLow") or 0.0), 1),
+        "krFg": round(float(kr_score), 1),
+        "usFg": round(float(us_score), 1),
+    }
+    _old_snap = _prev_meta.get("pulseSnapshot") if isinstance(_prev_meta.get("pulseSnapshot"), dict) else None
+    if _old_snap and str(_old_snap.get("date") or "") and str(_old_snap.get("date")) != TODAY_STR:
+        _prev_meta["prevDay"] = dict(_old_snap)
+    elif not isinstance(_prev_meta.get("prevDay"), dict):
+        # 최초 실행 시 기존 breadthSeries / historySeries / 이전 thermometerScore로 초기 전일 기준 생성
+        _bs = _part_cur.get("breadthSeries") if isinstance(_part_cur.get("breadthSeries"), list) else []
+        _prev_bs = next((x for x in reversed(_bs) if isinstance(x, dict) and str(x.get("time") or "") != TODAY_STR), None)
+        _fg_hs = (payload.get("FEAR_GREED_DATA") or {}).get("historySeries") or []
+        _prev_fg = next((x for x in reversed(_fg_hs) if isinstance(x, dict) and str(x.get("time") or "") != TODAY_STR), None)
+        _prev_th = _prev_meta.get("thermometerScore") if str(_prev_meta.get("priceDate") or "") != TODAY_STR else None
+        if _prev_bs or _prev_fg or _prev_th is not None:
+            _prev_meta["prevDay"] = {
+                "date": str((_prev_bs or {}).get("time") or (_prev_fg or {}).get("time") or ""),
+                "thermometerScore": round(float(_prev_th), 1) if _prev_th is not None else None,
+                "alignedPct": round(float(_prev_bs["alignedPct"]), 1) if (_prev_bs and _prev_bs.get("alignedPct") is not None) else None,
+                "ma20Pct": round(float(_prev_bs["ma20Pct"]), 1) if (_prev_bs and _prev_bs.get("ma20Pct") is not None) else None,
+                "netHighLow": round(float(_prev_bs["netHighLow"]), 1) if (_prev_bs and _prev_bs.get("netHighLow") is not None) else None,
+                "krFg": round(float(_prev_fg["krScore"]), 1) if (_prev_fg and _prev_fg.get("krScore") is not None) else None,
+                "usFg": round(float(_prev_fg["usScore"]), 1) if (_prev_fg and _prev_fg.get("usScore") is not None) else None,
+            }
+    _prev_meta["pulseSnapshot"] = _cur_snap
     payload["meta"]["thermometerScore"] = total_temp
     print(f"[공탐지수·체온 완료] 韓 {kr_score} (7대평균일치) / 美 {us_score} (7대평균일치) / 시장체온 {total_temp} / 개미홀로 {_sub_ind['antSoloBuy']['days']}일 / 레버리지비중 {_sub_ind['levInverse']['levRatioPct']}%")
 
