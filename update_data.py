@@ -37,11 +37,11 @@ KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 
-# [v74.3] 단계 분류 규칙 프리셋 (2+3 조합: 중기 3선 52주 장기주도주 + 경계 MDD 12%)
+# [v81.60] 단계 분류 규칙 프리셋 (중기 3선 52주 장기주도주 + 경계 MDD 20% 원본 복귀)
 # 원복(스타폴리오 원본) 시: LONGTERM_USE_MID3=False, LONGTERM_MIN_WEEKS=53, WARNING_MDD_PCT=20
 LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
-WARNING_MDD_PCT = 12
+WARNING_MDD_PCT = 20
 BREADTH_ENTRY_MIN_PCT = 15.0  # [v80.97] 시장 주봉 정배열 비율 15% 미만 시 신규 진입 주의(차단 없음)
 # [v81.54] KRX 정규장 공식 휴장일 (2026~2027 · 연말휴장일 12/31 포함, 환경변수 KR_MARKET_HOLIDAYS_EXTRA로 추가 가능)
 KR_MARKET_HOLIDAYS = {
@@ -605,13 +605,13 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
             "verdict": f"복합 주의신호(WATCH): {ex['verdict_text']}"
         }
 
-    # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 ([v74.3] 2+3 조합: 중기3선 52주 장기 + 경계 MDD 12%)
+    # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 (중기3선 52주 장기 + 경계 MDD 20%)
     if is_aligned:
         mid_align_w = compute_mid_align_weeks(w)
         is_lt = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
         lt_weeks = mid_align_w if LONGTERM_USE_MID3 else align_w
 
-        # 건강도 경계: 정배열 유지 + MDD >= WARNING_MDD_PCT(12%) & HOLD (진행/장기 구간)
+        # 건강도 경계: 정배열 유지 + MDD >= WARNING_MDD_PCT(20%) & HOLD (진행/장기 구간)
         if (align_w > 10 or mid_align_w > 10) and mdd_abs >= WARNING_MDD_PCT:
             return {
                 "stage": "warning",
@@ -623,7 +623,7 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
                 "verdict": f"{life_lbl} · 정배열 {align_w}주(중기 {mid_align_w}주) · 건강도 경계(MDD {mdd_abs}% ≥ {WARNING_MDD_PCT}%) — 정배열 유지·이탈신호 없음"
             }
 
-        # 장기 주도주: 중기 3선(13·26·52주) 52주 이상 + 현재 4선 정배열 & MDD < 12% & HOLD
+        # 장기 주도주: 중기 3선(13·26·52주) 52주 이상 + 현재 4선 정배열 & MDD < 20% & HOLD
         if is_lt:
             return {
                 "stage": "longterm",
@@ -7303,7 +7303,7 @@ def main():
         existing_by_ticker[tk] = obj
         added_progress += 1
 
-    # 3-2. [v74.3] 신규 장기 주도주 편입 (중기 3선 52주+ & 4선 정배열 & MDD < 12%)
+    # 3-2. [v81.60] 신규 장기 주도주 편입 (중기 3선 52주+ & 4선 정배열 & MDD < 20%)
     lt_cands = [
         r for r in scan_results
         if r.get("is_strong_longterm")
@@ -7360,7 +7360,7 @@ def main():
         active_stocks.append(obj)
         existing_by_ticker[tk] = obj
 
-    # 3-3. [v74.3] 신규 건강도 경계 편입 (정배열 유지 + MDD >= 12% & HOLD)
+    # 3-3. [v81.60] 신규 건강도 경계 편입 (정배열 유지 + MDD >= 20% & HOLD)
     warn_cands = [
         r for r in scan_results
         if r.get("is_strong_warning")
@@ -7963,7 +7963,7 @@ def build_onset_transition_summary(
                 if status_lbl and status_lbl not in verdict:
                     r_parts.append(status_lbl)
                 if not r_parts:
-                    r_parts.append("주봉 4선 정배열 이탈 또는 복합 이탈 신호 발생" if cur_stg == "exit" else "건강도 경계(MDD ≥ 12%) 전환")
+                    r_parts.append("주봉 4선 정배열 이탈 또는 복합 이탈 신호 발생" if cur_stg == "exit" else f"건강도 경계(MDD ≥ {WARNING_MDD_PCT}%) 전환")
                 exited.append({
                     "ticker": tk,
                     "name": str(cur_st.get("name") or prev_st.get("name") or tk),
