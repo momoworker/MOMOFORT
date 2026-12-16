@@ -1407,10 +1407,6 @@
       flex: 1 1 0%;
       min-width: 0;
     }
-    .study-flow-step.is-final {
-      background: #162744;
-      border-color: rgba(49, 130, 246, 0.55);
-    }
     .study-flow-num {
       display: inline-flex;
       align-items: center;
@@ -1424,10 +1420,6 @@
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       flex-shrink: 0;
-    }
-    .study-flow-step.is-final .study-flow-num {
-      background: #3182f6;
-      color: #ffffff;
     }
     .study-badge-cat {
       background: rgba(49, 130, 246, 0.12);
@@ -1552,16 +1544,6 @@
     html.day-mode .study-flow-step {
       background: #ffffff !important;
       border-color: #e2e8f0 !important;
-    }
-    html.day-mode .study-flow-step.is-final {
-      background: #eff6ff !important;
-      border-color: #93c5fd !important;
-    }
-    html.day-mode .study-flow-step.is-final .study-flow-title {
-      color: #0f172a !important;
-    }
-    html.day-mode .study-flow-step.is-final .study-flow-sub {
-      color: #334155 !important;
     }
     html.day-mode .study-where-box {
       background: #eff6ff !important;
@@ -22627,12 +22609,12 @@
                  </div>`
               : '';
             return `
-              <div class="study-flow-step ${isFinal ? 'is-final' : ''} flex flex-col justify-between gap-1.5">
+              <div class="study-flow-step flex flex-col justify-between gap-1.5">
                 <div class="flex items-start gap-2">
                   <span class="study-flow-num mt-0.5">${numStr}</span>
-                  <div class="study-flow-title text-[13px] font-bold ${isFinal ? 'text-white' : 'text-gray-100'} leading-snug">${escapeHtml(nd.title)}</div>
+                  <div class="study-flow-title text-[13px] font-bold text-gray-100 leading-snug">${escapeHtml(nd.title)}</div>
                 </div>
-                <div class="study-flow-sub text-[11.5px] ${isFinal ? 'text-blue-200/90' : 'text-gray-400'} leading-relaxed pl-7">${escapeHtml(nd.sub || '')}</div>
+                <div class="study-flow-sub text-[11.5px] text-gray-400 leading-relaxed pl-7">${escapeHtml(nd.sub || '')}</div>
               </div>
               ${arrow}
             `;
