@@ -5080,28 +5080,64 @@ def compute_distribution_day_signal() -> dict:
             q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
             closes = q0.get("close") or []
             vols = q0.get("volume") or []
-            rows = []
+            # [v81.59] 날짜 중복 제거·오름차순 정렬 및 직전 KRX 거래일/등락률 괴리 가드
+            by_date = {}
             for t, c, v in zip(ts, closes, vols):
                 if c is None or c <= 0:
                     continue
                 dt = datetime.fromtimestamp(t, tz=KST).strftime("%Y-%m-%d")
-                rows.append((dt, float(c), float(v or 0)))
+                by_date[dt] = (dt, float(c), float(v or 0))
+            rows = [by_date[k] for k in sorted(by_date.keys())]
             if len(rows) < 26:
                 return None
             recent = rows[-26:]
-            cur_close = recent[-1][1]
+
+            def _prev_kr_trading_day(d_str: str) -> str:
+                d_cur = datetime.strptime(d_str, "%Y-%m-%d").date() - timedelta(days=1)
+                for _ in range(15):
+                    s = d_cur.strftime("%Y-%m-%d")
+                    if d_cur.weekday() < 5 and s not in KR_MARKET_HOLIDAYS:
+                        return s
+                    d_cur -= timedelta(days=1)
+                return d_cur.strftime("%Y-%m-%d")
+
+            calc_rows = recent
+            if len(recent) >= 2:
+                last_dt, last_c, _ = recent[-1]
+                prev_dt, prev_c, _ = recent[-2]
+                exp_prev = _prev_kr_trading_day(last_dt)
+                if prev_dt != exp_prev:
+                    print(f"[분배일 가드] {label} 직전 거래일 누락({last_dt} 앞이 {prev_dt} != 기대 {exp_prev}) — 최신일 판정 보류")
+                    calc_rows = recent[:-1]
+                else:
+                    meta = r0.get("meta") or {}
+                    meta_pct = meta.get("regularMarketChangePercent")
+                    if meta_pct is None:
+                        _mp = meta.get("regularMarketPrice")
+                        _pp = meta.get("chartPreviousClose") or meta.get("previousClose")
+                        if _mp and _pp and float(_pp) > 0:
+                            meta_pct = (float(_mp) / float(_pp) - 1.0) * 100.0
+                    if meta_pct is not None and prev_c > 0:
+                        last_ret = (last_c / prev_c - 1.0) * 100.0
+                        _m_pct = float(meta_pct)
+                        _opp_sign = (last_ret * _m_pct < 0) and (abs(last_ret) >= 0.2 and abs(_m_pct) >= 0.2)
+                        if abs(last_ret - _m_pct) >= 0.5 or _opp_sign:
+                            print(f"[분배일 가드] {label} {last_dt} 등락률 괴리(계산 {last_ret:+.2f}% vs 실측 {_m_pct:+.2f}%) — 최신일 제외")
+                            calc_rows = recent[:-1]
+
+            cur_close = calc_rows[-1][1]
             dist_dates = []
             ftd_date = None
-            for i in range(1, len(recent)):
-                dt, c, v = recent[i]
-                _, pc, pv = recent[i - 1]
+            for i in range(1, len(calc_rows)):
+                dt, c, v = calc_rows[i]
+                _, pc, pv = calc_rows[i - 1]
                 if pc <= 0:
                     continue
                 ret = (c / pc - 1.0) * 100.0
                 vol_up = (v > pv) if (v > 0 and pv > 0) else False
                 # 분배일: -0.2% 이하 하락 + 전일 대비 거래량 증가 (이후 +5% 이상 반등 시 소멸)
                 if ret <= -0.2 and vol_up:
-                    max_after = max(x[1] for x in recent[i:])
+                    max_after = max(x[1] for x in calc_rows[i:])
                     if max_after < c * 1.05:
                         dist_dates.append(f"{dt[5:]} ({ret:.1f}%)")
                 # FTD(추세전환일): +1.5% 이상 강한 상승 + 거래량 증가
@@ -6234,6 +6270,7 @@ def enrich_top_mover_news_and_streaks_v74(active_stocks: list, max_news_stocks: 
         if item and item.get("title"):
             st["latestNews"] = item
             return 1
+        st.pop("latestNews", None)
         return 0
 
     hits = 0
@@ -7620,6 +7657,19 @@ def main():
         generate_top200_briefings(universe, scan_results, active_stocks)
     except Exception as _t200e:
         print(f"[Top200 Briefing] 경고: {_t200e}")
+    # [v81.59] 저장 직전 전 종목 latestNews 종목명 교차 검증 (타 종목 뉴스 오매칭 제거)
+    _news_purged = 0
+    for _st in active_stocks:
+        _ln = _st.get("latestNews")
+        if not isinstance(_ln, dict):
+            continue
+        _title_norm = re.sub(r"\s+", "", str(_ln.get("title") or "")).lower()
+        _name_norm = re.sub(r"\s+", "", str(_st.get("name") or "")).lower()
+        if not _title_norm or (_name_norm and _name_norm not in _title_norm):
+            _st.pop("latestNews", None)
+            _news_purged += 1
+    if _news_purged:
+        print(f"[v81.59 latestNews 검증] 종목명 불일치 뉴스 {_news_purged}건 제거")
     payload["STOCKS_DATA"] = active_stocks
     stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
     for st in active_stocks:
