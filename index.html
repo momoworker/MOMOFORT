@@ -23213,12 +23213,19 @@
     let liveQuotesInFlight = false;
     let liveQuotesLastTime = '';
 
-    function isKrxRegularSessionNow() {
+    function getKrMarketSessionNow() {
       const kst = new Date(Date.now() + 9 * 3600 * 1000);
       const dow = kst.getUTCDay(); // 0=Sun, 6=Sat
-      if (dow === 0 || dow === 6) return false;
+      if (dow === 0 || dow === 6) return 'CLOSED';
       const hm = kst.getUTCHours() * 100 + kst.getUTCMinutes();
-      return hm >= 900 && hm < 1530;
+      if (hm >= 800 && hm < 900) return 'NXT_PRE';
+      if (hm >= 900 && hm < 1530) return 'KRX';
+      if (hm >= 1530 && hm < 2000) return 'NXT_AFTER';
+      return 'CLOSED';
+    }
+
+    function isKrxRegularSessionNow() {
+      return getKrMarketSessionNow() !== 'CLOSED';
     }
 
     function getLiveQuotesApiBase() {
@@ -23237,7 +23244,13 @@
         lbl.textContent = 'LIVE 꺼짐';
         return;
       }
-      if (statusMode === 'LIVE') {
+      if (statusMode === 'NXT_PRE') {
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-pulse';
+        lbl.textContent = liveQuotesLastTime ? `NXT프리 ${liveQuotesLastTime}` : 'NXT 프리장';
+      } else if (statusMode === 'NXT_AFTER') {
+        dot.className = 'w-2 h-2 rounded-full bg-purple-400 animate-pulse';
+        lbl.textContent = liveQuotesLastTime ? `NXT애프터 ${liveQuotesLastTime}` : 'NXT 애프터';
+      } else if (statusMode === 'LIVE' || statusMode === 'KRX') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         lbl.textContent = liveQuotesLastTime ? `LIVE ${liveQuotesLastTime}` : 'LIVE 장중';
       } else if (statusMode === 'CLOSED') {
@@ -23311,7 +23324,8 @@
         });
 
         liveQuotesLastTime = (data && data.kstTime) ? data.kstTime.slice(0, 5) : '';
-        updateLiveQuotesButtonUi(inSession ? 'LIVE' : 'CLOSED');
+        const _sessMode = (data && data.session && data.session !== 'CLOSED') ? data.session : getKrMarketSessionNow();
+        updateLiveQuotesButtonUi(inSession ? _sessMode : 'CLOSED');
 
         if (updatedAny) {
           if (state.detailOpen && state.selectedStockId) {
