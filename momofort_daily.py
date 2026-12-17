@@ -204,7 +204,18 @@ def _dedupe_sort_rows(rows: list[dict]) -> list[dict]:
 
 
 # ---------- 데이터 수집 ----------
-def fetch_momofort() -> dict:
+def fetch_momofort(local_path: str = "data.json") -> dict:
+    """체크아웃된 로컬 data.json을 우선 읽어 GitHub Pages/CDN 배포 지연(레이스)을 방지하고, 없으면 웹 URL로 fallback."""
+    candidates = [local_path, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")]
+    for cand in candidates:
+        if cand and os.path.isfile(cand):
+            try:
+                with open(cand, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict) and data.get("meta"):
+                    return data
+            except Exception:
+                pass
     r = requests.get(MOMOFORT_DATA_URL, headers=UA, timeout=30)
     r.raise_for_status()
     return r.json()
@@ -1958,12 +1969,11 @@ def main():
     meta_before = dict(momo.get("meta") or {})
     if meta_before.get("priceSession") != "CLOSED" or meta_before.get("priceDate") != date_str:
         msg = (
-            f"[MOMOFORT 중단] 종가 미확정: priceSession={meta_before.get('priceSession')}, "
-            f"priceDate={meta_before.get('priceDate')} (기대={date_str})"
+            f"[MOMOFORT 스킵] 종가 미확정: priceSession={meta_before.get('priceSession')}, "
+            f"priceDate={meta_before.get('priceDate')} (기대={date_str}) — 장중 실행 정상 스킵"
         )
-        print(msg, file=sys.stderr)
-        send_telegram_alert(msg)
-        sys.exit(2)
+        print(msg)
+        sys.exit(0)
 
     kospi_rows = fetch_naver_fchart("KOSPI", count=30)
     kosdaq_rows = fetch_naver_fchart("KOSDAQ", count=30)
