@@ -343,5 +343,68 @@ class TestMomofortDailyV10(unittest.TestCase):
         self.assertIn("fx_1530_external_crosscheck", {f["check"] for f in rep_bad["failed_checks"]})
 
 
+
+    def test_20261217_zero_price_w_grade_label_and_nhn_exit_reason(self):
+        """2026-12-17 회귀: W등급 신규진입 실종가 반영·0원 제외·모집단 표기 일치·NHN 정배열 유지 사유·0원 게이트 차단."""
+        # 1) NHN 이탈 사유: '이탈신호 없음'을 '정배열 붕괴'로 오분류하지 않아야 함
+        nhn_ex = {
+            "ticker": "181710",
+            "name": "NHN",
+            "toStage": "warning",
+            "reason": "확산 · 정배열 3주(중기 86주) · 건강도 경계(MDD 24% ≥ 20%) — 정배열 유지·이탈신호 없음 · 건강도 경계 · 고점 -24%",
+        }
+        self.assertEqual(md.classify_exit_reason(nhn_ex), "정배열 유지 · 건강도 경계(MDD 24%)")
+        self.assertEqual(md.classify_exit_one_word(nhn_ex), "경계")
+
+        # 2) W등급 신규 진입(롯데손해보험 2,650원) 포함 시 0원 방지 + W등급 포함 표기 일치
+        momo = self._sample_momo_20261216()
+        momo["STOCKS_DATA"].append({
+            "ticker": "000400", "name": "롯데손해보험", "stage": "onset", "rightBadge": "W",
+            "price": 2650, "lastClose": "2,650원", "trailingStopPrice": "2,065원",
+            "rsPercentile": 89, "alignWeeks": 10, "weeklyCandles": [{"ma4": 2620}],
+        })
+        momo["STAGE_COUNTS"]["onset"] += 1
+        momo["ONSET_TRANSITIONS"]["entered"] = [
+            {"ticker": "241710", "name": "코스메카코리아", "rightBadge": "B", "rsPercentile": 91},
+            {"ticker": "000400", "name": "롯데손해보험", "rightBadge": "W", "lastClose": "2,650원", "rsPercentile": 89},
+        ]
+        momo["ONSET_TRANSITIONS"]["exited"] = [nhn_ex]
+
+        kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
+        kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
+        with tempfile.TemporaryDirectory() as td:
+            md.render_all_charts(ctx, td)
+
+        ts_blob = "\n".join(ctx["chart_texts_by_key"]["02_top_stocks"])
+        self.assertIn("2,650원", ts_blob)
+        self.assertNotIn("0원", ts_blob.replace("00원", "").replace("50원", ""))
+        self.assertIn("W등급 포함", ts_blob)
+        self.assertIn("[신규·W]", ts_blob)
+
+        post_md, _ = md.build_post_markdown(ctx)
+        self.assertIn("NHN(정배열 유지 · 건강도 경계(MDD 24%))", post_md)
+        self.assertNotIn("정배열 붕괴", post_md)
+
+        rep = md.run_verification_gate(ctx, post_md, momo)
+        self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
+
+        # 3) 0원 텍스트 주입 시 no_zero_price_in_top_stocks 게이트 반드시 실패
+        ctx_zero = copy.deepcopy(ctx)
+        ctx_zero["chart_texts_by_key"]["02_top_stocks"].append("롯데손해보험 0원")
+        failed_z = {f["check"] for f in md.run_verification_gate(ctx_zero, post_md, momo)["failed_checks"]}
+        self.assertIn("no_zero_price_in_top_stocks", failed_z)
+
+        # 4) 가격 0원 종목(재조회도 0원)은 select_top_stocks에서 제외
+        ctx_zero_row = copy.deepcopy(ctx)
+        ctx_zero_row["entered"].append({
+            "ticker": "999999", "name": "영원테스트", "cur": 0.0, "grade": "B",
+            "rs": 99, "align_weeks": 1, "stop_status": "safe", "stop_dist_display": "+10.0%",
+        })
+        with patch("momofort_daily.fetch_stock_close_fallback", return_value=0.0):
+            rows_filtered = md.select_top_stocks(ctx_zero_row, max_rows=6)
+        self.assertNotIn("영원테스트", [r["name"] for r in rows_filtered])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
