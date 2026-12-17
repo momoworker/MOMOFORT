@@ -8543,7 +8543,7 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
     """
     [v81.35] 개인 알림용 종목별 자동 BUY 콜 / SELL 콜 발송 + 웹 검증용 발송 이력(dict) 반환
     - SELL 콜: [v81.49] 급락 백스톱(3.5×ATR) 이탈 즉시 발송 / 주봉 확정 ATR 손절선 이탈 발송 / 월~목 일시 이탈은 개별 콜 생략(마감 리포트에서만 표시) / 방어선 근접·1차 익절·EXIT·주의공시 발송
-    - BUY 콜: 초입(2,000억+ · 완전정배열) 중 주의공시 없음 · 점수>=10.5 · RS>=85 · 손절폭<=13% · 4주선 이격(-3%~+6.5%) · 수급 양호 종목 최대 3건 개별 발송
+    - BUY 콜: 초입(2,000억+ · 완전정배열) 중 주의공시 없음 · 점수>=10.5 · RS>=85 · 손절폭<=13%(심사·랭킹은 A안 High20 기준 폴백 B안, 표시는 B안 Close20) · 4주선 이격(-3%~+6.5%) · 수급 양호 종목 최대 3건 개별 발송
     """
     dispatch_log = {}
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -8669,7 +8669,13 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
         if cur_p <= 0 or stop_p <= 0 or stop_p >= cur_p:
             continue
         stop_pct = (cur_p - stop_p) / cur_p * 100.0
-        if stop_pct > 13.0:
+        # [v81.60] BUY 콜 13% 손절폭 심사·랭킹은 A안 공식(High20-2.5×ATR, 폴백 B안)으로 분리
+        # 알림 본문의 방어선·손절폭·매수밴드·1차 목표가는 화면과 동일하게 B안(stop_p) 표시 유지
+        gate_stop_p = parse_int_digits(s.get("trailingStopPriceA")) or stop_p
+        if gate_stop_p <= 0 or gate_stop_p >= cur_p:
+            continue
+        gate_stop_pct = (cur_p - gate_stop_p) / cur_p * 100.0
+        if gate_stop_pct > 13.0:
             continue
 
         wc = s.get("weeklyCandles") or []
@@ -8684,7 +8690,7 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
         if not sup_good:
             continue
 
-        rank_v = sc_val * 6.0 + rs_val * 0.5 + (8.0 if ("동반" in sup_txt) else 0.0) + (5.0 if s.get("catalystBadge") else 0.0) - stop_pct * 0.6
+        rank_v = sc_val * 6.0 + rs_val * 0.5 + (8.0 if ("동반" in sup_txt) else 0.0) + (5.0 if s.get("catalystBadge") else 0.0) - gate_stop_pct * 0.6
         buy_candidates.append((rank_v, s, cur_p, stop_p, stop_pct, ma4, ma4_gap, sc_val, rs_val))
 
     buy_candidates.sort(key=lambda x: x[0], reverse=True)
