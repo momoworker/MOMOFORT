@@ -6540,15 +6540,69 @@ def fetch_naver_research_and_disclosures(ticker: str) -> dict:
     return {"reports": reports, "disclosures": disclosures}
 
 
-def fetch_naver_latest_news_item(ticker: str, stock_name: str = "") -> dict:
-    """[v74.5_fix -> v80.35] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
-    네이버 모바일 API가 업종/연관 묶음 기사를 최상단에 섞어 보내는 오매칭을 막기 위해
-    pageSize=10으로 조회한 뒤 제목에 종목명이 실제로 포함된 기사만 채택한다."""
-    tk = str(ticker).zfill(6)
-    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=10"
+_NEWS_ALIAS_MAP = {
+    "lg씨엔에스": ["lgcns"],
+    "sk하이닉스": ["하이닉스"],
+    "sk텔레콤": ["skt"],
+    "sk이노베이션": ["sk이노"],
+    "lg에너지솔루션": ["lg엔솔", "lges"],
+    "lg디스플레이": ["lgd", "lg디플"],
+    "현대차": ["현대자동차"],
+    "기아": ["기아차"],
+    "포스코홀딩스": ["posco", "포스코"],
+    "한화에어로스페이스": ["한화에어로"],
+    "hd현대중공업": ["현대중공업"],
+    "hd현대일렉트릭": ["현대일렉트릭"],
+    "hd한국조선해양": ["한국조선해양"],
+    "ipark현대산업개발": ["hdc현대산업개발", "현대산업개발"],
+    "ls일렉트릭": ["lselectric"],
+    "lselectric": ["ls일렉트릭"],
+    "한미사이언스": ["한미그룹", "한미약품"],
+    "한진칼": ["한진그룹", "대한항공"],
+    "두산에너빌리티": ["두산에너빌"],
+    "에코프로비엠": ["에코프로bm"],
+    "네이버": ["naver"],
+    "카카오뱅크": ["카뱅"],
+}
+_GENERIC_HOLDING_STEMS = {
+    "sk", "lg", "gs", "cj", "ls", "hd", "db", "kt", "nh", "kb",
+    "한국", "대한", "삼성", "현대", "롯데", "한화", "두산", "효성", "코오롱", "신세계", "포스코",
+}
+
+
+def _build_news_match_keywords(stock_name: str) -> list:
+    """[v81.61] 뉴스 제목 매칭용 종목명·영문/약칭·지주사 핵심명 키워드 생성"""
     raw_nm = re.sub(r"\s+", "", str(stock_name or "")).strip()
     base_nm = re.sub(r"^\(주\)|주식회사$|(우B|우)$", "", raw_nm).strip()
-    keywords = [k.lower() for k in dict.fromkeys([raw_nm, base_nm]) if len(k) >= 2]
+    cands = []
+    for k in (raw_nm, base_nm):
+        if len(k) >= 2:
+            cands.append(k.lower())
+    low_base = base_nm.lower()
+    if low_base in _NEWS_ALIAS_MAP:
+        cands.extend(_NEWS_ALIAS_MAP[low_base])
+    # 한글 음차 영문 표기 보강 (예: LG씨엔에스 -> lgcns, 에코프로비엠 -> 에코프로bm)
+    for ko_pat, en_rep in (("씨엔에스", "cns"), ("비엠", "bm"), ("이엔지", "eng"), ("에이아이", "ai")):
+        if ko_pat in low_base:
+            alt = low_base.replace(ko_pat, en_rep)
+            if len(alt) >= 2:
+                cands.append(alt)
+    # 지주사 접미사(홀딩스/지주) 제거 핵심명 허용 (단, 범용 대기업/일반어는 제외)
+    for suf in ("홀딩스", "지주"):
+        if low_base.endswith(suf) and len(low_base) > len(suf) + 1:
+            stem = low_base[:-len(suf)]
+            if len(stem) >= 2 and stem not in _GENERIC_HOLDING_STEMS:
+                cands.append(stem)
+    return list(dict.fromkeys(cands))
+
+
+def fetch_naver_latest_news_item(ticker: str, stock_name: str = "") -> dict:
+    """[v74.5_fix -> v81.61] 종목 최신 뉴스 1건(제목·시각·원문 링크) 수집 (실패 시 빈 dict 폴백)
+    네이버 모바일 API가 업종/연관 묶음 기사를 최상단에 섞어 보내는 오매칭을 막기 위해
+    pageSize=10으로 조회한 뒤 제목에 종목명(또는 영문/지주사 핵심명)이 포함된 기사만 채택한다."""
+    tk = str(ticker).zfill(6)
+    url = f"https://m.stock.naver.com/api/news/stock/{tk}?pageSize=10"
+    keywords = _build_news_match_keywords(stock_name)
     try:
         req = urllib.request.Request(url, headers={
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
@@ -6589,10 +6643,31 @@ def enrich_top_mover_news_and_streaks_v74(active_stocks: list, max_news_stocks: 
             st["bothBuyStreak"] = int(inv.get("bothBuyStreak") or 0)
             st["bothBuyToday"] = bool(inv.get("bothBuyToday"))
 
-    # 2) 초입·진행 종목 중 등락률 절대값 상위 + 핵심 후보 최대 25개에 뉴스 1줄 수집
+    # 2) 초입·진행 등락률 상위 25개 + 선행수급 레이더 상위 15개 무조건 합집합 수집
     cands = [s for s in active_stocks if s.get("stage") in ("onset", "progress")]
     cands.sort(key=lambda s: (abs(float(s.get("changePct") or 0.0)), float(s.get("rsPercentile") or 0.0)), reverse=True)
-    targets = cands[:max_news_stocks]
+    radar_cands = [
+        s for s in active_stocks
+        if int(s.get("frgnStreak") or 0) >= 2
+        or int(s.get("instStreak") or 0) >= 2
+        or bool(s.get("bothBuyToday"))
+    ]
+    radar_cands.sort(
+        key=lambda s: (
+            (16 if bool(s.get("bothBuyToday")) else 0)
+            + max(0, int(s.get("frgnStreak") or 0)) * 4
+            + max(0, int(s.get("instStreak") or 0)) * 4
+            + min(8.0, abs(float(s.get("changePct") or 0.0)))
+        ),
+        reverse=True,
+    )
+    targets = []
+    _seen_tk = set()
+    for _st in list(radar_cands[:15]) + list(cands[:max_news_stocks]):
+        _tk_key = str(_st.get("ticker") or "").zfill(6)
+        if _tk_key and _tk_key not in _seen_tk:
+            _seen_tk.add(_tk_key)
+            targets.append(_st)
     if not targets:
         return
 
@@ -8004,8 +8079,8 @@ def main():
         if not isinstance(_ln, dict):
             continue
         _title_norm = re.sub(r"\s+", "", str(_ln.get("title") or "")).lower()
-        _name_norm = re.sub(r"\s+", "", str(_st.get("name") or "")).lower()
-        if not _title_norm or (_name_norm and _name_norm not in _title_norm):
+        _kws = _build_news_match_keywords(str(_st.get("name") or ""))
+        if not _title_norm or (_kws and not any(_kw in _title_norm for _kw in _kws)):
             _st.pop("latestNews", None)
             _news_purged += 1
     if _news_purged:
