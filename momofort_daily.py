@@ -254,6 +254,25 @@ def fetch_naver_fchart(symbol: str, count: int = 30) -> list[dict]:
     return _dedupe_sort_rows(rows)
 
 
+def fetch_stock_close_fallback(ticker: str, target_date: str = "") -> float:
+    """개별 종목 현재가가 0원일 때 Naver fchart에서 최근 종가를 재조회 (실패 시 0.0)."""
+    tk = re.sub(r"[^0-9A-Za-z]", "", str(ticker or ""))
+    if not tk or len(tk) != 6:
+        return 0.0
+    try:
+        rows = fetch_naver_fchart(tk, count=10)
+        if not rows:
+            return 0.0
+        if target_date:
+            filtered = [r for r in rows if r["date"] <= target_date and (r.get("c") or 0) > 0]
+            if filtered:
+                return float(filtered[-1]["c"])
+        valid = [r for r in rows if (r.get("c") or 0) > 0]
+        return float(valid[-1]["c"]) if valid else 0.0
+    except Exception:
+        return 0.0
+
+
 def series_stats(rows: list[dict], target_date: str, check_krx_prev_day: bool = True,
                  name: str = "") -> dict:
     """직전 거래일 명시 대조 후 종가·등락률 산출."""
@@ -633,14 +652,25 @@ def compute_onset_buy_plan(stock: dict) -> dict:
 
 def classify_exit_reason(item: dict) -> str:
     raw = str(item.get("reason") or "")
+    raw_neg_stripped = raw.replace("이탈신호 없음", "").replace("이탈 신호 없음", "")
+    to_stage = str(item.get("toStage") or "").lower()
+    mdd_m = re.search(r"MDD\s*\d+%", raw)
+
+    # 정배열 유지 + 건강도 경계(warning 전환)는 '정배열 붕괴'가 아님
+    if ("정배열 유지" in raw) and ("건강도 경계" in raw or to_stage == "warning"):
+        if mdd_m:
+            return f"정배열 유지 · 건강도 경계({mdd_m.group(0)})"
+        return "정배열 유지 · 건강도 경계"
+
     parts = []
     if "방어선" in raw or "손절" in raw:
         parts.append("방어선 이탈")
-    if "정배열" in raw and ("붕괴" in raw or "이탈" in raw or "미달" in raw):
+    if ("정배열 유지" not in raw) and ("정배열" in raw_neg_stripped) and (
+        "붕괴" in raw_neg_stripped or "이탈" in raw_neg_stripped or "미달" in raw_neg_stripped
+    ):
         parts.append("정배열 붕괴")
     if "등급" in raw:
         parts.append("등급 하락")
-    mdd_m = re.search(r"MDD\s*\d+%", raw)
     if mdd_m:
         parts.append(mdd_m.group(0))
     if "신고가" in raw and "정체" in raw:
@@ -704,9 +734,18 @@ def extract_entered_enriched(momo: dict) -> list[dict]:
             m = re.search(r"정배열\s*(\d+)주", str(item.get("reason", "")))
             aw = int(m.group(1)) if m else 1
         pop = classify_population(st) if st else ("초입" if aw <= 6 else "진행")
+        cur_price = (
+            _num(st.get("price"))
+            or _num(st.get("lastClose"))
+            or _num(st.get("priceText"))
+            or _num(item.get("price"))
+            or _num(item.get("lastClose"))
+            or 0.0
+        )
         out.append({
             "ticker": tk,
             "name": str(item.get("name") or st.get("name") or ""),
+            "cur": float(cur_price or 0.0),
             "rs": int(_num(item.get("rsPercentile") or st.get("rsPercentile"), 0) or 0),
             "score27": s27,
             "align_weeks": aw,
@@ -757,6 +796,8 @@ def build_unified_stock_states(momo: dict) -> dict:
             e["population"] = st["population"]
             e["raw_stage"] = st["raw_stage"]
             e["grade"] = st["grade"]
+            if (st.get("cur") or 0) > 0:
+                e["cur"] = float(st["cur"])
             e["align_weeks"] = st["align_weeks"]
             e["stop_status"] = st["stop_status"]
             e["stop_dist"] = st["stop_dist"]
@@ -802,9 +843,15 @@ def build_unified_stock_states(momo: dict) -> dict:
 
 def classify_exit_one_word(item: dict) -> str:
     raw = str(item.get("reason") or "")
+    raw_neg_stripped = raw.replace("이탈신호 없음", "").replace("이탈 신호 없음", "")
+    to_stage = str(item.get("toStage") or "").lower()
     if "방어선" in raw or "손절" in raw:
         return "방어선"
-    if "정배열" in raw and ("붕괴" in raw or "이탈" in raw or "미달" in raw):
+    if ("정배열 유지" in raw) and ("건강도 경계" in raw or to_stage == "warning"):
+        return "경계"
+    if ("정배열 유지" not in raw) and ("정배열" in raw_neg_stripped) and (
+        "붕괴" in raw_neg_stripped or "이탈" in raw_neg_stripped or "미달" in raw_neg_stripped
+    ):
         return "정배열"
     if "신고가" in raw and "정체" in raw:
         return "정체"
@@ -1068,32 +1115,51 @@ def select_top_stocks(ctx: dict, max_rows: int = 6) -> list[dict]:
     seen: set[str] = set()
 
     plan_by_ticker = {p["ticker"]: p for p in ctx.get("buy_plans") or []}
+    state_by_ticker = {s["ticker"]: s for s in ctx.get("all_states") or []}
+    target_date = str(ctx.get("date_str") or "")
 
-    def _make_row(tag: str, state: dict, plan: dict | None) -> dict:
-        cur = float(plan["cur"]) if plan else float(state.get("cur") or 0.0)
+    def _make_row(tag: str, state: dict, plan: dict | None) -> dict | None:
+        tk = state["ticker"]
+        full_st = state_by_ticker.get(tk) or {}
+        cur = float(
+            (plan["cur"] if plan and (plan.get("cur") or 0) > 0 else 0.0)
+            or (state.get("cur") or 0.0)
+            or (full_st.get("cur") or 0.0)
+        )
+        if cur <= 0:
+            cur = fetch_stock_close_fallback(tk, target_date)
+        if cur <= 0:
+            return None
+        grade = str(state.get("grade") or (plan.get("grade") if plan else "") or full_st.get("grade") or "B")
+        disp_tag = f"신규·{grade}" if (tag == "신규" and grade and grade != "B") else tag
         return {
-            "tag": tag,
-            "ticker": state["ticker"],
+            "tag": disp_tag,
+            "base_tag": tag,
+            "grade": grade,
+            "ticker": tk,
             "name": state["name"],
-            "rs": int(state.get("rs") or 0),
-            "align_weeks": int(state.get("align_weeks") or 0),
+            "rs": int(state.get("rs") or full_st.get("rs") or 0),
+            "align_weeks": int(state.get("align_weeks") or full_st.get("align_weeks") or 0),
             "cur": cur,
             "band_low": plan["band_low"] if plan else None,
             "band_high": plan["band_high"] if plan else None,
             "position": plan["position"] if plan else None,
             "pull_pct": plan["pull_pct"] if plan else None,
-            "stop_dist_display": state.get("stop_dist_display") or (plan["stop_dist_display"] if plan else "—"),
-            "stop_status": state.get("stop_status") or (plan["stop_status"] if plan else "safe"),
-            "entry_breach_reason": state.get("entry_breach_reason") or "",
+            "stop_dist_display": state.get("stop_dist_display") or full_st.get("stop_dist_display") or (plan["stop_dist_display"] if plan else "—"),
+            "stop_status": state.get("stop_status") or full_st.get("stop_status") or (plan["stop_status"] if plan else "safe"),
+            "entry_breach_reason": state.get("entry_breach_reason") or full_st.get("entry_breach_reason") or "",
         }
 
-    # 1) 신규 진입 최우선 (RS 내림차순, 최대 3개)
+    # 1) 신규 진입 최우선 (RS 내림차순, 최대 4개 · 0원 종목 제외)
     entered_sorted = sorted(ctx.get("entered") or [], key=lambda s: (0 if s.get("stop_status") == "breach" else 1, -int(s.get("rs") or 0), s["name"]))
     for st in entered_sorted[:4]:
         if len(rows) >= max_rows:
             break
+        row = _make_row("신규", st, plan_by_ticker.get(st["ticker"]))
+        if row is None:
+            continue
         seen.add(st["ticker"])
-        rows.append(_make_row("신규", st, plan_by_ticker.get(st["ticker"])))
+        rows.append(row)
 
     # 2) B등급 매수밴드 안 (RS 내림차순)
     in_band_sorted = sorted(
@@ -1103,8 +1169,11 @@ def select_top_stocks(ctx: dict, max_rows: int = 6) -> list[dict]:
     for p in in_band_sorted:
         if len(rows) >= max_rows:
             break
+        row = _make_row("밴드 안", p, p)
+        if row is None:
+            continue
         seen.add(p["ticker"])
-        rows.append(_make_row("밴드 안", p, p))
+        rows.append(row)
 
     # 3) 여유 슬롯이 있으면 눌림 대기 RS 상위 종목으로 채움
     waiting_sorted = sorted(
@@ -1114,8 +1183,11 @@ def select_top_stocks(ctx: dict, max_rows: int = 6) -> list[dict]:
     for p in waiting_sorted:
         if len(rows) >= max_rows:
             break
+        row = _make_row("눌림 대기", p, p)
+        if row is None:
+            continue
         seen.add(p["ticker"])
-        rows.append(_make_row("눌림 대기", p, p))
+        rows.append(row)
 
     return rows
 
@@ -1185,6 +1257,7 @@ def render_chart_today_overview(ctx: dict, out_path: str, chart_key: str = "01_t
 def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_stocks"):
     fig, ax = _new_canvas()
     rows = select_top_stocks(ctx, max_rows=6)
+    ctx["top_stocks_rows"] = rows
     n_total = ctx["total_candidates"]
     rem = max(0, n_total - len(rows))
     plans = ctx["buy_plans"]
@@ -1196,11 +1269,23 @@ def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_s
         excl_parts.append(f"이격 {ctx['onset_spread_count']}")
     excl_txt = ", ".join(excl_parts) + " 제외" if excl_parts else "제외 없음"
 
+    non_b_rows = [r for r in rows if r.get("grade") and r.get("grade") != "B"]
+    if non_b_rows:
+        non_b_labels = "·".join(
+            f"{g}등급" if g in ("W", "A", "B", "C") else g
+            for g in dict.fromkeys(r["grade"] for r in non_b_rows)
+        )
+        sub_line = f"신규 진입({non_b_labels} 포함) + B등급 초입 {len(plans)}종목 · 상위 {len(rows)}종목"
+        footer_pop = f"매수밴드 기준: B등급 초입 {len(plans)}종목({excl_txt})"
+    else:
+        sub_line = f"B등급 초입 {len(plans)}종목 기준 · 상위 {len(rows)}종목 선별"
+        footer_pop = f"B등급 초입 {len(plans)}종목({excl_txt})"
+
     _draw_header(
         ax,
         title="오늘의 상위 종목",
         date_str=ctx["date_str"],
-        sub_line=f"B등급 초입 {len(plans)}종목 기준 · 상위 {len(rows)}종목 선별",
+        sub_line=sub_line,
         ctx=ctx,
         chart_key=chart_key,
     )
@@ -1221,7 +1306,8 @@ def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_s
         for i, r in enumerate(rows):
             ry = y0 - i * step
             tag = r["tag"]
-            tag_col = C_ACCENT if tag in ("신규", "밴드 안") else C_SUB
+            base_tag = r.get("base_tag") or tag
+            tag_col = C_ACCENT if base_tag in ("신규", "밴드 안") else C_SUB
             stop_col = C_ACCENT if r["stop_status"] in ("breach", "border") else C_TXT
 
             if r["position"] == "in" and r["band_low"] and r["band_high"]:
@@ -1231,17 +1317,18 @@ def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_s
             else:
                 price_txt = f"{r['cur']:,.0f}원"
 
-            reason_line = r.get("entry_breach_reason") if (r["tag"] == "신규" and r["stop_status"] == "breach") else ""
+            reason_line = r.get("entry_breach_reason") if (base_tag == "신규" and r["stop_status"] == "breach") else ""
             y_main = ry + 0.012 if reason_line else ry
+            x_name = 0.168
 
             ax.text(0.048, y_main, f"[{tag}]", fontsize=FS_SMALL, fontweight="bold", color=tag_col, va="center", ha="left", zorder=5)
-            ax.text(0.154, y_main, r["name"], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5)
+            ax.text(x_name, y_main, r["name"], fontsize=FS_BODY, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5)
             ax.text(0.382, y_main, f"RS {r['rs']} · {r['align_weeks']}주차", fontsize=FS_SMALL, color=C_SUB, va="center", ha="left", zorder=5)
             ax.text(0.795, y_main, price_txt, fontsize=FS_SMALL, color=C_SUB, va="center", ha="right", zorder=5)
             ax.text(0.952, y_main, r["stop_dist_display"], fontsize=FS_BODY, fontweight="bold", color=stop_col, va="center", ha="right", zorder=5)
 
             if reason_line:
-                ax.text(0.154, ry - 0.018, reason_line, fontsize=15, color=C_ACCENT, va="center", ha="left", zorder=5)
+                ax.text(x_name, ry - 0.018, reason_line, fontsize=15, color=C_ACCENT, va="center", ha="left", zorder=5)
 
             if i < len(rows) - 1:
                 ax.plot([0.048, 0.952], [ry - step / 2.0, ry - step / 2.0], color=C_GRID, lw=0.9, zorder=3)
@@ -1261,7 +1348,7 @@ def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_s
 
     _draw_footer(
         ax,
-        f"RS = 시장 대비 상대강도(1~99) · ATR = 최근 14주 평균 변동폭 · B등급 초입 {len(plans)}종목({excl_txt})",
+        f"RS = 시장 대비 상대강도(1~99) · ATR = 최근 14주 평균 변동폭 · {footer_pop}",
     )
     _record_chart_audit(
         ctx,
@@ -1694,6 +1781,28 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
         "b_grade_onset_explicitly_labeled",
         has_b_label and has_excl and len(bare_onset_b) == 0,
         f"has_b={has_b_label}, has_excl={has_excl}, bare={bare_onset_b}",
+    )
+
+    # 장표 가격 0원 차단 및 비-B등급 포함 시 모집단 표기 일치 검증
+    top_rows = ctx.get("top_stocks_rows") or []
+    zero_price_rows = [r["name"] for r in top_rows if float(r.get("cur") or 0) <= 0]
+    zero_won_hits = re.findall(r"(?<![0-9,])0원", ts_blob)
+    add(
+        "no_zero_price_in_top_stocks",
+        len(zero_price_rows) == 0 and len(zero_won_hits) == 0,
+        f"zero_rows={zero_price_rows}, zero_won_hits={zero_won_hits}",
+    )
+    non_b_in_top = [r for r in top_rows if r.get("grade") and r.get("grade") != "B"]
+    missing_grade_labels = []
+    for r in non_b_in_top:
+        g = r["grade"]
+        tok = f"{g}등급" if g in ("W", "A", "B", "C") else g
+        if tok not in ts_blob or "포함" not in ts_blob:
+            missing_grade_labels.append(f"{r['name']}({g})")
+    add(
+        "top_stocks_population_label_match",
+        len(missing_grade_labels) == 0,
+        f"non_b_rows={len(non_b_in_top)}, missing_labels={missing_grade_labels}",
     )
 
     # 모모포트 대표 아이콘 자산 전 장표 동일 위치·크기 1회 반영 검증
