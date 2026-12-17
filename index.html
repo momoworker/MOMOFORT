@@ -19224,8 +19224,8 @@
         document.body.appendChild(modal);
       }
       const defStop = prev.stopPrice !== undefined ? prev.stopPrice : (Math.round(stopPrice || h.stopPrice || 0));
-      const defAct = prev.trailActivatePct !== undefined ? prev.trailActivatePct : 8;
-      const defDrop = prev.trailDropPct !== undefined ? prev.trailDropPct : 3;
+      const defAct = prev.trailActivatePct !== undefined ? prev.trailActivatePct : 0;
+      const defDrop = prev.trailDropPct !== undefined ? prev.trailDropPct : 0;
       const defAuto = prev.autoSell === true;
       const defRatio = prev.sellRatio === 50 ? 50 : 100;
       modal.innerHTML = `
@@ -19237,8 +19237,8 @@
           <div class="grid grid-cols-1 gap-3 font-mono">
             <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">방어선 손절가 (원 · 0이면 손절감시 끔)</label><input id="kw-watch-stop" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" value="${fmtInputNum(defStop, false)}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
             <div class="grid grid-cols-2 gap-2.5">
-              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">트레일링 발동 (+%)</label><input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
-              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">고점 대비 하락 (-%)</label><input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
+              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">트레일링 발동 (+% · 0이면 끔)</label><input id="kw-watch-act" type="number" step="0.5" value="${defAct}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
+              <div><label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">고점 대비 하락 (-% · 0이면 끔)</label><input id="kw-watch-drop" type="number" step="0.5" value="${defDrop}" class="w-full px-3 py-2 rounded-lg bg-[#0d1117] border border-gray-700 text-sm text-white" /></div>
             </div>
             <div class="v77-subbox p-3.5 rounded-xl bg-[#0d1117] border border-gray-800 space-y-2.5 font-sans">
               <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -19309,8 +19309,8 @@
               stopPrice: it.stopPrice,
               weeklyStopPrice: it.weeklyStopPrice || 0,
               stopType: it.stopType || 'backstop',
-              trailActivatePct: 8,
-              trailDropPct: 3,
+              trailActivatePct: 0,
+              trailDropPct: 0,
               sellRatio: 100
             })
           });
