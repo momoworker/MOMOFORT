@@ -397,6 +397,22 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
         prev_stop_hard = cur_stop_hard
     w["ATRStopHard"] = np.minimum(w["ATRStop"].values, np.array(stops_hard))
 
+    # [v81.64] 공식 변경(A안 High20 -> B안 Close20) 전후 비교용 A안 방어선 병행 산출
+    raw_stop_a = (w["High20"] - 2.5 * w["ATR14"]).clip(lower=0)
+    stops_a = []
+    prev_stop_a = 0.0
+    for idx_i in range(len(w)):
+        rsa_v = float(raw_stop_a.iloc[idx_i])
+        c_v = float(w["Close"].iloc[idx_i])
+        is_al = bool(w["Aligned"].iloc[idx_i])
+        if not is_al or prev_stop_a <= 0 or c_v < prev_stop_a:
+            cur_stop_a = rsa_v
+        else:
+            cur_stop_a = max(prev_stop_a, rsa_v)
+        stops_a.append(round_krx_tick(cur_stop_a))
+        prev_stop_a = cur_stop_a
+    w["ATRStopA"] = stops_a
+
     w["Turnover"] = w["Close"] * w["Volume"]
     w["TurnMA4"] = w["Turnover"].rolling(4, min_periods=1).mean()
     w["TurnMA13"] = w["Turnover"].rolling(13, min_periods=1).mean()
@@ -1595,6 +1611,8 @@ def build_candles_with_markers(w: pd.DataFrame, stage: str, align_w: int, max_ba
     if candles and "ATRStopHard" in w.columns:
         # [v81.49] payload 증가 최소화: 마지막 봉 1개에만 백스톱 값 저장
         candles[-1]["tstopHard"] = int(w["ATRStopHard"].iloc[-1])
+    if candles and "ATRStopA" in w.columns:
+        candles[-1]["tstopA"] = int(w["ATRStopA"].iloc[-1])
     if len(candles) >= 5:
         bo_idx = max(0, len(candles) - 1 - min(len(candles) - 2, max(1, int(align_w or 10))))
         candles[bo_idx]["marker"] = "BREAKOUT"
@@ -7801,6 +7819,15 @@ def main():
                 _th_pct = round((_th_i / _lc_i - 1.0) * 100.0, 1) if _lc_i > 0 else 0.0
                 _st["trailingStopHardPrice"] = f"{_th_i:,}원"
                 _st["trailingStopHardBadge"] = f"급락 백스톱 {_th_i:,}원 ({_th_pct:+.1f}%)"
+        # [v81.64] 방어선 공식 버전(B안: 20주 종가고점 - 2.5xATR14) 및 A안 대비 변동 가격 주입
+        _st["atrStopFormula"] = "B"
+        _wc_ta = _st.get("weeklyCandles") or []
+        _ta_v = _wc_ta[-1].get("tstopA") if _wc_ta else None
+        _cur_st_p = parse_int_digits(_st.get("trailingStopPrice"))
+        if _ta_v and int(_ta_v) > 0 and _cur_st_p > 0 and int(_ta_v) != _cur_st_p:
+            _st["trailingStopPriceA"] = f"{int(_ta_v):,}원"
+        else:
+            _st.pop("trailingStopPriceA", None)
         _tk = str(_st.get("ticker", "")).zfill(6)
         _rs_fb = int(_st.get("rsPercentile") or rs_map.get(_tk, 50))
         _st["rs1m"] = int(rs1m_map.get(_tk, _st.get("rs1m", _rs_fb)))
@@ -9192,8 +9219,9 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                 "closePrice": round(close_p, 2),
                 "atrStopPrice": round(atr_stop, 2),
                 "atrStopApprox": atr_approx,
-                "atrStopSource": "approx_90pct" if atr_approx else "atr_2.2",
-                "atrMultiple": None if atr_approx else 2.2,
+                "atrStopFormula": None if atr_approx else "B",
+                "atrStopSource": "approx_90pct" if atr_approx else "B_close20_2.5atr",
+                "atrMultiple": None if atr_approx else 2.5,
                 "buyBandLow": round(float(m4 or close_p * 0.96), 2),
                 "buyBandHigh": round(close_p, 2),
                 "confirmType": "weekly_confirmed",
@@ -9376,8 +9404,9 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                 "closePrice": round(close_p, 2),
                 "atrStopPrice": round(atr_stop, 2),
                 "atrStopApprox": atr_approx,
-                "atrStopSource": "approx_90pct" if atr_approx else "atr_2.2",
-                "atrMultiple": None if atr_approx else 2.2,
+                "atrStopFormula": None if atr_approx else "B",
+                "atrStopSource": "approx_90pct" if atr_approx else "B_close20_2.5atr",
+                "atrMultiple": None if atr_approx else 2.5,
                 "buyBandLow": buy_low,
                 "buyBandHigh": buy_high,
                 "confirmType": confirm_type,
