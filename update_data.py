@@ -357,9 +357,11 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     ], axis=1).max(axis=1)
     w["ATR14"] = tr.rolling(14, min_periods=1).mean()
     w["High20"] = w["High"].rolling(20, min_periods=1).max()
+    w["Close20"] = w["Close"].rolling(20, min_periods=1).max()
     w["High52"] = w["High"].rolling(52, min_periods=1).max()
 
-    raw_stop = (w["High20"] - 2.5 * w["ATR14"]).clip(lower=0)
+    # [v81.63] B안: 20주 종가 고점(Close20) - 2.5 * ATR14 (장중 윗꼬리 왜곡 제거 · 3년 백테스트 PF 4.58 -> 5.11)
+    raw_stop = (w["Close20"] - 2.5 * w["ATR14"]).clip(lower=0)
     w["ShortAligned"] = (w["MA4"] >= w["MA13"]) & (w["MA13"] >= w["MA26"])
     w["FullAligned52"] = w["ShortAligned"] & (w["MA26"] >= w["MA52"])
     # [v36] Starfolio와 100% 동일하게 4선 완전정배열을 기본 정배열로 사용
@@ -379,8 +381,8 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
         prev_stop = cur_stop
     w["ATRStop"] = stops
 
-    # [v81.49] 급락 백스톱선 (High20 - 3.5 * ATR14, 동일 단조 증가 + 본선 이하 클램프)
-    raw_stop_hard = (w["High20"] - 3.5 * w["ATR14"]).clip(lower=0)
+    # [v81.63] 급락 백스톱선 (Close20 - 3.5 * ATR14, 본선과 동일 기준 + 본선 이하 클램프)
+    raw_stop_hard = (w["Close20"] - 3.5 * w["ATR14"]).clip(lower=0)
     stops_hard = []
     prev_stop_hard = 0.0
     for idx_i in range(len(w)):
