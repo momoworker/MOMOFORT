@@ -3257,11 +3257,6 @@
           </div>
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
             <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>키움 잔고 불러오기</button>
-            <label class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0d1117] border border-gray-700/80 text-[11px] text-gray-300 cursor-pointer select-none hover:border-emerald-500/40" title="켜두면 키움 잔고 동기화 시 키움 계좌에 없는 수동 등록 국내 종목도 함께 정리합니다">
-              <input type="checkbox" id="chk-kiwoom-strict-sync" onchange="toggleKiwoomStrictSync(this.checked)" class="accent-emerald-500 rounded" />
-              <span>미보유 수동항목 정리</span>
-            </label>
-            <button type="button" id="btn-toggle-manual-hold" onclick="document.getElementById('hold-manual-add-form')?.classList.toggle('hidden')" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">+ 수동 추가</button>
             <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>규율 설정</button>
           </div>
         </div>
@@ -3270,28 +3265,6 @@
         <!-- [v80.37] 문턱값 설정 + 변경 이력 드로어 -->
         <div id="discipline-config-drawer" class="hidden rounded-xl bg-[#0d1117] border border-blue-500/30 p-3.5 text-xs space-y-3"></div>
         <div id="kiwoom-account-summary-bar" class="hidden rounded-xl bg-[#0d1117] border border-emerald-500/30 p-3 text-xs font-mono space-y-2"></div>
-
-        <form id="hold-manual-add-form" onsubmit="addHoldingItem(event)" class="hidden grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#0d1117] p-3 rounded-xl border border-gray-800 text-xs font-mono">
-          <input aria-label="종목명 또는 6자리코드" id="hold-ticker-input" list="hold-stock-datalist" type="text" required placeholder="종목명 또는 6자리코드" class="col-span-2 sm:col-span-3 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <select aria-label="구분(코어/스윙)" id="hold-role-input" required class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-sans font-semibold">
-            <option value="swing">스윙 (기계적 손절)</option>
-            <option value="core">코어 (실적·비중 관리)</option>
-          </select>
-          <input aria-label="매수 평단가(원)" id="hold-avg-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" required placeholder="매수 평단가(원)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input aria-label="보유 수량(주)" id="hold-qty-input" type="text" inputmode="numeric" oninput="onCommaInput(this, false)" required placeholder="보유 수량(주)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input aria-label="손절가(비우면 ATR자동)" id="hold-stop-input" type="text" inputmode="decimal" oninput="onCommaInput(this, true)" placeholder="손절가(비우면 ATR)" class="sm:col-span-2 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
-          <input aria-label="목표 비중(%)" id="hold-target-wt-input" type="number" step="0.5" min="1" max="100" placeholder="목표비중%" class="sm:col-span-1 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-white" />
-          <input aria-label="투자 근거" id="hold-thesis-input" type="text" maxlength="160" placeholder="투자 근거 (예: HBM 수요로 영업이익률 20% 유지 기대)" class="col-span-2 sm:col-span-5 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white font-sans" />
-          <input aria-label="무효화 조건" id="hold-invalidation-input" type="text" maxlength="160" placeholder="무효화 조건 (예: 영업이익 2분기 연속 감소, 수주잔고 감소 전환)" class="col-span-2 sm:col-span-4 bg-[#161b22] border border-gray-700 rounded-lg px-3 py-1.5 text-white font-sans" />
-          <select aria-label="매수 감정 상태" id="hold-emotion-input" class="sm:col-span-1 bg-[#161b22] border border-gray-700 rounded-lg px-2 py-1.5 text-gray-200 font-sans">
-            <option value="차분함">차분함</option>
-            <option value="확신">확신</option>
-            <option value="조급함">조급함</option>
-            <option value="불안">불안</option>
-            <option value="아쉬움(FOMO)">FOMO</option>
-          </select>
-          <button type="submit" class="sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-1.5 font-sans font-semibold">보유 추가</button>
-        </form>
 
         <datalist id="hold-stock-datalist"></datalist>
         
