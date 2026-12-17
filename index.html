@@ -2416,7 +2416,7 @@
                 <input id="chk-chart-band" type="checkbox" checked onchange="toggleChartBuyBand(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-emerald-500" />
                 <span>매수밴드</span>
               </label>
-              <label id="lbl-chart-atr" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="차트에 ATR 추세 방어선 표시">
+              <label id="lbl-chart-atr" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-xs font-mono font-semibold text-gray-200 cursor-pointer select-none shrink-0" title="차트에 ATR 추세 방어선 표시 (최근 20주 종가 고점 − 2.5×주봉 ATR14 · 장중 고점 아님)">
                 <input id="chk-chart-atr" type="checkbox" checked onchange="toggleChartAtrLine(this.checked)" class="rounded border-gray-600 bg-[#0d1117] accent-cyan-500" />
                 <span>ATR</span>
               </label>
@@ -2571,7 +2571,7 @@
           </div>
         </div>
         <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
-        <div class="text-[11px] text-gray-400 px-1">손절 우선순위: ① <strong class="text-gray-200">주봉 확정(그 주 마지막 거래일) 종가</strong>가 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 주중 일별 이탈은 '주봉 확정 대기' 경보 → ③ <strong class="text-gray-200">급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절합니다.</div>
+        <div class="text-[11px] text-gray-400 px-1 space-y-1 leading-relaxed"><div class="text-gray-300"><strong class="text-cyan-300">공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-500">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><div>손절 우선순위: ① <strong class="text-gray-200">주봉 확정(그 주 마지막 거래일) 종가</strong>가 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 주중 일별 이탈은 '주봉 확정 대기' 경보 → ③ <strong class="text-gray-200">급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절합니다.</div></div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
@@ -3853,7 +3853,7 @@
                   <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 1~6주 확정 진입 구간 (신규 검토)</li>
                   <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
                   <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 고점 대비 -20% 내외 조정 (근거 재점검)</li>
-                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · 주봉 확정 ATR 방어선(2.5×) 또는 일별 급락 백스톱(3.5×) 하회</li>
+                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · 주봉 확정 ATR 방어선(최근 20주 종가 고점 − 2.5×ATR, 장중 고점 아님) 또는 일별 급락 백스톱(20주 종가 고점 − 3.5×ATR) 하회</li>
                 </ul>
               </div>
             </div>
@@ -6039,7 +6039,7 @@
             <!-- 3단 [보조 위계]: 매수밴드 · ATR 방어선 한 줄 요약 -->
             <div class="mt-2 pt-2 border-t border-gray-800/60 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-mono text-gray-300 tnum">
               <span title="분할 매수·눌림 지지 가격 구간"><span class="text-gray-400 font-sans">${bandSummaryLabel}</span> <strong class="text-gray-100">${bandSummaryTxt}</strong></span>
-              <span title="주봉 ATR 기반 추세 방어선 및 현재가 대비 손절폭"><span class="text-gray-400 font-sans">방어선</span> <strong class="text-gray-100">${stopDispPrice}</strong>${stopPctBadge}${stock.trailingStopHardPrice ? `<span class="ml-1.5 text-[11px] text-gray-500 font-normal" title="일별 종가 이탈 시 즉시 대응하는 급락 백스톱(3.5×ATR)"><svg class="m-ico w-3 h-3 inline-block align-[-1.5px] mr-0.5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</span>
+              <span class="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5" title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)"><span class="text-gray-400 font-sans">방어선</span> <strong class="text-gray-100">${stopDispPrice}</strong>${stopPctBadge}${(stock.trailingStopPriceA && stock.trailingStopPriceA !== stock.trailingStopPrice) ? `<span class="ml-1 px-1 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동: ${escapeHtml(fmtStrComma(stock.trailingStopPriceA))} → ${escapeHtml(fmtStrComma(stock.trailingStopPrice))}">B안 변경 ${escapeHtml(fmtStrComma(stock.trailingStopPriceA))}→</span>` : ''}${stock.trailingStopHardPrice ? `<span class="ml-1 text-[11px] text-gray-500 font-normal" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (일별 종가 이탈 시 즉시 대응)"><svg class="m-ico w-3 h-3 inline-block align-[-1.5px] mr-0.5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</span>
               <span class="text-[11px] text-gray-400">${alignTag} ${stock.alignWeeks || 0}주${stock.stage === 'onset' ? ` · 준비 ${stock.prepWeeks || 15}주` : ''}</span>
             </div>
 
@@ -6126,7 +6126,7 @@
             <td class="px-2.5 py-2.5 text-right font-mono text-[11px] text-gray-200 tnum whitespace-nowrap">${bandTxt}</td>
             <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
               <div class="text-[12px] text-gray-200">${stopPriceTxt}</div>
-              <div class="text-[10px] font-bold ${riskPctColor(stopPct)}">${Number.isFinite(stopPct) ? (stopPct < 0 ? '이탈' : '-' + stopPct.toFixed(1) + '%') : '—'}${stock.trailingStopHardPrice ? `<span class="ml-1 text-[10px] text-gray-500 font-normal" title="급락 백스톱(3.5×ATR)">· 백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</div>
+              <div class="text-[10px] font-bold ${riskPctColor(stopPct)}">${Number.isFinite(stopPct) ? (stopPct < 0 ? '이탈' : '-' + stopPct.toFixed(1) + '%') : '—'}${stock.trailingStopHardPrice ? `<span class="ml-1 text-[10px] text-gray-500 font-normal" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (일별 종가 이탈 시 즉시 대응)">· 백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</div>
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono font-bold text-[12px] ${opTextColor} tnum whitespace-nowrap">${stock.opBadge || '—'}</td>
             <td class="px-2.5 py-2.5 text-left text-[11px] text-gray-300 max-w-[150px] truncate" title="${escapeHtml(cleanSupply)}">${escapeHtml(cleanSupply)}</td>
@@ -6145,7 +6145,7 @@
                 <th class="px-2.5 py-2 text-right" title="상대강도(Relative Strength): 시장 전체 종목 중 주가 강도 백분위(1~99)">RS</th>
                 <th class="px-2.5 py-2 text-center" title="현재가의 매수 밴드 대비 위치 (적정권 / 눌림대기 / 이격과대)">매수 상태</th>
                 <th class="px-2.5 py-2 text-right" title="분할 매수 검토 가격 구간">매수 밴드</th>
-                <th class="px-2.5 py-2 text-right" title="주봉 ATR 기반 추세 방어선 및 현재가 대비 손절폭">방어선(ATR)</th>
+                <th class="px-2.5 py-2 text-right" title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님) · 백스톱 = 20주 종가 고점 − 3.5×주봉 ATR14">방어선(ATR)</th>
                 <th class="px-2.5 py-2 text-right">실적</th>
                 <th class="px-2.5 py-2">수급</th>
               </tr>
@@ -8037,9 +8037,12 @@
           buildMttBadgeHtml(stock),
           buildRsMiniStripHtml(stock, false),
           stock.opmBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">마진 ${cleanText(stock.opmBadge)}</span>` : '',
-          stock.trailingStopBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.trailingStopBadge)}</span>` : '',
+          stock.trailingStopBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800" title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)">${cleanText(stock.trailingStopBadge)}</span>` : '',
+          (stock.trailingStopPriceA && stock.trailingStopPriceA !== stock.trailingStopPrice)
+            ? `<span class="px-2.5 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/35" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">공식변경 A안 ${escapeHtml(stock.trailingStopPriceA)} → B안 ${escapeHtml(stock.trailingStopPrice || '')}</span>`
+            : '',
           (stock.trailingStopHardBadge || parsePriceNum(stock.trailingStopHardPrice) > 0)
-            ? `<span class="px-2.5 py-0.5 rounded bg-rose-950/35 text-rose-300 border border-rose-500/35" title="20주 종가 고점 대비 3.5×ATR 급락 비상 안전선">${cleanText(stock.trailingStopHardBadge || ('백스톱 ' + (stock.country === 'US' || stock.currency === 'USD' ? '$' + Number(parsePriceNum(stock.trailingStopHardPrice)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(parsePriceNum(stock.trailingStopHardPrice)).toLocaleString('ko-KR') + '원')))}</span>`
+            ? `<span class="px-2.5 py-0.5 rounded bg-rose-950/35 text-rose-300 border border-rose-500/35" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (방어선과 동일 종가고점 기준 · 일별 종가 이탈 시 즉시 대응)">${cleanText(stock.trailingStopHardBadge || ('백스톱 ' + (stock.country === 'US' || stock.currency === 'USD' ? '$' + Number(parsePriceNum(stock.trailingStopHardPrice)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(parsePriceNum(stock.trailingStopHardPrice)).toLocaleString('ko-KR') + '원')))}</span>`
             : '',
           stock.supplyCorrobBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stock.supplyCorrobBadge)}</span>` : ''
         ].filter(Boolean).join('');
@@ -13972,7 +13975,7 @@
           </div>
         </div>
         <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800 text-[11px] text-gray-300 leading-relaxed">
-          <strong class="text-blue-300">손절 기준 우선순위</strong>: ① <strong>주봉 확정(그 주 마지막 거래일) 종가</strong>가 주봉 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 그 전의 장중·일별 이탈은 '주봉 확정 대기' 경보로만 표시(매도 아님) → ③ <strong>급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절
+          <div class="text-gray-200 mb-1"><strong class="text-cyan-300">방어선 공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-400">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><strong class="text-blue-300">손절 기준 우선순위</strong>: ① <strong>주봉 확정(그 주 마지막 거래일) 종가</strong>가 주봉 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 그 전의 장중·일별 이탈은 '주봉 확정 대기' 경보로만 표시(매도 아님) → ③ <strong>급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절
         </div>
         <div class="space-y-1 pt-1">
           <div class="text-[10px] text-gray-400 font-semibold">최근 변경 이력 (${(cfg.history || []).length}건)</div>
@@ -13997,6 +14000,7 @@
         buyBandLow: bp ? bp.bandLow : 0,
         buyBandHigh: bp ? bp.bandHigh : 0,
         stopPrice: Number(stopPrice || (stock ? parsePriceNum(stock.trailingStopPrice) : 0) || 0),
+        atrStopFormula: (stock && stock.atrStopFormula) || 'B',
         closePrice: stock ? parsePriceNum(stock.lastClose || stock.price) : Number(avgPrice || 0)
       };
     }
@@ -14852,7 +14856,7 @@
                       ${lateCyclePill}
                       ${linkPill}
                     </div>
-                    <div class="text-gray-400 leading-relaxed">평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 · 방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%) · 1차익절 ${fmtCurMoney(tp1)}</div>
+                    <div class="text-gray-400 leading-relaxed flex flex-wrap items-center gap-x-1 gap-y-0.5"><span>평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 ·</span><span title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)">방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%)</span>${(st && st.trailingStopPriceA && parsePriceNum(st.trailingStopPriceA) > 0 && parsePriceNum(st.trailingStopPriceA) !== stopP && !(h.stopPrice > 0)) ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">A안 ${escapeHtml(st.trailingStopPriceA)} → B안 ${fmtCurMoney(stopP)}</span>` : ''}<span>· 1차익절 ${fmtCurMoney(tp1)}</span></div>
                     ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>${escapeHtml(h.thesis)}</div>` : ''}
                   </div>
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-end gap-2 sm:gap-3 pt-2 lg:pt-0 border-t border-gray-800/60 lg:border-t-0 shrink-0">
@@ -25812,7 +25816,7 @@
                     <span>사이클 <strong>${escapeHtml(ev.cycleStage || '—')}</strong> (${ev.alignWeeks || 0}주) · 섹터 ${escapeHtml(ev.sector || '—')} · 체온 ${ev.marketTemp != null ? ev.marketTemp : '—'} · 공탐 ${ev.fearGreedScore != null ? ev.fearGreedScore : '—'} · 확정: ${ev.confirmType === 'weekly_confirmed' ? '주봉확정' : '잠정'}</span>
                     <button type="button" onclick="event.stopPropagation(); selectGlobalSearchItem('${safeTk}', '${safeNm.replace(/'/g, '')}', 'KOSPI')" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold">종목 상세 보기 →</button>
                   </div>
-                  <div class="text-gray-400">진입가 A(종가) ${o.entryA ? Math.round(o.entryA).toLocaleString('ko-KR') + '원' : '—'} / B(익일시가) ${o.entryB ? Math.round(o.entryB).toLocaleString('ko-KR') + '원' : '—'} · 고정방어선 ${ev.atrStopPrice ? Math.round(ev.atrStopPrice).toLocaleString('ko-KR') + '원' : '—'}${ev.atrStopApprox ? ' <span class="px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">근사·종가90%</span>' : ''} · 트레일링손절 ${o.trailingStopHit ? `도달(D+${o.trailingStopDays})` : '미도달'} · 경과 ${o.elapsedDays || 0}거래일 · 산식 ${escapeHtml(ev.formulaVersion || '')}</div>
+                  <div class="text-gray-400">진입가 A(종가) ${o.entryA ? Math.round(o.entryA).toLocaleString('ko-KR') + '원' : '—'} / B(익일시가) ${o.entryB ? Math.round(o.entryB).toLocaleString('ko-KR') + '원' : '—'} · 고정방어선 ${ev.atrStopPrice ? Math.round(ev.atrStopPrice).toLocaleString('ko-KR') + '원' : '—'}${ev.atrStopApprox ? ' <span class="px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">근사·종가90%</span>' : ''} · 트레일링손절 ${o.trailingStopHit ? `도달(D+${o.trailingStopDays})` : '미도달'} · 경과 ${o.elapsedDays || 0}거래일 · 방어선공식 <strong class="text-cyan-300">${(ev.atrStopFormula === 'B' || String(ev.atrStopSource || '').startsWith('B_')) ? 'B안(종가고점−2.5×ATR)' : (ev.atrStopApprox ? '근사(90%)' : 'A안(장중고점)')}</strong> · 산식 ${escapeHtml(ev.formulaVersion || '')}</div>
                   <div class="text-[11px] font-mono ${ev.telegram && ev.telegram.error ? 'text-rose-300' : (ev.telegram && ev.telegram.sent ? 'text-emerald-300' : 'text-gray-400')}">텔레그램 발송: ${(() => {
                     const tg = ev.telegram;
                     if (!tg) return '기록 도입 이전 이벤트 (발송 이력 없음)';
@@ -26333,7 +26337,7 @@ document.addEventListener('keydown', (e) => {
       { key: 'RS', term: 'RS (Relative Strength)', cat: '강도', short: '시장 내 전체 종목 대비 주가 상대강도 백분위 (1~99)', detail: '모모포트는 3·6·9·12개월 주가 수익률(한국은 3개월 40% · 6·9·12개월 각 20% 가중, 미국은 4기간 가중)을 합산해 시장 내 전체 종목 중 상위 몇 %인지 백분위로 나타냅니다. 80 이상을 강세 주도주로 봅니다.' },
       { key: 'Osc', term: 'Osc (수급 오실레이터)', cat: '수급', short: '외인·기관 5일 누적 순매수의 시총 대비 MACD 수급 탄력 지표', detail: '외국인+기관 5일 누적 순매수대금의 시가총액 대비 비율을 MACD(12·26·9)로 변환한 수급 탄력 지표입니다.' },
       { key: '기/수', term: '기 / 수 (기술 12 + 수급 15 = 27점)', cat: '점수', short: '기술적 점수(12점 만점) + 수급 점수(15점 만점) = 종합 27점 만점', detail: '종합 27점 만점을 차트·추세 기반의 기술 점수(기, 12점)와 외국인·기관 순매수 기반의 수급 점수(수, 15점)로 분해해 표시합니다.' },
-      { key: 'ATR', term: 'ATR (Average True Range)', cat: '리스크', short: '평균 진폭 기반 주봉 추세 방어선·손절 기준', detail: '종목 고유의 주간 변동성을 반영해 산출하는 동적 방어선입니다. 스윙 포지션은 ATR 이탈 시 재점검·손절 기준으로 활용합니다.' },
+      { key: 'ATR', term: 'ATR (Average True Range)', cat: '리스크', short: '평균 진폭 기반 주봉 추세 방어선·손절 기준', detail: '종목 고유의 주간 변동성을 반영해 산출하는 동적 방어선입니다. 방어선은 최근 20주 종가 고점(장중 고점 아님) − 2.5×주봉 ATR14, 급락 백스톱은 최근 20주 종가 고점 − 3.5×주봉 ATR14로 계산하며 스윙 포지션은 이탈 시 재점검·손절 기준으로 활용합니다.' },
       { key: 'VCP', term: 'VCP (Volatility Contraction Pattern)', cat: '패턴', short: '변동성 수축 패턴 (매물 소화 구간)', detail: '주가의 고점-저점 진폭이 단계적으로 줄어들며 거래량이 마르는 돌파 직전 에너지 응축 패턴입니다.' },
       { key: 'OPM', term: 'OPM (영업이익률)', cat: '실적', short: '매출액 대비 영업이익 비율(%)', detail: '기업의 본업 수익성을 나타내는 핵심 지표로, 분기별 OPM 개선 여부는 주도주 지속력의 중요한 펀더멘털 근거입니다.' },
       { key: 'MDD', term: 'MDD (Maximum Drawdown)', cat: '리스크', short: '특정 기간 고점 대비 최대 낙폭(%)', detail: '전략 또는 종목이 기록한 최악의 하락폭으로, 감내 가능한 변동성과 비중 조절 상한을 판단할 때 씁니다.' },
