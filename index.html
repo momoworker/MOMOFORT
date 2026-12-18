@@ -1275,18 +1275,22 @@
       .t2-sub-hint {
         display: none;
       }
-      /* [v81.58] 모바일 모든 일반 버튼 최소 38px 터치 영역 보장 */
-      main button:not(.study-term-btn):not(.popover-close-btn):not([data-compact-btn]),
-      #rules-guide-modal button:not(.popover-close-btn),
-      #exp-phase-filters button,
-      #exp-cat-filters button,
-      #exp-item-pills button,
-      #etf-top-inflow button,
-      #etf-top-outflow button,
-      #stage-subfilter-bar button {
+      /* [v81.58][v81.68] 모바일 모든 일반 버튼 최소 38px 터치 영역 보장 (.hidden 버튼은 절대 덮어쓰지 않음) */
+      main button:not(.hidden):not(.study-term-btn):not(.popover-close-btn):not([data-compact-btn]),
+      #rules-guide-modal button:not(.hidden):not(.popover-close-btn),
+      #exp-phase-filters button:not(.hidden),
+      #exp-cat-filters button:not(.hidden),
+      #exp-item-pills button:not(.hidden),
+      #etf-top-inflow button:not(.hidden),
+      #etf-top-outflow button:not(.hidden),
+      #stage-subfilter-bar button:not(.hidden) {
         min-height: 38px !important;
         display: inline-flex;
         align-items: center;
+      }
+      main button.hidden,
+      footer button.hidden {
+        display: none !important;
       }
       .stock-card-modern {
         padding: 12px 13px !important;
@@ -6950,6 +6954,13 @@
     function toggleDetailDropdown(which) {
       const el = document.getElementById(which === 'score' ? 'det-score-box' : 'det-earnings-box');
       if (!el) return;
+      if (which === 'score') {
+        const grid = document.getElementById('det-score-grid');
+        if (!grid || !grid.innerHTML.trim()) {
+          el.classList.add('hidden');
+          return;
+        }
+      }
       el.classList.toggle('hidden');
       if (which === 'earnings') {
         const caret = document.getElementById('det-earnings-caret');
@@ -8066,21 +8077,31 @@
       try { loadStockLatestNews(stock); } catch (e) {}
 
       const scoreBtn = document.getElementById('det-score-btn');
+      const scoreBox = document.getElementById('det-score-box');
+      const scoreGrid = document.getElementById('det-score-grid');
+      if (scoreBox) scoreBox.classList.add('hidden');
       if (stock.scoreBreakdown && stock.scoreBreakdown.length > 0) {
-        scoreBtn.classList.remove('hidden');
-        scoreBtn.textContent = `기술 점수 ${stock.score}/12 · ${stock.rightBadge}등급 ▾`;
+        if (scoreBtn) {
+          scoreBtn.classList.remove('hidden');
+          scoreBtn.textContent = `기술 점수 ${stock.score}/12 · ${stock.rightBadge}등급 ▾`;
+        }
         const reasonBanner = stock.gradeReason
           ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[등급 ${stock.rightBadge} 판정 근거]</strong> ${stock.gradeReason}</div>`
           : '';
-        document.getElementById('det-score-grid').innerHTML = reasonBanner + stock.scoreBreakdown.map(item => `
+        if (scoreGrid) scoreGrid.innerHTML = reasonBanner + stock.scoreBreakdown.map(item => `
           <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
             <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '· '}${item.label}</span>
             <span class="text-blue-400 font-bold">${item.score}</span>
           </div>
         `).join('');
       } else {
-        scoreBtn.classList.add('hidden');
-        document.getElementById('det-score-box').classList.add('hidden');
+        // [v81.68] 실시간 검색 등 점수 없는 종목 전환 시 이전 종목 점수 근거 잔상 완전 초기화
+        if (scoreBtn) {
+          scoreBtn.classList.add('hidden');
+          scoreBtn.textContent = '';
+        }
+        if (scoreGrid) scoreGrid.innerHTML = '';
+        if (scoreBox) scoreBox.classList.add('hidden');
       }
 
       const ed = stock.earningsDetail || {
