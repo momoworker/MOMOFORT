@@ -16532,14 +16532,14 @@
       const _isUsStop = Boolean(stock.country === 'US' || stock.currency === 'USD' || state.marketCountry === 'US');
       const curP = parsePriceNum(stock.lastClose || stock.price);
       const bpInit = computeOnsetBuyPlan(stock);
-      const defaultEntry = (bpInit && bpInit.bandLow > 0) ? bpInit.bandLow : ((bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP);
+      const defaultEntry = (bpInit && bpInit.bandHigh > 0) ? bpInit.bandHigh : ((bpInit && bpInit.bandLow > 0) ? bpInit.bandLow : ((bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP)); // [v81.77] 밴드 상단 우선
       let stopP = (bpInit && bpInit.stopP > 0 && bpInit.stopP < defaultEntry) ? bpInit.stopP : parsePriceNum(stock.trailingStopPrice);
       if (!stopP || stopP >= defaultEntry) stopP = _isUsStop ? Number((defaultEntry * 0.92).toFixed(2)) : roundKrxTickJs(defaultEntry * 0.92);
       entryEl.value = fmtInputNum(defaultEntry, _isUsStop);
       stopEl.value = fmtInputNum(stopP, _isUsStop);
       const entLbl2 = document.getElementById('calc-entry-label');
       if (entLbl2 && !_isUsStop) {
-        entLbl2.textContent = (bpInit && bpInit.bandLow > 0) ? '진입가 (매수밴드 하단)' : '진입가 (매수밴드 기준)';
+        entLbl2.textContent = (bpInit && bpInit.bandHigh > 0) ? '진입가 (매수밴드 상단)' : ((bpInit && bpInit.bandLow > 0) ? '진입가 (매수밴드 하단)' : '진입가 (매수밴드 기준)'); // [v81.77]
       }
       renderHoldingSellCheckBox(stock);
       const aiBox = document.getElementById('det-ai-briefing-box');
@@ -17670,7 +17670,7 @@
     function computeBulkOrderPlanForStock(s, cap, riskPct, perAmt, autoStop) {
       const curP = parsePriceNum(s.lastClose || s.price);
       const bp = (typeof computeOnsetBuyPlan === 'function') ? computeOnsetBuyPlan(s) : null;
-      const defaultEntry = (bp && bp.bandLow > 0) ? bp.bandLow : ((bp && bp.entry1 > 0) ? bp.entry1 : curP);
+      const defaultEntry = (bp && bp.bandHigh > 0) ? bp.bandHigh : ((bp && bp.bandLow > 0) ? bp.bandLow : ((bp && bp.entry1 > 0) ? bp.entry1 : curP)); // [v81.77] 밴드 상단 우선
       const orderP = defaultEntry > 0 ? roundKrxTickJs(defaultEntry) : 0;
       let stopRaw = (bp && bp.stopP > 0 && bp.stopP < orderP) ? bp.stopP : parsePriceNum(s.trailingStopPrice);
       if (!stopRaw || stopRaw >= orderP) stopRaw = orderP > 0 ? roundKrxTickJs(orderP * 0.92) : 0;
@@ -17844,7 +17844,7 @@
               <input type="checkbox" checked onchange="toggleOnsetBulkTicker('${tk}')" class="rounded border-gray-600 bg-[#161b22] text-emerald-500">
               <div class="min-w-0">
                 <div class="text-xs font-bold text-white flex flex-wrap items-center gap-1"><span>${escapeHtml(s.name)}</span><span class="text-[10px] font-mono text-gray-400 font-normal">${tk}${sc ? ' · ' + escapeHtml(sc) : ''}</span>${bandPill}</div>
-                <div class="text-[11px] font-mono text-gray-400">진입(밴드하단) <strong class="text-gray-200">${orderP > 0 ? orderP.toLocaleString('ko-KR') + '원' : '가격없음'}</strong>${stopP > 0 ? ' · ATR손절 ' + stopP.toLocaleString('ko-KR') + '원' : ''}${bandInfo ? ' · ' + bandInfo : ''}</div>
+                <div class="text-[11px] font-mono text-gray-400">진입(밴드상단) <strong class="text-gray-200">${orderP > 0 ? orderP.toLocaleString('ko-KR') + '원' : '가격없음'}</strong>${stopP > 0 ? ' · ATR손절 ' + stopP.toLocaleString('ko-KR') + '원' : ''}${bandInfo ? ' · ' + bandInfo : ''}</div>
               </div>
             </div>
             <div class="text-right shrink-0 font-mono">
@@ -25170,7 +25170,7 @@
       <div class="p-3.5 sm:p-4 space-y-3 overflow-y-auto">
         <div id="onset-bulk-audit-meta" class="space-y-2"></div>
         <div class="px-3 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-[11px] text-blue-200 flex flex-wrap items-center justify-between gap-2">
-          <span><strong>개별종목 매수 담기와 동일 기준</strong>: 진입가 = <strong>매수밴드 하단</strong> · 손절가 = <strong>주봉 ATR 방어선</strong>(없으면 -8%)</span>
+          <span><strong>개별종목 매수 담기와 동일 기준</strong>: 진입가 = <strong>매수밴드 상단</strong> · 손절가 = <strong>주봉 ATR 방어선</strong>(없으면 -8%)</span>
           <div class="inline-flex rounded-lg bg-[#0d1117] border border-gray-700 p-0.5 text-[11px] font-mono">
             <button type="button" id="onset-bulk-mode-risk" onclick="setOnsetBulkSizingMode('RISK')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">리스크% 수량</button>
             <button type="button" id="onset-bulk-mode-fixed" onclick="setOnsetBulkSizingMode('FIXED')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">고정금액</button>
