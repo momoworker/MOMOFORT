@@ -37,7 +37,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-nanum
           rm -rf ~/.cache/matplotlib
-          pip install --quiet matplotlib numpy requests
+          pip install --quiet matplotlib numpy requests pillow
 
       - name: Ensure MOMOFORT symbol icon exists
         run: |
@@ -49,7 +49,7 @@ jobs:
       - name: Run unit & regression tests (abort on failure)
         run: python3 -m unittest test_momofort_daily.py -v
 
-      - name: Generate 5 charts (Fri 6) rule journal with pre-publish gate
+      - name: Generate daily brief charts with pre-publish gate
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets['TELEGRAM_BOT_TOKEN'] }}
           TELEGRAM_CHAT_ID: ${{ secrets['TELEGRAM_CHAT_ID'] }}
@@ -61,7 +61,12 @@ jobs:
           DRIVE_WEBHOOK_TOKEN: ${{ secrets['DRIVE_WEBHOOK_TOKEN'] }}
           TELEGRAM_BOT_TOKEN: ${{ secrets['TELEGRAM_BOT_TOKEN'] }}
           TELEGRAM_CHAT_ID: ${{ secrets['TELEGRAM_CHAT_ID'] }}
-        run: python3 upload_to_drive.py --out output
+        run: |
+          if [ ! -d output ] || [ -z "$(find output -maxdepth 1 -mindepth 1 -type d -regex '.*/[0-9]\{8\}$' 2>/dev/null)" ]; then
+            echo "[upload-skip] 오늘 종가 확정 산출물 없음(장중/PREV 정상 스킵) — 업로드 생략"
+            exit 0
+          fi
+          python3 upload_to_drive.py --out output
 
       - name: Persist rule journal history for next-day plan comparison
         run: |
