@@ -1731,7 +1731,7 @@
           <div class="relative inline-flex items-center">
             <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌·구글 드라이브 통합 연결 (PIN 1회 입력으로 잔고·미체결·24h감시·드라이브 동기화)" aria-label="계좌 및 구글 동기화 연결">
               <svg id="kw-unified-ico" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              <span id="kw-unified-dot" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gray-500 ring-2 ring-[#0d1117] inline-block" aria-hidden="true"></span>
+              <span id="kw-unified-dot" class="hidden" aria-hidden="true"></span>
               <span id="kw-unified-label" class="sr-only">계좌 연결</span>
             </button>
             <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-56 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
@@ -17922,15 +17922,15 @@
       const menuMeta = document.getElementById('kw-unified-menu-meta');
       if (!btn || !dot || !lbl) return;
       if (connected) {
-        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
-        dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0d1117] inline-block';
+        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-400 transition';
+        dot.className = 'hidden';
         const statusTxt = (typeof _gdriveSyncOk !== 'undefined' && _gdriveSyncOk) ? '계좌·구글 동기화 활성' : '계좌 연결 활성';
         lbl.textContent = statusTxt;
         btn.title = statusTxt + (metaText ? ` (${metaText})` : '');
         if (menuMeta) menuMeta.textContent = metaText || '계좌·드라이브 세션 활성';
       } else {
-        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
-        dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gray-500 ring-2 ring-[#0d1117] inline-block';
+        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-400 transition';
+        dot.className = 'hidden';
         lbl.textContent = '계좌 연결';
         btn.title = '계좌·구글 드라이브 통합 연결 (PIN 1회 입력)';
         closeUnifiedKiwoomMenu();
