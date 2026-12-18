@@ -7532,7 +7532,7 @@
           maMaps[period][candles[i].time] = val;
         }
         if (pts.length) {
-          const ls = tvDailyChart.addLineSeries({ color, lineWidth: lw || 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: dPriceFmt });
+          const ls = tvDailyChart.addLineSeries({ color, lineWidth: lw || 1.5, priceLineVisible: false, lastValueVisible: false, priceFormat: dPriceFmt });
           ls.setData(pts);
         }
       };
@@ -9209,10 +9209,10 @@
         scaleMargins: { top: 0.82, bottom: 0 }
       });
 
-      const ma4Series = tvWeeklyChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
-      const ma13Series = tvWeeklyChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
-      const ma26Series = tvWeeklyChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
-      const ma52Series = tvWeeklyChart.addLineSeries({ color: '#a855f7', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true, priceFormat: krwPriceFormat });
+      const ma4Series = tvWeeklyChart.addLineSeries({ color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, priceFormat: krwPriceFormat });
+      const ma13Series = tvWeeklyChart.addLineSeries({ color: '#fb923c', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, priceFormat: krwPriceFormat });
+      const ma26Series = tvWeeklyChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, priceFormat: krwPriceFormat });
+      const ma52Series = tvWeeklyChart.addLineSeries({ color: '#a855f7', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false, priceFormat: krwPriceFormat });
       const tstopSeries = tvWeeklyChart.addLineSeries({ color: '#06b6d4', lineWidth: 1.5, lineStyle: 2, visible: state.showAtrLine !== false, lastValueVisible: state.showAtrLine !== false, priceLineVisible: state.showAtrLine !== false, title: 'ATR방어', priceFormat: krwPriceFormat });
 
       const candles = stock.weeklyCandles || [];
