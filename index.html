@@ -1729,9 +1729,10 @@
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
           <div class="relative inline-flex items-center">
-            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌·구글 드라이브 통합 연결 (PIN 1회 입력으로 잔고·미체결·24h감시·드라이브 동기화)" aria-label="계좌 및 구글 동기화 연결">
-              <span id="kw-unified-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0" aria-hidden="true"></span>
-              <span id="kw-unified-label">계좌 연결</span>
+            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌·구글 드라이브 통합 연결 (PIN 1회 입력으로 잔고·미체결·24h감시·드라이브 동기화)" aria-label="계좌 및 구글 동기화 연결">
+              <svg id="kw-unified-ico" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span id="kw-unified-dot" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gray-500 ring-2 ring-[#0d1117] inline-block" aria-hidden="true"></span>
+              <span id="kw-unified-label" class="sr-only">계좌 연결</span>
             </button>
             <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-56 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
               <div id="kw-unified-menu-meta" class="px-2 py-1 text-[10px] font-mono text-emerald-300 border-b border-gray-800">연결됨</div>
@@ -1740,9 +1741,8 @@
               <button type="button" onclick="closeUnifiedKiwoomMenu(); lockKiwoomAdminSession();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 font-semibold transition">연결 해제 (계좌·동기화 잠금)</button>
             </div>
           </div>
-          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니에 담긴 종목 수 (클릭하여 열기)" aria-label="예약매수 장바구니 종목 수">
+          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill !px-2.5 gap-1 bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니 (클릭하여 열기)" aria-label="예약매수 장바구니">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            <span>장바구니</span>
             <span id="kiwoom-cart-badge" class="font-bold text-white">0</span>
           </button>
           <button id="btn-mobile-tools-toggle" type="button" onclick="toggleMobileHeaderTools()" class="sm:hidden h-8 w-8 rounded-full bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition inline-flex items-center justify-center" title="화면 설정 열기/접기" aria-label="화면 설정">
@@ -17922,14 +17922,17 @@
       const menuMeta = document.getElementById('kw-unified-menu-meta');
       if (!btn || !dot || !lbl) return;
       if (connected) {
-        btn.className = 'hdr-pill bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
-        lbl.textContent = (typeof _gdriveSyncOk !== 'undefined' && _gdriveSyncOk) ? '계좌·동기화됨' : '계좌 연결됨';
+        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
+        dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0d1117] inline-block';
+        const statusTxt = (typeof _gdriveSyncOk !== 'undefined' && _gdriveSyncOk) ? '계좌·구글 동기화 활성' : '계좌 연결 활성';
+        lbl.textContent = statusTxt;
+        btn.title = statusTxt + (metaText ? ` (${metaText})` : '');
         if (menuMeta) menuMeta.textContent = metaText || '계좌·드라이브 세션 활성';
       } else {
-        btn.className = 'hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
-        dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0';
+        btn.className = 'hdr-pill relative w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
+        dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gray-500 ring-2 ring-[#0d1117] inline-block';
         lbl.textContent = '계좌 연결';
+        btn.title = '계좌·구글 드라이브 통합 연결 (PIN 1회 입력)';
         closeUnifiedKiwoomMenu();
       }
     }
