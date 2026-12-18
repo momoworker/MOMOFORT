@@ -8004,7 +8004,7 @@ def main():
             "sectorRank": "신규 포착",
             "marketCap": mcap_s,
             "mcapText": mcap_s,
-            "onsetDate": TODAY_STR,
+            "onsetDate": DATA_DATE,  # [v81.67] PRICE_SESSION 기준일과 일치
             "opBadge": yoy.get("badge", "데이터 없음(-)"),
             "earningsDetail": yoy.get("earnings_detail"),
             "opPositive": (yoy.get("yoy_pct") is not None and yoy.get("yoy_pct") >= 0),
@@ -8137,7 +8137,7 @@ def main():
             "statusLabel": "신고가" if cand["dist_52w"] >= -3.0 else f"고점 {cand['dist_52w']:.0f}%",
             "sectorRank": f"RS {rs_map.get(tk, 90)}",
             "marketCap": mcap_s,
-            "onsetDate": TODAY_STR,
+            "onsetDate": DATA_DATE,  # [v81.67] PRICE_SESSION 기준일과 일치
             "opBadge": "추세 주도",
             "opPositive": True,
             "tags": [cand["sector"]],
@@ -8195,7 +8195,7 @@ def main():
             "statusLabel": f"장기 {lt_w}주 · 고점 {cand['dist_52w']:.0f}%",
             "sectorRank": f"RS {rs_map.get(tk, 90)}",
             "marketCap": mcap_s,
-            "onsetDate": TODAY_STR,
+            "onsetDate": DATA_DATE,  # [v81.67] PRICE_SESSION 기준일과 일치
             "opBadge": "장기 주도",
             "opPositive": True,
             "tags": [cand["sector"]],
@@ -8251,7 +8251,7 @@ def main():
             "statusLabel": f"건강도 경계 · 고점 {cand['dist_52w']:.0f}%",
             "sectorRank": f"RS {rs_map.get(tk, 85)}",
             "marketCap": mcap_s,
-            "onsetDate": TODAY_STR,
+            "onsetDate": DATA_DATE,  # [v81.67] PRICE_SESSION 기준일과 일치
             "opBadge": "경계 주의",
             "opPositive": False,
             "tags": [cand["sector"]],
@@ -10102,7 +10102,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                         "h": round(float(r["High"]), 2),
                         "l": round(float(r["Low"]), 2),
                         "c": round(c_v, 2),
-                        "v": int(float(r.get("Volume", 0) or 0)),
+                        "v": int(float(r.get("Volume", 0))) if pd.notna(r.get("Volume", 0)) else 0,  # [v81.67] NaN int 변환 방어
                     })
                 ohlc_cache[tk] = rows
         except Exception:
