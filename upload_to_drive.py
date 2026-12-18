@@ -132,6 +132,12 @@ def main() -> int:
 
     try:
         expected_ymd = args.date or (None if args.dir else datetime.now(KST).strftime("%Y%m%d"))
+        if not args.dir and expected_ymd:
+            cand_dir = os.path.join(args.out, expected_ymd)
+            fail_dir = os.path.join(args.out, "failed", expected_ymd)
+            if not os.path.isdir(cand_dir) and not os.path.isdir(fail_dir):
+                print(f"[업로드 스킵] {expected_ymd} 산출물 없음(장중 종가 미확정 스킵) — 정상 종료")
+                return 0
         target_dir = args.dir or find_today_or_latest_dir(args.out, expected_ymd=expected_ymd)
         upload_dir(target_dir, webhook_url, token, args.subfolder, allow_intraday=args.allow_intraday)
         return 0
