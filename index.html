@@ -8080,18 +8080,55 @@
       const scoreBox = document.getElementById('det-score-box');
       const scoreGrid = document.getElementById('det-score-grid');
       if (scoreBox) scoreBox.classList.add('hidden');
+      const _rawScoreStr = (stock.score !== null && stock.score !== undefined) ? String(stock.score).trim() : '';
+      const _hasNumScore12 = /^\d+(\.\d+)?(\/12)?$/.test(_rawScoreStr);
+      const _score12Label = _hasNumScore12 ? _rawScoreStr.replace(/\/12$/, '') + '/12' : '';
+      const _hasTotal27 = Boolean(stock.totalScore27 && /\d/.test(String(stock.totalScore27)));
       if (stock.scoreBreakdown && stock.scoreBreakdown.length > 0) {
         if (scoreBtn) {
           scoreBtn.classList.remove('hidden');
-          scoreBtn.textContent = `기술 점수 ${stock.score}/12 · ${stock.rightBadge}등급 ▾`;
+          scoreBtn.textContent = `기술 점수 ${_score12Label || (stock.score + '/12')} · ${stock.rightBadge}등급 ▾`;
         }
         const reasonBanner = stock.gradeReason
-          ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[등급 ${stock.rightBadge} 판정 근거]</strong> ${stock.gradeReason}</div>`
+          ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[등급 ${escapeHtml(stock.rightBadge || '')} 판정 근거]</strong> ${escapeHtml(stock.gradeReason)}</div>`
           : '';
         if (scoreGrid) scoreGrid.innerHTML = reasonBanner + stock.scoreBreakdown.map(item => `
           <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
-            <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '· '}${item.label}</span>
-            <span class="text-blue-400 font-bold">${item.score}</span>
+            <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '· '}${escapeHtml(item.label)}</span>
+            <span class="text-blue-400 font-bold">${escapeHtml(item.score)}</span>
+          </div>
+        `).join('');
+      } else if (stock.stage !== 'search' && (_hasNumScore12 || _hasTotal27)) {
+        // [v81.69] scoreBreakdown이 없는 초입·진행 종목도 보유 점수(12pt/15pt/27pt) 및 핵심 지표 근거 표시
+        if (scoreBtn) {
+          scoreBtn.classList.remove('hidden');
+          const badgeTxt = stock.rightBadge ? ` · ${stock.rightBadge}` : '';
+          scoreBtn.textContent = _hasNumScore12
+            ? `기술 점수 ${_score12Label}${badgeTxt} ▾`
+            : `종합 점수 ${stock.totalScore27}${badgeTxt} ▾`;
+        }
+        const summaryCards = [];
+        if (_hasNumScore12) summaryCards.push({ label: '기술 점수 (12pt)', val: _score12Label });
+        if (stock.supplyScore15 !== null && stock.supplyScore15 !== undefined && stock.supplyScore15 !== '') {
+          summaryCards.push({ label: '수급 점수 (15pt)', val: `${stock.supplyScore15}/15` });
+        }
+        if (_hasTotal27) summaryCards.push({ label: '종합 점수 (27pt)', val: String(stock.totalScore27) });
+        if (stock.alignWeeks !== null && stock.alignWeeks !== undefined) {
+          summaryCards.push({ label: '정배열 경과', val: `${stock.alignWeeks}주` });
+        }
+        if (stock.prepWeeks) summaryCards.push({ label: '준비기간', val: `${stock.prepWeeks}주` });
+        if (stock.rsPercentile) summaryCards.push({ label: '시장 RS', val: `RS ${stock.rsPercentile}` });
+        if (stock.mttScore !== null && stock.mttScore !== undefined) {
+          summaryCards.push({ label: 'MTT 추세', val: `${stock.mttScore}/8` });
+        }
+        if (stock.opBadge) summaryCards.push({ label: '실적', val: String(stock.opBadge) });
+        const verdictBanner = stock.verdict
+          ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[판정 요약]</strong> ${escapeHtml(stock.verdict)}</div>`
+          : '';
+        if (scoreGrid) scoreGrid.innerHTML = verdictBanner + summaryCards.map(item => `
+          <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
+            <span class="text-gray-200">${escapeHtml(item.label)}</span>
+            <span class="text-blue-400 font-bold">${escapeHtml(item.val)}</span>
           </div>
         `).join('');
       } else {
