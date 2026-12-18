@@ -1,1 +1,1 @@
-{"status":"success","lastSuccessAt":"2026-12-18 15:29 KST","lastSuccessDate":"2026-12-18","lastFailureAt":null,"lastFailureType":"","lastFailureReason":"","warnings":["정배열 종목 수 괴리 >30%(PARTICIPATION 63 vs STOCKS_DATA 24)"],"scanSuccessRatePct":100.0,"priceSessionState":"INTRADAY"}
+{"status":"success","lastSuccessAt":"2026-12-18 15:44 KST","lastSuccessDate":"2026-12-18","lastFailureAt":null,"lastFailureType":"","lastFailureReason":"","warnings":["정배열 종목 수 괴리 >30%(PARTICIPATION 61 vs STOCKS_DATA 23)"],"scanSuccessRatePct":100.0,"priceSessionState":"CONFIRMED_CLOSE"}
