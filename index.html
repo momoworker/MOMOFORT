@@ -1641,7 +1641,10 @@
       border-color: #cbd5e1 !important;
       color: #334155 !important;
     }
-
+    /* iOS Safari 입력창 포커스 자동 확대 방지 */
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
   </style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
