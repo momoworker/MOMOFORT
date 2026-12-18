@@ -162,7 +162,7 @@ def record_source_event(source: str, ok: bool, status_code: int = None, error: s
                 rec["lastDataDate"] = data_date
         else:
             rec["failCount"] += 1
-            if status_code == 429 or "429" in str(error):
+            if status_code == 429:  # [v81.67] 문자열 "429" 오탐 제거
                 rec["rateLimited429"] += 1
             if error:
                 rec["lastError"] = str(error)[:160]
