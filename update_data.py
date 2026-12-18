@@ -7695,6 +7695,17 @@ def main():
             st["alignWeeks"] = align_w
             if st.get("stage") == "onset":
                 st["prepWeeks"] = max(prep_w, st.get("prepWeeks") or 20)
+        # [v81.74] 기존 종목 갱신 시에도 52주 완전정배열 여부(MA4>=MA13>=MA26>=MA52)를 일관되게 기록
+        try:
+            if w is not None and len(w) >= 1:
+                _lw_fa = w.iloc[-1]
+                _m4 = float(_lw_fa.get("MA4", 0) or 0)
+                _m13 = float(_lw_fa.get("MA13", 0) or 0)
+                _m26 = float(_lw_fa.get("MA26", 0) or 0)
+                _m52 = float(_lw_fa.get("MA52", 0) or 0)
+                st["fullAligned52"] = bool(_m4 > 0 and _m52 > 0 and (_m4 >= _m13 >= _m26 >= _m52))
+        except Exception:
+            pass
 
         bar_limit = 52 if st.get("stage") == "exit" else 105
         candles = build_candles_with_markers(w, st.get("stage", "onset"), st.get("alignWeeks") or 10, max_bars=bar_limit)
