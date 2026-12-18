@@ -8132,13 +8132,94 @@
           </div>
         `).join('');
       } else {
-        // [v81.68] 실시간 검색 등 점수 없는 종목 전환 시 이전 종목 점수 근거 잔상 완전 초기화
-        if (scoreBtn) {
-          scoreBtn.classList.add('hidden');
-          scoreBtn.textContent = '';
+        // [v81.71] 이탈(EXIT)·보유·캐시 검색 등 사전 점수가 없는 종목도 주봉·RS·시총으로 즉시 12점 간이 채점
+        const _wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
+        if (_wc.length >= 12) {
+          const _isUsS = (stock.country === 'US' || stock.currency === 'USD');
+          const _isAl = (w) => w && w.ma4 != null && w.ma13 != null && w.ma26 != null && w.ma52 != null && w.ma4 >= w.ma13 && w.ma13 >= w.ma26 && w.ma26 >= w.ma52;
+          let _alW = 0;
+          for (let i = _wc.length - 1; i >= 0; i--) {
+            if (_isAl(_wc[i])) _alW++; else break;
+          }
+          let _prW = 0;
+          for (let i = _wc.length - 1 - _alW; i >= 0 && _prW < 52; i--) {
+            if (!_isAl(_wc[i])) _prW++; else break;
+          }
+          const _lastW = _wc[_wc.length - 1] || {};
+          const _pxNow = parsePriceNum(stock.lastClose || stock.price) || Number(_lastW.close) || 0;
+          const _notOv = !(_lastW.ma26 > 0 && _lastW.ma4 > 0 && (_lastW.ma4 / _lastW.ma26) > 1.25)
+            && !(_lastW.ma13 > 0 && _pxNow > 0 && (_pxNow / _lastW.ma13) > 1.22);
+          const _clArr = _wc.map(w => Number(w.close) || 0).filter(v => v > 0);
+          const _cvFn = (arr) => {
+            if (!arr.length) return 1;
+            const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+            if (m <= 0) return 1;
+            return Math.sqrt(arr.reduce((a, b) => a + (b - m) * (b - m), 0) / arr.length) / m;
+          };
+          const _cRec = _clArr.slice(-12), _cPre = _clArr.slice(-24, -12);
+          const _cvOk = _cRec.length >= 8 && (_cvFn(_cRec) <= 0.09 || (_cPre.length >= 8 && _cvFn(_cRec) < _cvFn(_cPre) * 0.92));
+          const _turns = _wc.slice(-20).map(w => (Number(w.close) || 0) * (Number(w.volume) || 0)).filter(v => v > 0);
+          const _t4 = _turns.slice(-4).length ? _turns.slice(-4).reduce((a, b) => a + b, 0) / _turns.slice(-4).length : 0;
+          const _t20 = _turns.length ? _turns.reduce((a, b) => a + b, 0) / _turns.length : 0;
+          const _volOk = _t20 > 0 && _t4 >= _t20 * 1.05;
+          const _dTurn = _isUsS ? (_t4 / 5 / 1e6) : (_t4 / 5 / 1e8);
+          const _turnPass = _isUsS ? (_dTurn >= 5) : (_dTurn >= 50);
+          const _mcRaw = String(stock.mcapText || stock.marketCap || '').replace(/,/g, '');
+          let _mcVal = 0;
+          if (_isUsS) {
+            const tm = _mcRaw.match(/([0-9.]+)\s*T/i), bm = _mcRaw.match(/([0-9.]+)\s*B/i);
+            _mcVal = tm ? Number(tm[1]) * 1000 : (bm ? Number(bm[1]) : 0);
+          } else {
+            const jm = _mcRaw.match(/(\d+)\s*조/), em = _mcRaw.match(/(\d+)\s*억/);
+            _mcVal = (jm ? Number(jm[1]) * 10000 : 0) + (em ? Number(em[1]) : 0);
+          }
+          const _mcPass = _isUsS ? (_mcVal >= 1) : (_mcVal >= 1000);
+          const _hasRs = Number.isFinite(Number(stock.rsPercentile)) && Number(stock.rsPercentile) > 0;
+          const _rsVal = _hasRs ? Number(stock.rsPercentile) : null;
+          const _hi52 = Math.max(..._wc.slice(-52).map(w => Number(w.high || w.close) || 0), _pxNow || 1);
+          const _d52 = _hi52 > 0 ? Number((((_pxNow / _hi52) - 1) * 100).toFixed(1)) : 0;
+          const _s1 = _alW === 0 ? 0 : (_alW <= 6 ? 3 : (_alW <= 10 ? 1.8 : 1));
+          const _s2 = _alW === 0 ? 0 : (_prW >= 25 ? 3 : (_prW >= 20 ? 2.5 : (_prW >= 15 ? 1.5 : 0.5)));
+          const _s3 = _hasRs
+            ? (_rsVal >= 75 ? 2 : (_rsVal >= 55 ? 1.5 : (_rsVal >= 35 ? 1 : 0)))
+            : (_d52 >= -10 ? 2 : (_d52 >= -22 ? 1.5 : (_d52 >= -35 ? 1 : 0)));
+          const _s4 = _cvOk ? 1 : 0;
+          const _s5 = _volOk ? 1 : 0;
+          const _s6 = _notOv ? 1 : 0;
+          const _bT = _turnPass ? 0.5 : 0;
+          const _bM = _mcPass ? 0.5 : 0;
+          const _tot = Number(Math.max(0, Math.min(12, _s1 + _s2 + _s3 + _s4 + _s5 + _s6 + _bT + _bM)).toFixed(1));
+          const _bLbl = stock.rightBadge || (_alW === 0 ? '비정배열' : `정배열 ${_alW}주`);
+          const _items = [
+            { label: _alW > 0 ? `정배열 경과 (${_alW}주)` : '비정배열 (미충족)', score: `${_s1}/3`, passed: _s1 >= 1.8 },
+            { label: _alW > 0 ? `준비기간 (${_prW}주)` : `기반 형성 중 (${_prW}주)`, score: `${_s2}/3`, passed: _s2 >= 1.5 },
+            { label: '변동성 수축', score: `${_s4}/1`, passed: _s4 > 0 },
+            { label: '거래대금 회복', score: `${_s5}/1`, passed: _s5 > 0 },
+            { label: _hasRs ? `시장 RS (RS ${_rsVal})` : `52주 추세강도 (${_d52 >= 0 ? '+' : ''}${_d52}%)`, score: `${_s3}/2`, passed: _s3 >= 1.5 },
+            { label: _notOv ? '과열 아님' : '단기 과열 주의', score: `${_s6}/1`, passed: _s6 > 0 },
+            { label: '보너스: 거래대금 가점', score: `${_bT}/0.5`, passed: _bT > 0 },
+            { label: '보너스: 시총 가점', score: `${_bM}/0.5`, passed: _bM > 0 },
+          ];
+          const _rBanner = `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[간이 기술 채점 · ${escapeHtml(_bLbl)}]</strong> 총점 ${_tot}/12 · ${_alW > 0 ? `정배열 ${_alW}주` : '현재 비정배열'} · 준비 ${_prW}주 · 시총 ${escapeHtml(stock.mcapText || stock.marketCap || '—')}${_hasRs ? ` · 시장RS ${_rsVal}` : ` · 52주 고점대비 ${_d52 >= 0 ? '+' : ''}${_d52}%`}</div>`;
+          if (scoreBtn) {
+            scoreBtn.classList.remove('hidden');
+            scoreBtn.textContent = `기술 점수 ${_tot}/12 · ${_bLbl} ▾`;
+          }
+          if (scoreGrid) scoreGrid.innerHTML = _rBanner + _items.map(item => `
+            <div class="p-2 rounded bg-[#0d1117] border border-gray-800 flex items-center justify-between font-mono">
+              <span class="${item.passed ? 'text-gray-200' : 'text-gray-500'}">${item.passed ? '<svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : '· '}${escapeHtml(item.label)}</span>
+              <span class="text-blue-400 font-bold">${escapeHtml(item.score)}</span>
+            </div>
+          `).join('');
+        } else {
+          // 주봉 데이터 자체가 없는 경우에만 점수 메뉴 숨김 및 잔상 초기화
+          if (scoreBtn) {
+            scoreBtn.classList.add('hidden');
+            scoreBtn.textContent = '';
+          }
+          if (scoreGrid) scoreGrid.innerHTML = '';
+          if (scoreBox) scoreBox.classList.add('hidden');
         }
-        if (scoreGrid) scoreGrid.innerHTML = '';
-        if (scoreBox) scoreBox.classList.add('hidden');
       }
 
       const ed = stock.earningsDetail || {
