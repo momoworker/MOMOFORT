@@ -1,0 +1,58 @@
+name: MOMOFORT Strategy Backtest (Walk-Forward)
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_telegram:
+        description: '완료 후 텔레그램으로 요약 발송'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install numpy pandas
+
+      - name: Run 4-Year Walk-Forward Backtest
+        run: |
+          python3 backtest_momofort.py --fetch --data data.json | tee backtest_report.txt
+          {
+            echo "## MOMOFORT 4년 Walk-Forward 백테스트 리포트"
+            echo '```text'
+            cat backtest_report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Send Summary to Telegram
+        if: ${{ inputs.send_telegram != false }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request, urllib.parse
+          token = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip()
+          chat_id = (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()
+          if not token or not chat_id or not os.path.exists('backtest_report.txt'):
+              raise SystemExit(0)
+          with open('backtest_report.txt', 'r', encoding='utf-8') as f:
+              txt = f.read().strip()
+          msg = "📊 [MOMOFORT] 4년 Walk-Forward 백테스트 완료\n\n" + txt[:3600]
+          data = urllib.parse.urlencode({'chat_id': chat_id, 'text': msg}).encode('utf-8')
+          req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendMessage', data=data, method='POST')
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print('[tg-backtest] sent:', r.status)
+          PY
