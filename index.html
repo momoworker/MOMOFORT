@@ -1725,14 +1725,15 @@
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
           <div class="relative inline-flex items-center">
-            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌 통합 연결 (한 번 연결하면 잔고·미체결·24h감시·장바구니 자동 조회)" aria-label="계좌 연결">
+            <button id="btn-kiwoom-unified-connect" type="button" onclick="onClickUnifiedKiwoomConnect()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="계좌·구글 드라이브 통합 연결 (PIN 1회 입력으로 잔고·미체결·24h감시·드라이브 동기화)" aria-label="계좌 및 구글 동기화 연결">
               <span id="kw-unified-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0" aria-hidden="true"></span>
               <span id="kw-unified-label">계좌 연결</span>
             </button>
-            <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
+            <div id="kw-unified-menu" class="hidden absolute right-0 top-full mt-1.5 w-56 rounded-xl bg-[#161b22] border border-gray-700 shadow-2xl p-1.5 z-50 text-xs font-sans space-y-1">
               <div id="kw-unified-menu-meta" class="px-2 py-1 text-[10px] font-mono text-emerald-300 border-b border-gray-800">연결됨</div>
-              <button type="button" onclick="closeUnifiedKiwoomMenu(); syncAllKiwoomModules(true, false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-gray-800 text-gray-200 font-semibold transition">전체 새로고침 (잔고·주문·감시)</button>
-              <button type="button" onclick="closeUnifiedKiwoomMenu(); lockKiwoomAdminSession();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 font-semibold transition">연결 해제 (PIN 잠금)</button>
+              <button type="button" onclick="closeUnifiedKiwoomMenu(); syncAllKiwoomModules(true, false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-gray-800 text-gray-200 font-semibold transition">전체 새로고침 (계좌·드라이브)</button>
+              <button type="button" onclick="closeUnifiedKiwoomMenu(); syncToGoogleDrive(true);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-gray-800 text-blue-300 font-semibold transition">구글 드라이브 지금 저장</button>
+              <button type="button" onclick="closeUnifiedKiwoomMenu(); lockKiwoomAdminSession();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 font-semibold transition">연결 해제 (계좌·동기화 잠금)</button>
             </div>
           </div>
           <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니에 담긴 종목 수 (클릭하여 열기)" aria-label="예약매수 장바구니 종목 수">
@@ -4473,11 +4474,41 @@
       return 'https://momofort.com/api/sync';
     }
 
+    function bindGDriveSessionPin(pin) {
+      // [v81.67] 계좌 통합 연결 PIN을 구글 드라이브 동기화 세션에도 자동 연동
+      const clean = String(pin || '').trim();
+      if (!clean) return;
+      try { sessionStorage.setItem('momofort_gdrive_pin_v1', clean); } catch (e) {}
+      try {
+        const raw = localStorage.getItem('momofort_gdrive_cfg_v1');
+        let url = '';
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          url = (parsed && parsed.url && !String(parsed.url).includes('script.google.com')) ? parsed.url : '';
+        }
+        if (!url) url = getDefaultSyncUrl();
+        localStorage.setItem('momofort_gdrive_cfg_v1', JSON.stringify({ url }));
+      } catch (e) {}
+    }
+
+    function clearGDriveSessionPin() {
+      // [v81.67] 통합 PIN 잠금 시 구글 드라이브 세션 PIN도 함께 해제
+      if (typeof _gdriveSaveTimer !== 'undefined' && _gdriveSaveTimer) {
+        clearTimeout(_gdriveSaveTimer);
+        _gdriveSaveTimer = null;
+      }
+      try { sessionStorage.removeItem('momofort_gdrive_pin_v1'); } catch (e) {}
+      const pEl = document.getElementById('gdrive-pin-input');
+      if (pEl) pEl.value = '';
+      setGDriveStatus('드라이브 잠금됨', null, 'cloud');
+    }
+
     function getGDriveConfig() {
       try {
         const raw = localStorage.getItem('momofort_gdrive_cfg_v1');
-        const sessPin = sessionStorage.getItem('momofort_gdrive_pin_v1') || '';
-        if (!raw) return { url: '', pin: sessPin };
+        const kiwoomPin = (typeof getStoredKiwoomPin === 'function') ? getStoredKiwoomPin() : '';
+        const sessPin = sessionStorage.getItem('momofort_gdrive_pin_v1') || kiwoomPin || '';
+        if (!raw) return { url: sessPin ? getDefaultSyncUrl() : '', pin: sessPin };
         const cfg = JSON.parse(raw);
         if (cfg.pin) {
           try {
@@ -4488,6 +4519,9 @@
         cfg.pin = cfg.pin || sessPin;
         // 행망에서 직접 접속이 막히는 script.google.com URL이 저장돼 있으면 자동으로 Cloudflare 중계(/api/sync)로 전환
         if (cfg.url && cfg.url.includes('script.google.com')) {
+          cfg.url = getDefaultSyncUrl();
+        }
+        if (!cfg.url && cfg.pin) {
           cfg.url = getDefaultSyncUrl();
         }
         return cfg;
@@ -17738,6 +17772,7 @@
       const pinEl = document.getElementById('kiwoom-admin-pin');
       if (pinEl) pinEl.value = '';
       window._kiwoomUnifiedConnected = false;
+      if (typeof clearGDriveSessionPin === 'function') clearGDriveSessionPin();
       if (typeof updateUnifiedKiwoomHeaderUi === 'function') updateUnifiedKiwoomHeaderUi(false);
     }
 
@@ -17750,8 +17785,8 @@
       if (connected) {
         btn.className = 'hdr-pill bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-emerald-300 transition';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0';
-        lbl.textContent = '계좌 연결됨';
-        if (menuMeta) menuMeta.textContent = metaText || '계좌 세션 활성 · 자동 조회 중';
+        lbl.textContent = (typeof _gdriveSyncOk !== 'undefined' && _gdriveSyncOk) ? '계좌·동기화됨' : '계좌 연결됨';
+        if (menuMeta) menuMeta.textContent = metaText || '계좌·드라이브 세션 활성';
       } else {
         btn.className = 'hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition';
         dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block shrink-0';
@@ -17842,7 +17877,16 @@
         };
         const modeTxt = j.dryRun ? '테스트' : (j.mode === 'real' ? '실전' : '모의');
         const winTxt = j.orderLabel || (j.withinWindow ? '주문가능' : '대기');
-        updateUnifiedKiwoomHeaderUi(true, `${modeTxt} · ${winTxt} · 금일 ${j.todayCount || 0}건`);
+        const baseMeta = `${modeTxt} · ${winTxt} · 금일 ${j.todayCount || 0}건`;
+        updateUnifiedKiwoomHeaderUi(true, `${baseMeta} · 드라이브 확인중`);
+
+        // [v81.67] 통합 연결: 구글 드라이브 동기화(관심종목·매매일지·코어/스윙 역할)를 먼저 불러온 뒤 키움 실잔고 반영
+        if (typeof bindGDriveSessionPin === 'function') bindGDriveSessionPin(pin);
+        if (typeof syncFromGoogleDrive === 'function') {
+          await syncFromGoogleDrive(false).catch(() => false);
+        }
+        const gdMeta = (typeof _gdriveSyncOk !== 'undefined' && _gdriveSyncOk) ? '드라이브 동기화됨' : '드라이브 미연결';
+        updateUnifiedKiwoomHeaderUi(true, `${baseMeta} · ${gdMeta}`);
 
         // 한 번 연결되면 잔고 · 24h 자동감시 · 미체결 내역을 백그라운드에서 자동 조회
         const tasks = [];
@@ -19183,7 +19227,7 @@
         const el = document.getElementById(id); if (el) el.classList.add('hidden');
       });
       if (typeof renderHoldingsList === 'function') renderHoldingsList(); else if (typeof renderJournalTab === 'function') renderJournalTab();
-      alert('키움 관리자 PIN 세션이 잠금되었습니다. 다시 열려면 PIN 입력이 필요합니다.');
+      alert('계좌 연결 및 구글 드라이브 동기화 세션이 잠금되었습니다. 다시 열려면 PIN 입력이 필요합니다.');
     }
 
     async function openKiwoomWatchModal(holdingId, curPrice, stopPrice) {
@@ -23434,7 +23478,11 @@
           }
         }
       } catch (e) {}
-      setTimeout(() => { if (getGDriveConfig().url) syncFromGoogleDrive(false); }, 600);
+      setTimeout(() => {
+        const gdCfg = getGDriveConfig();
+        const hasKw = (typeof getStoredKiwoomPin === 'function') && !!getStoredKiwoomPin();
+        if (gdCfg.url && gdCfg.pin && !hasKw) syncFromGoogleDrive(false);
+      }, 600);
       try {
         const res = await fetch(mfDataUrl('data.json'), { cache: 'default' });
         if (res.ok) {
