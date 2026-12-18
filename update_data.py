@@ -36,6 +36,7 @@ except Exception:
 KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
+DATA_DATE = TODAY_STR  # [v81.65] 시세 기준일(PRICE_SESSION["priceDate"]) 단일 기준
 
 # [v81.60] 단계 분류 규칙 프리셋 (중기 3선 52주 장기주도주 + 경계 MDD 20% 원본 복귀)
 # 원복(스타폴리오 원본) 시: LONGTERM_USE_MID3=False, LONGTERM_MIN_WEEKS=53, WARNING_MDD_PCT=20
@@ -84,6 +85,12 @@ MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
 MIN_MCAP_KRW = MIN_MCAP_EOK * 1_0000_0000
 MAX_WORKERS = max(40, int(os.environ.get("SCREENER_WORKERS", "40")))
+
+# [v81.65] requests 최상단 안전 임포트 (update_fear_greed_and_thermometer NameError 방지)
+try:
+    import requests  # [v81.65]
+except Exception:
+    requests = None  # [v81.65]
 
 # [v70.22] HTTPS Keep-Alive 커넥션 풀 (TLS 핸드셰이크 반복 제거 -> 병렬 스캔 2~3배 가속)
 _HTTP_POOL = None
@@ -915,7 +922,7 @@ def score_starfolio_12pt(
     - 변동성 수축(VCP): 1.0 / 거래대금 회복: 1.0 / 과열 아님: 1.0 / 필터 보너스(시총·유동성): 최대 +1.0
     - 등급 B: 정통 초입(0~6주) + 준비 통과(≥20주) + 과열 아님 + MA52 하락가속 아님
     """
-    s1 = 3.0 if 1 <= align_w <= 6 else (1.8 if align_w <= 10 else 1.0)
+    s1 = 3.0 if 0 <= align_w <= 6 else (1.8 if align_w <= 10 else 1.0)  # [v81.65] 첫 정배열 주(0주) 포함
     s2 = 3.0 if prep_w >= 25 else (2.5 if prep_w >= 20 else (1.5 if prep_w >= 15 else 0.5))
     s3 = 2.0 if rs_score >= 75 else (1.5 if rs_score >= 55 else 1.0)
     s4 = 1.0 if cv_contracted else 0.0
@@ -929,7 +936,7 @@ def score_starfolio_12pt(
     if not ma52_rising:
         pro_adj -= 0.7
     total = round(max(1.0, min(12.0, s1 + s2 + s3 + s4 + s5 + s6 + bonus + pro_adj)), 1)
-    is_orthodox_b = (1 <= align_w <= 6) and (prep_w >= 20) and not_overheated and ma52_rising
+    is_orthodox_b = (0 <= align_w <= 6) and (prep_w >= 20) and not_overheated and ma52_rising  # [v81.65] 첫 정배열 주(0주) 포함
     grade = "B" if is_orthodox_b else "W"
     return total, grade
 
@@ -1395,7 +1402,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     1) Starfolio 핵심: 4선 완전정배열(MA4>=13>=26>=52), 상장>=60주, 준비기간(52주 저점->onset)>=20주(15주+ 관찰),
        초입 0~6주 / 진행 11~52주(MDD<20% & HOLD) / 장기 52주+(MDD<20% & HOLD),
        과열 아님(Close<=MA13*1.35 & <=MA26*1.60), 거래대금 회복(4주평균>=26주중앙값*1.2), 12주 CV 수축
-    2) 사용자 실전 필터: 시총 1,500억+, 20일 평균 거래대금 30억+(5,000억+ 20억+), 최근분기 흑자(후속 단계)
+    2) 사용자 실전 필터: 시총 MIN_MCAP_EOK(기본 2,000억)+, 20일 평균 거래대금 30억+(5,000억+ 20억+), 최근분기 흑자(후속 단계)  # [v81.65]
     3) Quant Pro 알파: MA52 상승/횡보 기울기(데드캣 바운스 차단) + 돌파봉 종가강도(윗꼬리 설거지 감별)
     """
     tk = item["ticker"]
@@ -1499,7 +1506,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     wk_rng = float(last["High"]) - float(last["Low"])
     close_strength = round((close_p - float(last["Low"])) / wk_rng, 2) if wk_rng > 0 else 0.7
 
-    # [사용자 실전 유동성 필터] 시총 1,500억+ & 일거래대금 30억+ (5,000억+ 대형주는 20억+)
+    # [사용자 실전 유동성 필터] 시총 MIN_MCAP_EOK+ & 일거래대금 30억+ (5,000억+ 대형주는 20억+)  # [v81.65]
     avg_turn_20d_eok = round(float((df["Close"] * df["Volume"]).tail(20).mean()) / 1_0000_0000, 1)
     is_liquid = (avg_turn_20d_eok >= 30.0) or (item["marcap"] >= 5000_0000_0000 and avg_turn_20d_eok >= 20.0)
 
@@ -1507,8 +1514,16 @@ def scan_single_stock_worker(item: dict) -> dict:
     is_new_onset = (
         is_aligned
         and is_liquid
-        and (1 <= align_w <= 6)
+        and (0 <= align_w <= 6)  # [v81.65] 첫 정배열 주(0주) 포함
         and (prep_w >= 20)
+        and not_overheated
+        and ma52_rising
+    )
+    is_watch_onset = (  # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1)용 7~10주 W 초입 후보
+        is_aligned
+        and is_liquid
+        and (7 <= align_w <= 10)
+        and (prep_w >= 15)
         and not_overheated
         and ma52_rising
     )
@@ -1539,7 +1554,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     had_past_run = int(w.tail(52)["FullAligned52"].sum()) >= 6
     is_exited_leader = (not is_aligned) and had_past_run and (ex["verdict_code"] == "EXIT")
 
-    keep_df = is_new_onset or is_strong_progress or is_strong_longterm or is_strong_warning or is_exited_leader
+    keep_df = is_new_onset or (is_watch_onset and os.environ.get("ENABLE_WATCH_ONSET", "0") == "1") or is_strong_progress or is_strong_longterm or is_strong_warning or is_exited_leader  # [v81.65]
     return {
         "ticker": tk,
         "name": item["name"],
@@ -1550,6 +1565,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         "is_aligned": is_aligned,
         "full_aligned_52": is_aligned,
         "is_new_onset": is_new_onset,
+        "is_watch_onset": is_watch_onset,  # [v81.65]
         "is_strong_progress": is_strong_progress,
         "is_strong_longterm": is_strong_longterm,
         "is_strong_warning": is_strong_warning,
@@ -1705,16 +1721,16 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
 
     if frgn5_amt > 0 and inst5_amt > 0:
         btype = "BOTH"
-        badge = f"외인·기관 동반유입 (Osc {latest_osc:+.3f}%)"
+        badge = f"5일 순매수: 외인·기관 동반 | 오실레이터 {latest_osc:+.3f}%"  # [v81.65]
     elif inst5_amt > 0:
         btype = "INST"
-        badge = f"기관 순매수 (Osc {latest_osc:+.3f}%)"
+        badge = f"5일 순매수: 기관 | 오실레이터 {latest_osc:+.3f}%"  # [v81.65]
     elif frgn5_amt > 0:
         btype = "FRGN"
-        badge = f"외인 순매수 (Osc {latest_osc:+.3f}%)"
+        badge = f"5일 순매수: 외인 | 오실레이터 {latest_osc:+.3f}%"  # [v81.65]
     else:
         btype = "NONE"
-        badge = f"수급 유출 (Osc {latest_osc:+.3f}%)"
+        badge = f"5일 순매도(유출) | 오실레이터 {latest_osc:+.3f}%"  # [v81.65]
 
     # [v54] 60거래일 외인지분율·기관 일별/누적 순매수(억) + 연속 매수일수(actors) 생성
     def _calc_streak(vals):
@@ -3286,7 +3302,7 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks
             if r["streakDays"] >= 3 and r["price"] > 0:
                 today_sigs.append({"side": side, "code": r["code"], "streak": r["streakDays"], "p0": r["price"]})
     by_dt = {str(h.get("date")): h for h in sig_hist if isinstance(h, dict) and h.get("date")}
-    by_dt[TODAY_STR] = {"date": TODAY_STR, "prices": price_map, "signals": today_sigs}
+    by_dt[DATA_DATE] = {"date": DATA_DATE, "prices": price_map, "signals": today_sigs}  # [v81.65]
     sorted_dates = sorted(by_dt.keys())[-90:]
     sig_hist = [by_dt[d] for d in sorted_dates]
 
@@ -3338,7 +3354,7 @@ def build_flow_streaks_v77(payload: dict, stocks_list: list = None, extra_stocks
     }
 
     return {
-        "asOf": TODAY_STR,
+        "asOf": DATA_DATE,  # [v81.65]
         "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ 코스피·코스닥 주요 종목",
         "foreignTop10": frgn_rows[:10],
         "instTop10": inst_rows[:10],
@@ -3355,8 +3371,8 @@ def build_sector_flow_v77(payload: dict) -> dict:
     prev_sf = payload.get("SECTOR_FLOW") if isinstance(payload.get("SECTOR_FLOW"), dict) else {}
     prev_shares = dict(prev_sf.get("prevShares") or {})
     prev_date = str(prev_sf.get("asOf") or "")
-    # 같은 날 재실행 시 직전 거래일 스냅샷 보존
-    if prev_date == TODAY_STR and isinstance(prev_sf.get("baseShares"), dict):
+    # 같은 기준일 재실행 시 직전 거래일 스냅샷 보존
+    if prev_date == DATA_DATE and isinstance(prev_sf.get("baseShares"), dict):  # [v81.65]
         base_shares = dict(prev_sf.get("baseShares") or {})
     else:
         base_shares = prev_shares
@@ -3403,7 +3419,7 @@ def build_sector_flow_v77(payload: dict) -> dict:
 
     rows.sort(key=lambda x: -x["flowDeltaPctp"])
     return {
-        "asOf": TODAY_STR,
+        "asOf": DATA_DATE,  # [v81.65]
         "basis": "직전 거래일 대비 거래대금 비중 변화(%p)" if has_prev else "시총 비중 대비 거래대금 쏠림(%p · 내일부터 전일 대비 자동 전환)",
         "inflowTop3": rows[:3],
         "outflowTop3": sorted(rows, key=lambda x: x["flowDeltaPctp"])[:3],
@@ -3660,7 +3676,7 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
     h52_r = round(h52_cnt / n * 100.0, 2)
     l52_r = round(l52_cnt / n * 100.0, 2)
     net_hl = round(h52_r - l52_r, 1)
-    adr_est = round(max(40.0, min(160.0, (up_cnt / max(1, dn_cnt)) * 100.0)), 1)
+    # [v81.65] 20일 ADR은 breadthSeries 일별 upCount/downCount 누적 합계로 아래에서 산출
 
     align_cnt_all = sum(1 for r in scan_results if r.get("is_aligned"))
 
@@ -3712,12 +3728,18 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
 
     old_series = payload.get("PARTICIPATION", {}).get("breadthSeries", [])
     by_t = {str(p.get("time")): p for p in old_series if isinstance(p, dict) and p.get("time")}
-    by_t[TODAY_STR] = {"time": TODAY_STR, "ma20Pct": ma20_r, "alignedPct": align_r, "netHighLow": net_hl}
+    by_t[DATA_DATE] = {"time": DATA_DATE, "ma20Pct": ma20_r, "alignedPct": align_r, "netHighLow": net_hl, "upCount": up_cnt, "downCount": dn_cnt}  # [v81.65]
     new_series = [by_t[k] for k in sorted(by_t.keys())][-200:]
+
+    _adr_rows = [p for p in new_series if isinstance(p, dict) and p.get("upCount") is not None and p.get("downCount") is not None][-20:]  # [v81.65]
+    _adr_days = len(_adr_rows)  # [v81.65]
+    _sum_up = sum(int(p.get("upCount") or 0) for p in _adr_rows)  # [v81.65]
+    _sum_dn = sum(int(p.get("downCount") or 0) for p in _adr_rows)  # [v81.65]
+    adr_20d = round((_sum_up / max(1, _sum_dn)) * 100.0, 1) if _adr_days > 0 else round((up_cnt / max(1, dn_cnt)) * 100.0, 1)  # [v81.65]
 
     payload["PARTICIPATION"] = {
         "marketName": "코스피·코스닥 통합",
-        "date": TODAY_STR,
+        "date": DATA_DATE,  # [v81.65]
         "totalScanned": n,
         "upCount": up_cnt,
         "flatCount": fl_cnt,
@@ -3726,7 +3748,8 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
         "flatRatio": fl_r,
         "downRatio": dn_r,
         "netBreadth": net_b,
-        "adr20d": adr_est,
+        "adr20d": adr_20d,  # [v81.65]
+        "adr20dDays": _adr_days,  # [v81.65]
         "aboveMa20Ratio": ma20_r,
         "aboveMa60Ratio": ma60_r,
         "universeRule": f"시총 {MIN_MCAP_EOK:,}억+ KRX 전 종목",
@@ -3963,7 +3986,7 @@ def update_participation_and_industry(payload: dict, scan_results: list, active_
     ]
 
     payload["INDUSTRY_BOARD"] = {
-        "date": TODAY_STR,
+        "date": DATA_DATE,  # [v81.65]
         "totalScanned": n,
         "markets": {
             "ALL": board_all,
@@ -5619,21 +5642,35 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     kr_s2 = int(round(frg_score_val))
 
     # ③ 시장 폭 (당일 상승비율 + 20일 ADR + 52주 순신고가 결합)
+    if adr_v <= 0.0 or adr_v > 300.0:  # [v81.65] 비정상 ADR 입력 방어
+        print(f"[공탐지수 KR ADR 경고] 비정상 adr20d={adr_v} -> 기본값 95.0 적용")  # [v81.65]
+        adr_v = 95.0  # [v81.65]
     _adr_sc = max(0.0, min(100.0, (adr_v - 55.0) / 70.0 * 100.0))
     _hl_sc = max(0.0, min(100.0, 50.0 + net_hl * 2.5))
     kr_s3 = int(round(max(0.0, min(100.0, up_r * 0.40 + _adr_sc * 0.35 + _hl_sc * 0.25))))
+
+    # [v81.65] requests 미설치 시 urllib 폴백 헬퍼
+    def _fg_http_get_text(url: str, headers: dict, timeout: int = 10):  # [v81.65]
+        if requests is not None:  # [v81.65]
+            _r = requests.get(url, headers=headers, timeout=timeout)  # [v81.65]
+            return _r.status_code, _r.text  # [v81.65]
+        print(f"[공탐지수 HTTP 폴백] requests 미설치 -> urllib 사용: {url}")  # [v81.65]
+        _req = urllib.request.Request(url, headers=headers)  # [v81.65]
+        with urllib.request.urlopen(_req, timeout=timeout) as _resp:  # [v81.65]
+            return getattr(_resp, "status", 200), _resp.read().decode("utf-8", errors="ignore")  # [v81.65]
 
     # ④ 환율 (원/달러 USD/KRW 20일·60일 평균 대비 원화 강약세, 실패 시 DXY 폴백)
     fx_score_val = max(0.0, min(100.0, 150.0 - dxy_v))
     fx_desc = f"달러인덱스(DXY {dxy_v:.2f}) 기준 원화 위험선호"
     try:
-        _fx_r = requests.get(
+        _fx_st, _fx_txt = _fg_http_get_text(  # [v81.65]
             "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=3mo&interval=1d",
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=8
         )
-        if _fx_r.status_code == 200:
-            _fx_cl = [float(x) for x in (((_fx_r.json().get("chart") or {}).get("result") or [{}])[0].get("indicators", {}).get("quote", [{}])[0].get("close") or []) if x is not None]
+        if _fx_st == 200:  # [v81.65]
+            _fx_j = json.loads(_fx_txt) if _fx_txt else {}  # [v81.65]
+            _fx_cl = [float(x) for x in (((_fx_j.get("chart") or {}).get("result") or [{}])[0].get("indicators", {}).get("quote", [{}])[0].get("close") or []) if x is not None]  # [v81.65]
             if len(_fx_cl) >= 20:
                 _fx_cur = _fx_cl[-1]
                 _fx_ma20 = sum(_fx_cl[-20:]) / 20.0
@@ -5675,16 +5712,15 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     try:
         _since_cnn = (datetime.now(timezone(timedelta(hours=9))) - timedelta(days=30)).strftime("%Y-%m-%d")
         _cnn_url = f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{_since_cnn}"
-        _cnn_resp = None
+        _cnn_st, _cnn_txt = 0, ""  # [v81.65]
         try:
-            _w_resp = requests.get("https://momofort.com/api/cnn-fg", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
-            if _w_resp.status_code == 200 and '"fear_and_greed"' in _w_resp.text:
-                _cnn_resp = _w_resp
-        except Exception:
-            pass
-        if _cnn_resp is None:
-            _cnn_resp = requests.get(
-
+            _w_st, _w_txt = _fg_http_get_text("https://momofort.com/api/cnn-fg", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)  # [v81.65]
+            if _w_st == 200 and '"fear_and_greed"' in _w_txt:  # [v81.65]
+                _cnn_st, _cnn_txt = _w_st, _w_txt  # [v81.65]
+        except Exception as _we:  # [v81.65]
+            print(f"[CNN 공탐 프록시 폴백] {_we}")  # [v81.65]
+        if _cnn_st != 200:  # [v81.65]
+            _cnn_st, _cnn_txt = _fg_http_get_text(  # [v81.65]
                 _cnn_url,
                 headers={
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -5694,8 +5730,8 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                 timeout=12
             )
         _cnn_j = {}
-        if _cnn_resp.status_code == 200:
-            _cnn_j = _cnn_resp.json() or {}
+        if _cnn_st == 200 and _cnn_txt:  # [v81.65]
+            _cnn_j = json.loads(_cnn_txt) or {}  # [v81.65]
         else:
             import subprocess as _sp
             _cp = _sp.run(
@@ -5739,7 +5775,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
     fg = payload.get("FEAR_GREED_DATA", {})
     if isinstance(fg, dict) and "KR" in fg and "US" in fg:
-        fg["updatedAt"] = TODAY_STR
+        fg["updatedAt"] = DATA_DATE  # [v81.65]
         diff_ku = round(kr_score - us_score, 1)
         fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회({ma20_r:.1f}%) · 순신고가({net_hl:+.1f}%p) · VIX({vix_v:.1f}pt)를 함께 점검하세요."
         fg["KR"]["prevClose"] = fg["KR"].get("score", kr_score)
@@ -5766,11 +5802,9 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
             u_v = pt.get("usScore", pt.get("us"))
             if k_v is not None and u_v is not None:
                 clean_hist.append({"time": str(pt["time"]), "krScore": round(float(k_v), 1), "usScore": round(float(u_v), 1)})
-        if clean_hist and clean_hist[-1]["time"] == TODAY_STR:
-            clean_hist[-1] = {"time": TODAY_STR, "krScore": kr_score, "usScore": us_score}
-        else:
-            clean_hist.append({"time": TODAY_STR, "krScore": kr_score, "usScore": us_score})
-        fg["historySeries"] = clean_hist[-250:]
+        _fg_by_t = {pt["time"]: pt for pt in clean_hist}  # [v81.65] 동일 기준일 중복 방지
+        _fg_by_t[DATA_DATE] = {"time": DATA_DATE, "krScore": kr_score, "usScore": us_score}  # [v81.65]
+        fg["historySeries"] = [_fg_by_t[k] for k in sorted(_fg_by_t.keys())][-250:]  # [v81.65]
         payload["FEAR_GREED_DATA"] = fg
     try:
         msl = compute_distribution_day_signal()
@@ -5798,7 +5832,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     # [v74.0] 체온·공탐 보조 심리 지표 2종 (개미 홀로 매수일 + 레버리지 vs 인버스2X 거래대금 비중)
     def _compute_sentiment_sub_indicators():
         out_sub = {
-            "updatedAt": TODAY_STR,
+            "updatedAt": DATA_DATE,  # [v81.65]
             "antSoloBuy": {"days": 0, "window": 10, "dates": [], "status": "확인중", "available": False},
             "levInverse": {"levRatioPct": 50.0, "invRatioPct": 50.0, "levTvEok": 0.0, "invTvEok": 0.0, "status": "확인중", "available": False},
         }
@@ -5883,7 +5917,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     _prev_meta = payload["meta"]
     _part_cur = payload.get("PARTICIPATION") if isinstance(payload.get("PARTICIPATION"), dict) else {}
     _cur_snap = {
-        "date": TODAY_STR,
+        "date": DATA_DATE,  # [v81.65]
         "thermometerScore": round(float(total_temp), 1),
         "alignedPct": round(float(_part_cur.get("weeklyAlignedRatio") or 0.0), 1),
         "ma20Pct": round(float(_part_cur.get("aboveMa20Ratio") or 0.0), 1),
@@ -5892,15 +5926,15 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         "usFg": round(float(us_score), 1),
     }
     _old_snap = _prev_meta.get("pulseSnapshot") if isinstance(_prev_meta.get("pulseSnapshot"), dict) else None
-    if _old_snap and str(_old_snap.get("date") or "") and str(_old_snap.get("date")) != TODAY_STR:
+    if _old_snap and str(_old_snap.get("date") or "") and str(_old_snap.get("date")) != DATA_DATE:  # [v81.65]
         _prev_meta["prevDay"] = dict(_old_snap)
     elif not isinstance(_prev_meta.get("prevDay"), dict):
         # 최초 실행 시 기존 breadthSeries / historySeries / 이전 thermometerScore로 초기 전일 기준 생성
         _bs = _part_cur.get("breadthSeries") if isinstance(_part_cur.get("breadthSeries"), list) else []
-        _prev_bs = next((x for x in reversed(_bs) if isinstance(x, dict) and str(x.get("time") or "") != TODAY_STR), None)
+        _prev_bs = next((x for x in reversed(_bs) if isinstance(x, dict) and str(x.get("time") or "") != DATA_DATE), None)  # [v81.65]
         _fg_hs = (payload.get("FEAR_GREED_DATA") or {}).get("historySeries") or []
-        _prev_fg = next((x for x in reversed(_fg_hs) if isinstance(x, dict) and str(x.get("time") or "") != TODAY_STR), None)
-        _prev_th = _prev_meta.get("thermometerScore") if str(_prev_meta.get("priceDate") or "") != TODAY_STR else None
+        _prev_fg = next((x for x in reversed(_fg_hs) if isinstance(x, dict) and str(x.get("time") or "") != DATA_DATE), None)  # [v81.65]
+        _prev_th = _prev_meta.get("thermometerScore") if str(_prev_meta.get("priceDate") or "") != DATA_DATE else None  # [v81.65]
         if _prev_bs or _prev_fg or _prev_th is not None:
             _prev_meta["prevDay"] = {
                 "date": str((_prev_bs or {}).get("time") or (_prev_fg or {}).get("time") or ""),
@@ -6383,7 +6417,7 @@ def parse_mcap_eok_text(mcap_str: str) -> int:
 def rank_and_prune_onset_elite20(active_stocks: list) -> list:
     """
     사용자 실전 매매 기준 적용:
-    1) 시가총액 1,500억 원 미만 초입 종목 제외
+    1) 시가총액 MIN_MCAP_EOK(기본 2,000억) 원 미만 초입 종목 제외  # [v81.65]
     2) 종합 랭킹(12점 스코어 + RS + 외인·기관 수급 + 30일 호재공시 가점)으로 정렬하여
        최상위 정예 20종목(MAX_ONSET_ELITE)만 'onset(초입)'에 유지합니다.
     """
@@ -6407,9 +6441,10 @@ def rank_and_prune_onset_elite20(active_stocks: list) -> list:
         rs_v = float(s.get("rsPercentile") or 65)
         sup_txt = str(s.get("supplyLine") or (s.get("investorDetail") or {}).get("summaryBadge") or "")
         # [Quant Pro 알파 #3] 스마트머니 수급 검증: 외인·기관 동반순매수 최우선 가점, 동반순매도(설거지) 감점
-        if "동반" in sup_txt and "순매수" in sup_txt:
+        _bt = str(s.get("buyerType") or "").upper()  # [v81.65]
+        if ("동반" in sup_txt and ("순매수" in sup_txt or "동반유입" in sup_txt)) or _bt == "BOTH":  # [v81.65]
             sup_bonus = 15.0
-        elif "순매수" in sup_txt:
+        elif ("순매수" in sup_txt) or _bt in ("INST", "FRGN"):  # [v81.65]
             sup_bonus = 7.0
         elif "동반" in sup_txt and ("매도" in sup_txt or "이탈" in sup_txt):
             sup_bonus = -15.0
@@ -7184,7 +7219,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
     print(f"[Top200 Briefing 완료] 총 {len(new_items)}/200종목 저장 ({kb:.1f} KB) | active동기화 {synced_active} / 캐시유지 {kept_cached} / 신규생성 {fresh_ok} / 실패 {fresh_fail}{abort_note}")
 
 
-def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
+def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list, scan_turn_map: dict = None):  # [v81.65]
     """
     [v31 B & A]
     1) 모든 활성 종목에 기술(12점) + 수급(15점) = 27점 종합 스코어 산출
@@ -7202,7 +7237,7 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
         tech12 = float(m_sc.group(1)) if m_sc else 8.5
         sup15 = float(st.get("supplyScore15") or 0.0)
         raw_sup = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-        if sup15 == 0.0 and raw_sup:
+        if sup15 == 0.0 and raw_sup and ("유출" not in raw_sup) and ("순매도" not in raw_sup):  # [v81.65]
             if "동반" in raw_sup:
                 sup15 = 13.0
                 st["buyerType"] = "BOTH"
@@ -7216,16 +7251,25 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list):
             sup_real_cnt += 1
         st["supplyScore15"] = round(sup15, 1)
         st["totalScore27"] = f"{round(tech12 + sup15, 1)}/27"
-        # [v81.07] RS·오실레이터 단일 소스 동기화 (verdict·gradeReason 내 과거 값 불일치 방지)
+        # [v81.07] RS·오실레이터 단일 소스 동기화 + [v81.65] onset verdict 현재 수급·RS·거래대금으로 매 실행 재조립
         _rs_sync = st.get("rsPercentile")
         _osc_sync = str(st.get("oscCurrent") or "").strip()
+        if st.get("stage") == "onset":  # [v81.65]
+            _tk_v = str(st.get("ticker") or "").zfill(6)  # [v81.65]
+            _turn_v = (scan_turn_map or {}).get(_tk_v)  # [v81.65]
+            if _turn_v is None:  # [v81.65]
+                _m_turn = re.search(r"일거래대금\s*([0-9.,]+)억", str(st.get("verdict") or ""))  # [v81.65]
+                _turn_v = float(_m_turn.group(1).replace(",", "")) if _m_turn else 0.0  # [v81.65]
+            _sup_v = raw_sup.strip() if raw_sup and raw_sup.strip() else "수급결측"  # [v81.65]
+            _rs_v = int(round(float(_rs_sync))) if _rs_sync is not None else int(st.get("rsPercentile") or 50)  # [v81.65]
+            st["verdict"] = f"실전 초입 · 일거래대금 {_turn_v:.0f}억 · {_sup_v} · RS {_rs_v}"  # [v81.65]
         for _fld in ("verdict", "gradeReason"):
             if st.get(_fld):
                 _txt = str(st[_fld])
                 if _rs_sync is not None:
                     _txt = re.sub(r"RS\s*\d+", f"RS {int(round(float(_rs_sync)))}", _txt)
                 if _osc_sync and _osc_sync not in ("—", "-", "None"):
-                    _txt = re.sub(r"Osc\s*[+-]?[0-9.]+%", f"Osc {_osc_sync}", _txt)
+                    _txt = re.sub(r"(?:Osc|오실레이터)\s*[+-]?[0-9.]+%", lambda _m: f"{'오실레이터' if _m.group(0).startswith('오실레이터') else 'Osc'} {_osc_sync}", _txt)  # [v81.65]
                 st[_fld] = _txt
 
         # 최근 4주 주가 수익률 계산 (weeklyCandles 기준)
@@ -7293,8 +7337,9 @@ def main():
         payload = json.load(f)
 
     # [v70.21] 이번 실행의 시세 기준(장중/정규장 종가/직전 거래일)을 수집 시작 시점에 확정
-    global PRICE_SESSION
+    global PRICE_SESSION, DATA_DATE  # [v81.65]
     PRICE_SESSION = resolve_price_session()
+    DATA_DATE = str(PRICE_SESSION.get("priceDate") or TODAY_STR)  # [v81.65]
     print(f"[시세 기준] {PRICE_SESSION['label']} · 기준일 {PRICE_SESSION['priceDate']} · 마지막 일봉 {PRICE_SESSION['lastBarDate'] or '확인실패'}")
 
     # [v70.22] 독립 사이드 모듈 4종(매크로·신용잔고·야간전광판·DART 공시)을 Step 1~3과 완전 병렬 실행
@@ -7623,6 +7668,30 @@ def main():
             except Exception:
                 pass
 
+    # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1일 때만 동작, 기본 꺼짐): 7~10주 정배열 W 배지 초입 신규 편입(최대 10종목, RS>=60)
+    if os.environ.get("ENABLE_WATCH_ONSET", "0") == "1":  # [v81.65]
+        watch_cands = [  # [v81.65]
+            r for r in scan_results  # [v81.65]
+            if r.get("is_watch_onset") and r["ticker"] not in existing_by_ticker and rs_map.get(r["ticker"], 50) >= 60  # [v81.65]
+        ]  # [v81.65]
+        watch_cands.sort(key=lambda x: rs_map.get(x["ticker"], 50), reverse=True)  # [v81.65]
+        added_watch = 0  # [v81.65]
+        with ThreadPoolExecutor(max_workers=10) as ex3w:  # [v81.65]
+            for fut in as_completed([ex3w.submit(_eval_onset_candidate, c) for c in watch_cands[:15]]):  # [v81.65]
+                if added_watch >= 10:  # [v81.65]
+                    break  # [v81.65]
+                try:  # [v81.65]
+                    obj = fut.result()  # [v81.65]
+                    if obj and obj["ticker"] not in existing_by_ticker:  # [v81.65]
+                        obj["rightBadge"] = "W"  # [v81.65]
+                        obj["rightBadgeType"] = "WATCH"  # [v81.65]
+                        active_stocks.insert(0, obj)  # [v81.65]
+                        existing_by_ticker[obj["ticker"]] = obj  # [v81.65]
+                        added_watch += 1  # [v81.65]
+                        added_onsets += 1  # [v81.65]
+                except Exception:  # [v81.65]
+                    pass  # [v81.65]
+
     # 3a-2. [v44] 기존 추적 중인 초입·진행·경계·장기 종목의 12분기 실적(earningsDetail) 일괄 백필
     need_ed = [
         st for st in active_stocks
@@ -7882,6 +7951,10 @@ def main():
         existing_by_ticker[tk] = obj
         added_exits += 1
 
+    # [v81.65] scan_results 기반 시총·일거래대금 맵 생성 (전 추적 종목 가격·시총·earningsSummary·verdict 일괄 갱신용)
+    scan_marcap_map = {str(r["ticker"]).zfill(6): float(r.get("marcap") or 0) for r in scan_results if r.get("marcap")}  # [v81.65]
+    scan_turn_map = {str(r["ticker"]).zfill(6): float(r.get("avg_turn_eok") or 0) for r in scan_results}  # [v81.65]
+
     # [v71.8] 전 추적 종목에 기간별 RS(1M/3M/6M/12M) + 미너비니 MTT 필드 일괄 주입
     for _st in active_stocks:
         # [v81.51] 전 추적 종목(진행/장기/경계/이탈 포함) 급락 백스톱(3.5×ATR) 필드 일괄 보장
@@ -7912,6 +7985,19 @@ def main():
         _mtt_sc = int(mtt_score_map.get(_tk, _st.get("mttScore", 0)))
         _st["mttScore"] = _mtt_sc
         _st["mttPass"] = bool(mtt_pass_map.get(_tk, _mtt_sc >= 8))
+        # [v81.65] 매 실행 전 추적 종목 marketCap·mcapText·earningsSummary 현재 종가·시총 기준으로 갱신
+        _cur_px = parse_int_digits(_st.get("price") or _st.get("lastClose"))  # [v81.65]
+        _mc_krw = scan_marcap_map.get(_tk, 0.0)  # [v81.65]
+        if _mc_krw > 0:  # [v81.65]
+            _mc_txt = format_mcap_kr(_mc_krw)  # [v81.65]
+            _st["marketCap"] = _mc_txt  # [v81.65]
+            _st["mcapText"] = _mc_txt  # [v81.65]
+        else:  # [v81.65]
+            _mc_txt = str(_st.get("marketCap") or _st.get("mcapText") or "")  # [v81.65]
+            if _mc_txt and not _st.get("mcapText"):  # [v81.65]
+                _st["mcapText"] = _mc_txt  # [v81.65]
+        if _cur_px > 0:  # [v81.65]
+            _st["earningsSummary"] = f"현재가 {_cur_px:,}원 · 시총 {_mc_txt}" if _mc_txt else f"현재가 {_cur_px:,}원"  # [v81.65]
 
     payload["STOCKS_DATA"] = active_stocks
 
@@ -7938,6 +8024,11 @@ def main():
     payload["meta"]["priceSessionShort"] = _ps["short"]
     payload["meta"]["scannedCount"] = len(scan_results)
     payload["meta"]["newlyAddedOnsets"] = added_onsets
+    payload["meta"]["universeTotal"] = int(total_raw)  # [v81.65]
+    payload["meta"]["universeFiltered"] = len(universe)  # [v81.65]
+    _is_fri_conf = is_kr_weekly_close_confirmed(_ps["priceDate"], NOW_KST)  # [v81.65]
+    payload["meta"]["isFridayConfirmed"] = bool(_is_fri_conf)  # [v81.65]
+    payload["meta"]["provisionalStatus"] = "확정(주봉)" if _is_fri_conf else "잠정(주중)"  # [v81.65]
 
     print(f"[Timer] Step 2~4 전종목 스캔·초입·이탈 처리: {time.time() - _t2:.1f}s")
     _t5 = time.time()
@@ -7979,7 +8070,7 @@ def main():
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or ("Osc" not in raw_sup_now) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or (("Osc" not in raw_sup_now) and ("오실레이터" not in raw_sup_now)) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):  # [v81.65]
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
                 s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
                 st["oscCurrent"] = s5["osc"]
@@ -8029,8 +8120,8 @@ def main():
     _exp_exec.shutdown(wait=False)
     print(f"[병렬 수급·실적·공시·수출 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착 ({time.time() - _t5:.1f}s)")
 
-    # [v28] 시총 1,500억 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑
-    enrich_27pt_and_divergence_and_health(payload, active_stocks)
+    # [v28] 시총 MIN_MCAP_EOK 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑  # [v81.65]
+    enrich_27pt_and_divergence_and_health(payload, active_stocks, scan_turn_map=scan_turn_map)  # [v81.65]
     enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
     try:
         _lc_res = enrich_lifecycle_signals_v8115(active_stocks)
@@ -8172,6 +8263,32 @@ def main():
             _hc_warns.append("EXPORT_RADAR 수출 데이터 공백")
         if not isinstance(payload.get("PARTICIPATION"), dict) or not payload["PARTICIPATION"].get("totalScanned"):
             _hc_warns.append("PARTICIPATION 시장 참여도 누락")
+        # [v81.65] 의미 검증 5종 추가
+        _all_st = payload.get("STOCKS_DATA") or []  # [v81.65]
+        _px_bad = [s.get("name") for s in _all_st if s.get("stage") != "exit" and (s.get("weeklyCandles") or []) and parse_int_digits(s.get("price")) != int((s["weeklyCandles"][-1].get("close") or 0))]  # [v81.65]
+        if _px_bad:  # [v81.65]
+            _hc_warns.append(f"비-exit 종가/주봉 불일치({len(_px_bad)}건: {', '.join(map(str, _px_bad[:5]))})")  # [v81.65]
+        _part_hc = payload.get("PARTICIPATION") or {}  # [v81.65]
+        _meta_bd = str((payload.get("meta") or {}).get("baseDate") or "")  # [v81.65]
+        if _part_hc.get("date") and _meta_bd and str(_part_hc.get("date")) != _meta_bd:  # [v81.65]
+            _hc_warns.append(f"PARTICIPATION.date({_part_hc.get('date')}) != meta.baseDate({_meta_bd})")  # [v81.65]
+        _adr_hc = _part_hc.get("adr20d")  # [v81.65]
+        if _adr_hc is not None and float(_adr_hc) in (40.0, 160.0):  # [v81.65]
+            _hc_warns.append(f"adr20d 경계값 고정 의심({_adr_hc}, adr20dDays={_part_hc.get('adr20dDays')})")  # [v81.65]
+        _p_al = int(_part_hc.get("weeklyAlignedCount") or 0)  # [v81.65]
+        _s_al = sum(1 for s in _all_st if s.get("stage") in ("onset", "progress", "warning", "longterm"))  # [v81.65]
+        if max(_p_al, _s_al) > 0 and (abs(_p_al - _s_al) / max(_p_al, _s_al)) > 0.30:  # [v81.65]
+            _hc_warns.append(f"정배열 종목 수 괴리 >30%(PARTICIPATION {_p_al} vs STOCKS_DATA {_s_al})")  # [v81.65]
+        _es_bad = []  # [v81.65]
+        for _os in _all_st:  # [v81.65]
+            if _os.get("stage") != "onset":  # [v81.65]
+                continue  # [v81.65]
+            _m_es = re.search(r"현재가\s*([0-9,]+)원", str(_os.get("earningsSummary") or ""))  # [v81.65]
+            _es_p = int(_m_es.group(1).replace(",", "")) if _m_es else None  # [v81.65]
+            if _es_p != parse_int_digits(_os.get("price")):  # [v81.65]
+                _es_bad.append(str(_os.get("name") or _os.get("ticker")))  # [v81.65]
+        if _es_bad:  # [v81.65]
+            _hc_warns.append(f"onset earningsSummary 가격 불일치({len(_es_bad)}건: {', '.join(_es_bad[:5])})")  # [v81.65]
         payload["PIPELINE_HEALTH"] = {
             "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
             "ok": len(_hc_warns) == 0,
@@ -8761,11 +8878,12 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
 
         osc_pos = not str(s.get("oscCurrent") or "").strip().startswith("-")
         sup_txt = str(s.get("supplyLine") or "")
-        sup_good = osc_pos or ("순매수" in sup_txt) or ("동반유입" in sup_txt)
+        _bt_tg = str(s.get("buyerType") or "").upper()  # [v81.65]
+        sup_good = osc_pos or ("순매수" in sup_txt) or ("동반유입" in sup_txt) or (_bt_tg in ("BOTH", "INST", "FRGN"))  # [v81.65]
         if not sup_good:
             continue
 
-        rank_v = sc_val * 6.0 + rs_val * 0.5 + (8.0 if ("동반" in sup_txt) else 0.0) + (5.0 if s.get("catalystBadge") else 0.0) - gate_stop_pct * 0.6
+        rank_v = sc_val * 6.0 + rs_val * 0.5 + (8.0 if (("동반" in sup_txt) or _bt_tg == "BOTH") else 0.0) + (5.0 if s.get("catalystBadge") else 0.0) - gate_stop_pct * 0.6  # [v81.65]
         buy_candidates.append((rank_v, s, cur_p, stop_p, stop_pct, ma4, ma4_gap, sc_val, rs_val))
 
     buy_candidates.sort(key=lambda x: x[0], reverse=True)
