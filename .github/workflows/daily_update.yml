@@ -46,9 +46,11 @@ jobs:
           price_date = str(meta.get('priceDate') or '')
           updated_at = str(meta.get('updatedAt') or '')
           done = (price_date == today) or updated_at.startswith(today)
+          # 자정~장마감 전(00:00~15:29 KST) 지연된 스케줄 실행이 PREV 세션으로 덮어쓰는 현상 차단
+          before_close = (now_kst.hour < 15) or (now_kst.hour == 15 and now_kst.minute < 30)
           # 수동 실행은 항상 진행
-          skip = done and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
-          print(f'[guard] priceDate={price_date} updatedAt={updated_at} today={today} -> skip={skip}')
+          skip = (done or before_close) and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
+          print(f'[guard] now={now_kst.strftime("%Y-%m-%d %H:%M")} priceDate={price_date} updatedAt={updated_at} done={done} before_close={before_close} -> skip={skip}')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f"skip={'true' if skip else 'false'}\n")
           PY
