@@ -80,6 +80,32 @@ if _extra_hol:
         if _h:
             KR_MARKET_HOLIDAYS.add(_h)
 
+# [v81.67] 휴장일 테이블 최종 연도 계산 및 만료 경고 방어
+KR_MARKET_HOLIDAYS_MAX_YEAR = max(
+    (int(_d[:4]) for _d in KR_MARKET_HOLIDAYS if isinstance(_d, str) and len(_d) >= 4 and _d[:4].isdigit()),
+    default=0,
+)  # [v81.67]
+
+
+def check_holiday_calendar_expiry(now_dt: datetime = None) -> bool:  # [v81.67]
+    """[v81.67] 실행 연도가 KR_MARKET_HOLIDAYS 최종 연도를 초과하면 경고 로그 및 텔레그램 알림 발송"""
+    cur_dt = now_dt or datetime.now(KST)
+    if KR_MARKET_HOLIDAYS_MAX_YEAR > 0 and cur_dt.year > KR_MARKET_HOLIDAYS_MAX_YEAR:
+        warn_msg = (
+            f"[경고][v81.67] KR_MARKET_HOLIDAYS 휴장일 테이블이 만료되었습니다 "
+            f"(등록 최종 연도: {KR_MARKET_HOLIDAYS_MAX_YEAR}, 현재 연도: {cur_dt.year}). 휴장일을 갱신해 주세요."
+        )
+        print(warn_msg)
+        token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+        if token and chat_id and "_send_telegram_text_chunks" in globals():
+            try:
+                _send_telegram_text_chunks(token, chat_id, [warn_msg])
+            except Exception as _te:
+                print(f"[경고][v81.67] 휴장일 만료 텔레그램 알림 실패: {_te}")
+        return True
+    return False
+
 IS_FRIDAY_OR_FORCED = (NOW_KST.weekday() == 4) or (os.environ.get("FORCE_FULL_SCREEN", "0") == "1")
 MIN_MCAP_EOK = int(os.environ.get("MIN_MCAP_EOK", "2000"))
 MAX_ONSET_ELITE = int(os.environ.get("MAX_ONSET_ELITE", "20"))
@@ -162,6 +188,7 @@ def _http_get_bytes_with_retry(
     hdrs = headers or HEADERS
     last_exc = None
     for attempt in range(max(1, int(max_retries))):
+        already_recorded = False  # [v81.67] 마지막 시도 raise_for_status 중복 기록 방지
         try:
             if use_pool and _HTTP_POOL is not None:
                 resp = _HTTP_POOL.get(url, headers=hdrs, timeout=timeout)
@@ -169,6 +196,7 @@ def _http_get_bytes_with_retry(
                 if sc == 429 or sc in (500, 502, 503, 504):
                     ra = resp.headers.get("Retry-After") if hasattr(resp, "headers") else None
                     record_source_event(source, ok=False, status_code=sc, error=f"HTTP {sc}")
+                    already_recorded = True  # [v81.67]
                     if attempt + 1 < max_retries:
                         try:
                             wait_s = min(10.0, float(ra)) if ra else (base_delay * (2 ** attempt))
@@ -188,7 +216,8 @@ def _http_get_bytes_with_retry(
         except urllib.error.HTTPError as he:
             last_exc = he
             sc = int(getattr(he, "code", 0) or 0)
-            record_source_event(source, ok=False, status_code=sc, error=f"HTTPError {sc}")
+            if not already_recorded:  # [v81.67]
+                record_source_event(source, ok=False, status_code=sc, error=f"HTTPError {sc}")
             if sc in (429, 500, 502, 503, 504) and attempt + 1 < max_retries:
                 ra = he.headers.get("Retry-After") if getattr(he, "headers", None) else None
                 try:
@@ -201,8 +230,15 @@ def _http_get_bytes_with_retry(
         except Exception as e:
             last_exc = e
             msg = str(e)
-            sc = 429 if "429" in msg else None
-            record_source_event(source, ok=False, status_code=sc, error=f"{type(e).__name__}: {msg}")
+            # [v81.67] 문자열 "429" 오탐 제거: 예외/응답의 상태 코드 속성으로만 판정
+            _resp_obj = getattr(e, "response", None)
+            _raw_sc = getattr(_resp_obj, "status_code", None) if _resp_obj is not None else getattr(e, "code", None)
+            try:
+                sc = int(_raw_sc) if _raw_sc is not None else None
+            except Exception:
+                sc = None
+            if not already_recorded:  # [v81.67]
+                record_source_event(source, ok=False, status_code=sc, error=f"{type(e).__name__}: {msg}")
             if attempt + 1 < max_retries:
                 time.sleep(base_delay * (2 ** attempt))
                 continue
@@ -406,8 +442,12 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
                     nav_cls = float(df.loc[dt_obj, "Close"] or 0)
                     if nav_cls > 0 and abs(y_cls / nav_cls - 1.0) > 0.03:
                         continue
-                    for col in ["Open", "High", "Low", "Close", "Volume"]:
+                    for col in ["Open", "High", "Low", "Close"]:
                         df.loc[dt_obj, col] = vals[col]
+                    # [v81.67] 야후 거래량이 네이버 거래량 대비 0.5배 미만 또는 2배 초과면 네이버 거래량 유지
+                    nav_vol = float(df.loc[dt_obj, "Volume"] or 0)
+                    if nav_vol <= 0 or (0.5 <= (float(y_vol) / nav_vol) <= 2.0):
+                        df.loc[dt_obj, "Volume"] = vals["Volume"]
                 else:
                     new_row = pd.DataFrame([vals], index=[dt_obj])
                     new_row.index.name = "Date"
@@ -532,23 +572,21 @@ def resolve_price_session(now: datetime = None, prev_price_date: str = "") -> di
     }
 
 
-if os.environ.get("MOMOFORT_SKIP_IMPORT_SESSION") == "1":  # [v81.66] 단위 테스트 import 시 외부 호출 방지
-    PRICE_SESSION = {
-        "mode": "PREV",
-        "sessionState": "PREV_PRESERVED",
-        "verified": False,
-        "sourceError": False,
-        "isHoliday": False,
-        "priceDate": TODAY_STR,
-        "lastBarDate": "",
-        "label": f"KRX 직전 거래일 종가 ({TODAY_STR})",
-        "short": "KRX 직전 거래일 종가",
-        "metaSuffix": f"KRX 직전 거래일({TODAY_STR}) 정규장 종가",
-        "standard": f"KRX 정규장 종가 ({TODAY_STR} 기준)",
-        "isIntraday": False,
-    }
-else:
-    PRICE_SESSION = resolve_price_session()
+# [v81.67] 모듈 import 시점 외부 네트워크 호출 제거: 기본값으로 초기화하고 main()에서만 resolve_price_session() 갱신
+PRICE_SESSION = {
+    "mode": "PREV",
+    "sessionState": "PREV_PRESERVED",
+    "verified": False,
+    "sourceError": False,
+    "isHoliday": False,
+    "priceDate": TODAY_STR,
+    "lastBarDate": "",
+    "label": f"KRX 직전 거래일 종가 ({TODAY_STR})",
+    "short": "KRX 직전 거래일 종가",
+    "metaSuffix": f"KRX 직전 거래일({TODAY_STR}) 정규장 종가",
+    "standard": f"KRX 정규장 종가 ({TODAY_STR} 기준)",
+    "isIntraday": False,
+}  # [v81.67]
 
 
 def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
@@ -586,6 +624,10 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     raw_stop = (w["Close20"] - 2.5 * w["ATR14"]).clip(lower=0)
     w["ShortAligned"] = (w["MA4"] >= w["MA13"]) & (w["MA13"] >= w["MA26"])
     w["FullAligned52"] = w["ShortAligned"] & (w["MA26"] >= w["MA52"])
+    # [v81.67] 주봉 52개 미만 구간(신규 상장 등)은 MA52가 단기 평균으로 왜곡되므로 정배열 False 강제
+    w["HistoryShort"] = (np.arange(len(w)) < 51)
+    if w["HistoryShort"].any():
+        w.loc[w["HistoryShort"], "FullAligned52"] = False
     # [v36] Starfolio와 100% 동일하게 4선 완전정배열을 기본 정배열로 사용
     w["Aligned"] = w["FullAligned52"]
 
@@ -964,8 +1006,8 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
             ).strip()
             if not sector and isinstance(integ.get("industryCompareInfo"), list) and integ["industryCompareInfo"]:
                 sector = str(integ["industryCompareInfo"][0].get("industryName") or "").strip()
-    except Exception:
-        pass
+    except Exception as _e:  # [v81.67]
+        record_source_event("naver_fundamentals_integration", ok=False, error=f"{tk}: {type(_e).__name__}: {_e}")
 
     # 1b) /integration에 업종명이 비어있으면 /basic 엔드포인트에서 업종명 보강
     if not sector:
@@ -979,8 +1021,8 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                     or (basic.get("stockItemTotalInfos") or [{}])[0].get("industryName")
                     or ""
                 ).strip()
-        except Exception:
-            pass
+        except Exception as _e:  # [v81.67]
+            record_source_event("naver_fundamentals_basic", ok=False, error=f"{tk}: {type(_e).__name__}: {_e}")
 
     # 2) /finance/quarter 에서 분기 영업이익(YoY) 및 영업이익률(OPM) 추출
     try:
@@ -1106,8 +1148,8 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
                         "earnings_detail": _build_earnings_detail(cur_k, op_cur, f"영익 {'+' if yoy_pct >= 0 else ''}{int(round(yoy_pct))}%", yoy_pct)
                     }
                 return {"ok": True, "has_data": True, "yoy_pct": None, "opm": opm_cur, "badge": f"영익 {int(round(op_cur)):,}억", "opm_badge": opm_badge, "sector": sector, "earnings_detail": _build_earnings_detail(cur_k, op_cur, f"영익 {int(round(op_cur)):,}억", None)}
-    except Exception:
-        pass
+    except Exception as _e:  # [v81.67]
+        record_source_event("naver_fundamentals_quarter", ok=False, error=f"{tk}: {type(_e).__name__}: {_e}")
 
     return {"ok": True, "has_data": False, "yoy_pct": None, "opm": None, "badge": "데이터 없음(-)", "opm_badge": "", "sector": sector}
 
@@ -2480,7 +2522,8 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                 continue
             key = str(g.get("id") or g.get("slug") or g.get("name") or "").lower()
             gpus_meta[key] = g
-    except Exception as e:
+    except Exception as e:  # [v81.67]
+        record_source_event("gpu_rental", ok=False, error=f"/gpus: {type(e).__name__}: {e}")
         print(f"[GPU Rental] /gpus 메타 조회 경고: {e}")
 
     models_out = []
@@ -2512,7 +2555,8 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
                             break
                         except Exception:
                             pass
-        except Exception as e:
+        except Exception as e:  # [v81.67]
+            record_source_event("gpu_rental", ok=False, error=f"{slug}: {type(e).__name__}: {e}")
             print(f"[GPU Rental] {slug} 조회 경고: {e}")
 
         # 메타 매칭 (최저가·클라우드 수)
@@ -2528,15 +2572,15 @@ def fetch_gpu_rental_data(prev_data: dict = None) -> dict:
             try:
                 if entry.get("clouds") is not None:
                     providers = int(entry["clouds"])
-            except Exception:
-                pass
+            except Exception as _ce:  # [v81.67]
+                record_source_event("gpu_rental", ok=False, error=f"{slug}.clouds: {type(_ce).__name__}: {_ce}")
             try:
                 _cons = [c.get("price_per_hour") for c in (entry.get("constituents") or []) if isinstance(c, dict)]
                 _cons = [float(x) for x in _cons if isinstance(x, (int, float)) and float(x) > 0]
                 if _cons:
                     cheapest = round(min(_cons), 3)
-            except Exception:
-                pass
+            except Exception as _pe:  # [v81.67]
+                record_source_event("gpu_rental", ok=False, error=f"{slug}.constituents: {type(_pe).__name__}: {_pe}")
         if isinstance(meta, dict):
             for ck in ("cheapest", "cheapest_price_per_hour", "min_price", "lowest_price", "price_min", "datacenter_min"):
                 if cheapest is None and meta.get(ck) is not None:
@@ -6196,50 +6240,84 @@ CATALYST_NEG_KEYWORDS = [
 _DART_CACHE_BY_TK = {}
 
 
-def prefetch_opendart_disclosures_21d() -> dict:
+def prefetch_opendart_disclosures_21d() -> dict:  # [v81.67]
     """
-    금융감독원 OpenDART 공식 API(list.json)로 최근 21일간 전 상장사 공시(최대 300건)를
-    단 3회 호출로 일괄 수집해 6자리 종목코드별 딕셔너리로 캐시합니다.
+    [v81.67] 금융감독원 OpenDART 공식 API(list.json)로 최근 21일간 유가(Y)·코스닥(K) 전 상장사 공시를
+    total_page까지 일괄 수집(시장별 최대 60페이지 상한 · 호출 간 짧은 sleep)해 6자리 종목코드별 딕셔너리로 원자적 캐시합니다.
     (DART_API_KEY 미설정 시 빈 딕셔너리 반환 -> 네이버 모바일 JSON 자동 폴백)
     """
     global _DART_CACHE_BY_TK
-    _DART_CACHE_BY_TK = {}
     dart_key = os.environ.get("DART_API_KEY", "").strip()
     if not dart_key:
+        _DART_CACHE_BY_TK = {}
         return _DART_CACHE_BY_TK
 
     bgn_de = (NOW_KST - timedelta(days=21)).strftime("%Y%m%d")
     end_de = NOW_KST.strftime("%Y%m%d")
+    max_pages = 60  # [v81.67] 시장별 페이지 상한 (호출 한도 보호)
+    local_cache = {}  # [v81.67] 스레드 안전: 지역 dict 완성 후 한 번에 교체
     total_rows = 0
-    for pg in range(1, 4):
-        url = (
-            f"https://opendart.fss.or.kr/api/list.json"
-            f"?crtfc_key={urllib.parse.quote(dart_key)}"
-            f"&bgn_de={bgn_de}&end_de={end_de}&page_no={pg}&page_count=100"
-        )
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                j = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            if j.get("status") != "000":
+    quoted_key = urllib.parse.quote(dart_key)
+
+    def _mask_key(txt: str) -> str:
+        s = str(txt or "")
+        if dart_key:
+            s = s.replace(dart_key, "***")
+        if quoted_key:
+            s = s.replace(quoted_key, "***")
+        return s
+
+    for corp_cls in ("Y", "K"):  # [v81.67] 유가(Y), 코스닥(K) 각각 전수 수집
+        pg = 1
+        total_page = 1
+        while pg <= min(total_page, max_pages):
+            url = (
+                f"https://opendart.fss.or.kr/api/list.json"
+                f"?crtfc_key={quoted_key}&corp_cls={corp_cls}"
+                f"&bgn_de={bgn_de}&end_de={end_de}&page_no={pg}&page_count=100"
+            )
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                status = str(j.get("status") or "")
+                if status != "000":
+                    if status == "013":  # [v81.67] 조회된 데이터 없음 -> 정상 종료
+                        break
+                    msg = _mask_key(j.get("message") or "")
+                    print(f"[OpenDART][v81.67] corp_cls={corp_cls} page={pg} 비정상 응답 status={status} message={msg}")
+                    record_source_event("opendart", ok=False, error=f"corp_cls={corp_cls} status={status} {msg}")
+                    break
+                try:
+                    tp = int(j.get("total_page") or 1)
+                    if tp > 0:
+                        total_page = tp
+                except Exception:
+                    pass
+                rows = j.get("list") or []
+                if not rows:
+                    break
+                for r in rows:
+                    sc = str(r.get("stock_code") or "").strip().zfill(6)
+                    if not sc.isdigit() or sc == "000000":
+                        continue
+                    local_cache.setdefault(sc, []).append({
+                        "title": str(r.get("report_nm") or "").strip(),
+                        "date": str(r.get("rcept_dt") or "").strip(),
+                        "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={r.get('rcept_no', '')}" if r.get("rcept_no") else "",
+                    })
+                    total_rows += 1
+                if len(rows) < 100 or pg >= min(total_page, max_pages):
+                    break
+                pg += 1
+                time.sleep(0.08)  # [v81.67] 호출 간 짧은 sleep
+            except Exception as e:
+                safe_err = _mask_key(f"{type(e).__name__}: {e}")
+                print(f"[OpenDART][v81.67] corp_cls={corp_cls} page={pg} 조회 오류: {safe_err}")
+                record_source_event("opendart", ok=False, error=f"corp_cls={corp_cls} page={pg}: {safe_err}")
                 break
-            rows = j.get("list") or []
-            if not rows:
-                break
-            for r in rows:
-                sc = str(r.get("stock_code") or "").strip().zfill(6)
-                if not sc.isdigit() or sc == "000000":
-                    continue
-                _DART_CACHE_BY_TK.setdefault(sc, []).append({
-                    "title": str(r.get("report_nm") or "").strip(),
-                    "date": str(r.get("rcept_dt") or "").strip(),
-                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={r.get('rcept_no', '')}" if r.get("rcept_no") else "",
-                })
-                total_rows += 1
-            if len(rows) < 100:
-                break
-        except Exception:
-            break
+
+    _DART_CACHE_BY_TK = local_cache  # [v81.67] 원자적 교체
     if total_rows:
         print(f"[OpenDART] 최근 21일 공식 공시 {total_rows}건 일괄 스캔 완료 ({len(_DART_CACHE_BY_TK)}종목)")
     return _DART_CACHE_BY_TK
@@ -7548,6 +7626,7 @@ def main():
         raise FileNotFoundError(f"data.json not found: {data_file}")  # [v81.66]
 
     reset_source_health()  # [v81.66]
+    check_holiday_calendar_expiry(NOW_KST)  # [v81.67]
     with open(data_file, "r", encoding="utf-8") as f:
         payload = json.load(f)
 
