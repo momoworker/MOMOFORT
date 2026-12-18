@@ -110,6 +110,171 @@ HEADERS = {
     "Referer": "https://finance.naver.com/"
 }
 
+# [v81.66] 데이터 소스별 수집 상태·429·폴백 추적 (스레드 안전)
+_SOURCE_HEALTH_LOCK = threading.Lock()
+_SOURCE_HEALTH = {}
+
+
+def reset_source_health():  # [v81.66]
+    with _SOURCE_HEALTH_LOCK:
+        _SOURCE_HEALTH.clear()
+
+
+def record_source_event(source: str, ok: bool, status_code: int = None, error: str = "", fallback: bool = False, data_date: str = ""):  # [v81.66]
+    with _SOURCE_HEALTH_LOCK:
+        rec = _SOURCE_HEALTH.setdefault(source, {
+            "okCount": 0,
+            "failCount": 0,
+            "rateLimited429": 0,
+            "fallbackCount": 0,
+            "lastError": "",
+            "lastDataDate": "",
+        })
+        if ok:
+            rec["okCount"] += 1
+            if data_date and data_date > rec["lastDataDate"]:
+                rec["lastDataDate"] = data_date
+        else:
+            rec["failCount"] += 1
+            if status_code == 429 or "429" in str(error):
+                rec["rateLimited429"] += 1
+            if error:
+                rec["lastError"] = str(error)[:160]
+        if fallback:
+            rec["fallbackCount"] += 1
+
+
+def get_source_health_snapshot() -> dict:  # [v81.66]
+    with _SOURCE_HEALTH_LOCK:
+        return {k: dict(v) for k, v in _SOURCE_HEALTH.items()}
+
+
+def _http_get_bytes_with_retry(
+    url: str,
+    headers: dict = None,
+    timeout: int = 8,
+    max_retries: int = 3,
+    base_delay: float = 0.5,
+    source: str = "http",
+    use_pool: bool = True,
+) -> bytes:  # [v81.66]
+    """[v81.66] 429·5xx·일시적 네트워크 오류에 대해 지수형 백오프 재시도를 수행하는 공용 HTTP GET"""
+    hdrs = headers or HEADERS
+    last_exc = None
+    for attempt in range(max(1, int(max_retries))):
+        try:
+            if use_pool and _HTTP_POOL is not None:
+                resp = _HTTP_POOL.get(url, headers=hdrs, timeout=timeout)
+                sc = int(getattr(resp, "status_code", 200) or 200)
+                if sc == 429 or sc in (500, 502, 503, 504):
+                    ra = resp.headers.get("Retry-After") if hasattr(resp, "headers") else None
+                    record_source_event(source, ok=False, status_code=sc, error=f"HTTP {sc}")
+                    if attempt + 1 < max_retries:
+                        try:
+                            wait_s = min(10.0, float(ra)) if ra else (base_delay * (2 ** attempt))
+                        except Exception:
+                            wait_s = base_delay * (2 ** attempt)
+                        time.sleep(wait_s)
+                        continue
+                resp.raise_for_status()
+                record_source_event(source, ok=True)
+                return resp.content
+            else:
+                req = urllib.request.Request(url, headers=hdrs)
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    data = resp.read()
+                record_source_event(source, ok=True)
+                return data
+        except urllib.error.HTTPError as he:
+            last_exc = he
+            sc = int(getattr(he, "code", 0) or 0)
+            record_source_event(source, ok=False, status_code=sc, error=f"HTTPError {sc}")
+            if sc in (429, 500, 502, 503, 504) and attempt + 1 < max_retries:
+                ra = he.headers.get("Retry-After") if getattr(he, "headers", None) else None
+                try:
+                    wait_s = min(10.0, float(ra)) if ra else (base_delay * (2 ** attempt))
+                except Exception:
+                    wait_s = base_delay * (2 ** attempt)
+                time.sleep(wait_s)
+                continue
+            raise
+        except Exception as e:
+            last_exc = e
+            msg = str(e)
+            sc = 429 if "429" in msg else None
+            record_source_event(source, ok=False, status_code=sc, error=f"{type(e).__name__}: {msg}")
+            if attempt + 1 < max_retries:
+                time.sleep(base_delay * (2 ** attempt))
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    raise RuntimeError(f"HTTP fetch failed: {url}")
+
+
+def atomic_write_json(
+    path: str,
+    obj,
+    required_keys: list = None,
+    min_bytes: int = 2,
+    validator=None,
+    serialized_str: str = None,
+) -> int:  # [v81.66]
+    """
+    [v81.66] 원자적 JSON 저장:
+    1) 동일 디렉터리 임시 파일 생성 -> 2) UTF-8 저장 + fsync -> 3) 재파싱 검증
+    -> 4) 필수 키/커스텀 검증 -> 5) os.replace() 원자적 교체 -> 6) 최종 파일 크기 확인
+    실패 시 기존 파일은 일절 손상되지 않으며 임시 파일은 정리됩니다.
+    """
+    abs_path = os.path.abspath(path)
+    parent_dir = os.path.dirname(abs_path) or "."
+    os.makedirs(parent_dir, exist_ok=True)
+    tmp_path = os.path.join(
+        parent_dir,
+        f".{os.path.basename(abs_path)}.tmp.{os.getpid()}.{threading.get_ident()}"
+    )
+    try:
+        text = serialized_str if serialized_str is not None else json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+        raw_bytes = text.encode("utf-8")
+        if len(raw_bytes) < min_bytes:
+            raise ValueError(f"JSON 크기가 최소 기준({min_bytes}B) 미만: {len(raw_bytes)}B")
+        with open(tmp_path, "w", encoding="utf-8") as tf:
+            tf.write(text)
+            tf.flush()
+            os.fsync(tf.fileno())
+        with open(tmp_path, "r", encoding="utf-8") as vf:
+            parsed = json.load(vf)
+        if required_keys:
+            if not isinstance(parsed, dict):
+                raise ValueError(f"JSON 최상위 구조가 dict가 아님: {type(parsed).__name__}")
+            missing = [k for k in required_keys if k not in parsed]
+            if missing:
+                raise ValueError(f"필수 JSON 키 누락: {missing}")
+        if callable(validator):
+            validator(parsed)
+        os.replace(tmp_path, abs_path)
+        final_size = os.path.getsize(abs_path)
+        if final_size < min_bytes:
+            raise IOError(f"저장 후 파일 크기 이상: {final_size}B")
+        return final_size
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except Exception:
+            pass
+        raise
+
+
+def _calc_stale_days(data_date_str: str, ref_date_str: str) -> int:  # [v81.66]
+    """[v81.66] 종목 기준일과 시장 기준일 간 지연 일수(달력 일수, 음수 방지) 계산"""
+    try:
+        d1 = datetime.strptime(str(data_date_str or "")[:10], "%Y-%m-%d").date()
+        d2 = datetime.strptime(str(ref_date_str or "")[:10], "%Y-%m-%d").date()
+        return max(0, (d2 - d1).days)
+    except Exception:
+        return 0
+
 
 def parse_int_digits(val) -> int:
     s = re.sub(r"[^0-9]", "", str(val or ""))
@@ -149,9 +314,8 @@ def fetch_yahoo_krx_regular_ohlcv(ticker: str, market: str = "KOSPI") -> dict:
     for sfx in suffixes:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}{sfx}?range=1mo&interval=1d"
         try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=7) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            raw_b = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=2, base_delay=0.4, source="yahoo_krx", use_pool=True)  # [v81.66]
+            data = json.loads(raw_b.decode("utf-8", errors="ignore"))  # [v81.66]
             res = data.get("chart", {}).get("result", [])
             if not res:
                 continue
@@ -190,14 +354,7 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
     df = pd.DataFrame()
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={tk}&timeframe=day&count={count}&requestType=0"
     try:
-        if _HTTP_POOL is not None:
-            r = _HTTP_POOL.get(url, headers=HEADERS, timeout=7)
-            r.raise_for_status()
-            xml_bytes = r.content
-        else:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=7) as resp:
-                xml_bytes = resp.read()
+        xml_bytes = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=3, base_delay=0.4, source="naver_fchart", use_pool=True)  # [v81.66]
         root = ET.fromstring(xml_bytes.decode("euc-kr", errors="ignore"))
         rows = []
         for item in root.findall(".//item"):
@@ -229,6 +386,7 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
             raw = fdr.DataReader(tk, start_dt)
             if raw is not None and not raw.empty:
                 df = raw[["Open", "High", "Low", "Close", "Volume"]].copy()
+                record_source_event("fdr_ohlcv", ok=True, fallback=True, data_date=df.index[-1].strftime("%Y-%m-%d"))  # [v81.66]
         except Exception:
             pass
 
@@ -267,54 +425,91 @@ def fetch_ohlcv_fast(ticker: str, market: str = "KOSPI", count: int = 550, overl
 CLOSE_CONFIRM_HM = 1540  # 15:30 종가 확정 후 피드 반영 여유(10분)까지는 '장중'으로 취급
 
 
+def _prev_krx_business_day(ref_date) -> str:  # [v81.66]
+    """[v81.66] 주말 및 KR_MARKET_HOLIDAYS를 건너뛴 직전 영업일 계산"""
+    d = ref_date - timedelta(days=1)
+    while d.weekday() >= 5 or d.strftime("%Y-%m-%d") in KR_MARKET_HOLIDAYS:
+        d -= timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
+
+
 def _detect_last_bar_date() -> str:
-    """시장 대표 종목(삼성전자) 일봉의 마지막 봉 날짜 = 실제로 수집되는 시세의 기준일"""
-    try:
-        ref_df = fetch_ohlcv_fast("005930", market="KOSPI", count=10, overlay_krx_close=False)
-        if ref_df is not None and not ref_df.empty:
-            return ref_df.index[-1].strftime("%Y-%m-%d")
-    except Exception:
-        pass
+    """[v81.66] 시장 대표 종목(삼성전자 -> 폴백 SK하이닉스) 일봉의 마지막 봉 날짜 = 실제 수집 시세 기준일"""
+    for ref_tk in ("005930", "000660"):  # [v81.66]
+        try:
+            ref_df = fetch_ohlcv_fast(ref_tk, market="KOSPI", count=10, overlay_krx_close=False)
+            if ref_df is not None and not ref_df.empty:
+                dt_s = ref_df.index[-1].strftime("%Y-%m-%d")
+                record_source_event("benchmark_bar", ok=True, fallback=(ref_tk != "005930"), data_date=dt_s)
+                return dt_s
+        except Exception as _be:
+            record_source_event("benchmark_bar", ok=False, error=f"{ref_tk}: {_be}")
+    record_source_event("benchmark_bar", ok=False, error="005930/000660 기준봉 조회 실패")  # [v81.66]
     return ""
 
 
-def resolve_price_session(now: datetime = None) -> dict:
-    """실행 시각 + 실제 마지막 일봉 날짜로 장중/확정 종가/직전 거래일 종가를 판정"""
+def resolve_price_session(now: datetime = None, prev_price_date: str = "") -> dict:  # [v81.66]
+    """
+    [v81.66] 실행 시각 + 휴장일 + 실제 기준 종목 마지막 일봉 날짜로 거래일·시세 상태를 엄격 판정:
+    - CONFIRMED_CLOSE (mode=CLOSED): 정상 거래일 종가 확인
+    - INTRADAY (mode=INTRADAY): 장중 데이터
+    - HOLIDAY (mode=PREV): 주말·공휴일 휴장
+    - PREV_PRESERVED (mode=PREV): 장 시작 전 등 직전 정상 거래일 데이터 유지
+    - SOURCE_ERROR (mode=PREV, sourceError=True, verified=False): 기준 종목 조회 실패 -> 당일 종가 오판 차단, 기존 정상 기준일 유지
+    """
     now = now or datetime.now(KST)
     today = now.strftime("%Y-%m-%d")
     hm = now.hour * 100 + now.minute
-    weekday = now.weekday() < 5
-    in_session = weekday and (900 <= hm < CLOSE_CONFIRM_HM)
+    is_weekend = now.weekday() >= 5
+    is_holiday = is_weekend or (today in KR_MARKET_HOLIDAYS)  # [v81.66]
+    in_session = (not is_holiday) and (900 <= hm < CLOSE_CONFIRM_HM)  # [v81.66]
     last_bar = _detect_last_bar_date()
+    prev_clean = str(prev_price_date or "").strip()[:10]
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", prev_clean):
+        prev_clean = ""
 
+    source_error = False  # [v81.66]
+    verified = True  # [v81.66]
     if last_bar == today:
-        mode = "INTRADAY" if in_session else "CLOSED"
+        if in_session:
+            mode = "INTRADAY"
+            session_state = "INTRADAY"
+        else:
+            mode = "CLOSED"
+            session_state = "CONFIRMED_CLOSE"
+        price_date = last_bar
     elif last_bar:
-        mode = "PREV"          # 오늘 봉 없음(휴장·주말·장 시작 전) → 기준일은 직전 거래일
-    elif in_session:
-        mode = "INTRADAY"
-    elif weekday and hm >= CLOSE_CONFIRM_HM:
-        mode = "CLOSED"
-    else:
         mode = "PREV"
+        session_state = "HOLIDAY" if is_holiday else "PREV_PRESERVED"
+        price_date = last_bar
+    else:
+        # [v81.66] 핵심 수정: 기준 종목 조회 실패 시 절대 당일 CLOSED로 확정하지 않음
+        source_error = True
+        verified = False
+        mode = "PREV"
+        session_state = "SOURCE_ERROR"
+        price_date = prev_clean or _prev_krx_business_day(now.date())
 
-    price_date = last_bar or today
-    if mode == "PREV" and not last_bar:
-        # 일봉 확인까지 실패한 경우: 주말을 건너뛴 직전 평일을 기준일로 사용
-        _fb = now.date() - timedelta(days=1)
-        while _fb.weekday() >= 5:
-            _fb -= timedelta(days=1)
-        price_date = _fb.strftime("%Y-%m-%d")
-    if mode == "INTRADAY":
+    if session_state == "INTRADAY":
         label = "KRX 장중 스냅샷 · 종가 미확정"
         short = "KRX 장중 스냅샷"
         meta_suffix = f"KRX 장중 스냅샷 {now.strftime('%H:%M')} · 종가 미확정"
         standard = "KRX 장중 시세 (15:30 정규장 종가 확정 전 · NXT 대체거래소 제외)"
-    elif mode == "CLOSED":
+    elif session_state == "CONFIRMED_CLOSE":
         label = "KRX 15:30 정규장 종가"
         short = "KRX 15:30 종가"
         meta_suffix = "KRX 15:30 정규장 종가"
         standard = "KRX 정규장 종가 (15:30 KST · NXT 대체거래소 제외)"
+    elif session_state == "SOURCE_ERROR":  # [v81.66]
+        label = f"시세 기준일 확인 불가 · 기존 기준일 유지 ({price_date})"
+        short = "기준일 확인 불가"
+        meta_suffix = f"시세 기준일 확인 불가 (기존 {price_date} 유지)"
+        standard = f"데이터 소스 조회 실패 · 기존 기준일 유지 ({price_date})"
+    elif session_state == "HOLIDAY":  # [v81.66]
+        label = f"KRX 휴장일 · 직전 거래일 종가 ({price_date})"
+        short = "KRX 직전 거래일 종가"
+        meta_suffix = f"KRX 휴장일 · 직전 거래일({price_date}) 정규장 종가"
+        standard = f"KRX 정규장 종가 ({price_date} 기준 · 휴장일 · NXT 대체거래소 제외)"
     else:
         label = f"KRX 직전 거래일 종가 ({price_date})"
         short = "KRX 직전 거래일 종가"
@@ -323,6 +518,10 @@ def resolve_price_session(now: datetime = None) -> dict:
 
     return {
         "mode": mode,
+        "sessionState": session_state,  # [v81.66]
+        "verified": verified,  # [v81.66]
+        "sourceError": source_error,  # [v81.66]
+        "isHoliday": is_holiday,  # [v81.66]
         "priceDate": price_date,
         "lastBarDate": last_bar,
         "label": label,
@@ -333,7 +532,23 @@ def resolve_price_session(now: datetime = None) -> dict:
     }
 
 
-PRICE_SESSION = resolve_price_session()
+if os.environ.get("MOMOFORT_SKIP_IMPORT_SESSION") == "1":  # [v81.66] 단위 테스트 import 시 외부 호출 방지
+    PRICE_SESSION = {
+        "mode": "PREV",
+        "sessionState": "PREV_PRESERVED",
+        "verified": False,
+        "sourceError": False,
+        "isHoliday": False,
+        "priceDate": TODAY_STR,
+        "lastBarDate": "",
+        "label": f"KRX 직전 거래일 종가 ({TODAY_STR})",
+        "short": "KRX 직전 거래일 종가",
+        "metaSuffix": f"KRX 직전 거래일({TODAY_STR}) 정규장 종가",
+        "standard": f"KRX 정규장 종가 ({TODAY_STR} 기준)",
+        "isIntraday": False,
+    }
+else:
+    PRICE_SESSION = resolve_price_session()
 
 
 def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
@@ -725,13 +940,8 @@ def _fetch_json_mobile(url: str, timeout: int = 8):
         "Accept": "application/json, text/plain, */*",
         "Referer": "https://m.stock.naver.com/"
     }
-    if _HTTP_POOL is not None:
-        r = _HTTP_POOL.get(url, headers=hdrs, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
-    req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="ignore"))
+    raw_b = _http_get_bytes_with_retry(url, headers=hdrs, timeout=timeout, max_retries=3, base_delay=0.5, source="naver_mobile", use_pool=True)  # [v81.66]
+    return json.loads(raw_b.decode("utf-8", errors="ignore"))  # [v81.66]
 
 
 def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
@@ -1407,17 +1617,22 @@ def scan_single_stock_worker(item: dict) -> dict:
     """
     tk = item["ticker"]
     mkt = item["market"]
-    df = fetch_ohlcv_fast(tk, market=mkt, count=480, overlay_krx_close=False)
-    if df.empty or len(df) < 250:
-        return {"ticker": tk, "valid": False}
+    try:  # [v81.66]
+        df = fetch_ohlcv_fast(tk, market=mkt, count=480, overlay_krx_close=False)
+    except Exception as _fe:
+        return {"ticker": tk, "name": item.get("name", ""), "valid": False, "scanStatus": "fetch_error", "error": f"{type(_fe).__name__}: {_fe}"[:120]}  # [v81.66]
+    if df is None or df.empty:
+        return {"ticker": tk, "name": item.get("name", ""), "valid": False, "scanStatus": "fetch_error", "error": "empty_ohlcv"}  # [v81.66]
+    if len(df) < 250:
+        return {"ticker": tk, "name": item.get("name", ""), "valid": False, "scanStatus": "filtered_short_history"}  # [v81.66]
     w = build_weekly_df(df)
     if len(w) < 60:  # Starfolio 하드필터: 상장 >= 60주
-        return {"ticker": tk, "valid": False}
+        return {"ticker": tk, "name": item.get("name", ""), "valid": False, "scanStatus": "filtered_short_history"}  # [v81.66]
 
     # 최근 20일 거래일 품질 체크
     recent_20 = df.tail(20)
     if int((recent_20["Volume"] > 0).sum()) < 18:
-        return {"ticker": tk, "valid": False}
+        return {"ticker": tk, "name": item.get("name", ""), "valid": False, "scanStatus": "filtered_low_liquidity"}  # [v81.66]
 
     last = w.iloc[-1]
     close_p = float(last["Close"])
@@ -1562,6 +1777,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         "sector": item["sector"],
         "marcap": item["marcap"],
         "valid": True,
+        "bar_date": df.index[-1].strftime("%Y-%m-%d"),  # [v81.66]
         "is_aligned": is_aligned,
         "full_aligned_52": is_aligned,
         "is_new_onset": is_new_onset,
@@ -2193,15 +2409,12 @@ GPU_INDEX_SPECS = [
 
 
 def _http_get_text(url: str, timeout: int = 10) -> str:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": HEADERS["User-Agent"],
-            "Accept": "application/json,text/html,*/*",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", errors="ignore")
+    hdrs = {
+        "User-Agent": HEADERS["User-Agent"],
+        "Accept": "application/json,text/html,*/*",
+    }
+    raw_b = _http_get_bytes_with_retry(url, headers=hdrs, timeout=timeout, max_retries=3, base_delay=0.5, source="external_web", use_pool=True)  # [v81.66]
+    return raw_b.decode("utf-8", errors="ignore")  # [v81.66]
 
 
 def _extract_gpu_history_points(obj) -> list:
@@ -7021,8 +7234,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
 
     if not api_key:
         print(f"[Top200 Briefing] GEMINI_API_KEY 미설정 -> active 동기화 {synced_active} + 기존 캐시 {kept_cached} 유지 저장")
-        with open(out_file, "w", encoding="utf-8") as f:
-            json.dump({"updatedAt": TODAY_STR, "count": len(new_items), "items": new_items}, f, ensure_ascii=False, separators=(",", ":"))
+        atomic_write_json(out_file, {"updatedAt": DATA_DATE, "count": len(new_items), "items": new_items}, required_keys=["updatedAt", "count", "items"])  # [v81.66]
         return
 
     need_refresh.sort(key=lambda x: int(x.get("rank") or 999))
@@ -7207,13 +7419,7 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
                 elif status == "fail":
                     fresh_fail += 1
 
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(
-            {"updatedAt": TODAY_STR, "count": len(new_items), "items": new_items},
-            f,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+    atomic_write_json(out_file, {"updatedAt": DATA_DATE, "count": len(new_items), "items": new_items}, required_keys=["updatedAt", "count", "items"])  # [v81.66]
     kb = os.path.getsize(out_file) / 1024.0
     abort_note = " (429 한도로 조기 종료, 기존 캐시 보존)" if quota_state["aborted"] else ""
     print(f"[Top200 Briefing 완료] 총 {len(new_items)}/200종목 저장 ({kb:.1f} KB) | active동기화 {synced_active} / 캐시유지 {kept_cached} / 신규생성 {fresh_ok} / 실패 {fresh_fail}{abort_note}")
@@ -7298,13 +7504,22 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list, sc
     cd_dt = str(payload.get("CREDIT_DATA", {}).get("date", "—"))
     mac_st = str(payload.get("MACRO_META", {}).get("status", "—"))
     _ps = PRICE_SESSION
-    krx_ok_cnt = sum(1 for st in active_stocks if st.get("priceDate") == _ps["priceDate"])
-    krx_st_label = "정상" if (active_cnt > 0 and (krx_ok_cnt / active_cnt) >= 0.9) else ("부분지연" if krx_ok_cnt > 0 else "오류")
+    krx_ok_cnt = sum(1 for st in active_stocks if st.get("priceDate") == _ps["priceDate"] and st.get("priceFetchOk", True) and not st.get("stale", False))  # [v81.66]
+    krx_stale_cnt = sum(1 for st in active_stocks if st.get("stale") or st.get("priceFetchOk") is False)  # [v81.66]
+    if _ps.get("sourceError"):  # [v81.66]
+        krx_st_label = "확인불가"
+    else:
+        krx_st_label = "정상" if (active_cnt > 0 and (krx_ok_cnt / active_cnt) >= 0.9) else ("부분지연" if krx_ok_cnt > 0 else "오류")
     payload["DATA_HEALTH"] = {
         "krxDate": _ps["priceDate"],
         "krxStatus": krx_st_label,
+        "krxFreshCount": krx_ok_cnt,  # [v81.66]
+        "krxStaleCount": krx_stale_cnt,  # [v81.66]
+        "krxActiveCount": active_cnt,  # [v81.66]
         # [v70.21] 장중/종가/직전 거래일 구분을 화면에 그대로 전달
         "priceSession": _ps["mode"],
+        "priceSessionState": _ps.get("sessionState", _ps["mode"]),  # [v81.66]
+        "priceSessionVerified": bool(_ps.get("verified", True)),  # [v81.66]
         "priceLabel": _ps["label"],
         "priceShort": _ps["short"],
         "supplyStatus": f"실측({sup_real_cnt}/{max(1, active_cnt)})",
@@ -7330,15 +7545,18 @@ def main():
         raise RuntimeError("Simulated data update failure for verification (MOMOFORT_SIMULATE_FAILURE)")
     data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
     if not os.path.exists(data_file):
-        print("data.json not found.")
-        return
+        raise FileNotFoundError(f"data.json not found: {data_file}")  # [v81.66]
 
+    reset_source_health()  # [v81.66]
     with open(data_file, "r", encoding="utf-8") as f:
         payload = json.load(f)
 
+    _prev_meta_pd = str((payload.get("meta") or {}).get("priceDate") or (payload.get("DATA_HEALTH") or {}).get("krxDate") or "")  # [v81.66]
+    _prev_scanned_cnt = int((payload.get("meta") or {}).get("scannedCount") or 0)  # [v81.66]
+
     # [v70.21] 이번 실행의 시세 기준(장중/정규장 종가/직전 거래일)을 수집 시작 시점에 확정
     global PRICE_SESSION, DATA_DATE  # [v81.65]
-    PRICE_SESSION = resolve_price_session()
+    PRICE_SESSION = resolve_price_session(prev_price_date=_prev_meta_pd)  # [v81.66]
     DATA_DATE = str(PRICE_SESSION.get("priceDate") or TODAY_STR)  # [v81.65]
     print(f"[시세 기준] {PRICE_SESSION['label']} · 기준일 {PRICE_SESSION['priceDate']} · 마지막 일봉 {PRICE_SESSION['lastBarDate'] or '확인실패'}")
 
@@ -7409,12 +7627,34 @@ def main():
 
     _t1 = time.time()
     print(f"[Step 1] 기존 추적 {len(active_stocks)}종목 KRX 15:30 정규장 종가 20-Thread 병렬 동기화 중...")
+    _active_sync_lock = threading.Lock()  # [v81.66]
+    _active_sync_stats = {"ok": 0, "fail": 0, "failedTickers": []}  # [v81.66]
+
+    def _mark_active_stale(st, reason: str):  # [v81.66]
+        prev_dt = str(st.get("dataDate") or st.get("priceDate") or "")
+        st["priceFetchOk"] = False
+        st["priceFetchError"] = str(reason or "fetch_failed")[:120]
+        st["dataDate"] = prev_dt
+        st["stale"] = True
+        st["staleDays"] = max(1, _calc_stale_days(prev_dt, DATA_DATE)) if prev_dt else 1
+        st["priceStandard"] = f"지연 시세 (기존 {prev_dt} 유지)" if prev_dt else "시세 수집 실패"
+        with _active_sync_lock:
+            _active_sync_stats["fail"] += 1
+            if len(_active_sync_stats["failedTickers"]) < 30:
+                _active_sync_stats["failedTickers"].append({"ticker": str(st.get("ticker", "")).zfill(6), "name": str(st.get("name", "")), "error": st["priceFetchError"]})
+
     def _update_active_one(st):
         tk = str(st.get("ticker", "")).zfill(6)
         mkt = st.get("exchange", st.get("market", "KOSPI"))
-        df = fetch_ohlcv_fast(tk, market=mkt, count=600, overlay_krx_close=True)
-        if df.empty or len(df) < 30:
+        try:  # [v81.66]
+            df = fetch_ohlcv_fast(tk, market=mkt, count=600, overlay_krx_close=True)
+        except Exception as _ae:
+            _mark_active_stale(st, f"{type(_ae).__name__}: {_ae}")
             return
+        if df is None or df.empty or len(df) < 30:
+            _mark_active_stale(st, f"insufficient_bars({0 if df is None else len(df)})")
+            return
+        stock_bar_date = df.index[-1].strftime("%Y-%m-%d")  # [v81.66]
         last_c = round_krx_tick(df["Close"].iloc[-1])
         prev_c = round_krx_tick(df["Close"].iloc[-2]) if len(df) >= 2 else last_c
         chg_pct = round((last_c / prev_c - 1.0) * 100.0, 2) if prev_c > 0 else 0.0
@@ -7425,8 +7665,16 @@ def main():
         st["lastClose"] = f"{last_c:,}원"
         st["changePct"] = round(chg_pct, 1)
         st["changeText"] = f"{sign}{abs(chg_pct):.1f}%"
-        st["priceStandard"] = PRICE_SESSION["short"]
-        st["priceDate"] = PRICE_SESSION["priceDate"]
+        lag_days = _calc_stale_days(stock_bar_date, DATA_DATE)  # [v81.66]
+        st["priceFetchOk"] = True  # [v81.66]
+        st["priceFetchError"] = ""  # [v81.66]
+        st["dataDate"] = stock_bar_date  # [v81.66]
+        st["priceDate"] = stock_bar_date  # [v81.66]
+        st["staleDays"] = lag_days  # [v81.66]
+        st["stale"] = bool(lag_days > 0)  # [v81.66]
+        st["priceStandard"] = PRICE_SESSION["short"] if lag_days == 0 else f"지연 시세 ({stock_bar_date})"  # [v81.66]
+        with _active_sync_lock:
+            _active_sync_stats["ok"] += 1
 
         cd = st.get("consensusData")
         if isinstance(cd, dict) and cd.get("targetPrice"):
@@ -7465,12 +7713,13 @@ def main():
                 st["trailingStopHardBadge"] = f"급락 백스톱 {stop_hard_i:,}원 ({stop_hard_pct:+.1f}%)"
 
     with ThreadPoolExecutor(max_workers=20) as ex1:
-        futs1 = [ex1.submit(_update_active_one, st) for st in active_stocks]
+        futs1 = {ex1.submit(_update_active_one, st): st for st in active_stocks}  # [v81.66]
         for fut in as_completed(futs1):
             try:
                 fut.result()
-            except Exception:
-                pass
+            except Exception as _ef:
+                _mark_active_stale(futs1[fut], f"{type(_ef).__name__}: {_ef}")  # [v81.66]
+    print(f"[Step 1 완료] 활성 종목 시세 동기화 성공 {_active_sync_stats['ok']}/{len(active_stocks)} (실패/지연 {_active_sync_stats['fail']}건)")  # [v81.66]
 
     # 2. KRX 전 종목 16-Thread 병렬 전수 스크리닝
     universe, total_raw = load_full_krx_universe()
@@ -7479,16 +7728,48 @@ def main():
     _t2 = time.time()
     print(f"[Step 2] KRX 전 종목 {len(universe)}개 (원본 {total_raw}개) {MAX_WORKERS}-Thread Keep-Alive 병렬 스크리닝 시작...")
     scan_results = []
+    scan_failed_items = []  # [v81.66]
+    scan_filtered_cnt = 0  # [v81.66]
     if universe:
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-            futures = {executor.submit(scan_single_stock_worker, item): item["ticker"] for item in universe}
+            futures = {executor.submit(scan_single_stock_worker, item): item for item in universe}  # [v81.66]
             for fut in as_completed(futures):
+                _it = futures[fut]
                 try:
                     res = fut.result()
                     if res and res.get("valid"):
                         scan_results.append(res)
-                except Exception:
-                    pass
+                    elif res and res.get("scanStatus") == "fetch_error":
+                        scan_failed_items.append({"ticker": str(_it.get("ticker", "")).zfill(6), "name": str(_it.get("name", "")), "error": str(res.get("error") or "fetch_error")})
+                    else:
+                        scan_filtered_cnt += 1
+                except Exception as _se:
+                    scan_failed_items.append({"ticker": str(_it.get("ticker", "")).zfill(6), "name": str(_it.get("name", "")), "error": f"{type(_se).__name__}: {_se}"[:120]})
+
+    # [v81.66] 과제 ② 전 종목 스캔 성공률·급감 검증
+    _scan_target = len(universe)
+    _scan_fail_cnt = len(scan_failed_items)
+    _scan_fetched_cnt = max(0, _scan_target - _scan_fail_cnt)
+    _scan_rate = round((_scan_fetched_cnt / max(1, _scan_target)) * 100.0, 2) if _scan_target > 0 else 0.0
+    _scan_grade = "normal" if _scan_rate >= 95.0 else ("caution" if _scan_rate >= 90.0 else "warning")
+    _drop_pct_prev = round(((_prev_scanned_cnt - len(scan_results)) / _prev_scanned_cnt) * 100.0, 2) if _prev_scanned_cnt > 0 else 0.0
+    _sudden_drop = bool(_prev_scanned_cnt >= 50 and _drop_pct_prev >= 30.0)
+    scan_metrics = {
+        "targetCount": _scan_target,
+        "fetchedCount": _scan_fetched_cnt,
+        "validCount": len(scan_results),
+        "filteredCount": scan_filtered_cnt,
+        "failedCount": _scan_fail_cnt,
+        "successRatePct": _scan_rate,
+        "grade": _scan_grade,
+        "prevScannedCount": _prev_scanned_cnt,
+        "dropPctVsPrev": _drop_pct_prev,
+        "suddenDropAlert": _sudden_drop,
+        "failedSamples": scan_failed_items[:30],
+    }
+    print(f"[Step 2 검증] 대상 {_scan_target} | 수집성공 {_scan_fetched_cnt} ({_scan_rate:.1f}%, {_scan_grade}) | 유효 {len(scan_results)} | 필터제외 {scan_filtered_cnt} | 실패 {_scan_fail_cnt} | 직전대비감소 {_drop_pct_prev:+.1f}%")
+    if _scan_target == 0 or len(scan_results) == 0 or _scan_rate < 50.0:  # [v81.66] 핵심 데이터 불완전 시 정상 업데이트 차단
+        raise RuntimeError(f"전 종목 스캔 치명적 실패: 대상={_scan_target}, 유효={len(scan_results)}, 성공률={_scan_rate:.1f}% (기존 data.json 보존)")
 
     # 전 종목 백분위 RS (1~99) 계산
     rs_map = {}
@@ -7617,7 +7898,11 @@ def main():
             "changePct": chg_pct,
             "changeText": f"{sign}{abs(chg_pct):.1f}%",
             "priceStandard": PRICE_SESSION["short"],
-            "priceDate": PRICE_SESSION["priceDate"],
+            "priceDate": df_full.index[-1].strftime("%Y-%m-%d"),  # [v81.66]
+            "dataDate": df_full.index[-1].strftime("%Y-%m-%d"),  # [v81.66]
+            "staleDays": _calc_stale_days(df_full.index[-1].strftime("%Y-%m-%d"), DATA_DATE),  # [v81.66]
+            "stale": _calc_stale_days(df_full.index[-1].strftime("%Y-%m-%d"), DATA_DATE) > 0,  # [v81.66]
+            "priceFetchOk": True,  # [v81.66]
             "industry": sec_name,
             "subIndustry": f"{sec_name} · {cand['market']}",
             "rightBadge": grade,
@@ -7933,8 +8218,12 @@ def main():
             "price": last_c,
             "priceText": f"{last_c:,}원",
             "priceStandard": PRICE_SESSION["short"],
-            "priceDate": PRICE_SESSION["priceDate"],
-            "onsetDate": TODAY_STR,
+            "priceDate": str(ex.get("bar_date") or DATA_DATE),  # [v81.66]
+            "dataDate": str(ex.get("bar_date") or DATA_DATE),  # [v81.66]
+            "staleDays": _calc_stale_days(str(ex.get("bar_date") or DATA_DATE), DATA_DATE),  # [v81.66]
+            "stale": _calc_stale_days(str(ex.get("bar_date") or DATA_DATE), DATA_DATE) > 0,  # [v81.66]
+            "priceFetchOk": True,  # [v81.66]
+            "onsetDate": DATA_DATE,
             "opBadge": "추세 이탈",
             "opPositive": False,
             "tags": [ex["sector"]],
@@ -8010,11 +8299,28 @@ def main():
 
     if "meta" not in payload:
         payload["meta"] = {}
-    # [v70.21] 장중 실행이면 '장중 스냅샷', 휴장·장전이면 '직전 거래일 종가'로 표기하고 기준일도 실제 시세와 맞춤
+    # [v81.66] 과제 ①: 수집 실패/지연 종목에 기준일·priceStandard 일괄 덮어쓰기 금지 (종목별 실제 기준일 보존)
     _ps = PRICE_SESSION
     for _st in active_stocks:
-        _st["priceStandard"] = _ps["short"]
-        _st["priceDate"] = _ps["priceDate"]
+        if _st.get("priceFetchOk") is False:
+            _prev_d = str(_st.get("dataDate") or _st.get("priceDate") or "")
+            _st["dataDate"] = _prev_d
+            _st["stale"] = True
+            _st["staleDays"] = max(1, _calc_stale_days(_prev_d, DATA_DATE)) if _prev_d else 1
+            continue
+        _cur_d = str(_st.get("dataDate") or _st.get("priceDate") or _ps["priceDate"])
+        _lag = _calc_stale_days(_cur_d, DATA_DATE)
+        _st["dataDate"] = _cur_d
+        _st["priceDate"] = _cur_d
+        _st["staleDays"] = _lag
+        _st["stale"] = bool(_lag > 0)
+        _st["priceFetchOk"] = bool(_st.get("priceFetchOk", True))
+        if _lag == 0:
+            _st["priceStandard"] = _ps["short"]
+        else:
+            _st["priceStandard"] = f"지연 시세 ({_cur_d})"
+    payload["SCAN_METRICS"] = scan_metrics  # [v81.66]
+    payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
     payload["meta"]["updatedAt"] = f"{NOW_KST.strftime('%Y-%m-%d %H:%M')} KST ({_ps['metaSuffix']})"
     payload["meta"]["priceDate"] = _ps["priceDate"]
     payload["meta"]["baseDate"] = _ps["priceDate"]
@@ -8289,24 +8595,59 @@ def main():
                 _es_bad.append(str(_os.get("name") or _os.get("ticker")))  # [v81.65]
         if _es_bad:  # [v81.65]
             _hc_warns.append(f"onset earningsSummary 가격 불일치({len(_es_bad)}건: {', '.join(_es_bad[:5])})")  # [v81.65]
+        # [v81.66] 과제 ①·②·④ 검증 경고 추가
+        if PRICE_SESSION.get("sourceError"):  # [v81.66]
+            _hc_warns.append(f"기준 종목 시세 조회 실패로 기준일 미확정(기존 {PRICE_SESSION['priceDate']} 유지)")
+        if scan_metrics["grade"] == "warning":  # [v81.66]
+            _hc_warns.append(f"전 종목 스캔 성공률 경고({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
+        elif scan_metrics["grade"] == "caution":  # [v81.66]
+            _hc_warns.append(f"전 종목 스캔 성공률 주의({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
+        if scan_metrics.get("suddenDropAlert"):  # [v81.66]
+            _hc_warns.append(f"직전 실행 대비 스캔 종목 수 급감(-{scan_metrics['dropPctVsPrev']:.1f}%, {scan_metrics['prevScannedCount']}->{scan_metrics['validCount']})")
+        if _active_sync_stats["fail"] > 0:  # [v81.66]
+            _hc_warns.append(f"추적 종목 시세 수집 실패/지연({_active_sync_stats['fail']}건, 기존 종가 보존)")
+
+        _is_partial_run = bool(
+            _hc_warns
+            and (
+                PRICE_SESSION.get("sourceError")
+                or scan_metrics["grade"] != "normal"
+                or scan_metrics.get("suddenDropAlert")
+                or _active_sync_stats["fail"] > 0
+                or any("공백" in w or "급감" in w or "누락" in w for w in _hc_warns)
+            )
+        )  # [v81.66]
+        _run_status = "partial" if _is_partial_run else "success"  # [v81.66]
+        payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
+        if isinstance(payload.get("DATA_HEALTH"), dict):  # [v81.66]
+            payload["DATA_HEALTH"]["lastRunStatus"] = _run_status
+            payload["DATA_HEALTH"]["scanSuccessRatePct"] = scan_metrics["successRatePct"]
+            payload["DATA_HEALTH"]["scanGrade"] = scan_metrics["grade"]
+            payload["DATA_HEALTH"]["activeSyncFailCount"] = _active_sync_stats["fail"]
+            payload["DATA_HEALTH"]["warnings"] = list(_hc_warns)
+
         payload["PIPELINE_HEALTH"] = {
             "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
             "ok": len(_hc_warns) == 0,
+            "runStatus": _run_status,  # [v81.66]
             "warnings": _hc_warns,
+            "scanMetrics": scan_metrics,  # [v81.66]
+            "activeSync": _active_sync_stats,  # [v81.66]
         }
         if _hc_warns:
-            print(f"[v81.25 HEALTHCHECK WARN] {', '.join(_hc_warns)}")
+            print(f"[v81.25 HEALTHCHECK WARN] ({_run_status}) {', '.join(_hc_warns)}")
             _tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
             _tg_cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
             if _tg_tok and _tg_cid:
                 _hc_lines = [
-                    f"[MOMOFORT 파이프라인 결측 경보] {PRICE_SESSION['priceDate']}",
-                    "아래 핵심 섹션에서 데이터 공백/급감이 감지되었습니다:",
+                    f"[MOMOFORT 파이프라인 결측 경보] {PRICE_SESSION['priceDate']} ({_run_status})",
+                    "아래 핵심 섹션에서 데이터 공백/급감/지연이 감지되었습니다:",
                 ] + [f"- {w}" for w in _hc_warns]
                 _send_telegram_text_chunks(_tg_tok, _tg_cid, _hc_lines)
         else:
             print("[v81.25 HEALTHCHECK] 핵심 6대 섹션 정상 확인")
     except Exception as _hce:
+        _run_status = "partial"  # [v81.66]
         print(f"[v81.25 HEALTHCHECK] 경고: {_hce}")
 
     # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
@@ -8321,15 +8662,32 @@ def main():
                 st["weeklyCandles"] = wc
         serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
-    with open(data_file, "w", encoding="utf-8") as f:
-        f.write(serialized)
+    # [v81.66] 과제 ③: data.json 원자적 저장 + 재파싱·필수 구조 검증
+    def _validate_data_json(parsed_obj):
+        if not isinstance(parsed_obj.get("STOCKS_DATA"), list) or len(parsed_obj["STOCKS_DATA"]) == 0:
+            raise ValueError("STOCKS_DATA 비어 있음")
+        if not isinstance(parsed_obj.get("meta"), dict) or not parsed_obj["meta"].get("priceDate"):
+            raise ValueError("meta.priceDate 누락")
 
-    # [v80.95] 성공 실행 상태 파일(update_status.json) 기록 (성공 시 별도 실패/성공 상태 알림 미발송)
+    _saved_bytes = atomic_write_json(
+        data_file,
+        payload,
+        required_keys=["meta", "STOCKS_DATA", "STAGE_COUNTS", "DATA_HEALTH"],
+        min_bytes=1024,
+        validator=_validate_data_json,
+        serialized_str=serialized,
+    )  # [v81.66]
+    print(f"[Atomic Save] data.json 저장 및 검증 완료 ({_saved_bytes:,}B)")  # [v81.66]
+
+    # [v80.95/v81.66] 실행 상태 파일(update_status.json) 원자적 기록 (success / partial 구분)
     write_update_status_file(
         base_dir=os.path.dirname(os.path.abspath(__file__)),
-        status="success",
+        status=_run_status,  # [v81.66]
         last_success_at=payload.get("DATA_HEALTH", {}).get("lastSuccessAt") or datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
         last_success_date=PRICE_SESSION["priceDate"],
+        warnings=_hc_warns,  # [v81.66]
+        scan_success_rate=scan_metrics["successRatePct"],  # [v81.66]
+        price_session_state=PRICE_SESSION.get("sessionState", PRICE_SESSION["mode"]),  # [v81.66]
     )
 
     part_obj = payload.get("PARTICIPATION") or {}
@@ -9057,10 +9415,10 @@ def save_full_krx_search_index():
         print(f"[KRX Index Warn] FDR 전체 목록 수집 실패: {e}")
 
     if len(items) >= 500:
-        with open("krx_index.json", "w", encoding="utf-8") as f:
-            json.dump({"date": TODAY_STR, "count": len(items), "items": items}, f, ensure_ascii=False, separators=(",", ":"))
-        kb = os.path.getsize("krx_index.json") / 1024.0
-        print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
+        krx_idx_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "krx_index.json")  # [v81.66]
+        krx_bytes = atomic_write_json(krx_idx_path, {"date": DATA_DATE, "count": len(items), "items": items}, required_keys=["date", "count", "items"], min_bytes=1024)  # [v81.66]
+        kb = krx_bytes / 1024.0  # [v81.66]
+        print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 원자적 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
 SIGNAL_FORMULA_VERSION = "v80.62-12pt"
@@ -9705,8 +10063,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             for r in prev_arc + rows:
                 if isinstance(r, dict):
                     merged_arc[(str(r.get("date") or ""), str(r.get("ticker") or "").zfill(6), str(r.get("grade") or "").upper())] = r
-            with open(arc_path, "w", encoding="utf-8") as af:
-                json.dump(list(merged_arc.values()), af, ensure_ascii=False, separators=(",", ":"))
+            atomic_write_json(arc_path, list(merged_arc.values()), min_bytes=2)  # [v81.66]
         except Exception:
             pass
 
@@ -9745,8 +10102,7 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                 }
 
     try:
-        with open(hist_path, "w", encoding="utf-8") as f:
-            json.dump(sv_payload, f, ensure_ascii=False, separators=(",", ":"))
+        atomic_write_json(hist_path, sv_payload, required_keys=["version", "priceDate", "liveEvents", "dailyLog"], min_bytes=64)  # [v81.66]
         print(f"[Signal Verify] 실측 이벤트 +{added_events}건 (누적 {len(live_events)}건, 소급 {len(retro_events)}건, dailyLog {len(active_daily_log)}건)")
     except Exception as e:
         print(f"[Signal Verify Warn] signal_history.json 저장 실패: {e}")
@@ -9774,8 +10130,11 @@ def write_update_status_file(
     last_failure_at: str = None,
     last_failure_type: str = "",
     last_failure_reason: str = "",
+    warnings: list = None,  # [v81.66]
+    scan_success_rate: float = None,  # [v81.66]
+    price_session_state: str = "",  # [v81.66]
 ) -> dict:
-    """update_status.json에 마지막 성공 시각과 최근 실패 여부를 기록합니다."""
+    """[v81.66] update_status.json에 마지막 성공 시각, 부분/실패 상태 및 경고 정보를 원자적으로 기록합니다."""
     status_obj = {
         "status": status,
         "lastSuccessAt": last_success_at or "",
@@ -9783,11 +10142,13 @@ def write_update_status_file(
         "lastFailureAt": last_failure_at,
         "lastFailureType": last_failure_type or "",
         "lastFailureReason": str(last_failure_reason or "")[:240],
+        "warnings": list(warnings or []),  # [v81.66]
+        "scanSuccessRatePct": scan_success_rate,  # [v81.66]
+        "priceSessionState": price_session_state or "",  # [v81.66]
     }
     try:
         st_path = os.path.join(base_dir, "update_status.json")
-        with open(st_path, "w", encoding="utf-8") as f:
-            json.dump(status_obj, f, ensure_ascii=False, separators=(",", ":"))
+        atomic_write_json(st_path, status_obj, required_keys=["status", "lastSuccessAt", "lastSuccessDate"])  # [v81.66]
     except Exception as _we:
         print(f"[Update Status Warn] update_status.json 저장 실패: {_we}")
     return status_obj
@@ -9847,8 +10208,7 @@ def record_update_failure(exc: BaseException, base_dir: str = None) -> dict:
             dh["lastFailureType"] = err_type
             dh["lastFailureReason"] = err_reason
             payload["DATA_HEALTH"] = dh
-            with open(data_file, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            atomic_write_json(data_file, payload, required_keys=["DATA_HEALTH"], min_bytes=64)  # [v81.66]
         except Exception as _pe:
             print(f"[Update Failure Warn] data.json 실패 메타 기록 중 오류: {_pe}")
 
