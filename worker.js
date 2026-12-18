@@ -2767,6 +2767,72 @@ export default {
         const exch = isUs ? "US" : (String(basic?.stockExchangeType?.name || rawMkt).toUpperCase().includes("KOSDAQ") ? "KOSDAQ" : "KOSPI");
         const alignedLabel = alignWeeks > 0 ? `주봉 정배열 ${alignWeeks}주` : "비정배열 · 실시간 조회";
 
+        // [v81.70] 실시간 전종목 검색 간이 12점 채점 (주봉·변동성·거래대금·시총·과열 기준)
+        const _isFullAligned = (w) => w && w.ma4 != null && w.ma13 != null && w.ma26 != null && w.ma52 != null && w.ma4 >= w.ma13 && w.ma13 >= w.ma26 && w.ma26 >= w.ma52;
+        let prepWeeks = 0;
+        for (let i = weeklyCandles.length - 1 - alignWeeks; i >= 0 && prepWeeks < 52; i--) {
+          if (!_isFullAligned(weeklyCandles[i])) prepWeeks++;
+          else break;
+        }
+        const _ma52Now = lastBar.ma52 || 0;
+        const _ma52Prev = (weeklyCandles[Math.max(0, weeklyCandles.length - 5)] || {}).ma52 || _ma52Now;
+        const _ma52Rising = _ma52Now >= _ma52Prev * 0.995;
+        const _notOverheated = !(lastBar.ma26 > 0 && lastBar.ma4 > 0 && (lastBar.ma4 / lastBar.ma26) > 1.25)
+          && !(lastBar.ma13 > 0 && lastCloseNum > 0 && (lastCloseNum / lastBar.ma13) > 1.22);
+        const _cvOf = (arr) => {
+          if (!arr.length) return 1;
+          const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+          if (m <= 0) return 1;
+          const v = arr.reduce((a, b) => a + (b - m) * (b - m), 0) / arr.length;
+          return Math.sqrt(v) / m;
+        };
+        const _cRecent = closes.slice(-12);
+        const _cPrior = closes.slice(-24, -12);
+        const _cvContracted = _cRecent.length >= 8 && (_cvOf(_cRecent) <= 0.09 || (_cPrior.length >= 8 && _cvOf(_cRecent) < _cvOf(_cPrior) * 0.92));
+        const _wkTurns = weeklyCandles.slice(-20).map(w => (Number(w.close) || 0) * (Number(w.volume) || 0)).filter(v => v > 0);
+        const _turn4 = _wkTurns.slice(-4).length ? _wkTurns.slice(-4).reduce((a, b) => a + b, 0) / _wkTurns.slice(-4).length : 0;
+        const _turn20 = _wkTurns.length ? _wkTurns.reduce((a, b) => a + b, 0) / _wkTurns.length : 0;
+        const _volRecovered = _turn20 > 0 && _turn4 >= _turn20 * 1.05;
+        const _avgDailyTurnEok = isUs ? (_turn4 / 5 / 1e6) : (_turn4 / 5 / 1e8);
+        const _parseMcapEok = (s) => {
+          const t = String(s || "").replace(/,/g, "");
+          if (isUs) {
+            const tm = t.match(/([0-9.]+)\s*T/i); if (tm) return Number(tm[1]) * 1000;
+            const bm = t.match(/([0-9.]+)\s*B/i); if (bm) return Number(bm[1]);
+            const mm = t.match(/([0-9.]+)\s*M/i); if (mm) return Number(mm[1]) / 1000;
+            return 0;
+          }
+          const jo = t.match(/(\d+)\s*조/);
+          const eok = t.match(/(\d+)\s*억/);
+          return (jo ? Number(jo[1]) * 10000 : 0) + (eok ? Number(eok[1]) : 0);
+        };
+        const _mcapUnit = _parseMcapEok(marketCapStr);
+        const _mcapPass = isUs ? (_mcapUnit >= 1) : (_mcapUnit >= 1000);
+        const _turnPass = isUs ? (_avgDailyTurnEok >= 5) : (_avgDailyTurnEok >= 50);
+
+        const _s1 = alignWeeks === 0 ? 0.0 : (alignWeeks <= 6 ? 3.0 : (alignWeeks <= 10 ? 1.8 : 1.0));
+        const _s2 = alignWeeks === 0 ? 0.0 : (prepWeeks >= 25 ? 3.0 : (prepWeeks >= 20 ? 2.5 : (prepWeeks >= 15 ? 1.5 : 0.5)));
+        const _s3 = dist52wHighPct >= -10 ? 2.0 : (dist52wHighPct >= -22 ? 1.5 : (dist52wHighPct >= -35 ? 1.0 : 0.0));
+        const _s4 = _cvContracted ? 1.0 : 0.0;
+        const _s5 = _volRecovered ? 1.0 : 0.0;
+        const _s6 = _notOverheated ? 1.0 : 0.0;
+        const _bTurn = _turnPass ? 0.5 : 0.0;
+        const _bMcap = _mcapPass ? 0.5 : 0.0;
+        const _liveTotal = Number(Math.max(0.0, Math.min(12.0, _s1 + _s2 + _s3 + _s4 + _s5 + _s6 + _bTurn + _bMcap)).toFixed(1));
+        const _isLiveB = (alignWeeks >= 1 && alignWeeks <= 6) && (prepWeeks >= 20) && _notOverheated && _ma52Rising;
+        const _liveGrade = alignWeeks === 0 ? "비정배열" : (_isLiveB ? "B(간이)" : "W(간이)");
+        const _liveScoreBreakdown = [
+          { label: alignWeeks > 0 ? `정배열 경과 (${alignWeeks}주)` : "비정배열 (미충족)", score: `${_s1}/3`, passed: _s1 >= 1.8 },
+          { label: alignWeeks > 0 ? `준비기간 (${prepWeeks}주)` : `기반 형성 중 (${prepWeeks}주)`, score: `${_s2}/3`, passed: _s2 >= 1.5 },
+          { label: "변동성 수축", score: `${_s4}/1`, passed: _s4 > 0 },
+          { label: "거래대금 회복", score: `${_s5}/1`, passed: _s5 > 0 },
+          { label: `52주 추세강도 (${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%)`, score: `${_s3}/2`, passed: _s3 >= 1.5 },
+          { label: _notOverheated ? "과열 아님" : "단기 과열 주의", score: `${_s6}/1`, passed: _s6 > 0 },
+          { label: "보너스: 거래대금 가점", score: `${_bTurn}/0.5`, passed: _bTurn > 0 },
+          { label: "보너스: 시총 가점", score: `${_bMcap}/0.5`, passed: _bMcap > 0 },
+        ];
+        const _liveGradeReason = `실시간 간이 채점 · 총점 ${_liveTotal}점/12 · ${alignedLabel} · 준비 ${prepWeeks}주 · 시총 ${marketCapStr} · 52주 고점대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}% (전종목 상대RS 미반영)`;
+
         const stockObj = {
           id: (isUs ? "US-SEARCH-" : "KR-SEARCH-") + tk,
           country: isUs ? "US" : "KR",
@@ -2784,11 +2850,13 @@ export default {
           priceDate: lastBar.time || new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10),
           industry: isUs ? "US Listed" : `${exch} 상장사`,
           subIndustry: alignedLabel,
-          rightBadge: alignWeeks > 0 ? `정배열 ${alignWeeks}주` : "전체검색",
-          rightBadgeType: alignWeeks > 0 ? "BUY" : "WATCH",
+          rightBadge: _liveGrade,
+          rightBadgeType: _isLiveB ? "BUY" : "WATCH",
           alignWeeks,
-          prepWeeks: 0,
-          score: alignWeeks > 0 ? "추세 양호" : "일반 조회",
+          prepWeeks,
+          score: _liveTotal,
+          scoreBreakdown: _liveScoreBreakdown,
+          gradeReason: _liveGradeReason,
           statusLabel: alignedLabel,
           sectorRank: `${exch} 전종목 검색`,
           marketCap: marketCapStr,
@@ -2801,7 +2869,7 @@ export default {
           consensusData,
           investorDetail,
           supplyLine: investorDetail ? investorDetail.summaryBadge : "",
-          aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${fmtPx(stopNum)}입니다.`,
+          aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 실시간 간이 점수 ${_liveTotal}/12, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${fmtPx(stopNum)}입니다.`,
         };
 
         const cacheHdr = (earningsDetail && (isUs || investorDetail)) ? "public, max-age=180" : "no-store";
