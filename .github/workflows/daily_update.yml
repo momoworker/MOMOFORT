@@ -125,3 +125,35 @@ jobs:
               git pull --rebase --autostash origin main && git push origin HEAD:main || true
             fi
           fi
+
+      - name: Notify Telegram on workflow failure
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_NUM: ${{ github.run_number }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request, urllib.parse
+          from datetime import datetime, timedelta, timezone
+          token = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip()
+          chat_id = (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()
+          if not token or not chat_id:
+              print('[tg-alert] TELEGRAM_BOT_TOKEN/CHAT_ID 미설정 — 건너뜀')
+              raise SystemExit(0)
+          kst = timezone(timedelta(hours=9))
+          now_s = datetime.now(kst).strftime('%Y-%m-%d %H:%M KST')
+          msg = (
+              f"🚨 [MOMOFORT] 한국장 데이터 갱신 실패\n"
+              f"• 워크플로우: Daily Data Update #{os.environ.get('RUN_NUM')} ({os.environ.get('EVENT_NAME')})\n"
+              f"• 시각: {now_s}\n"
+              f"• 로그 확인: {os.environ.get('RUN_URL')}"
+          )
+          data = urllib.parse.urlencode({'chat_id': chat_id, 'text': msg}).encode('utf-8')
+          req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendMessage', data=data, method='POST')
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print('[tg-alert] sent:', r.status)
+          PY
