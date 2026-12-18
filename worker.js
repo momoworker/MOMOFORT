@@ -500,7 +500,8 @@ export default {
       // [v80.4] Cloudflare 무료 무제한 Edge Cache (caches.default, 15초) — 폴링 부하·KV PUT 절감
       const derivEdgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
       const derivCacheKey = new Request(`https://momofort.com/api/derivatives?date=${todayYmd}`, { method: "GET" });
-      if (derivEdgeCache) {
+      const isDerivForceRefresh = (url.searchParams.get("cron") === "1" || url.searchParams.get("refresh") === "1");
+      if (derivEdgeCache && !isDerivForceRefresh) {
         const cachedResp = await derivEdgeCache.match(derivCacheKey).catch(() => null);
         if (cachedResp) {
           const hitHdrs = new Headers(cachedResp.headers);
@@ -827,7 +828,10 @@ export default {
           const lastKs = kospiRows[kospiRows.length - 1];
           const lastKq = kosdaqRows[kosdaqRows.length - 1];
           const lastFt = futRows[futRows.length - 1];
-          const nextFlowSig = `${usedYmd}|ks:${kospiRows.length}:${lastKs ? `${lastKs.t}:${lastKs.frg}` : ""}|kq:${kosdaqRows.length}:${lastKq ? `${lastKq.t}:${lastKq.frg}` : ""}|ft:${futRows.length}:${lastFt ? `${lastFt.t}:${lastFt.frg}` : ""}`;
+          const lastCl = callRows[callRows.length - 1];
+          const lastPt = putRows[putRows.length - 1];
+          const lastSf = stkFutRows[stkFutRows.length - 1];
+          const nextFlowSig = `${usedYmd}|ks:${kospiRows.length}:${lastKs ? `${lastKs.t}:${lastKs.frg}` : ""}|kq:${kosdaqRows.length}:${lastKq ? `${lastKq.t}:${lastKq.frg}` : ""}|ft:${futRows.length}:${lastFt ? `${lastFt.t}:${lastFt.frg}` : ""}|cl:${callRows.length}:${lastCl ? `${lastCl.t}` : ""}|pt:${putRows.length}:${lastPt ? `${lastPt.t}` : ""}|sf:${stkFutRows.length}:${lastSf ? `${lastSf.t}` : ""}`;
           const nextFlowObj = {
             bizdate: usedYmd,
             updatedAt: nowFlowMs,
@@ -837,10 +841,13 @@ export default {
             deriv: { call: callRows, put: putRows, futures: futRows, stockFutures: stkFutRows, mini: miniRows }
           };
           globalThis.__mfFlowMem = nextFlowObj;
+          const kstDayNow = kstNow.getUTCDay();
           const kstHmNow = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
-          const isClosingSnap = (kstHmNow >= 1538 && kstHmNow <= 1552 && (nowFlowMs - prevFlowUpdatedAt) >= 600000);
-          const flowIntervalOk = (nowFlowMs - prevFlowUpdatedAt) >= 1800000 || !prevFlow || isClosingSnap; // 30분 전역 쓰로틀 (장마감 1회 스냅샷 보장)
-          if (flowKv && nextFlowSig !== prevFlowSig && flowIntervalOk && canWriteKv(FLOW_KV_KEY, isClosingSnap ? 600000 : 1800000)) {
+          const isDerivLiveNow = (kstDayNow >= 1 && kstDayNow <= 5 && kstHmNow >= 855 && kstHmNow <= 1550);
+          const minFlowInterval = isDerivLiveNow ? 300000 : 1800000; // [v81.78] 장중 5분(~83회/일), 장외 30분
+          const isClosingSnap = (kstHmNow >= 1538 && kstHmNow <= 1552 && (nowFlowMs - prevFlowUpdatedAt) >= 300000);
+          const flowIntervalOk = (nowFlowMs - prevFlowUpdatedAt) >= minFlowInterval || !prevFlow || isClosingSnap;
+          if (flowKv && nextFlowSig !== prevFlowSig && flowIntervalOk && canWriteKv(FLOW_KV_KEY, isClosingSnap ? 300000 : minFlowInterval)) {
             const putFlowTask = flowKv.put(FLOW_KV_KEY, JSON.stringify(nextFlowObj), { expirationTtl: 14 * 86400 }).catch(() => {});
             if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putFlowTask);
             else await putFlowTask;
@@ -885,7 +892,7 @@ export default {
           bizdate: bizFmt,
           updatedAt: `${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())} KST`,
           notice: spotAvailable ? "" : "현물 수급 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
-          derivNotice: derivAvailable ? "" : ((kisRes && kisRes.enabled && kisRes.error) ? `KIS API 응답 오류: ${kisRes.error}` : NOTICE_DERIV_UNLINKED),
+          derivNotice: (kisRes && kisRes.enabled && kisRes.error) ? (derivAvailable ? `파생 최신 갱신 지연 (KIS API 오류: ${kisRes.error})` : `KIS API 응답 오류: ${kisRes.error}`) : (derivAvailable ? "" : NOTICE_DERIV_UNLINKED),
           series: {
             kospi: kospiRows,
             kosdaq: kosdaqRows,
