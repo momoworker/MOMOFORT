@@ -34,7 +34,8 @@ jobs:
           import json, os
           from datetime import datetime, timedelta, timezone
           kst = timezone(timedelta(hours=9))
-          today = datetime.now(kst).strftime('%Y-%m-%d')
+          now_kst = datetime.now(kst)
+          today = now_kst.strftime('%Y-%m-%d')
           meta = {}
           try:
               with open('data.json', encoding='utf-8') as f:
@@ -45,7 +46,7 @@ jobs:
               print(f'[guard] data.json 읽기 실패(첫 실행으로 간주): {e}')
           price_date = str(meta.get('priceDate') or '')
           updated_at = str(meta.get('updatedAt') or '')
-          done = (price_date == today) or updated_at.startswith(today)
+          done = (price_date == today)
           # 자정~장마감 전(00:00~15:29 KST) 지연된 스케줄 실행이 PREV 세션으로 덮어쓰는 현상 차단
           before_close = (now_kst.hour < 15) or (now_kst.hour == 15 and now_kst.minute < 30)
           # 수동 실행은 항상 진행
@@ -94,7 +95,7 @@ jobs:
           set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json krx_index.json 2>/dev/null || git add data.json
+          git add data.json krx_index.json update_status.json signal_history.json briefings_top200.json 2>/dev/null || git add data.json
           if git diff --staged --quiet; then
             echo "[push] 변경된 데이터 없음 — 커밋 생략"
             exit 0
@@ -111,3 +112,16 @@ jobs:
           done
           echo "::error::데이터 push가 5회 재시도 후에도 거부되었습니다."
           exit 1
+
+      - name: Commit failure status (update_status.json) without masking job failure
+        if: failure() && steps.fresh.outputs.skip != 'true'
+        run: |
+          if [ -f update_status.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add update_status.json
+            if ! git diff --staged --quiet; then
+              git commit -m "chore: record data update failure status [skip ci]" || true
+              git pull --rebase --autostash origin main && git push origin HEAD:main || true
+            fi
+          fi
