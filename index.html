@@ -4546,13 +4546,18 @@
       const okMacro = macTxt.includes('정상') && !macTxt.includes('확인중');
 
       const hasUpdateFailure = Boolean(typeof DATA_HEALTH !== 'undefined' && DATA_HEALTH && DATA_HEALTH.lastRunStatus === 'failed');
+      const hasPartialUpdate = Boolean(typeof DATA_HEALTH !== 'undefined' && DATA_HEALTH && DATA_HEALTH.lastRunStatus === 'partial');
       const passed = [okKrx, okSup, okCred, okMacro].filter(Boolean).length;
-      const allGood = (passed === 4) && !hasUpdateFailure;
+      const allGood = (passed === 4) && !hasUpdateFailure && !hasPartialUpdate;
 
       if (hasUpdateFailure) {
         dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]';
         lbl.textContent = '업데이트 실패';
         btn.className = 'px-2.5 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-[11px] font-mono font-bold text-red-300 transition flex items-center gap-1.5';
+      } else if (hasPartialUpdate) {
+        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]';
+        lbl.textContent = '부분갱신';
+        btn.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-mono font-bold text-amber-300 transition flex items-center gap-1.5';
       } else if (allGood) {
         dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
         lbl.textContent = '정상';
@@ -4933,7 +4938,7 @@
         const _bb = document.getElementById('breadth-entry-guard-banner'); if (_bb) _bb.classList.add('hidden');
         const _rp = document.getElementById('exp-regime-pill'); if (_rp) _rp.textContent = '미국장 로딩중';
         try {
-          const resp = await fetch(mfDataUrl('us_data.json'), { cache: 'default' });
+          const resp = await fetch(mfDataUrl('us_data.json?t=' + Date.now()), { cache: 'no-store' });
           if (resp.ok) {
             const j = await resp.json();
             US_STOCKS_CACHE = Array.isArray(j.STOCKS_DATA) ? j.STOCKS_DATA : [];
@@ -6524,7 +6529,7 @@
       if (TOP200_BRIEFINGS_PROMISE) return TOP200_BRIEFINGS_PROMISE;
       TOP200_BRIEFINGS_PROMISE = (async () => {
         try {
-          const resp = await fetch('/briefings_top200.json', { cache: 'no-cache' });
+          const resp = await fetch('/briefings_top200.json?t=' + Date.now(), { cache: 'no-store' });
           if (resp.ok) {
             const j = await resp.json();
             if (j && j.items && typeof j.items === 'object') {
@@ -7350,7 +7355,8 @@
       candles = Array.from(dedupMap.values()).sort((a, b) => a.time.localeCompare(b.time));
       // 헤더 현재가(KRX 정규장 종가/스냅샷)와 일봉 차트 최신 봉 단일 소스 동기화
       const _hdrPx = parsePriceNum(stock.lastClose || stock.price);
-      const _hdrDt = String(stock.priceDate || (DATA_HEALTH && DATA_HEALTH.krxDate) || '').slice(0, 10);
+      const _hdrDtRaw = String(stock.dataDate || stock.priceDate || (DATA_HEALTH && DATA_HEALTH.krxDate) || '').slice(0, 10);
+      const _hdrDt = stock.stale ? `${_hdrDtRaw} · 지연` : _hdrDtRaw;
       if (candles.length > 0 && _hdrPx > 0) {
         const _lc = candles[candles.length - 1];
         if (!_hdrDt || _lc.time === _hdrDt) {
