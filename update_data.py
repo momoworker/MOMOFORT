@@ -749,6 +749,100 @@ def compute_mid_align_weeks(w: pd.DataFrame) -> int:
     return max(0, run_len - 1)
 
 
+# [v81.83] 1틱 이탈 와리가리 방지 필터 (장중 경계 + 정규장 종가 0.5% 버퍼 + 2거래일 연속 하향 확정 / 3.5×ATR 급락 백스톱 즉시 예외)
+ATR_STOP_BUFFER_PCT = 0.005       # 방어선 하향 버퍼 0.5% (close < tstop * 0.995)
+ATR_STOP_CONFIRM_DAYS = 2         # 정규장 종가 기준 2거래일 연속 하향 시 이탈 확정
+
+
+def evaluate_atr_stop_breach(
+    w: pd.DataFrame,
+    df_daily: pd.DataFrame = None,
+    is_intraday: bool = False,
+) -> dict:
+    """
+    [v81.83] 주봉 ATR 방어선 이탈 판정 (와리가리 방지 1순위 규칙)
+    - 3.5×ATR 급락 백스톱(ATRStopHard) 이하: 장중/1일 즉시 HARD_EXIT 예외 유지
+    - 정규장 종가 기준 방어선 -0.5% 버퍼(tstop * 0.995) 미만 2거래일 연속: CONFIRMED_EXIT
+    - 장중(is_intraday=True) 버퍼 미만 하향: INTRADAY_WARN (경계만 표시, 종가 확정 대기)
+    - 정규장 종가 기준 버퍼 미만 1일차: DAY1_WARN (1/2일 확인 중 경계)
+    - 버퍼 이내(-0.5% ~ 0%) 또는 방어선 상단: OK
+    """
+    if w is None or len(w) == 0:
+        return {
+            "status": "OK",
+            "breach_days": 0,
+            "tstop": 0.0,
+            "buf_stop": 0.0,
+            "tstop_hard": 0.0,
+            "cur_close": 0.0,
+            "is_intraday": bool(is_intraday),
+        }
+
+    last_w = w.iloc[-1]
+    tstop = float(last_w["ATRStop"]) if ("ATRStop" in w.columns and pd.notna(last_w["ATRStop"])) else 0.0
+    tstop_hard = float(last_w["ATRStopHard"]) if ("ATRStopHard" in w.columns and pd.notna(last_w["ATRStopHard"])) else 0.0
+    cur_close = (
+        float(df_daily["Close"].iloc[-1])
+        if (df_daily is not None and len(df_daily) > 0 and pd.notna(df_daily["Close"].iloc[-1]))
+        else float(last_w["Close"])
+    )
+    buf_stop = tstop * (1.0 - ATR_STOP_BUFFER_PCT) if tstop > 0 else 0.0
+
+    # 1) 예외: 3.5×ATR 급락 백스톱은 장중/1일 즉시 이탈 확정
+    if tstop_hard > 0 and cur_close <= tstop_hard:
+        return {
+            "status": "HARD_EXIT",
+            "breach_days": 1,
+            "tstop": tstop,
+            "buf_stop": buf_stop,
+            "tstop_hard": tstop_hard,
+            "cur_close": cur_close,
+            "is_intraday": bool(is_intraday),
+        }
+
+    # 2) 확정 정규장 종가 기준 2거래일 연속 하향 카운트 (장중에는 당일 미확정 봉 제외)
+    intraday_breach = False
+    if df_daily is not None and len(df_daily) > 0:
+        if is_intraday:
+            closed_vals = df_daily["Close"].iloc[:-1].tail(5).tolist()
+            intraday_breach = bool(buf_stop > 0 and cur_close < buf_stop)
+        else:
+            closed_vals = df_daily["Close"].tail(5).tolist()
+    else:
+        if is_intraday:
+            closed_vals = []
+            intraday_breach = bool(buf_stop > 0 and cur_close < buf_stop)
+        else:
+            closed_vals = [cur_close]
+
+    breach_days = 0
+    if buf_stop > 0:
+        for v in reversed(closed_vals):
+            if pd.notna(v) and float(v) < buf_stop:
+                breach_days += 1
+            else:
+                break
+
+    if breach_days >= ATR_STOP_CONFIRM_DAYS:
+        status = "CONFIRMED_EXIT"
+    elif is_intraday and intraday_breach:
+        status = "INTRADAY_WARN"
+    elif breach_days == 1:
+        status = "DAY1_WARN"
+    else:
+        status = "OK"
+
+    return {
+        "status": status,
+        "breach_days": breach_days,
+        "tstop": tstop,
+        "buf_stop": buf_stop,
+        "tstop_hard": tstop_hard,
+        "cur_close": cur_close,
+        "is_intraday": bool(is_intraday),
+    }
+
+
 def evaluate_starfolio_exit_signals(w: pd.DataFrame, align_w: int) -> dict:
     """
     [v36 Starfolio 복합 이탈 신호 7종 100% 구현]
@@ -847,10 +941,18 @@ def build_exit_reasons(w: pd.DataFrame) -> tuple:
     return ex["mdd_abs"], ex["verdict_text"]
 
 
-def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced: bool) -> dict:
+def evaluate_stage_and_health(
+    stock: dict,
+    w: pd.DataFrame,
+    is_friday_or_forced: bool,
+    df_daily: pd.DataFrame = None,
+    is_intraday: bool = False,
+) -> dict:
     """
-    [v36 Starfolio 하이브리드 평일 '잠정(주중)' 실시간 재판정]
-    - 평일에도 Starfolio와 동일하게 4선 완전정배열·복합 이탈신호(HOLD/WATCH/EXIT)·진행(11~52주)·장기(52주+)를 재판정합니다.
+    [v81.83 Starfolio 하이브리드 + 1틱 와리가리 방지 실시간 재판정]
+    - 3.5×ATR 급락 백스톱: 장중/1일 즉시 이탈(exit) 예외 유지
+    - 정규장 종가 기준 ATR 방어선 -0.5% 버퍼 2거래일 연속 하향 시 이탈 확정(exit)
+    - 장중(is_intraday) 일반 이탈/정배열 훼손 및 정규장 1일차 하향은 경계(warning)만 표시
     """
     cur_stage = stock.get("stage", "onset")
     if len(w) == 0:
@@ -863,6 +965,9 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
     mdd_pct = ex["mdd_pct"]
     mdd_abs = ex["mdd_abs"]
     verdict_code = ex["verdict_code"]
+    atr_chk = evaluate_atr_stop_breach(w, df_daily=df_daily, is_intraday=is_intraday)
+    atr_status = atr_chk["status"]
+    breach_days = int(atr_chk["breach_days"])
 
     # 생애주기 라벨(참고용 — 한규범 2026 생애주기 4단계 반영)
     if eff_align <= 38:
@@ -874,27 +979,105 @@ def evaluate_stage_and_health(stock: dict, w: pd.DataFrame, is_friday_or_forced:
     else:
         life_lbl = "종결임박(2년+)"
 
-    # 1) EXIT 또는 WATCH(진행/장기 종목에서 복합 이탈신호 2개 이상) -> 이탈(exit)
-    if verdict_code == "EXIT" or (not is_aligned and cur_stage != "exit"):
+    # 0) [v81.83] 예외: 3.5×ATR 급락 백스톱은 장중/1일 즉시 이탈 확정
+    if atr_status == "HARD_EXIT":
+        hard_p_i = int(round(atr_chk["tstop_hard"]))
+        return {
+            "stage": "exit",
+            "rightBadge": "백스톱EXIT",
+            "rightBadgeType": "EXIT",
+            "mddPct": mdd_abs,
+            "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
+            "statusLabel": f"급락 백스톱 이탈 · MDD {mdd_abs}% · {life_lbl}",
+            "verdict": f"급락 백스톱(3.5×ATR {hard_p_i:,}원) 즉시 이탈 · {ex['verdict_text']}"
+        }
+
+    # 0-2) [v81.83] 정규장 종가 기준 ATR 방어선(-0.5% 버퍼) 2거래일 연속 하향 확정 -> 이탈(exit)
+    if atr_status == "CONFIRMED_EXIT":
+        buf_p_i = int(round(atr_chk["buf_stop"]))
         return {
             "stage": "exit",
             "rightBadge": "EXIT",
             "rightBadgeType": "EXIT",
             "mddPct": mdd_abs,
             "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
+            "statusLabel": f"방어선 {breach_days}일 연속 이탈 · MDD {mdd_abs}%",
+            "verdict": f"ATR 방어선(-0.5% 버퍼 {buf_p_i:,}원) {breach_days}거래일 연속 종가 이탈 · {ex['verdict_text']}"
+        }
+
+    # 1) EXIT 또는 WATCH(진행/장기 종목에서 복합 이탈신호 2개 이상) -> 장중에는 경계(warning), 종가 확정 시 이탈(exit)
+    starfolio_exit_trig = (verdict_code == "EXIT") or (not is_aligned and cur_stage != "exit")
+    starfolio_watch_trig = (verdict_code == "WATCH" and eff_align > 10)
+    if (starfolio_exit_trig or starfolio_watch_trig) and is_intraday and cur_stage != "exit":
+        return {
+            "stage": "warning",
+            "rightBadge": "장중경계",
+            "rightBadgeType": "WARN",
+            "mddPct": mdd_abs,
+            "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": "INTRADAY_WARN",
+            "statusLabel": f"장중 이탈 경계 · MDD {mdd_abs}% · {life_lbl}",
+            "verdict": f"장중 이탈 경계(정규장 종가 확정 대기) · {ex['verdict_text']}"
+        }
+
+    if starfolio_exit_trig:
+        return {
+            "stage": "exit",
+            "rightBadge": "EXIT",
+            "rightBadgeType": "EXIT",
+            "mddPct": mdd_abs,
+            "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
             "statusLabel": f"MDD {mdd_abs}% · {life_lbl} · 정배열 {max(0, eff_align)}주",
             "verdict": ex["verdict_text"]
         }
 
-    if verdict_code == "WATCH" and eff_align > 10:
+    if starfolio_watch_trig:
         return {
             "stage": "exit",
             "rightBadge": "WATCH",
             "rightBadgeType": "EXIT",
             "mddPct": mdd_abs,
             "alignWeeks": eff_align,
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
             "statusLabel": f"WATCH · MDD {mdd_abs}% · {life_lbl}",
             "verdict": f"복합 주의신호(WATCH): {ex['verdict_text']}"
+        }
+
+    # 1-2) [v81.83] 정배열 유지 중 ATR 방어선(-0.5% 버퍼) 장중 하향 또는 1일차 종가 하향 -> 경계(warning)
+    if atr_status == "INTRADAY_WARN" and cur_stage != "exit":
+        buf_p_i = int(round(atr_chk["buf_stop"]))
+        return {
+            "stage": "warning",
+            "rightBadge": "장중경계",
+            "rightBadgeType": "WARN",
+            "mddPct": mdd_abs,
+            "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
+            "statusLabel": f"장중 방어선 경계 · 고점 {int(round(mdd_pct))}%",
+            "verdict": f"장중 ATR 방어선(-0.5% 버퍼 {buf_p_i:,}원) 하향 경계 · 정규장 종가 확정 대기"
+        }
+
+    if atr_status == "DAY1_WARN" and cur_stage != "exit":
+        buf_p_i = int(round(atr_chk["buf_stop"]))
+        return {
+            "stage": "warning",
+            "rightBadge": "1/2경계",
+            "rightBadgeType": "WARN",
+            "mddPct": mdd_abs,
+            "alignWeeks": max(0, eff_align),
+            "stopBreachDays": breach_days,
+            "stopBreachStatus": atr_status,
+            "statusLabel": f"방어선 1/2일 경계 · 고점 {int(round(mdd_pct))}%",
+            "verdict": f"정규장 종가 ATR 방어선(-0.5% 버퍼 {buf_p_i:,}원) 1/2일 하향 · 2거래일 연속 시 이탈 확정"
         }
 
     # 2) 정배열 유지 + HOLD 상태에서의 단계 분류 (중기3선 52주 장기 + 경계 MDD 20%)
@@ -6710,16 +6893,21 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         tp1 = round_krx_tick(avg_p + risk_u * 2)
         stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
 
-        # [v81.54] 한국장 2단 손절 판정: 급락 백스톱(3.5×ATR) 즉시 → 사용자 고정 손절가 즉시(문구 분리) → 주봉 확정(2.5×ATR) → 일시 이탈 대기
+        # [v81.83] 한국장 와리가리 방지 손절 판정: 급락 백스톱(3.5×ATR) 장중/1일 즉시 → 고정 손절가 즉시 → ATR 방어선(-0.5% 버퍼) 2거래일 연속 종가 확정 → 장중/1일차 경계
+        _pf_intraday = bool(PRICE_SESSION.get("isIntraday"))
+        _pf_buf_stop = stop_p * (1.0 - ATR_STOP_BUFFER_PCT) if stop_p > 0 else 0.0
+        _pf_breach_days = int((st.get("stopBreachDays") if st else 0) or 0)
         alert = "정상 보유"
         if hard_stop > 0 and cur_p <= hard_stop:
             alert = "🚨 급락 백스톱 이탈"
         elif not use_atr_stop and cur_p <= stop_p:
             alert = "🔴 고정 손절가 이탈"
-        elif cur_p <= stop_p and week_confirm:
-            alert = "🔴 손절선 이탈(주봉 확정)"
-        elif cur_p <= stop_p:
-            alert = "🟡 방어선 일시 이탈(주봉 확정 대기)"
+        elif use_atr_stop and (not _pf_intraday) and (_pf_breach_days >= ATR_STOP_CONFIRM_DAYS or (cur_p < _pf_buf_stop and week_confirm and not st)):
+            alert = "🔴 손절선 이탈(2거래일 연속 확정)"
+        elif use_atr_stop and _pf_intraday and cur_p < _pf_buf_stop:
+            alert = "🟡 방어선 장중 일시 이탈(종가 확정 대기)"
+        elif use_atr_stop and (_pf_breach_days == 1 or cur_p < _pf_buf_stop):
+            alert = "🟡 방어선 일시 이탈(1/2일 확인 중)"
         elif stop_gap <= 4.0:
             alert = "⚠️ 방어선 근접"
         elif cur_p >= tp1:
@@ -8291,7 +8479,11 @@ def main():
 
         w = build_weekly_df(df)
         _wk_conf_now = is_kr_weekly_close_confirmed(PRICE_SESSION.get("priceDate") or TODAY_STR, datetime.now(KST))
-        upd = evaluate_stage_and_health(st, w, _wk_conf_now)
+        _is_intraday_now = bool(PRICE_SESSION.get("isIntraday"))
+        upd = evaluate_stage_and_health(st, w, _wk_conf_now, df_daily=df, is_intraday=_is_intraday_now)
+        if "stopBreachDays" not in upd:
+            upd["stopBreachDays"] = 0
+            upd["stopBreachStatus"] = "OK"
         st.update(upd)
 
         align_w, prep_w = compute_align_and_prep_weeks(w)
@@ -9370,7 +9562,7 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
                 extra_stop_lines.append(f"• 급락 백스톱: {stop_hard_p:,}원")
         elif "손절선 이탈" in al:
             header = f"🔴 [SELL 콜 · 방어선 이탈] {p['name']}({tk})"
-            action = "주봉 확정(그 주 마지막 거래일) 종가가 ATR 방어선을 밑돌았습니다. 매도 전 4문 체크(근거 훼손·비중) 후 손절/축소 대응하세요."
+            action = "정규장 종가가 ATR 방어선(-0.5% 버퍼)을 2거래일 연속 밑돌아 이탈 확정됐습니다. 매도 전 4문 체크(근거 훼손·비중) 후 손절/축소 대응하세요."
         elif "1차 익절" in al:
             header = f"🎯 [익절 점검 · 1:2 목표 도달] {p['name']}({tk})"
             action = f"1차 익절 목표가({tp1_p:,}원)에 도달했습니다. 분할 익절 또는 ATR 트레일링 상향을 검토하세요."
