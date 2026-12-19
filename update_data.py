@@ -139,6 +139,16 @@ HEADERS = {
 # [v81.66] 데이터 소스별 수집 상태·429·폴백 추적 (스레드 안전)
 _SOURCE_HEALTH_LOCK = threading.Lock()
 _SOURCE_HEALTH = {}
+_STAGE_FAIL_LOCK = threading.Lock()
+_STAGE_FAILS = {
+    "macro_total": 0, "macro_fail": 0,
+    "onset_total": 0, "onset_fail": 0,
+    "top200_fail": 0,
+}
+
+def _inc_stage_fail(key: str, n: int = 1):
+    with _STAGE_FAIL_LOCK:
+        _STAGE_FAILS[key] = _STAGE_FAILS.get(key, 0) + n
 
 
 def reset_source_health():  # [v81.66]
@@ -3829,19 +3839,28 @@ def update_macro_indicators(payload: dict):
     with ThreadPoolExecutor(max_workers=3) as ex_f, ThreadPoolExecutor(max_workers=8) as ex_y:
         yahoo_futs = {ex_y.submit(fetch_yahoo_macro_weekly, sym): mid for mid, (sym, _, _) in YAHOO_MACRO_MAP.items()}
         fred_futs = {ex_f.submit(fetch_fred_weekly_series, sid): mid for mid, (sid, _) in FRED_SERIES_MAP.items()}
+        _inc_stage_fail("macro_total", len(fred_futs) + len(yahoo_futs))
         for fut in as_completed(fred_futs):
             mid = fred_futs[fut]
             try:
-                fred_cache[mid] = fut.result()
-            except Exception:
-                pass
+                res_s = fut.result()
+                fred_cache[mid] = res_s
+                if res_s is None or len(res_s) == 0:
+                    _inc_stage_fail("macro_fail", 1)
+            except Exception as _me:
+                print(f"[WARN] update_macro_24 FRED {mid}: {_me}")
+                _inc_stage_fail("macro_fail", 1)
         yahoo_cache = {}
         for fut in as_completed(yahoo_futs):
             mid = yahoo_futs[fut]
             try:
-                yahoo_cache[mid] = fut.result()
-            except Exception:
-                pass
+                res_y = fut.result()
+                yahoo_cache[mid] = res_y
+                if res_y is None or len(res_y) == 0:
+                    _inc_stage_fail("macro_fail", 1)
+            except Exception as _ye:
+                print(f"[WARN] update_macro_24 Yahoo {mid}: {_ye}")
+                _inc_stage_fail("macro_fail", 1)
 
     # [v70.20] 한쪽만 실패해도 나머지 두 시리즈로 역산 (10년 기대인플레 = 10년 금리 - 10년 실질금리)
     def _ok(mid):
@@ -7418,30 +7437,34 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
                 f"{a.get('name')}({a.get('streakText')}, 5일 {a.get('net5d')}, 20일 {a.get('net20d')})"
                 for a in (idet.get("actors") or [])[:3]
             )
-        except Exception:
-            pass
+        except Exception as _e_sup:
+            print(f"[WARN] _run_top200_one supply {tk}: {_e_sup}")
+            _inc_stage_fail("top200_fail", 1)
 
         headlines = []
         reports = []
         naver_discs = []
         try:
             headlines = fetch_naver_news_headlines(tk, limit=7) or []
-        except Exception:
-            pass
+        except Exception as _e_nw:
+            print(f"[WARN] _run_top200_one naver_news {tk}: {_e_nw}")
+            _inc_stage_fail("top200_fail", 1)
         if len(headlines) < 3:
             try:
                 g_news = fetch_google_news_rss_headlines(nm, limit=5)
                 for gn in g_news:
                     if gn not in headlines:
                         headlines.append(gn)
-            except Exception:
-                pass
+            except Exception as _e_gn:
+                print(f"[WARN] _run_top200_one google_news {tk}: {_e_gn}")
+                _inc_stage_fail("top200_fail", 1)
         try:
             extra_rd = fetch_naver_research_and_disclosures(tk) or {}
             reports = extra_rd.get("reports") or []
             naver_discs = extra_rd.get("disclosures") or []
-        except Exception:
-            pass
+        except Exception as _e_rd:
+            print(f"[WARN] _run_top200_one research_disc {tk}: {_e_rd}")
+            _inc_stage_fail("top200_fail", 1)
 
         q_hist_list = (ed.get("history12Q") or [])[-8:]
         q_fut_list = (ed.get("future4Q") or [])[:2]
@@ -8073,17 +8096,20 @@ def main():
         }
 
     added_onsets = 0
+    _inc_stage_fail("onset_total", len(onset_cands[:25]))
     with ThreadPoolExecutor(max_workers=16) as ex3:
-        futs3 = [ex3.submit(_eval_onset_candidate, cand) for cand in onset_cands[:25]]
+        futs3 = {ex3.submit(_eval_onset_candidate, cand): cand.get("ticker", "?") for cand in onset_cands[:25]}
         for fut in as_completed(futs3):
+            _ctk = futs3[fut]
             try:
                 obj = fut.result()
                 if obj and obj["ticker"] not in existing_by_ticker:
                     active_stocks.insert(0, obj)
                     existing_by_ticker[obj["ticker"]] = obj
                     added_onsets += 1
-            except Exception:
-                pass
+            except Exception as _e_oe:
+                print(f"[WARN] main/_eval_onset_candidate {_ctk}: {_e_oe}")
+                _inc_stage_fail("onset_fail", 1)
 
     # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1일 때만 동작, 기본 꺼짐): 7~10주 정배열 W 배지 초입 신규 편입(최대 10종목, RS>=60)
     if os.environ.get("ENABLE_WATCH_ONSET", "0") == "1":  # [v81.65]
@@ -8106,8 +8132,9 @@ def main():
                         existing_by_ticker[obj["ticker"]] = obj  # [v81.65]
                         added_watch += 1  # [v81.65]
                         added_onsets += 1  # [v81.65]
-                except Exception:  # [v81.65]
-                    pass  # [v81.65]
+                except Exception as _e_we:  # [v81.81]
+                    print(f"[WARN] main/_eval_watch_onset: {_e_we}")
+                    _inc_stage_fail("onset_fail", 1)
 
     # 3a-2. [v44] 기존 추적 중인 초입·진행·경계·장기 종목의 12분기 실적(earningsDetail) 일괄 백필
     need_ed = [
@@ -8759,6 +8786,17 @@ def main():
             payload["DATA_HEALTH"]["activeSyncFailCount"] = _active_sync_stats["fail"]
             payload["DATA_HEALTH"]["warnings"] = list(_hc_warns)
 
+        _sf_ot = _STAGE_FAILS.get("onset_total", 0)
+        _sf_of = _STAGE_FAILS.get("onset_fail", 0)
+        _sf_mf = _STAGE_FAILS.get("macro_fail", 0)
+        _sf_mt = _STAGE_FAILS.get("macro_total", 0)
+        _sf_tf = _STAGE_FAILS.get("top200_fail", 0)
+        _onset_fail_pct = round((_sf_of / _sf_ot) * 100, 1) if _sf_ot > 0 else 0.0
+        print(f"[Stage Fail Rate] onset={_sf_of}/{_sf_ot} ({_onset_fail_pct}%) | macro={_sf_mf}/{_sf_mt} | top200_aux_fail={_sf_tf}")
+        if _sf_ot >= 3 and _onset_fail_pct >= 30.0:
+            _hc_warns.append(f"초입 후보 평가 실패율 과다 ({_sf_of}/{_sf_ot}, {_onset_fail_pct}%)")
+        if _sf_mf >= 3:
+            _hc_warns.append(f"매크로 시계열 수집 실패 {_sf_mf}건")
         payload["PIPELINE_HEALTH"] = {
             "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
             "ok": len(_hc_warns) == 0,
@@ -9451,19 +9489,29 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
     ]
 
     p10 = exp.get("provisional10d") or {}
-    if p10.get("total") or p10.get("items"):
+    has_p10 = bool(p10.get("total") or p10.get("items"))
+    if has_p10:
         tot10 = p10.get("total") or {}
-        lines.append(f"## 2. 관세청 수출 속보 ({p10.get('periodLabel', '')})")
+        lines.append(f"## 2-1. 관세청 수출 속보 ({p10.get('periodLabel', '')})")
         if tot10:
-            lines.append(f"- 전체 수출: ${tot10.get('expM')}M (YoY {tot10.get('yoyPct')}%)")
+            _t10m = float(tot10.get("expM") or 0)
+            lines.append(f"- 전체 수출: ${_t10m:,.1f}M (YoY {tot10.get('yoyPct')}%)")
         for it in (p10.get("items") or [])[:6]:
-            lines.append(f"  * {it.get('name')}: ${it.get('expM')}M (YoY {it.get('yoyPct')}%)")
+            _i10m = float(it.get("expM") or 0)
+            lines.append(f"  * {it.get('name')}: ${_i10m:,.1f}M (YoY {it.get('yoyPct')}%)")
         lines.append("")
-    exp_items = [x for x in (exp.get("items") or []) if x.get("yoyPct") is not None]
+    exp_items = [
+        x for x in (exp.get("items") or [])
+        if x.get("yoyPct") is not None and float(x.get("expM") or 0) >= 50.0
+    ]
     if exp_items:
-        lines.append(f"## 2-2. 관세청 {len(exp_items)}대 주도 품목 월간 수출 상위 10 ({exp.get('latestYm', '')})")
+        _exp_sec = "## 2-2." if has_p10 else "## 2."
+        lines.append(f"{_exp_sec} 관세청 주요 품목 월간 수출 상위 10 ({exp.get('latestYm', '')} · $50M 이상)")
         for it in exp_items[:10]:
-            lines.append(f"- {it.get('name')} (HS {it.get('hs')}): ${it.get('expM')}M / YoY {it.get('yoyPct'):+.1f}% / MoM {it.get('momPct')}%")
+            _em = float(it.get("expM") or 0)
+            _mom = it.get("momPct")
+            _mom_s = f"{float(_mom):+.1f}%" if _mom is not None else "—"
+            lines.append(f"- {it.get('name')} (HS {it.get('hs')}): ${_em:,.1f}M / YoY {float(it.get('yoyPct')):+.1f}% / MoM {_mom_s}")
         lines.append("")
 
     if my_pf_status:
@@ -9477,9 +9525,13 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
     for idx, s in enumerate(onsets[:20], 1):
         cat_s = f" | 🟢호재:{s.get('catalystBadge')}" if s.get("catalystBadge") else ""
         risk_s = f" | 🚨주의:{s.get('riskDisclosureBadge')}" if s.get("riskDisclosureBadge") else ""
+        _raw_sc = str(s.get("score") or "").strip()
+        _m_sc = re.search(r"([0-9]+(?:\.[0-9]+)?)", _raw_sc)
+        _sc_fmt = f"{float(_m_sc.group(1)):.1f}/12" if _m_sc else "—/12"
+        _rb = str(s.get("rightBadge") or "—").strip()
         lines.append(
             f"{idx}. {s.get('name')}({s.get('ticker')}) [{s.get('industry','')}] "
-            f"현재가 {s.get('lastClose')} ({s.get('changeText')}) | 점수 {s.get('score')}({s.get('rightBadge')}) | RS {s.get('rsPercentile')} "
+            f"현재가 {s.get('lastClose')} ({s.get('changeText')}) | 점수 {_sc_fmt} · 등급 {_rb} | RS {s.get('rsPercentile')} "
             f"| 실적 {s.get('opBadge')} {s.get('opmBadge','')} | 수급 {s.get('supplyLine','')} | 방어선 {s.get('trailingStopPrice','—')}{cat_s}{risk_s}"
         )
     lines.append("")
@@ -9971,16 +10023,20 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
     live_events = list(prev_sv.get("liveEvents") or [])
     daily_log = list(prev_sv.get("dailyLog") or [])
 
-    # 기존 로컬 signal_history.json 마이그레이션 (v80.36~v80.60 레거시 리스트 호환)
+    # [v81.81] 기존 로컬 signal_history.json 안전 로드 (손상 시 백업 후 경고, 백업 실패 시 저장 중단)
+    _abort_hist_save = False
+    _prev_live_count = len(live_events)
     if os.path.exists(hist_path):
         try:
             with open(hist_path, "r", encoding="utf-8") as f:
                 raw_h = json.load(f)
             if isinstance(raw_h, dict):
-                if not live_events and isinstance(raw_h.get("liveEvents"), list):
-                    live_events = raw_h["liveEvents"]
+                _file_live = raw_h.get("liveEvents") if isinstance(raw_h.get("liveEvents"), list) else []
+                _prev_live_count = max(_prev_live_count, len(_file_live))
+                if not live_events and _file_live:
+                    live_events = list(_file_live)
                 if not daily_log and isinstance(raw_h.get("dailyLog"), list):
-                    daily_log = raw_h["dailyLog"]
+                    daily_log = list(raw_h["dailyLog"])
             elif isinstance(raw_h, list):
                 existing_dl = {(str(x.get("date") or ""), str(x.get("ticker") or ""), str(x.get("grade") or "")) for x in daily_log if isinstance(x, dict)}
                 for row in raw_h:
@@ -9997,8 +10053,17 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                             "fearGreedScore": _sv_parse_float(row.get("marketTemp")),  # 레거시 marketTemp는 공탐 점수였음
                         })
                         existing_dl.add(k)
-        except Exception:
-            pass
+        except Exception as _he:
+            _ymd = datetime.now(KST).strftime("%Y%m%d")
+            _bak_path = os.path.join(base_dir, f"signal_history.json.corrupt_{_ymd}")
+            print(f"[WARN] signal_history.json 파싱 실패: {_he} -> 백업 시도: {_bak_path}")
+            try:
+                import shutil as _shutil
+                _shutil.copy2(hist_path, _bak_path)
+                print(f"[WARN] 손상 파일 백업 완료: {_bak_path}")
+            except Exception as _be:
+                print(f"[ERROR] signal_history.json 손상 백업 실패({_be}) — 기존 파일 보호를 위해 저장 중단")
+                _abort_hist_save = True
 
     real_temp, fg_kr = _sv_compute_real_market_temp(payload)
     part = payload.get("PARTICIPATION") or {}
@@ -10234,11 +10299,17 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
                     "reason": "BUY 콜 상위3·엄격필터(점수≥10.5·RS≥85) 미해당" if str(_ev.get("grade") or "").upper() == "B" else "관찰(W) 등급 — BUY 콜 비대상",
                 }
 
-    try:
-        atomic_write_json(hist_path, sv_payload, required_keys=["version", "priceDate", "liveEvents", "dailyLog"], min_bytes=64)  # [v81.66]
-        print(f"[Signal Verify] 실측 이벤트 +{added_events}건 (누적 {len(live_events)}건, 소급 {len(retro_events)}건, dailyLog {len(active_daily_log)}건)")
-    except Exception as e:
-        print(f"[Signal Verify Warn] signal_history.json 저장 실패: {e}")
+    if _abort_hist_save:
+        print("[Signal Verify Guard] 손상 파일 백업 실패로 signal_history.json 덮어쓰기를 중단했습니다.")
+    elif len(live_events) < _prev_live_count:
+        print(f"[Signal Verify Guard] liveEvents 감소 감지({len(live_events)} < {_prev_live_count}) — 누적 이력 보호를 위해 저장 중단")
+    else:
+        assert len(live_events) >= _prev_live_count, f"liveEvents shrank: {len(live_events)} < {_prev_live_count}"
+        try:
+            atomic_write_json(hist_path, sv_payload, required_keys=["version", "priceDate", "liveEvents", "dailyLog"], min_bytes=64)  # [v81.66]
+            print(f"[Signal Verify] 실측 이벤트 +{added_events}건 (누적 {len(live_events)}건, 소급 {len(retro_events)}건, dailyLog {len(active_daily_log)}건)")
+        except Exception as e:
+            print(f"[Signal Verify Warn] signal_history.json 저장 실패: {e}")
 
     return sv_payload
 
