@@ -31,6 +31,9 @@ TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
 WARNING_MDD_PCT = 20
+# [v81.83] 한·미 동일 ATR 방어선(B안 20주 단조 추적 2.5×ATR / 3.5×ATR 급락 백스톱) + 와리가리 방지 필터
+ATR_STOP_BUFFER_PCT = 0.005       # 정규장 종가 방어선 하향 버퍼 0.5% (close < tstop * 0.995)
+ATR_STOP_CONFIRM_DAYS = 2         # 정규장 종가 기준 2거래일 연속 하향 시 이탈 확정
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     "Accept": "application/json,text/html,*/*",
@@ -404,6 +407,7 @@ def fetch_us_daily_change(ticker: str) -> dict:
                 "dayDate": last_d,
                 "dayClose": round(last_c, 2),
                 "dayChangePct": round((last_c / prev_c - 1.0) * 100.0, 2),
+                "recentCloses": [round(v, 4) for _, v in rows[-5:]],
             }
         except Exception:
             time.sleep(0.5)
@@ -428,10 +432,25 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     prev_c = c.shift(1).fillna(c)
     tr = pd.concat([(h - l), (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
     atr14 = tr.rolling(14, min_periods=5).mean().bfill()
-    tstop = (c.rolling(6, min_periods=1).max() - atr14 * 2.2).clip(lower=0.01)
-    tstop_hard = (c.rolling(6, min_periods=1).max() - atr14 * 3.5).clip(lower=0.01)  # [v81.49] 표시용 백스톱(미국장 손절 규칙 불변)
-
     aligned = (m4 >= m13) & (m13 >= m26) & (m26 >= m52)
+    # [v81.83] 한·미 동일 B안 방어선 (20주 종가 최고가 - 2.5×ATR14 단조 추적 래칫 + 3.5×ATR14 급락 백스톱)
+    close20 = c.rolling(20, min_periods=1).max()
+    raw_stop = (close20 - atr14 * 2.5).clip(lower=0.01)
+    raw_stop_hard = (close20 - atr14 * 3.5).clip(lower=0.01)
+    _stops, _stops_hard = [], []
+    _prev_s, _prev_h = 0.0, 0.0
+    for _ii in range(len(df)):
+        _cv = float(c.iloc[_ii])
+        _al = bool(aligned.iloc[_ii])
+        _rsv = float(raw_stop.iloc[_ii])
+        _rhv = float(raw_stop_hard.iloc[_ii])
+        _cs = _rsv if (not _al or _prev_s <= 0 or _cv < _prev_s) else max(_prev_s, _rsv)
+        _ch = _rhv if (not _al or _prev_h <= 0 or _cv < _prev_h) else max(_prev_h, _rhv)
+        _stops.append(round(_cs, 2))
+        _stops_hard.append(round(min(_cs, _ch), 2))
+        _prev_s, _prev_h = _cs, _ch
+    tstop = pd.Series(_stops, index=df.index)
+    tstop_hard = pd.Series(_stops_hard, index=df.index)
     cur_aligned = bool(aligned.iloc[-1])
 
     # 정배열 연속 주차 (4선 완전정배열 + [v74.3] 중기 3선 정배열)
@@ -654,6 +673,76 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     }
 
 
+
+
+def apply_us_atr_stop_rule(r: dict, recent_closes: list = None) -> dict:
+    """
+    [v81.83] 미국장 ATR 방어선 이탈 판정 (한국장 v81.83과 동일 규칙)
+    - 3.5×ATR 급락 백스톱(stop_hard_p) 이하: 1일 즉시 이탈 확정(HARD_EXIT)
+    - 정규장 종가 기준 ATR 방어선 -0.5% 버퍼(stop_p * 0.995) 미만 2거래일 연속: 이탈 확정(CONFIRMED_EXIT)
+    - 정규장 종가 기준 -0.5% 버퍼 미만 1일차: 경계(warning, 1/2경계)
+    - 버퍼 이내(-0.5% ~ 0%) 또는 방어선 상단: 기존 단계 유지(OK)
+    """
+    if not r or not r.get("stage"):
+        return r
+    st = r.get("stage")
+    if st == "exit":
+        r.setdefault("stopBreachDays", 0)
+        r.setdefault("stopBreachStatus", "OK")
+        return r
+
+    tstop = float(r.get("stop_p") or 0.0)
+    tstop_hard = float(r.get("stop_hard_p") or 0.0)
+    buf_stop = tstop * (1.0 - ATR_STOP_BUFFER_PCT) if tstop > 0 else 0.0
+    closes = [
+        float(x) for x in (recent_closes or [])
+        if x is not None and math.isfinite(float(x)) and float(x) > 0
+    ]
+    if not closes:
+        lc = float(r.get("last_c") or 0.0)
+        closes = [lc] if lc > 0 else []
+    if not closes:
+        r["stopBreachDays"] = 0
+        r["stopBreachStatus"] = "OK"
+        return r
+
+    cur_close = closes[-1]
+
+    # 1) 예외: 3.5×ATR 급락 백스톱 1일 즉시 이탈
+    if tstop_hard > 0 and cur_close <= tstop_hard:
+        r["stage"] = "exit"
+        r["stopBreachDays"] = 1
+        r["stopBreachStatus"] = "HARD_EXIT"
+        r["stopBadgeOverride"] = "백스톱EXIT"
+        r["stopBadgeTypeOverride"] = "EXIT"
+        r["stopVerdictNote"] = f"급락 백스톱(3.5×ATR ${tstop_hard:,.2f}) 즉시 이탈"
+        return r
+
+    # 2) 정규장 종가 기준 방어선 -0.5% 버퍼 연속 하향 일수 카운트
+    breach_days = 0
+    if buf_stop > 0:
+        for v in reversed(closes[-5:]):
+            if v < buf_stop:
+                breach_days += 1
+            else:
+                break
+
+    r["stopBreachDays"] = breach_days
+    if breach_days >= ATR_STOP_CONFIRM_DAYS:
+        r["stage"] = "exit"
+        r["stopBreachStatus"] = "CONFIRMED_EXIT"
+        r["stopBadgeOverride"] = "EXIT"
+        r["stopBadgeTypeOverride"] = "EXIT"
+        r["stopVerdictNote"] = f"ATR 방어선(-0.5% 버퍼 ${buf_stop:,.2f}) {breach_days}거래일 연속 종가 이탈"
+    elif breach_days == 1:
+        r["stage"] = "warning"
+        r["stopBreachStatus"] = "DAY1_WARN"
+        r["stopBadgeOverride"] = "1/2경계"
+        r["stopBadgeTypeOverride"] = "WARN"
+        r["stopVerdictNote"] = f"ATR 방어선(-0.5% 버퍼 ${buf_stop:,.2f}) 1/2일 하향 · 2거래일 연속 시 이탈 확정"
+    else:
+        r["stopBreachStatus"] = "OK"
+    return r
 
 
 def _format_us_mcap_usd(v) -> str:
@@ -1054,7 +1143,10 @@ def main():
             r["chg_pct"] = day["dayChangePct"]
             r["priceDate"] = day["dayDate"]
             r["last_c"] = day["dayClose"]
+            if r.get("stop_p") and r["last_c"] > 0:
+                r["stop_pct"] = round((float(r["stop_p"]) / float(r["last_c"]) - 1.0) * 100.0, 1)
         r["changeBasis"] = "1일" if day else "1주"
+        apply_us_atr_stop_rule(r, recent_closes=(day.get("recentCloses") if day else None))
         return r
 
     with ThreadPoolExecutor(max_workers=16) as ex:
@@ -1148,7 +1240,21 @@ def main():
         s6 = 1.0 if r["not_overheated"] else 0.0
         s7 = 1.0 if (r["close_strength"] >= 0.45 and r["ma52_rising"]) else 0.3
         sc12 = round(min(12.0, s1 + s2 + s3 + s4 + s5 + s6 + s7), 1)
-        grade = "B" if (r["stage"] == "onset" and sc12 >= 9.0) else ("확산" if r["stage"] == "progress" else "W")
+        if r.get("stopBadgeOverride"):
+            grade = r["stopBadgeOverride"]
+            badge_type = r.get("stopBadgeTypeOverride") or ("EXIT" if r["stage"] == "exit" else "WARN")
+        elif r["stage"] == "exit":
+            grade, badge_type = "EXIT", "EXIT"
+        elif r["stage"] == "warning":
+            grade, badge_type = "경계", "WARN"
+        elif r["stage"] == "longterm":
+            grade, badge_type = "장기주도", "DIFF"
+        elif r["stage"] == "onset" and sc12 >= 9.0:
+            grade, badge_type = "B", "BUY"
+        elif r["stage"] == "progress":
+            grade, badge_type = "확산", "DIFF"
+        else:
+            grade, badge_type = "W", "WATCH"
         sign = "▲" if r["chg_pct"] > 0 else ("▼" if r["chg_pct"] < 0 else "")
         near_52w = r["dist_52w"] >= -6.0
         _mc_usd = float(r.get("mcap_usd") or 0)
@@ -1178,7 +1284,7 @@ def main():
             "gicsSectorKo": r["sectorKo"],
             "gicsSubIndustry": _sub_en,
             "rightBadge": grade,
-            "rightBadgeType": "BUY" if grade == "B" else "WATCH",
+            "rightBadgeType": badge_type,
             "alignWeeks": int(r["align_w"]),
             "midAlignWeeks": int(r.get("mid_align_w", r["align_w"])),
             "prepWeeks": int(r["prep_w"]),
@@ -1194,7 +1300,10 @@ def main():
             "opPositive": True,
             "opmBadge": "",
             "tags": [r["sectorKo"]],
-            "verdict": f"US 주봉 정배열 {r['align_w']}주 · 준비 {r['prep_w']}주 · RS {rs_v} · 방어선 ${r['stop_p']:,.2f}",
+            "verdict": (f"{r['stopVerdictNote']} · " if r.get("stopVerdictNote") else "") + f"US 주봉 정배열 {r['align_w']}주 · 준비 {r['prep_w']}주 · RS {rs_v} · 방어선 ${r['stop_p']:,.2f}",
+            "atrStopFormula": "B",
+            "stopBreachDays": int(r.get("stopBreachDays") or 0),
+            "stopBreachStatus": str(r.get("stopBreachStatus") or "OK"),
             "earningsTitle": f"미국장 주봉 추세 · {r['sectorEn']}",
             "earningsSummary": f"현재가 ${r['last_c']:,.2f} · 52주고점 대비 {r['dist_52w']:.1f}%",
             "oscCurrent": "",
