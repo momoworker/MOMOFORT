@@ -135,6 +135,37 @@ async function verifyScopedPinWithLockout(env, request, scope, expectedPin, inpu
 
 // [v80.35] 공개 API IP당 분당 요청 속도 제한 (Isolate 메모리 슬라이딩 윈도우 · 429 반환)
 if (!globalThis.__mfRateWin) globalThis.__mfRateWin = new Map();
+// [v81.81] 외부 호출 공통 타임아웃 래퍼 (기본 8초, 기존 signal 유지)
+function fetchWithTimeout(resource, options = {}, timeoutMs = 8000) {
+  const opts = options ? { ...options } : {};
+  if (!opts.signal && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    opts.signal = AbortSignal.timeout(timeoutMs);
+  }
+  return fetch(resource, opts);
+}
+
+// [v81.81] 키움 주문 중복 요청 방지 (10초 이내 동일 주문 거절 · 메모리+KV 병행)
+if (!globalThis.__mfOrderDedup) globalThis.__mfOrderDedup = new Map();
+async function checkKiwoomOrderDedup(env, dedupKey) {
+  const nowMs = Date.now();
+  const WINDOW_MS = 10000;
+  const memTs = globalThis.__mfOrderDedup.get(dedupKey) || 0;
+  if (memTs && (nowMs - memTs) < WINDOW_MS) return true;
+  const kvStore = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
+  if (kvStore) {
+    try {
+      const prev = await kvStore.get(dedupKey);
+      if (prev && (nowMs - Number(prev)) < WINDOW_MS) return true;
+    } catch (_e) {}
+  }
+  globalThis.__mfOrderDedup.set(dedupKey, nowMs);
+  if (globalThis.__mfOrderDedup.size > 200) globalThis.__mfOrderDedup.clear();
+  if (kvStore) {
+    try { await kvStore.put(dedupKey, String(nowMs), { expirationTtl: 60 }); } catch (_e) {}
+  }
+  return false;
+}
+
 function checkPublicApiRateLimit(request, pathname, limitPerMin = 60) {
   const ip = getClientIp(request);
   const now = Date.now();
@@ -259,7 +290,7 @@ export default {
         let items = [];
         if (market === "US" || !/^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(code)) {
           const rssUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(code)}&region=US&lang=en-US`;
-          const r = await fetch(rssUrl, {
+          const r = await fetchWithTimeout(rssUrl, {
             headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
             signal: AbortSignal.timeout(5500)
           });
@@ -289,7 +320,7 @@ export default {
           }
         } else {
           const naverUrl = `https://m.stock.naver.com/api/news/stock/${encodeURIComponent(code)}?pageSize=4`;
-          const r = await fetch(naverUrl, {
+          const r = await fetchWithTimeout(naverUrl, {
             headers: {
               "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
               "Referer": `https://m.stock.naver.com/domestic/stock/${code}/news`,
@@ -325,7 +356,7 @@ export default {
           if (!items.length) {
             const qTerm = stockName ? `"${stockName}" 주식` : `${code} 주식`;
             const gRssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qTerm)}&hl=ko&gl=KR&ceid=KR:ko`;
-            const gr = await fetch(gRssUrl, {
+            const gr = await fetchWithTimeout(gRssUrl, {
               headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
               signal: AbortSignal.timeout(5500)
             }).catch(() => null);
@@ -377,7 +408,7 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
       const fetchYahooChart = async (sym) => {
         const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`;
-        const r = await fetch(u, {
+        const r = await fetchWithTimeout(u, {
           headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
           signal: AbortSignal.timeout(6000)
         });
@@ -406,7 +437,7 @@ export default {
       const fetchNaverKospiDaily = async () => {
         try {
           const u = "https://fchart.stock.naver.com/sise.nhn?symbol=KOSPI&timeframe=day&count=90&requestType=0";
-          const r = await fetch(u, {
+          const r = await fetchWithTimeout(u, {
             headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
             signal: AbortSignal.timeout(6000)
           });
@@ -592,7 +623,7 @@ export default {
         };
         const fetchPage = async (pg) => {
           const u = `https://stock.naver.com/api/domestic/market/trend/time?marketType=${marketType}&page=${pg}&pageSize=200&size=200`;
-          const r = await fetch(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
+          const r = await fetchWithTimeout(u, { headers: hdrs, signal: AbortSignal.timeout(7000) });
           if (!r.ok) return [];
           const j = await r.json();
           return Array.isArray(j && j.content) ? j.content : (Array.isArray(j && j.result) ? j.result : []);
@@ -693,7 +724,7 @@ export default {
           } catch (e) {}
         }
         if (!token) {
-          const tr = await fetch(`${KIS_BASE}/oauth2/tokenP`, {
+          const tr = await fetchWithTimeout(`${KIS_BASE}/oauth2/tokenP`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=UTF-8" },
             body: JSON.stringify({ grant_type: "client_credentials", appkey: appKey, appsecret: appSecret }),
@@ -742,7 +773,7 @@ export default {
         const fetched = await Promise.all(targets.map(async (tg) => {
           try {
             const u = `${KIS_BASE}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market?fid_input_iscd=${tg.iscd}&fid_input_iscd_2=${tg.iscd2}`;
-            const r = await fetch(u, {
+            const r = await fetchWithTimeout(u, {
               headers: {
                 "Content-Type": "application/json; charset=UTF-8",
                 "authorization": `Bearer ${token}`,
@@ -822,7 +853,7 @@ export default {
           fetchNaverSpotTime("KOSDAQ", prevKosdaq),
           fetchKisDerivatives(prevDeriv),
           relayDerivUrl
-            ? fetch(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
+            ? fetchWithTimeout(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
                 headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
                 signal: AbortSignal.timeout(6000)
               }).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -968,7 +999,7 @@ export default {
       try {
         const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
         const cnnUrl = `https://production.dataviz.cnn.io/index/fearandgreed/graphdata/${d30}`;
-        const r = await fetch(cnnUrl, {
+        const r = await fetchWithTimeout(cnnUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
             "Accept": "application/json",
@@ -1192,12 +1223,12 @@ export default {
       };
 
       const [gpusRes, idxResults, dramRes, orHtml] = await Promise.all([
-        fetch("https://unitedcompute.ai/api/v1/gpus?vendor=nvidia&min_vram=24", { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetchWithTimeout("https://unitedcompute.ai/api/v1/gpus?vendor=nvidia&min_vram=24", { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null),
         Promise.all(gpuSpecs.map(([slug]) =>
-          fetch(`https://unitedcompute.ai/api/v1/index?index=${slug}&history=daily`, { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetchWithTimeout(`https://unitedcompute.ai/api/v1/index?index=${slug}&history=daily`, { headers: ua, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null)
         )),
-        fetch("https://www.dramexchange.com/", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => ""),
-        fetch("https://openrouter.ai/rankings", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => "")
+        fetchWithTimeout("https://www.dramexchange.com/", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => ""),
+        fetchWithTimeout("https://openrouter.ai/rankings", { headers: ua, signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.text() : "").catch(() => "")
       ]);
 
       const gList = Array.isArray(gpusRes) ? gpusRes : ((gpusRes && (gpusRes.gpus || gpusRes.data)) || []);
@@ -1300,7 +1331,7 @@ export default {
         }
       }
       try {
-        const r = await fetch(`${relayUrl}/intel?ticker=${encodeURIComponent(ticker)}${force}`, {
+        const r = await fetchWithTimeout(`${relayUrl}/intel?ticker=${encodeURIComponent(ticker)}${force}`, {
           method: "GET",
           headers: { "X-Relay-Secret": relaySecret },
           signal: AbortSignal.timeout(9000)
@@ -1384,7 +1415,7 @@ export default {
       }
       try {
         if (url.pathname === "/api/kiwoom/status") {
-          const r = await fetch(`${relayUrl}/health`, {
+          const r = await fetchWithTimeout(`${relayUrl}/health`, {
             headers: { "X-Relay-Secret": relaySecret },
             signal: AbortSignal.timeout(8000)
           });
@@ -1394,7 +1425,7 @@ export default {
         if (url.pathname === "/api/kiwoom/account" || url.pathname === "/api/kiwoom/orders" || url.pathname === "/api/kiwoom/watch") {
           const subPath = url.pathname === "/api/kiwoom/account" ? "/account" : (url.pathname === "/api/kiwoom/orders" ? "/orders" : "/watch");
           const refreshQ = url.searchParams.get("refresh") === "1" ? "?refresh=1" : "";
-          const r = await fetch(`${relayUrl}${subPath}${refreshQ}`, {
+          const r = await fetchWithTimeout(`${relayUrl}${subPath}${refreshQ}`, {
             headers: { "X-Relay-Secret": relaySecret },
             signal: AbortSignal.timeout(18000)
           });
@@ -1439,6 +1470,8 @@ export default {
         if (request.method !== "POST") {
           return jsonResp({ ok: false, error: "POST 요청만 허용됩니다." }, 405);
         }
+        const MAX_ORDER_KRW = Math.max(100000, Number(env && env.KIWOOM_MAX_ORDER_KRW) || 50000000);
+        const MAX_RESERVE_TOTAL_KRW = Math.max(MAX_ORDER_KRW, Number(env && env.KIWOOM_MAX_RESERVE_TOTAL_KRW) || 100000000);
         if (url.pathname === "/api/kiwoom/reserve-buy") {
           const orders = Array.isArray(reqBody && reqBody.orders) ? reqBody.orders : [];
           if (!orders.length) {
@@ -1447,36 +1480,80 @@ export default {
           const cleanOrders = orders.slice(0, 15).map(o => ({
             ticker: String(o.ticker || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String(o.name || o.ticker || "").slice(0, 40),
-            qty: Math.max(0, Math.floor(Number(o.qty) || 0)),
-            price: Math.max(0, Math.round(Number(o.price) || 0)),
+            qty: Math.floor(Number(o.qty) || 0),
+            price: Math.round(Number(o.price) || 0),
             trdeTp: ["00", "03", "05"].includes(String(o.trdeTp || "00")) ? String(o.trdeTp || "00") : "00",
             exchange: String(o.exchange || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
           }));
-          const r = await fetch(`${relayUrl}/reserve-buy`, {
+          let totalAmt = 0;
+          for (const o of cleanOrders) {
+            if (!/^[0-9A-Z]{6}$/.test(o.ticker) || o.ticker === "000000") {
+              return jsonResp({ ok: false, error: `유효하지 않은 종목코드입니다: ${o.ticker}` }, 400);
+            }
+            if (o.qty < 1) {
+              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 주문 수량은 1주 이상이어야 합니다.` }, 400);
+            }
+            if (o.trdeTp === "00" && o.price < 1) {
+              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 지정가 주문 가격은 1원 이상이어야 합니다.` }, 400);
+            }
+            const ordAmt = o.qty * Math.max(0, o.price);
+            if (ordAmt > MAX_ORDER_KRW) {
+              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 1건 주문 금액(${ordAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+            }
+            totalAmt += ordAmt;
+          }
+          if (totalAmt > MAX_RESERVE_TOTAL_KRW) {
+            return jsonResp({ ok: false, error: `예약매수 총액(${totalAmt.toLocaleString()}원)이 상한(${MAX_RESERVE_TOTAL_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+          }
+          const buySig = cleanOrders.map(o => `${o.ticker}:${o.qty}:${o.price}`).join("|").slice(0, 180);
+          if (await checkKiwoomOrderDedup(env, `kiwoom_dedup:buy:${buySig}`)) {
+            console.log(`[KIWOOM_ORDER] reserve-buy REJECTED(409_DUP) count=${cleanOrders.length}`);
+            return jsonResp({ ok: false, error: "동일한 예약매수 주문이 10초 이내 중복 요청되어 차단되었습니다." }, 409);
+          }
+          const r = await fetchWithTimeout(`${relayUrl}/reserve-buy`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify({ orders: cleanOrders }),
             signal: AbortSignal.timeout(25000)
           });
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          console.log(`[KIWOOM_ORDER] reserve-buy status=${r.status} ok=${Boolean(j && j.ok)} count=${cleanOrders.length} tickers=${cleanOrders.map(o => o.ticker).join(",")}`);
           return jsonResp(j, r.status);
         }
         if (url.pathname === "/api/kiwoom/sell") {
           const cleanSell = {
             ticker: String((reqBody && reqBody.ticker) || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String((reqBody && reqBody.name) || "").slice(0, 40),
-            qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
-            price: Math.max(0, Math.round(Number((reqBody && reqBody.price) || 0))),
+            qty: Math.floor(Number((reqBody && reqBody.qty) || 0)),
+            price: Math.round(Number((reqBody && reqBody.price) || 0)),
             trdeTp: ["00", "03", "05"].includes(String((reqBody && reqBody.trdeTp) || "00")) ? String(reqBody.trdeTp || "00") : "00",
             exchange: String((reqBody && reqBody.exchange) || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
           };
-          const r = await fetch(`${relayUrl}/sell`, {
+          if (!/^[0-9A-Z]{6}$/.test(cleanSell.ticker) || cleanSell.ticker === "000000") {
+            return jsonResp({ ok: false, error: "유효하지 않은 매도 종목코드입니다." }, 400);
+          }
+          if (cleanSell.qty < 1) {
+            return jsonResp({ ok: false, error: "매도 수량은 1주 이상이어야 합니다." }, 400);
+          }
+          if (cleanSell.trdeTp === "00" && cleanSell.price < 1) {
+            return jsonResp({ ok: false, error: "지정가 매도 가격은 1원 이상이어야 합니다." }, 400);
+          }
+          const sellAmt = cleanSell.qty * Math.max(0, cleanSell.price);
+          if (sellAmt > MAX_ORDER_KRW) {
+            return jsonResp({ ok: false, error: `매도 주문 금액(${sellAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+          }
+          if (await checkKiwoomOrderDedup(env, `kiwoom_dedup:sell:${cleanSell.ticker}:${cleanSell.qty}:${cleanSell.price}`)) {
+            console.log(`[KIWOOM_ORDER] sell REJECTED(409_DUP) ticker=${cleanSell.ticker} qty=${cleanSell.qty}`);
+            return jsonResp({ ok: false, error: "동일한 매도 주문이 10초 이내 중복 요청되어 차단되었습니다." }, 409);
+          }
+          const r = await fetchWithTimeout(`${relayUrl}/sell`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify(cleanSell),
             signal: AbortSignal.timeout(15000)
           });
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          console.log(`[KIWOOM_ORDER] sell status=${r.status} ok=${Boolean(j && j.ok)} ticker=${cleanSell.ticker} qty=${cleanSell.qty}`);
           return jsonResp(j, r.status);
         }
         if (url.pathname === "/api/kiwoom/cancel") {
@@ -1484,16 +1561,27 @@ export default {
             origOrdNo: String((reqBody && (reqBody.origOrdNo || reqBody.ordNo)) || "").trim().slice(0, 30),
             ticker: String((reqBody && reqBody.ticker) || "").trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0"),
             name: String((reqBody && reqBody.name) || "").slice(0, 40),
-            qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
+            qty: Math.floor(Number((reqBody && reqBody.qty) || 0)),
             exchange: String((reqBody && reqBody.exchange) || "KRX").toUpperCase() === "NXT" ? "NXT" : "KRX"
           };
-          const r = await fetch(`${relayUrl}/cancel`, {
+          if (!cleanCancel.origOrdNo) {
+            return jsonResp({ ok: false, error: "취소할 원주문번호(origOrdNo)가 필요합니다." }, 400);
+          }
+          if (cleanCancel.qty < 1) {
+            return jsonResp({ ok: false, error: "취소 수량은 1주 이상이어야 합니다." }, 400);
+          }
+          if (await checkKiwoomOrderDedup(env, `kiwoom_dedup:cancel:${cleanCancel.origOrdNo}:${cleanCancel.ticker}:${cleanCancel.qty}`)) {
+            console.log(`[KIWOOM_ORDER] cancel REJECTED(409_DUP) ordNo=${cleanCancel.origOrdNo}`);
+            return jsonResp({ ok: false, error: "동일한 취소 주문이 10초 이내 중복 요청되어 차단되었습니다." }, 409);
+          }
+          const r = await fetchWithTimeout(`${relayUrl}/cancel`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify(cleanCancel),
             signal: AbortSignal.timeout(15000)
           });
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          console.log(`[KIWOOM_ORDER] cancel status=${r.status} ok=${Boolean(j && j.ok)} ordNo=${cleanCancel.origOrdNo} ticker=${cleanCancel.ticker}`);
           return jsonResp(j, r.status);
         }
         if (url.pathname === "/api/kiwoom/watch-rule") {
@@ -1512,7 +1600,7 @@ export default {
             sellRatio: Number((reqBody && reqBody.sellRatio) || 100) === 50 ? 50 : 100,
             resetTrailing: Boolean(reqBody && reqBody.resetTrailing === true)
           };
-          const r = await fetch(`${relayUrl}/watch/rule`, {
+          const r = await fetchWithTimeout(`${relayUrl}/watch/rule`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify(cleanRule),
@@ -1522,7 +1610,7 @@ export default {
           return jsonResp(j, r.status);
         }
         if (url.pathname === "/api/kiwoom/watch-test") {
-          const r = await fetch(`${relayUrl}/watch/test-telegram`, {
+          const r = await fetchWithTimeout(`${relayUrl}/watch/test-telegram`, {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
             body: JSON.stringify({}),
@@ -1564,6 +1652,28 @@ export default {
           headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
         });
       }
+      // [v81.81] /api/sync PIN 무차별 대입 방어 (pin_fail:sync:{ip} · 5회 실패 시 30분 429 잠금)
+      const syncKv = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
+      const syncIp = getClientIp(request);
+      const syncIpFailKey = `pin_fail:sync:${syncIp}`;
+      const syncGlobalFailKey = "pin_fail_global:sync";
+      const SYNC_MAX_FAILS = 5;
+      const SYNC_LOCK_MS = 30 * 60 * 1000;
+      const syncNowMs = Date.now();
+      let hadSyncFail = false;
+      if (syncKv) {
+        try {
+          const ipRec = await syncKv.get(syncIpFailKey, "json");
+          hadSyncFail = Boolean(ipRec && ((ipRec.count || 0) > 0 || ipRec.lockedUntil));
+          if (ipRec && ipRec.lockedUntil && syncNowMs < ipRec.lockedUntil) {
+            const remMin = Math.max(1, Math.ceil((ipRec.lockedUntil - syncNowMs) / 60000));
+            return new Response(JSON.stringify({ ok: false, error: `보안 잠금: 동기화 PIN ${SYNC_MAX_FAILS}회 오입력으로 약 ${remMin}분간 차단되었습니다.` }), {
+              status: 429,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+        } catch (_e) {}
+      }
       try {
         let upstreamResp;
         if (request.method === "GET") {
@@ -1581,16 +1691,25 @@ export default {
             });
           }
           const targetUrl = `${targetBase}?pin=${encodeURIComponent(pin)}`;
-          upstreamResp = await fetch(targetUrl, {
+          upstreamResp = await fetchWithTimeout(targetUrl, {
             method: "GET",
             redirect: "follow",
             headers: { "Accept": "application/json" },
-          });
+          }, 12000);
         } else if (request.method === "POST") {
           const rawBody = await request.text();
-          let bodyPin = (request.headers.get("X-Sync-Pin") || "").trim();
-          if (!bodyPin && rawBody) {
-            try { bodyPin = String(JSON.parse(rawBody).pin || "").trim(); } catch (e) {}
+          const headerPin = (request.headers.get("X-Sync-Pin") || "").trim();
+          let bodyPin = headerPin;
+          let forwardBody = rawBody;
+          if (rawBody) {
+            try {
+              const parsedReq = JSON.parse(rawBody);
+              if (!bodyPin) bodyPin = String((parsedReq && parsedReq.pin) || "").trim();
+              if (headerPin && parsedReq && typeof parsedReq === "object" && !parsedReq.pin) {
+                parsedReq.pin = headerPin;
+                forwardBody = JSON.stringify(parsedReq);
+              }
+            } catch (e) {}
           }
           if (!bodyPin) {
             return new Response(JSON.stringify({ ok: false, error: "PIN이 필요합니다." }), {
@@ -1598,12 +1717,12 @@ export default {
               headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
             });
           }
-          upstreamResp = await fetch(targetBase, {
+          upstreamResp = await fetchWithTimeout(targetBase, {
             method: "POST",
             redirect: "follow",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: rawBody,
-          });
+            body: forwardBody,
+          }, 12000);
         } else {
           return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
             status: 405,
@@ -1619,6 +1738,27 @@ export default {
             outStatus = 401;
           }
         } catch (e) {}
+        if (syncKv) {
+          if (outStatus === 401) {
+            try {
+              const prevIp = (await syncKv.get(syncIpFailKey, "json")) || { count: 0 };
+              const nextCnt = (prevIp.lastFail && (syncNowMs - prevIp.lastFail) > SYNC_LOCK_MS) ? 1 : ((prevIp.count || 0) + 1);
+              const nextLockedUntil = nextCnt >= SYNC_MAX_FAILS ? (syncNowMs + SYNC_LOCK_MS) : 0;
+              await syncKv.put(syncIpFailKey, JSON.stringify({ count: nextCnt, lastFail: syncNowMs, lockedUntil: nextLockedUntil }), { expirationTtl: 3600 });
+              const prevGl = (await syncKv.get(syncGlobalFailKey, "json")) || { count: 0 };
+              const glCnt = (prevGl.lastFail && (syncNowMs - prevGl.lastFail) > 3600000) ? 1 : ((prevGl.count || 0) + 1);
+              await syncKv.put(syncGlobalFailKey, JSON.stringify({ count: glCnt, lastFail: syncNowMs }), { expirationTtl: 3600 });
+              if (nextLockedUntil) {
+                return new Response(JSON.stringify({ ok: false, error: `보안 잠금: 동기화 PIN ${SYNC_MAX_FAILS}회 연속 오입력으로 30분간 차단되었습니다.` }), {
+                  status: 429,
+                  headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+                });
+              }
+            } catch (_e) {}
+          } else if (outStatus >= 200 && outStatus < 300 && hadSyncFail) {
+            try { await syncKv.delete(syncIpFailKey); } catch (_e) {}
+          }
+        }
         return new Response(text, {
           status: outStatus,
           headers: {
@@ -1663,7 +1803,7 @@ export default {
         let bestBars = [];
         for (const ySym of candidates) {
           const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=${interval}&range=${range}`;
-          const resp = await fetch(yUrl, {
+          const resp = await fetchWithTimeout(yUrl, {
             headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
             cf: { cacheTtl: 30, cacheEverything: true }
           });
@@ -1709,7 +1849,7 @@ export default {
             const startKst = new Date(nowKst.getTime() - 7 * 86400 * 1000);
             const fmtDt = (d) => d.toISOString().replace(/[-:T]/g, "").slice(0, 12);
             const nUrl = `https://api.stock.naver.com/chart/domestic/item/${encodeURIComponent(tkClean)}/minute?startDateTime=${fmtDt(startKst)}&endDateTime=${fmtDt(nowKst)}`;
-            const nr = await fetch(nUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            const nr = await fetchWithTimeout(nUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (nr.ok) {
               const arr = await nr.json();
               if (Array.isArray(arr) && arr.length) {
@@ -1773,7 +1913,7 @@ export default {
       for (const sfx of suffixes) {
         try {
           const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + sfx)}?range=1y&interval=1d`;
-          const r = await fetch(yUrl, {
+          const r = await fetchWithTimeout(yUrl, {
             headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
           });
           if (!r.ok) continue;
@@ -1809,7 +1949,7 @@ export default {
         try {
           const tkKr = tk.toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, "").replace(/[^0-9A-Z]/g, "").padStart(6, "0");
           const nfUrl = `https://fchart.stock.naver.com/sise.nhn?symbol=${encodeURIComponent(tkKr)}&timeframe=day&count=260&requestType=0`;
-          const nr = await fetch(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+          const nr = await fetchWithTimeout(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
           if (nr.ok) {
             const xml = await nr.text();
             const byDate = new Map();
@@ -1862,7 +2002,7 @@ export default {
         await Promise.all(usTickers.map(async (sym) => {
           try {
             const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`;
-            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) return;
             const j = await r.json();
             const res = j?.chart?.result?.[0];
@@ -1982,7 +2122,7 @@ export default {
       // 1) Primary: Naver domestic realtime batch endpoint (1-shot for all tickers, includes NXT overMarketPriceInfo)
       try {
         const batchUrl = `https://polling.finance.naver.com/api/realtime/domestic/stock/${tickers.join(",")}`;
-        const r = await fetch(batchUrl, {
+        const r = await fetchWithTimeout(batchUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
             "Accept": "application/json",
@@ -2007,7 +2147,7 @@ export default {
         await Promise.all(
           missing.map(async (tk) => {
             try {
-              const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/basic`, {
+              const r = await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${tk}/basic`, {
                 headers: {
                   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
                   "Accept": "application/json",
@@ -2052,7 +2192,7 @@ export default {
       if (sMkt === "US") {
         try {
           const yUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=14&newsCount=0`;
-          const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+          const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
           if (r.ok) {
             const j = await r.json();
             const rawQ = Array.isArray(j?.quotes) ? j.quotes : [];
@@ -2081,7 +2221,7 @@ export default {
       }
       try {
         const acUrl = `https://ac.stock.naver.com/ac?q=${encodeURIComponent(q)}&target=stock`;
-        const r = await fetch(acUrl, {
+        const r = await fetchWithTimeout(acUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
             "Accept": "application/json",
@@ -2152,7 +2292,7 @@ export default {
           for (const sfx of suffixes) {
             try {
               const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + sfx)}?range=3y&interval=1wk`;
-              const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+              const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
               if (!r.ok) continue;
               const j = await r.json();
               const res = j?.chart?.result?.[0];
@@ -2183,7 +2323,7 @@ export default {
           if (!isUs) {
             try {
               const nfUrl = `https://fchart.stock.naver.com/sise.nhn?symbol=${encodeURIComponent(ticker)}&timeframe=week&count=160&requestType=0`;
-              const nr = await fetch(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+              const nr = await fetchWithTimeout(nfUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
               if (nr.ok) {
                 const xml = await nr.text();
                 const byDate = new Map();
@@ -2225,7 +2365,7 @@ export default {
 
         async function fetchNaverJson(path) {
           try {
-            const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/${path}`, { headers: naverHdrs });
+            const r = await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${tk}/${path}`, { headers: naverHdrs });
             if (!r.ok) {
               sectionErrors.push(`${path}:HTTP${r.status}`);
               return null;
@@ -2240,7 +2380,7 @@ export default {
         async function fetchYahooDailyQuote(ticker) {
           try {
             const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1y&interval=1d&events=div`;
-            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) return null;
             const j = await r.json();
             const res = j?.chart?.result?.[0];
@@ -2298,7 +2438,7 @@ export default {
             const nowSec = Math.floor(Date.now() / 1000) + 86400;
             const startSec = nowSec - Math.floor(4.5 * 365 * 86400);
             const yUrl = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(ticker)}?type=quarterlyTotalRevenue,quarterlyOperatingIncome,quarterlyNetIncome,quarterlyStockholdersEquity,forwardPeRatio,trailingPeRatio,trailingPbRatio&period1=${startSec}&period2=${nowSec}`;
-            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) {
               sectionErrors.push(`yFin:HTTP${r.status}`);
               return null;
@@ -2400,7 +2540,7 @@ export default {
             const symCandidates = [`${ticker}.O`, `${ticker}.N`, `${ticker}.A`];
             const basicResults = await Promise.all(symCandidates.map(async (sym) => {
               try {
-                const r = await fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(sym)}/basic`, { headers: naverHdrs });
+                const r = await fetchWithTimeout(`https://api.stock.naver.com/stock/${encodeURIComponent(sym)}/basic`, { headers: naverHdrs });
                 if (!r.ok) return null;
                 const data = await r.json();
                 if (data && (data.closePrice || data.stockName)) return { sym, data };
@@ -2412,9 +2552,9 @@ export default {
             const hit = basicResults.find(Boolean);
             if (!hit) return { basic: null, integ: null, finQ: null };
             const [integ, finQ] = await Promise.all([
-              fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/integration`, { headers: naverHdrs })
+              fetchWithTimeout(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/integration`, { headers: naverHdrs })
                 .then(r => r.ok ? r.json() : null).catch(() => null),
-              fetch(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/finance/quarter`, { headers: naverHdrs })
+              fetchWithTimeout(`https://api.stock.naver.com/stock/${encodeURIComponent(hit.sym)}/finance/quarter`, { headers: naverHdrs })
                 .then(r => r.ok ? r.json() : null).catch(() => null),
             ]);
             return { basic: hit.data, integ, finQ };
@@ -2946,7 +3086,7 @@ export default {
         "Referer": "https://m.stock.naver.com/"
       };
       try {
-        const r = await fetch(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
+        const r = await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
           headers: naverHdrs,
           cf: { cacheTtl: 3600, cacheEverything: true }
         });
@@ -2993,7 +3133,7 @@ export default {
           try {
             const pj = (bp.code === tk)
               ? j
-              : await fetch(`https://m.stock.naver.com/api/stock/${bp.code}/integration`, {
+              : await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${bp.code}/integration`, {
                   headers: naverHdrs,
                   cf: { cacheTtl: 3600, cacheEverything: true }
                 }).then(pr => pr.ok ? pr.json() : null).catch(() => null);
@@ -3042,7 +3182,7 @@ export default {
       try {
         let rawList = [];
         try {
-          const r1 = await fetch(`https://m.stock.naver.com/api/stock/${tk}/etf?pageSize=10&page=1`, {
+          const r1 = await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${tk}/etf?pageSize=10&page=1`, {
             headers: naverHdrs,
             cf: { cacheTtl: 3600, cacheEverything: true }
           });
@@ -3053,7 +3193,7 @@ export default {
         } catch (e) {}
         if (!rawList.length) {
           try {
-            const r2 = await fetch(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
+            const r2 = await fetchWithTimeout(`https://m.stock.naver.com/api/stock/${tk}/integration`, {
               headers: naverHdrs,
               cf: { cacheTtl: 3600, cacheEverything: true }
             });
@@ -3137,7 +3277,7 @@ export default {
         const fetchOneEtf = async (item) => {
           try {
             const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.sym)}?range=1y&interval=1d`;
-            const r = await fetch(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
+            const r = await fetchWithTimeout(yUrl, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } });
             if (!r.ok) return null;
             const j = await r.json();
             const res = j?.chart?.result?.[0];
@@ -3216,7 +3356,7 @@ export default {
       const force = url.searchParams.get("refresh") === "1";
       const fetchYahooSpot = async (sym) => {
         try {
-          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`, {
+          const r = await fetchWithTimeout(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`, {
             headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
             cf: force ? { cacheTtl: 0, cacheEverything: false } : { cacheTtl: 30, cacheEverything: true }
           });
@@ -3254,7 +3394,7 @@ export default {
       };
       const fetchNaverKpi200Spot = async () => {
         try {
-          const r = await fetch("https://m.stock.naver.com/api/index/KPI200/basic", {
+          const r = await fetchWithTimeout("https://m.stock.naver.com/api/index/KPI200/basic", {
             headers: {
               "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
               "Accept": "application/json", "Referer": "https://m.stock.naver.com/"
@@ -3321,7 +3461,7 @@ export default {
               "Referer": "https://m.stock.naver.com/"
             };
             const pages = await Promise.all([1, 2, 3, 4, 5].map(pg =>
-              fetch(`https://m.stock.naver.com/api/index/KPI200/price?pageSize=60&page=${pg}`, { headers: naverHdrs })
+              fetchWithTimeout(`https://m.stock.naver.com/api/index/KPI200/price?pageSize=60&page=${pg}`, { headers: naverHdrs })
                 .then(r => r.ok ? r.json() : [])
                 .catch(() => [])
             ));
@@ -3362,7 +3502,7 @@ export default {
           } catch (e) {}
         }
         const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1y`;
-        const resp = await fetch(yUrl, {
+        const resp = await fetchWithTimeout(yUrl, {
           headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" }
         });
         if (!resp.ok) {
@@ -3478,7 +3618,7 @@ export default {
       };
 
       try {
-        const rssResp = await fetch(RSS_URL, {
+        const rssResp = await fetchWithTimeout(RSS_URL, {
           headers: {
             "User-Agent": "Mozilla/5.0 (compatible; MOMOFORT/1.0; +https://momofort.com)",
             "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
@@ -3561,7 +3701,7 @@ export default {
         return new Response("Forbidden image host", { status: 400, headers: CORS_HEADERS });
       }
       try {
-        const imgResp = await fetch(parsedU.toString(), {
+        const imgResp = await fetchWithTimeout(parsedU.toString(), {
           headers: {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
             "Referer": "https://m.blog.naver.com/",
@@ -3626,7 +3766,7 @@ export default {
         .replace(/[\u200B-\u200D\uFEFF]/g, "");
 
       try {
-        const resp = await fetch(postUrl, {
+        const resp = await fetchWithTimeout(postUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
