@@ -9505,7 +9505,7 @@
         kpiEl.innerHTML = `
           <div class="p-3 rounded-xl bg-[#0d1117] border border-red-500/30">
             <div class="text-gray-400">가장 임박한 최우선 일정</div>
-            <div class="text-sm font-bold text-white mt-0.5 truncate">${nextMajor ? `${dTxt(nextMajor)} · ${nextMajor.title}` : '예정 일정 없음'}</div>
+            <div class="text-sm font-bold text-white mt-0.5 truncate">${nextMajor ? `${escapeHtml(dTxt(nextMajor))} · ${escapeHtml(nextMajor.title)}` : '예정 일정 없음'}</div>
           </div>
           <div class="p-3 rounded-xl bg-[#0d1117] border border-gray-800">
             <div class="text-gray-400">다음 미국 FOMC</div>
@@ -12517,8 +12517,8 @@
           verdictBanner.className = `p-3 rounded-xl border ${vCls} flex flex-wrap items-center justify-between gap-2`;
           verdictBanner.innerHTML = `
             <div class="space-y-0.5">
-              <div class="text-sm font-bold text-white">${vTitle}</div>
-              <div class="text-xs text-gray-300">${vSub}</div>
+              <div class="text-sm font-bold text-white">${escapeHtml(vTitle)}</div>
+              <div class="text-xs text-gray-300">${escapeHtml(vSub)}</div>
             </div>
             <span class="px-2.5 py-1 rounded-full border text-xs font-mono font-bold shrink-0 ${vBadge}">우호 ${greenCnt} · 중립 ${4 - greenCnt - redCnt} · 경계 ${redCnt}</span>
           `;
@@ -12538,8 +12538,8 @@
                   <span class="text-[11px] font-mono text-gray-400 font-semibold">${a.label}</span>
                   <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${sm.pill}">${sm.text}</span>
                 </div>
-                <div class="text-sm font-bold text-white">${a.title}</div>
-                <div class="text-[11px] font-mono text-blue-300">${a.metric}</div>
+                <div class="text-sm font-bold text-white">${escapeHtml(a.title)}</div>
+                <div class="text-[11px] font-mono text-blue-300">${escapeHtml(a.metric)}</div>
                 <p class="text-[11px] text-gray-400 leading-snug">${a.action}</p>
               </div>
             </div>
@@ -13012,7 +13012,7 @@
         if (!rows.length) return '';
         return `
           <div class="space-y-1.5">
-            <h4 class="text-xs font-bold text-gray-300">${c.title}</h4>
+            <h4 class="text-xs font-bold text-gray-300">${escapeHtml(c.title)}</h4>
             <div class="overflow-x-auto">
               <table class="w-full text-xs font-mono border-collapse">
                 <thead>
