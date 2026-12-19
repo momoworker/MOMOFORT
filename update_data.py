@@ -7682,6 +7682,466 @@ def enrich_27pt_and_divergence_and_health(payload: dict, active_stocks: list, sc
     }
 
 
+def _postprocess_tracked_stocks(
+    payload, active_stocks, scan_results, universe, total_raw,
+    added_onsets, scan_metrics, rs_map, rs1m_map, rs3m_map, rs6m_map, rs12m_map,
+    mtt_score_map, mtt_pass_map, _t2,
+):
+    """[v81.82] 추적 종목 RS/MTT·방어선·시총·실적 후처리 및 payload 기본 메타 갱신."""
+    # [v81.65] scan_results 기반 시총·일거래대금 맵 생성 (전 추적 종목 가격·시총·earningsSummary·verdict 일괄 갱신용)
+    scan_marcap_map = {str(r["ticker"]).zfill(6): float(r.get("marcap") or 0) for r in scan_results if r.get("marcap")}  # [v81.65]
+    scan_turn_map = {str(r["ticker"]).zfill(6): float(r.get("avg_turn_eok") or 0) for r in scan_results}  # [v81.65]
+
+    # [v71.8] 전 추적 종목에 기간별 RS(1M/3M/6M/12M) + 미너비니 MTT 필드 일괄 주입
+    for _st in active_stocks:
+        # [v81.51] 전 추적 종목(진행/장기/경계/이탈 포함) 급락 백스톱(3.5×ATR) 필드 일괄 보장
+        if not _st.get("trailingStopHardPrice"):
+            _wc_th = _st.get("weeklyCandles") or []
+            _th_v = _wc_th[-1].get("tstopHard") if _wc_th else None
+            if _th_v and int(_th_v) > 0:
+                _th_i = int(_th_v)
+                _lc_i = parse_int_digits(_st.get("price") or _st.get("lastClose"))
+                _th_pct = round((_th_i / _lc_i - 1.0) * 100.0, 1) if _lc_i > 0 else 0.0
+                _st["trailingStopHardPrice"] = f"{_th_i:,}원"
+                _st["trailingStopHardBadge"] = f"급락 백스톱 {_th_i:,}원 ({_th_pct:+.1f}%)"
+        # [v81.64] 방어선 공식 버전(B안: 20주 종가고점 - 2.5xATR14) 및 A안 대비 변동 가격 주입
+        _st["atrStopFormula"] = "B"
+        _wc_ta = _st.get("weeklyCandles") or []
+        _ta_v = _wc_ta[-1].get("tstopA") if _wc_ta else None
+        _cur_st_p = parse_int_digits(_st.get("trailingStopPrice"))
+        if _ta_v and int(_ta_v) > 0 and _cur_st_p > 0 and int(_ta_v) != _cur_st_p:
+            _st["trailingStopPriceA"] = f"{int(_ta_v):,}원"
+        else:
+            _st.pop("trailingStopPriceA", None)
+        _tk = str(_st.get("ticker", "")).zfill(6)
+        _rs_fb = int(_st.get("rsPercentile") or rs_map.get(_tk, 50))
+        _st["rs1m"] = int(rs1m_map.get(_tk, _st.get("rs1m", _rs_fb)))
+        _st["rs3m"] = int(rs3m_map.get(_tk, _st.get("rs3m", _rs_fb)))
+        _st["rs6m"] = int(rs6m_map.get(_tk, _st.get("rs6m", _rs_fb)))
+        _st["rs12m"] = int(rs12m_map.get(_tk, _st.get("rs12m", _rs_fb)))
+        _mtt_sc = int(mtt_score_map.get(_tk, _st.get("mttScore", 0)))
+        _st["mttScore"] = _mtt_sc
+        _st["mttPass"] = bool(mtt_pass_map.get(_tk, _mtt_sc >= 8))
+        # [v81.65] 매 실행 전 추적 종목 marketCap·mcapText·earningsSummary 현재 종가·시총 기준으로 갱신
+        _cur_px = parse_int_digits(_st.get("price") or _st.get("lastClose"))  # [v81.65]
+        _mc_krw = scan_marcap_map.get(_tk, 0.0)  # [v81.65]
+        if _mc_krw > 0:  # [v81.65]
+            _mc_txt = format_mcap_kr(_mc_krw)  # [v81.65]
+            _st["marketCap"] = _mc_txt  # [v81.65]
+            _st["mcapText"] = _mc_txt  # [v81.65]
+        else:  # [v81.65]
+            _mc_txt = str(_st.get("marketCap") or _st.get("mcapText") or "")  # [v81.65]
+            if _mc_txt and not _st.get("mcapText"):  # [v81.65]
+                _st["mcapText"] = _mc_txt  # [v81.65]
+        if _cur_px > 0:  # [v81.65]
+            _st["earningsSummary"] = f"현재가 {_cur_px:,}원 · 시총 {_mc_txt}" if _mc_txt else f"현재가 {_cur_px:,}원"  # [v81.65]
+
+    payload["STOCKS_DATA"] = active_stocks
+
+    stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
+    for st in active_stocks:
+        stg = st.get("stage", "onset")
+        if stg in stage_counts:
+            stage_counts[stg] += 1
+    payload["STAGE_COUNTS"] = stage_counts
+
+    if "meta" not in payload:
+        payload["meta"] = {}
+    # [v81.66] 과제 ①: 수집 실패/지연 종목에 기준일·priceStandard 일괄 덮어쓰기 금지 (종목별 실제 기준일 보존)
+    _ps = PRICE_SESSION
+    for _st in active_stocks:
+        if _st.get("priceFetchOk") is False:
+            _prev_d = str(_st.get("dataDate") or _st.get("priceDate") or "")
+            _st["dataDate"] = _prev_d
+            _st["stale"] = True
+            _st["staleDays"] = max(1, _calc_stale_days(_prev_d, DATA_DATE)) if _prev_d else 1
+            continue
+        _cur_d = str(_st.get("dataDate") or _st.get("priceDate") or _ps["priceDate"])
+        _lag = _calc_stale_days(_cur_d, DATA_DATE)
+        _st["dataDate"] = _cur_d
+        _st["priceDate"] = _cur_d
+        _st["staleDays"] = _lag
+        _st["stale"] = bool(_lag > 0)
+        _st["priceFetchOk"] = bool(_st.get("priceFetchOk", True))
+        if _lag == 0:
+            _st["priceStandard"] = _ps["short"]
+        else:
+            _st["priceStandard"] = f"지연 시세 ({_cur_d})"
+    payload["SCAN_METRICS"] = scan_metrics  # [v81.66]
+    payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
+    payload["meta"]["updatedAt"] = f"{NOW_KST.strftime('%Y-%m-%d %H:%M')} KST ({_ps['metaSuffix']})"
+    payload["meta"]["priceDate"] = _ps["priceDate"]
+    payload["meta"]["baseDate"] = _ps["priceDate"]
+    payload["meta"]["priceStandard"] = _ps["standard"]
+    payload["meta"]["priceSession"] = _ps["mode"]
+    payload["meta"]["priceSessionLabel"] = _ps["label"]
+    payload["meta"]["priceSessionShort"] = _ps["short"]
+    payload["meta"]["scannedCount"] = len(scan_results)
+    payload["meta"]["newlyAddedOnsets"] = added_onsets
+    payload["meta"]["universeTotal"] = int(total_raw)  # [v81.65]
+    payload["meta"]["universeFiltered"] = len(universe)  # [v81.65]
+    _is_fri_conf = is_kr_weekly_close_confirmed(_ps["priceDate"], NOW_KST)  # [v81.65]
+    payload["meta"]["isFridayConfirmed"] = bool(_is_fri_conf)  # [v81.65]
+    payload["meta"]["provisionalStatus"] = "확정(주봉)" if _is_fri_conf else "잠정(주중)"  # [v81.65]
+
+    print(f"[Timer] Step 2~4 전종목 스캔·초입·이탈 처리: {time.time() - _t2:.1f}s")
+    _t5 = time.time()
+    # 5. 백그라운드 병렬 수집 결과 병합 + 수출 레이더·수급·공시 동시 병렬 실행
+    return scan_marcap_map, scan_turn_map, stage_counts
+
+
+def _enrich_active_and_bridge_quotes(
+    payload, active_stocks, scan_results, scan_turn_map, universe, stage_counts,
+):
+    """[v81.82] 활성 종목 공시/펀더멘털/AI 브리핑 보강, 뉴스 교차검증 및 미장-국장 브리지 시세 추출."""
+    _t5 = time.time()
+    _exp_exec = ThreadPoolExecutor(max_workers=1)
+    _fut_export = _exp_exec.submit(update_export_radar, payload, active_stocks)
+    # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
+    def _enrich_active_parallel(st):
+        hit = 0
+        if st.get("stage") in ("onset", "progress", "warning", "longterm"):
+            ind_now = str(st.get("industry") or "")
+            need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종|미분류", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""))
+            if need_fnd:
+                f_info = fetch_naver_yoy_fundamentals(st.get("ticker", ""))
+                if f_info.get("sector"):
+                    st["industry"] = f_info["sector"]
+                    st["subIndustry"] = f"{f_info['sector']} · {st.get('exchange', 'KOSPI')}"
+                elif re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now):
+                    st["industry"] = "미분류"
+                    st["subIndustry"] = f"미분류 · {st.get('exchange', 'KOSPI')}"
+                if st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""):
+                    st["opBadge"] = f_info.get("badge", "데이터 없음(-)")
+                    st["opmBadge"] = f_info.get("opm_badge", "")
+                    st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
+            raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or (("Osc" not in raw_sup_now) and ("오실레이터" not in raw_sup_now)) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):  # [v81.65]
+                mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
+                s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
+                st["oscCurrent"] = s5["osc"]
+                st["oscStatus"] = s5["status"]
+                st["supplyLine"] = s5["badge"]
+                st["buyerType"] = s5.get("buyerType", "NONE")
+                st["supplyScore15"] = s5.get("supplyScore15", 0)
+                st["frgnStreak"] = int(s5.get("frgnStreak") or 0)
+                st["instStreak"] = int(s5.get("instStreak") or 0)
+                st["bothBuyStreak"] = int(s5.get("bothBuyStreak") or 0)
+                st["bothBuyToday"] = bool(s5.get("bothBuyToday"))
+                st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
+        if st.get("stage") in ("onset", "progress"):
+            cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
+            if cat.get("badge"):
+                st["catalystBadge"] = cat["badge"]
+                st["catalystTitle"] = cat["title"]
+                if cat.get("url"):
+                    st["catalystUrl"] = cat["url"]
+                hit = 1
+            else:
+                st.pop("catalystBadge", None)
+                st.pop("catalystTitle", None)
+            if cat.get("riskBadge"):
+                st["riskDisclosureBadge"] = cat["riskBadge"]
+                st["riskDisclosureTitle"] = cat["riskTitle"]
+                if cat.get("riskUrl"):
+                    st["riskDisclosureUrl"] = cat["riskUrl"]
+                hit = 1
+            else:
+                st.pop("riskDisclosureBadge", None)
+                st.pop("riskDisclosureTitle", None)
+        return hit
+
+    cat_hits = 0
+    with ThreadPoolExecutor(max_workers=20) as ex_enr:
+        futs_e = [ex_enr.submit(_enrich_active_parallel, st) for st in active_stocks]
+        for fut in as_completed(futs_e):
+            try:
+                cat_hits += fut.result()
+            except Exception:
+                pass
+    try:
+        _fut_export.result(timeout=90)
+    except Exception as _e:
+        print(f"[수출 레이더] 병렬 대기 경고: {_e}")
+    _exp_exec.shutdown(wait=False)
+    print(f"[병렬 수급·실적·공시·수출 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착 ({time.time() - _t5:.1f}s)")
+
+    # [v28] 시총 MIN_MCAP_EOK 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑  # [v81.65]
+    enrich_27pt_and_divergence_and_health(payload, active_stocks, scan_turn_map=scan_turn_map)  # [v81.65]
+    enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
+    try:
+        _lc_res = enrich_lifecycle_signals_v8115(active_stocks)
+        print(f"[v81.15 생애주기 보강] 실적둔화(Δ-) {_lc_res['decel']}종목, 재점화 {_lc_res['reignite']}종목")
+    except Exception as _lce:
+        print(f"[v81.15 생애주기 보강] 경고: {_lce}")
+    _extra_streak_stocks = []
+    try:
+        _ms_raw = fetch_market_supply_top_v8115(universe, active_stocks)
+        _extra_streak_stocks = _ms_raw.pop("_extraStreakStocks", []) if isinstance(_ms_raw, dict) else []
+        payload["MARKET_SUPPLY_TOP"] = _ms_raw
+        _ms = payload["MARKET_SUPPLY_TOP"]
+        print(f"[v81.17 MARKET_SUPPLY_TOP] 양매수 {len(_ms['bothTop'])}, 외인 {len(_ms['foreignTop'])}, 기관 {len(_ms['instTop'])}, 주요종목 스캔 {len(_extra_streak_stocks)}개")
+    except Exception as _mse:
+        print(f"[v81.17 MARKET_SUPPLY_TOP] 경고: {_mse}")
+    try:
+        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks, extra_stocks=_extra_streak_stocks)
+        print(f"[v81.17 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
+    except Exception as _fe:
+        print(f"[v81.17 FLOW_STREAKS] 경고: {_fe}")
+    try:
+        payload["SECTOR_FLOW"] = build_sector_flow_v77(payload)
+        print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
+    except Exception as _se:
+        print(f"[v77.1 SECTOR_FLOW] 경고: {_se}")
+    try:
+        payload["MAJOR_DISCLOSURES"] = fetch_major_disclosures_v77(days=45)
+        print(f"[v77.4 MAJOR_DISCLOSURES] 대형주·시장 주도주 핵심 공시 {len(payload['MAJOR_DISCLOSURES'])}건")
+    except Exception as _me:
+        print(f"[v77.4 MAJOR_DISCLOSURES] 경고: {_me}")
+    try:
+        payload["BUYBACK_DATA"] = fetch_buyback_data_v77(payload)
+        print(f"[v77.1 BUYBACK_DATA] 진행 중 자사주 매입 {len(payload['BUYBACK_DATA'])}건")
+    except Exception as _be:
+        print(f"[v77.1 BUYBACK_DATA] 경고: {_be}")
+    active_stocks = rank_and_prune_onset_elite20(active_stocks)
+    generate_free_gemini_3line_briefings(active_stocks)
+    try:
+        generate_top200_briefings(universe, scan_results, active_stocks)
+    except Exception as _t200e:
+        print(f"[Top200 Briefing] 경고: {_t200e}")
+    # [v81.59] 저장 직전 전 종목 latestNews 종목명 교차 검증 (타 종목 뉴스 오매칭 제거)
+    _news_purged = 0
+    for _st in active_stocks:
+        _ln = _st.get("latestNews")
+        if not isinstance(_ln, dict):
+            continue
+        _title_norm = re.sub(r"\s+", "", str(_ln.get("title") or "")).lower()
+        _kws = _build_news_match_keywords(str(_st.get("name") or ""))
+        if not _title_norm or (_kws and not any(_kw in _title_norm for _kw in _kws)):
+            _st.pop("latestNews", None)
+            _news_purged += 1
+    if _news_purged:
+        print(f"[v81.59 latestNews 검증] 종목명 불일치 뉴스 {_news_purged}건 제거")
+    payload["STOCKS_DATA"] = active_stocks
+    stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
+    for st in active_stocks:
+        stg = st.get("stage", "onset")
+        if stg in stage_counts:
+            stage_counts[stg] += 1
+    payload["STAGE_COUNTS"] = stage_counts
+
+    # [v74.4] 간밤 미장→오늘 국장 섹터 연결 대표주 22종 등락률 (전 종목 스캔 결과에서 0비용 추출)
+    _BRIDGE_KR_NAMES = [
+        "안랩", "SGA솔루션즈", "삼성에스디에스", "LG씨엔에스", "NAVER", "카카오",
+        "삼성전자", "SK하이닉스", "한미반도체", "현대차", "기아", "현대모비스",
+        "LG에너지솔루션", "삼성SDI", "에코프로비엠", "아모레퍼시픽", "코스맥스", "한국콜마", "에이피알",
+        "HD현대일렉트릭", "LS ELECTRIC", "효성중공업",
+    ]
+    _bridge_norm_set = {nm.replace(" ", "").upper(): nm for nm in _BRIDGE_KR_NAMES}
+    _kr_bridge_quotes = {}
+    for _sr in (scan_results or []):
+        _nm_raw = str(_sr.get("name") or "")
+        _nk = _nm_raw.replace(" ", "").upper()
+        if _nk in _bridge_norm_set:
+            _lc = _sr.get("close_p") or 0
+            _pc = _sr.get("prev_c") or 0
+            _chg = round((_lc / _pc - 1.0) * 100.0, 2) if (_lc and _pc and _pc > 0) else None
+            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
+                "ticker": str(_sr.get("ticker") or ""),
+                "price": _lc,
+                "changePct": _chg,
+            }
+    for _st in (active_stocks or []):
+        _nm_raw = str(_st.get("name") or "")
+        _nk = _nm_raw.replace(" ", "").upper()
+        if _nk in _bridge_norm_set and _bridge_norm_set[_nk] not in _kr_bridge_quotes:
+            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
+                "ticker": str(_st.get("ticker") or ""),
+                "price": _st.get("price"),
+                "changePct": _st.get("changePct"),
+            }
+    payload["BRIDGE_QUOTES"] = _kr_bridge_quotes
+    return active_stocks, stage_counts
+
+
+def _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats):
+    """[v81.82] 파이프라인 무중단 헬스체크·단계별 실패율 검증 및 텔레그램 경보."""
+    _run_status = "success"
+    # [v81.25] 파이프라인 무중단 헬스체크: 핵심 섹션 결측·급감 감지 및 텔레그램 자동 경보
+    _hc_warns = []
+    try:
+        _st_cnt = len(payload.get("STOCKS_DATA") or [])
+        if _st_cnt < 100:
+            _hc_warns.append(f"STOCKS_DATA 급감({_st_cnt}개)")
+        _ms_chk = payload.get("MARKET_SUPPLY_TOP") or {}
+        if not (_ms_chk.get("foreignTop") or []) or not (_ms_chk.get("instTop") or []):
+            _hc_warns.append(f"MARKET_SUPPLY_TOP 공백(외인 {len(_ms_chk.get('foreignTop') or [])} / 기관 {len(_ms_chk.get('instTop') or [])})")
+        _fs_chk = payload.get("FLOW_STREAKS") or {}
+        if not (_fs_chk.get("foreignTop10") or []) or not (_fs_chk.get("instTop10") or []):
+            _hc_warns.append(f"FLOW_STREAKS 공백(외인 {len(_fs_chk.get('foreignTop10') or [])} / 기관 {len(_fs_chk.get('instTop10') or [])})")
+        _mac_cnt = len(payload.get("MACRO_YIELDS") or [])
+        if _mac_cnt < 15:
+            _hc_warns.append(f"MACRO_YIELDS 부족({_mac_cnt}개)")
+        _exp_chk = payload.get("EXPORT_RADAR") or {}
+        if not (_exp_chk.get("items") or _exp_chk.get("monthly") or []):
+            _hc_warns.append("EXPORT_RADAR 수출 데이터 공백")
+        if not isinstance(payload.get("PARTICIPATION"), dict) or not payload["PARTICIPATION"].get("totalScanned"):
+            _hc_warns.append("PARTICIPATION 시장 참여도 누락")
+        # [v81.65] 의미 검증 5종 추가
+        _all_st = payload.get("STOCKS_DATA") or []  # [v81.65]
+        _px_bad = [s.get("name") for s in _all_st if s.get("stage") != "exit" and (s.get("weeklyCandles") or []) and parse_int_digits(s.get("price")) != int((s["weeklyCandles"][-1].get("close") or 0))]  # [v81.65]
+        if _px_bad:  # [v81.65]
+            _hc_warns.append(f"비-exit 종가/주봉 불일치({len(_px_bad)}건: {', '.join(map(str, _px_bad[:5]))})")  # [v81.65]
+        _part_hc = payload.get("PARTICIPATION") or {}  # [v81.65]
+        _meta_bd = str((payload.get("meta") or {}).get("baseDate") or "")  # [v81.65]
+        if _part_hc.get("date") and _meta_bd and str(_part_hc.get("date")) != _meta_bd:  # [v81.65]
+            _hc_warns.append(f"PARTICIPATION.date({_part_hc.get('date')}) != meta.baseDate({_meta_bd})")  # [v81.65]
+        _adr_hc = _part_hc.get("adr20d")  # [v81.65]
+        if _adr_hc is not None and float(_adr_hc) in (40.0, 160.0):  # [v81.65]
+            _hc_warns.append(f"adr20d 경계값 고정 의심({_adr_hc}, adr20dDays={_part_hc.get('adr20dDays')})")  # [v81.65]
+        _p_al = int(_part_hc.get("weeklyAlignedCount") or 0)  # [v81.78]
+        _s_al = sum(1 for s in _all_st if s.get("stage") in ("onset", "progress", "warning", "longterm"))  # [v81.78]
+        # STOCKS_DATA는 시총·거래대금·준비기간 필터를 통과한 부분집합이므로 역전(_s_al > _p_al) 또는 전멸만 이상으로 판정
+        if (_p_al > 0 and _s_al > _p_al) or (_p_al >= 10 and _s_al == 0):  # [v81.78]
+            _hc_warns.append(f"정배열 종목 수 이상(PARTICIPATION {_p_al} vs STOCKS_DATA {_s_al})")  # [v81.78]
+        _es_bad = []  # [v81.65]
+        for _os in _all_st:  # [v81.65]
+            if _os.get("stage") != "onset":  # [v81.65]
+                continue  # [v81.65]
+            _m_es = re.search(r"현재가\s*([0-9,]+)원", str(_os.get("earningsSummary") or ""))  # [v81.65]
+            _es_p = int(_m_es.group(1).replace(",", "")) if _m_es else None  # [v81.65]
+            if _es_p != parse_int_digits(_os.get("price")):  # [v81.65]
+                _es_bad.append(str(_os.get("name") or _os.get("ticker")))  # [v81.65]
+        if _es_bad:  # [v81.65]
+            _hc_warns.append(f"onset earningsSummary 가격 불일치({len(_es_bad)}건: {', '.join(_es_bad[:5])})")  # [v81.65]
+        # [v81.66] 과제 ①·②·④ 검증 경고 추가
+        if PRICE_SESSION.get("sourceError"):  # [v81.66]
+            _hc_warns.append(f"기준 종목 시세 조회 실패로 기준일 미확정(기존 {PRICE_SESSION['priceDate']} 유지)")
+        if scan_metrics["grade"] == "warning":  # [v81.66]
+            _hc_warns.append(f"전 종목 스캔 성공률 경고({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
+        elif scan_metrics["grade"] == "caution":  # [v81.66]
+            _hc_warns.append(f"전 종목 스캔 성공률 주의({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
+        if scan_metrics.get("suddenDropAlert"):  # [v81.66]
+            _hc_warns.append(f"직전 실행 대비 스캔 종목 수 급감(-{scan_metrics['dropPctVsPrev']:.1f}%, {scan_metrics['prevScannedCount']}->{scan_metrics['validCount']})")
+        if _active_sync_stats["fail"] > 0:  # [v81.66]
+            _hc_warns.append(f"추적 종목 시세 수집 실패/지연({_active_sync_stats['fail']}건, 기존 종가 보존)")
+
+        _is_partial_run = bool(
+            _hc_warns
+            and (
+                PRICE_SESSION.get("sourceError")
+                or scan_metrics["grade"] != "normal"
+                or scan_metrics.get("suddenDropAlert")
+                or _active_sync_stats["fail"] > 0
+                or any("공백" in w or "급감" in w or "누락" in w for w in _hc_warns)
+            )
+        )  # [v81.66]
+        _run_status = "partial" if _is_partial_run else "success"  # [v81.66]
+        payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
+        if isinstance(payload.get("DATA_HEALTH"), dict):  # [v81.66]
+            payload["DATA_HEALTH"]["lastRunStatus"] = _run_status
+            payload["DATA_HEALTH"]["scanSuccessRatePct"] = scan_metrics["successRatePct"]
+            payload["DATA_HEALTH"]["scanGrade"] = scan_metrics["grade"]
+            payload["DATA_HEALTH"]["activeSyncFailCount"] = _active_sync_stats["fail"]
+            payload["DATA_HEALTH"]["warnings"] = list(_hc_warns)
+
+        _sf_ot = _STAGE_FAILS.get("onset_total", 0)
+        _sf_of = _STAGE_FAILS.get("onset_fail", 0)
+        _sf_mf = _STAGE_FAILS.get("macro_fail", 0)
+        _sf_mt = _STAGE_FAILS.get("macro_total", 0)
+        _sf_tf = _STAGE_FAILS.get("top200_fail", 0)
+        _onset_fail_pct = round((_sf_of / _sf_ot) * 100, 1) if _sf_ot > 0 else 0.0
+        print(f"[Stage Fail Rate] onset={_sf_of}/{_sf_ot} ({_onset_fail_pct}%) | macro={_sf_mf}/{_sf_mt} | top200_aux_fail={_sf_tf}")
+        if _sf_ot >= 3 and _onset_fail_pct >= 30.0:
+            _hc_warns.append(f"초입 후보 평가 실패율 과다 ({_sf_of}/{_sf_ot}, {_onset_fail_pct}%)")
+        if _sf_mf >= 3:
+            _hc_warns.append(f"매크로 시계열 수집 실패 {_sf_mf}건")
+        payload["PIPELINE_HEALTH"] = {
+            "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+            "ok": len(_hc_warns) == 0,
+            "runStatus": _run_status,  # [v81.66]
+            "warnings": _hc_warns,
+            "scanMetrics": scan_metrics,  # [v81.66]
+            "activeSync": _active_sync_stats,  # [v81.66]
+        }
+        if _hc_warns:
+            print(f"[v81.25 HEALTHCHECK WARN] ({_run_status}) {', '.join(_hc_warns)}")
+            _tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+            _tg_cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+            if _tg_tok and _tg_cid:
+                _hc_lines = [
+                    f"[MOMOFORT 파이프라인 결측 경보] {PRICE_SESSION['priceDate']} ({_run_status})",
+                    "아래 핵심 섹션에서 데이터 공백/급감/지연이 감지되었습니다:",
+                ] + [f"- {w}" for w in _hc_warns]
+                _send_telegram_text_chunks(_tg_tok, _tg_cid, _hc_lines)
+        else:
+            print("[v81.25 HEALTHCHECK] 핵심 6대 섹션 정상 확인")
+    except Exception as _hce:
+        _run_status = "partial"  # [v81.66]
+        print(f"[v81.25 HEALTHCHECK] 경고: {_hce}")
+    return _hc_warns, _run_status
+
+
+def _save_pipeline_outputs(
+    data_file, payload, active_stocks, stage_counts, scan_metrics, scan_results,
+    _run_status, _hc_warns, onset_transitions, my_pf_status,
+    added_onsets, added_progress, added_exits, t0,
+):
+    """[v81.82] 18MiB 용량 보호, data.json/update_status.json 원자적 저장 및 브리핑 동기화."""
+    # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
+    serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    if len(serialized.encode("utf-8")) > MAX_SAFE_JSON_BYTES:
+        print("[Size Guard] 18 MiB 초과 감지 -> 이탈 종목 주봉을 30주로 자동 압축합니다.")
+        for st in payload["STOCKS_DATA"]:
+            if st.get("stage") == "exit" and len(st.get("weeklyCandles", [])) > 30:
+                wc = st["weeklyCandles"][-30:]
+                wc[0]["marker"] = "BREAKOUT"
+                wc[-1]["marker"] = "EXIT"
+                st["weeklyCandles"] = wc
+        serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+    # [v81.66] 과제 ③: data.json 원자적 저장 + 재파싱·필수 구조 검증
+    def _validate_data_json(parsed_obj):
+        if not isinstance(parsed_obj.get("STOCKS_DATA"), list) or len(parsed_obj["STOCKS_DATA"]) == 0:
+            raise ValueError("STOCKS_DATA 비어 있음")
+        if not isinstance(parsed_obj.get("meta"), dict) or not parsed_obj["meta"].get("priceDate"):
+            raise ValueError("meta.priceDate 누락")
+
+    _saved_bytes = atomic_write_json(
+        data_file,
+        payload,
+        required_keys=["meta", "STOCKS_DATA", "STAGE_COUNTS", "DATA_HEALTH"],
+        min_bytes=1024,
+        validator=_validate_data_json,
+        serialized_str=serialized,
+    )  # [v81.66]
+    print(f"[Atomic Save] data.json 저장 및 검증 완료 ({_saved_bytes:,}B)")  # [v81.66]
+
+    # [v80.95/v81.66] 실행 상태 파일(update_status.json) 원자적 기록 (success / partial 구분)
+    write_update_status_file(
+        base_dir=os.path.dirname(os.path.abspath(__file__)),
+        status=_run_status,  # [v81.66]
+        last_success_at=payload.get("DATA_HEALTH", {}).get("lastSuccessAt") or datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        last_success_date=PRICE_SESSION["priceDate"],
+        warnings=_hc_warns,  # [v81.66]
+        scan_success_rate=scan_metrics["successRatePct"],  # [v81.66]
+        price_session_state=PRICE_SESSION.get("sessionState", PRICE_SESSION["mode"]),  # [v81.66]
+    )
+
+    part_obj = payload.get("PARTICIPATION") or {}
+    send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status, participation=part_obj)
+    send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"], participation=part_obj)
+    # [v81.35] send_telegram_buy_sell_calls는 SIGNAL_VERIFY 기록 연계를 위해 위에서 선실행됨
+    # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
+    save_full_krx_search_index()
+    sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
+
+    final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
+    print(f"[Timer] 전체 파이프라인 총 소요시간: {time.time() - t0:.1f}s")
+    print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
+
+
+
 def main():
     t0 = time.time()
     if os.environ.get("MOMOFORT_SIMULATE_FAILURE") == "1" or "--simulate-failure" in sys.argv:
@@ -8399,105 +8859,11 @@ def main():
         existing_by_ticker[tk] = obj
         added_exits += 1
 
-    # [v81.65] scan_results 기반 시총·일거래대금 맵 생성 (전 추적 종목 가격·시총·earningsSummary·verdict 일괄 갱신용)
-    scan_marcap_map = {str(r["ticker"]).zfill(6): float(r.get("marcap") or 0) for r in scan_results if r.get("marcap")}  # [v81.65]
-    scan_turn_map = {str(r["ticker"]).zfill(6): float(r.get("avg_turn_eok") or 0) for r in scan_results}  # [v81.65]
-
-    # [v71.8] 전 추적 종목에 기간별 RS(1M/3M/6M/12M) + 미너비니 MTT 필드 일괄 주입
-    for _st in active_stocks:
-        # [v81.51] 전 추적 종목(진행/장기/경계/이탈 포함) 급락 백스톱(3.5×ATR) 필드 일괄 보장
-        if not _st.get("trailingStopHardPrice"):
-            _wc_th = _st.get("weeklyCandles") or []
-            _th_v = _wc_th[-1].get("tstopHard") if _wc_th else None
-            if _th_v and int(_th_v) > 0:
-                _th_i = int(_th_v)
-                _lc_i = parse_int_digits(_st.get("price") or _st.get("lastClose"))
-                _th_pct = round((_th_i / _lc_i - 1.0) * 100.0, 1) if _lc_i > 0 else 0.0
-                _st["trailingStopHardPrice"] = f"{_th_i:,}원"
-                _st["trailingStopHardBadge"] = f"급락 백스톱 {_th_i:,}원 ({_th_pct:+.1f}%)"
-        # [v81.64] 방어선 공식 버전(B안: 20주 종가고점 - 2.5xATR14) 및 A안 대비 변동 가격 주입
-        _st["atrStopFormula"] = "B"
-        _wc_ta = _st.get("weeklyCandles") or []
-        _ta_v = _wc_ta[-1].get("tstopA") if _wc_ta else None
-        _cur_st_p = parse_int_digits(_st.get("trailingStopPrice"))
-        if _ta_v and int(_ta_v) > 0 and _cur_st_p > 0 and int(_ta_v) != _cur_st_p:
-            _st["trailingStopPriceA"] = f"{int(_ta_v):,}원"
-        else:
-            _st.pop("trailingStopPriceA", None)
-        _tk = str(_st.get("ticker", "")).zfill(6)
-        _rs_fb = int(_st.get("rsPercentile") or rs_map.get(_tk, 50))
-        _st["rs1m"] = int(rs1m_map.get(_tk, _st.get("rs1m", _rs_fb)))
-        _st["rs3m"] = int(rs3m_map.get(_tk, _st.get("rs3m", _rs_fb)))
-        _st["rs6m"] = int(rs6m_map.get(_tk, _st.get("rs6m", _rs_fb)))
-        _st["rs12m"] = int(rs12m_map.get(_tk, _st.get("rs12m", _rs_fb)))
-        _mtt_sc = int(mtt_score_map.get(_tk, _st.get("mttScore", 0)))
-        _st["mttScore"] = _mtt_sc
-        _st["mttPass"] = bool(mtt_pass_map.get(_tk, _mtt_sc >= 8))
-        # [v81.65] 매 실행 전 추적 종목 marketCap·mcapText·earningsSummary 현재 종가·시총 기준으로 갱신
-        _cur_px = parse_int_digits(_st.get("price") or _st.get("lastClose"))  # [v81.65]
-        _mc_krw = scan_marcap_map.get(_tk, 0.0)  # [v81.65]
-        if _mc_krw > 0:  # [v81.65]
-            _mc_txt = format_mcap_kr(_mc_krw)  # [v81.65]
-            _st["marketCap"] = _mc_txt  # [v81.65]
-            _st["mcapText"] = _mc_txt  # [v81.65]
-        else:  # [v81.65]
-            _mc_txt = str(_st.get("marketCap") or _st.get("mcapText") or "")  # [v81.65]
-            if _mc_txt and not _st.get("mcapText"):  # [v81.65]
-                _st["mcapText"] = _mc_txt  # [v81.65]
-        if _cur_px > 0:  # [v81.65]
-            _st["earningsSummary"] = f"현재가 {_cur_px:,}원 · 시총 {_mc_txt}" if _mc_txt else f"현재가 {_cur_px:,}원"  # [v81.65]
-
-    payload["STOCKS_DATA"] = active_stocks
-
-    stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
-    for st in active_stocks:
-        stg = st.get("stage", "onset")
-        if stg in stage_counts:
-            stage_counts[stg] += 1
-    payload["STAGE_COUNTS"] = stage_counts
-
-    if "meta" not in payload:
-        payload["meta"] = {}
-    # [v81.66] 과제 ①: 수집 실패/지연 종목에 기준일·priceStandard 일괄 덮어쓰기 금지 (종목별 실제 기준일 보존)
-    _ps = PRICE_SESSION
-    for _st in active_stocks:
-        if _st.get("priceFetchOk") is False:
-            _prev_d = str(_st.get("dataDate") or _st.get("priceDate") or "")
-            _st["dataDate"] = _prev_d
-            _st["stale"] = True
-            _st["staleDays"] = max(1, _calc_stale_days(_prev_d, DATA_DATE)) if _prev_d else 1
-            continue
-        _cur_d = str(_st.get("dataDate") or _st.get("priceDate") or _ps["priceDate"])
-        _lag = _calc_stale_days(_cur_d, DATA_DATE)
-        _st["dataDate"] = _cur_d
-        _st["priceDate"] = _cur_d
-        _st["staleDays"] = _lag
-        _st["stale"] = bool(_lag > 0)
-        _st["priceFetchOk"] = bool(_st.get("priceFetchOk", True))
-        if _lag == 0:
-            _st["priceStandard"] = _ps["short"]
-        else:
-            _st["priceStandard"] = f"지연 시세 ({_cur_d})"
-    payload["SCAN_METRICS"] = scan_metrics  # [v81.66]
-    payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
-    payload["meta"]["updatedAt"] = f"{NOW_KST.strftime('%Y-%m-%d %H:%M')} KST ({_ps['metaSuffix']})"
-    payload["meta"]["priceDate"] = _ps["priceDate"]
-    payload["meta"]["baseDate"] = _ps["priceDate"]
-    payload["meta"]["priceStandard"] = _ps["standard"]
-    payload["meta"]["priceSession"] = _ps["mode"]
-    payload["meta"]["priceSessionLabel"] = _ps["label"]
-    payload["meta"]["priceSessionShort"] = _ps["short"]
-    payload["meta"]["scannedCount"] = len(scan_results)
-    payload["meta"]["newlyAddedOnsets"] = added_onsets
-    payload["meta"]["universeTotal"] = int(total_raw)  # [v81.65]
-    payload["meta"]["universeFiltered"] = len(universe)  # [v81.65]
-    _is_fri_conf = is_kr_weekly_close_confirmed(_ps["priceDate"], NOW_KST)  # [v81.65]
-    payload["meta"]["isFridayConfirmed"] = bool(_is_fri_conf)  # [v81.65]
-    payload["meta"]["provisionalStatus"] = "확정(주봉)" if _is_fri_conf else "잠정(주중)"  # [v81.65]
-
-    print(f"[Timer] Step 2~4 전종목 스캔·초입·이탈 처리: {time.time() - _t2:.1f}s")
-    _t5 = time.time()
-    # 5. 백그라운드 병렬 수집 결과 병합 + 수출 레이더·수급·공시 동시 병렬 실행
+    scan_marcap_map, scan_turn_map, stage_counts = _postprocess_tracked_stocks(
+        payload, active_stocks, scan_results, universe, total_raw,
+        added_onsets, scan_metrics, rs_map, rs1m_map, rs3m_map, rs6m_map, rs12m_map,
+        mtt_score_map, mtt_pass_map, _t2,
+    )
     for _lbl, _fut in [("매크로", _fut_bg_macro), ("신용잔고", _fut_bg_credit), ("야간전광판", _fut_bg_nw)]:
         try:
             _res_d = _fut.result(timeout=180)
@@ -8514,172 +8880,9 @@ def main():
     update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
     update_oscillator_tab(payload, active_stocks)
     update_fear_greed_and_thermometer(payload, stage_counts)
-    _exp_exec = ThreadPoolExecutor(max_workers=1)
-    _fut_export = _exp_exec.submit(update_export_radar, payload, active_stocks)
-    # [v27 TRADING OS #3] 활성 초입·진행 종목 대상 30일 내 핵심 호재 공시 촉매 스캔
-    def _enrich_active_parallel(st):
-        hit = 0
-        if st.get("stage") in ("onset", "progress", "warning", "longterm"):
-            ind_now = str(st.get("industry") or "")
-            need_fnd = (not ind_now) or bool(re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종|미분류", ind_now)) or (st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""))
-            if need_fnd:
-                f_info = fetch_naver_yoy_fundamentals(st.get("ticker", ""))
-                if f_info.get("sector"):
-                    st["industry"] = f_info["sector"]
-                    st["subIndustry"] = f"{f_info['sector']} · {st.get('exchange', 'KOSPI')}"
-                elif re.search(r"기업부|환기|소속|일반업종|주도업종|기타업종", ind_now):
-                    st["industry"] = "미분류"
-                    st["subIndustry"] = f"미분류 · {st.get('exchange', 'KOSPI')}"
-                if st.get("opBadge") in ("영익 흑자유지", "추세 주도", "데이터 없음(-)", ""):
-                    st["opBadge"] = f_info.get("badge", "데이터 없음(-)")
-                    st["opmBadge"] = f_info.get("opm_badge", "")
-                    st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
-            raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or (("Osc" not in raw_sup_now) and ("오실레이터" not in raw_sup_now)) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):  # [v81.65]
-                mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
-                s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
-                st["oscCurrent"] = s5["osc"]
-                st["oscStatus"] = s5["status"]
-                st["supplyLine"] = s5["badge"]
-                st["buyerType"] = s5.get("buyerType", "NONE")
-                st["supplyScore15"] = s5.get("supplyScore15", 0)
-                st["frgnStreak"] = int(s5.get("frgnStreak") or 0)
-                st["instStreak"] = int(s5.get("instStreak") or 0)
-                st["bothBuyStreak"] = int(s5.get("bothBuyStreak") or 0)
-                st["bothBuyToday"] = bool(s5.get("bothBuyToday"))
-                st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
-        if st.get("stage") in ("onset", "progress"):
-            cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
-            if cat.get("badge"):
-                st["catalystBadge"] = cat["badge"]
-                st["catalystTitle"] = cat["title"]
-                if cat.get("url"):
-                    st["catalystUrl"] = cat["url"]
-                hit = 1
-            else:
-                st.pop("catalystBadge", None)
-                st.pop("catalystTitle", None)
-            if cat.get("riskBadge"):
-                st["riskDisclosureBadge"] = cat["riskBadge"]
-                st["riskDisclosureTitle"] = cat["riskTitle"]
-                if cat.get("riskUrl"):
-                    st["riskDisclosureUrl"] = cat["riskUrl"]
-                hit = 1
-            else:
-                st.pop("riskDisclosureBadge", None)
-                st.pop("riskDisclosureTitle", None)
-        return hit
-
-    cat_hits = 0
-    with ThreadPoolExecutor(max_workers=20) as ex_enr:
-        futs_e = [ex_enr.submit(_enrich_active_parallel, st) for st in active_stocks]
-        for fut in as_completed(futs_e):
-            try:
-                cat_hits += fut.result()
-            except Exception:
-                pass
-    try:
-        _fut_export.result(timeout=90)
-    except Exception as _e:
-        print(f"[수출 레이더] 병렬 대기 경고: {_e}")
-    _exp_exec.shutdown(wait=False)
-    print(f"[병렬 수급·실적·공시·수출 완료] 30일 내 핵심 호재 공시 {cat_hits}건 포착 ({time.time() - _t5:.1f}s)")
-
-    # [v28] 시총 MIN_MCAP_EOK 미만 제외 + 초입 정예 20종목 압축 + 무료 Gemini AI 3줄 브리핑  # [v81.65]
-    enrich_27pt_and_divergence_and_health(payload, active_stocks, scan_turn_map=scan_turn_map)  # [v81.65]
-    enrich_top_mover_news_and_streaks_v74(active_stocks, max_news_stocks=25)
-    try:
-        _lc_res = enrich_lifecycle_signals_v8115(active_stocks)
-        print(f"[v81.15 생애주기 보강] 실적둔화(Δ-) {_lc_res['decel']}종목, 재점화 {_lc_res['reignite']}종목")
-    except Exception as _lce:
-        print(f"[v81.15 생애주기 보강] 경고: {_lce}")
-    _extra_streak_stocks = []
-    try:
-        _ms_raw = fetch_market_supply_top_v8115(universe, active_stocks)
-        _extra_streak_stocks = _ms_raw.pop("_extraStreakStocks", []) if isinstance(_ms_raw, dict) else []
-        payload["MARKET_SUPPLY_TOP"] = _ms_raw
-        _ms = payload["MARKET_SUPPLY_TOP"]
-        print(f"[v81.17 MARKET_SUPPLY_TOP] 양매수 {len(_ms['bothTop'])}, 외인 {len(_ms['foreignTop'])}, 기관 {len(_ms['instTop'])}, 주요종목 스캔 {len(_extra_streak_stocks)}개")
-    except Exception as _mse:
-        print(f"[v81.17 MARKET_SUPPLY_TOP] 경고: {_mse}")
-    try:
-        payload["FLOW_STREAKS"] = build_flow_streaks_v77(payload, active_stocks, extra_stocks=_extra_streak_stocks)
-        print(f"[v81.17 FLOW_STREAKS] 외인 TOP {len(payload['FLOW_STREAKS']['foreignTop10'])}, 기관 TOP {len(payload['FLOW_STREAKS']['instTop10'])}")
-    except Exception as _fe:
-        print(f"[v81.17 FLOW_STREAKS] 경고: {_fe}")
-    try:
-        payload["SECTOR_FLOW"] = build_sector_flow_v77(payload)
-        print(f"[v77.1 SECTOR_FLOW] 섹터 {len(payload['SECTOR_FLOW']['allSectors'])}개 순환매 %p 산출")
-    except Exception as _se:
-        print(f"[v77.1 SECTOR_FLOW] 경고: {_se}")
-    try:
-        payload["MAJOR_DISCLOSURES"] = fetch_major_disclosures_v77(days=45)
-        print(f"[v77.4 MAJOR_DISCLOSURES] 대형주·시장 주도주 핵심 공시 {len(payload['MAJOR_DISCLOSURES'])}건")
-    except Exception as _me:
-        print(f"[v77.4 MAJOR_DISCLOSURES] 경고: {_me}")
-    try:
-        payload["BUYBACK_DATA"] = fetch_buyback_data_v77(payload)
-        print(f"[v77.1 BUYBACK_DATA] 진행 중 자사주 매입 {len(payload['BUYBACK_DATA'])}건")
-    except Exception as _be:
-        print(f"[v77.1 BUYBACK_DATA] 경고: {_be}")
-    active_stocks = rank_and_prune_onset_elite20(active_stocks)
-    generate_free_gemini_3line_briefings(active_stocks)
-    try:
-        generate_top200_briefings(universe, scan_results, active_stocks)
-    except Exception as _t200e:
-        print(f"[Top200 Briefing] 경고: {_t200e}")
-    # [v81.59] 저장 직전 전 종목 latestNews 종목명 교차 검증 (타 종목 뉴스 오매칭 제거)
-    _news_purged = 0
-    for _st in active_stocks:
-        _ln = _st.get("latestNews")
-        if not isinstance(_ln, dict):
-            continue
-        _title_norm = re.sub(r"\s+", "", str(_ln.get("title") or "")).lower()
-        _kws = _build_news_match_keywords(str(_st.get("name") or ""))
-        if not _title_norm or (_kws and not any(_kw in _title_norm for _kw in _kws)):
-            _st.pop("latestNews", None)
-            _news_purged += 1
-    if _news_purged:
-        print(f"[v81.59 latestNews 검증] 종목명 불일치 뉴스 {_news_purged}건 제거")
-    payload["STOCKS_DATA"] = active_stocks
-    stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
-    for st in active_stocks:
-        stg = st.get("stage", "onset")
-        if stg in stage_counts:
-            stage_counts[stg] += 1
-    payload["STAGE_COUNTS"] = stage_counts
-
-    # [v74.4] 간밤 미장→오늘 국장 섹터 연결 대표주 22종 등락률 (전 종목 스캔 결과에서 0비용 추출)
-    _BRIDGE_KR_NAMES = [
-        "안랩", "SGA솔루션즈", "삼성에스디에스", "LG씨엔에스", "NAVER", "카카오",
-        "삼성전자", "SK하이닉스", "한미반도체", "현대차", "기아", "현대모비스",
-        "LG에너지솔루션", "삼성SDI", "에코프로비엠", "아모레퍼시픽", "코스맥스", "한국콜마", "에이피알",
-        "HD현대일렉트릭", "LS ELECTRIC", "효성중공업",
-    ]
-    _bridge_norm_set = {nm.replace(" ", "").upper(): nm for nm in _BRIDGE_KR_NAMES}
-    _kr_bridge_quotes = {}
-    for _sr in (scan_results or []):
-        _nm_raw = str(_sr.get("name") or "")
-        _nk = _nm_raw.replace(" ", "").upper()
-        if _nk in _bridge_norm_set:
-            _lc = _sr.get("close_p") or 0
-            _pc = _sr.get("prev_c") or 0
-            _chg = round((_lc / _pc - 1.0) * 100.0, 2) if (_lc and _pc and _pc > 0) else None
-            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
-                "ticker": str(_sr.get("ticker") or ""),
-                "price": _lc,
-                "changePct": _chg,
-            }
-    for _st in (active_stocks or []):
-        _nm_raw = str(_st.get("name") or "")
-        _nk = _nm_raw.replace(" ", "").upper()
-        if _nk in _bridge_norm_set and _bridge_norm_set[_nk] not in _kr_bridge_quotes:
-            _kr_bridge_quotes[_bridge_norm_set[_nk]] = {
-                "ticker": str(_st.get("ticker") or ""),
-                "price": _st.get("price"),
-                "changePct": _st.get("changePct"),
-            }
-    payload["BRIDGE_QUOTES"] = _kr_bridge_quotes
+    active_stocks, stage_counts = _enrich_active_and_bridge_quotes(
+        payload, active_stocks, scan_results, scan_turn_map, universe, stage_counts,
+    )
 
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
@@ -8708,171 +8911,12 @@ def main():
     except Exception as _sve:
         print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
 
-    # [v81.25] 파이프라인 무중단 헬스체크: 핵심 섹션 결측·급감 감지 및 텔레그램 자동 경보
-    _hc_warns = []
-    try:
-        _st_cnt = len(payload.get("STOCKS_DATA") or [])
-        if _st_cnt < 100:
-            _hc_warns.append(f"STOCKS_DATA 급감({_st_cnt}개)")
-        _ms_chk = payload.get("MARKET_SUPPLY_TOP") or {}
-        if not (_ms_chk.get("foreignTop") or []) or not (_ms_chk.get("instTop") or []):
-            _hc_warns.append(f"MARKET_SUPPLY_TOP 공백(외인 {len(_ms_chk.get('foreignTop') or [])} / 기관 {len(_ms_chk.get('instTop') or [])})")
-        _fs_chk = payload.get("FLOW_STREAKS") or {}
-        if not (_fs_chk.get("foreignTop10") or []) or not (_fs_chk.get("instTop10") or []):
-            _hc_warns.append(f"FLOW_STREAKS 공백(외인 {len(_fs_chk.get('foreignTop10') or [])} / 기관 {len(_fs_chk.get('instTop10') or [])})")
-        _mac_cnt = len(payload.get("MACRO_YIELDS") or [])
-        if _mac_cnt < 15:
-            _hc_warns.append(f"MACRO_YIELDS 부족({_mac_cnt}개)")
-        _exp_chk = payload.get("EXPORT_RADAR") or {}
-        if not (_exp_chk.get("items") or _exp_chk.get("monthly") or []):
-            _hc_warns.append("EXPORT_RADAR 수출 데이터 공백")
-        if not isinstance(payload.get("PARTICIPATION"), dict) or not payload["PARTICIPATION"].get("totalScanned"):
-            _hc_warns.append("PARTICIPATION 시장 참여도 누락")
-        # [v81.65] 의미 검증 5종 추가
-        _all_st = payload.get("STOCKS_DATA") or []  # [v81.65]
-        _px_bad = [s.get("name") for s in _all_st if s.get("stage") != "exit" and (s.get("weeklyCandles") or []) and parse_int_digits(s.get("price")) != int((s["weeklyCandles"][-1].get("close") or 0))]  # [v81.65]
-        if _px_bad:  # [v81.65]
-            _hc_warns.append(f"비-exit 종가/주봉 불일치({len(_px_bad)}건: {', '.join(map(str, _px_bad[:5]))})")  # [v81.65]
-        _part_hc = payload.get("PARTICIPATION") or {}  # [v81.65]
-        _meta_bd = str((payload.get("meta") or {}).get("baseDate") or "")  # [v81.65]
-        if _part_hc.get("date") and _meta_bd and str(_part_hc.get("date")) != _meta_bd:  # [v81.65]
-            _hc_warns.append(f"PARTICIPATION.date({_part_hc.get('date')}) != meta.baseDate({_meta_bd})")  # [v81.65]
-        _adr_hc = _part_hc.get("adr20d")  # [v81.65]
-        if _adr_hc is not None and float(_adr_hc) in (40.0, 160.0):  # [v81.65]
-            _hc_warns.append(f"adr20d 경계값 고정 의심({_adr_hc}, adr20dDays={_part_hc.get('adr20dDays')})")  # [v81.65]
-        _p_al = int(_part_hc.get("weeklyAlignedCount") or 0)  # [v81.78]
-        _s_al = sum(1 for s in _all_st if s.get("stage") in ("onset", "progress", "warning", "longterm"))  # [v81.78]
-        # STOCKS_DATA는 시총·거래대금·준비기간 필터를 통과한 부분집합이므로 역전(_s_al > _p_al) 또는 전멸만 이상으로 판정
-        if (_p_al > 0 and _s_al > _p_al) or (_p_al >= 10 and _s_al == 0):  # [v81.78]
-            _hc_warns.append(f"정배열 종목 수 이상(PARTICIPATION {_p_al} vs STOCKS_DATA {_s_al})")  # [v81.78]
-        _es_bad = []  # [v81.65]
-        for _os in _all_st:  # [v81.65]
-            if _os.get("stage") != "onset":  # [v81.65]
-                continue  # [v81.65]
-            _m_es = re.search(r"현재가\s*([0-9,]+)원", str(_os.get("earningsSummary") or ""))  # [v81.65]
-            _es_p = int(_m_es.group(1).replace(",", "")) if _m_es else None  # [v81.65]
-            if _es_p != parse_int_digits(_os.get("price")):  # [v81.65]
-                _es_bad.append(str(_os.get("name") or _os.get("ticker")))  # [v81.65]
-        if _es_bad:  # [v81.65]
-            _hc_warns.append(f"onset earningsSummary 가격 불일치({len(_es_bad)}건: {', '.join(_es_bad[:5])})")  # [v81.65]
-        # [v81.66] 과제 ①·②·④ 검증 경고 추가
-        if PRICE_SESSION.get("sourceError"):  # [v81.66]
-            _hc_warns.append(f"기준 종목 시세 조회 실패로 기준일 미확정(기존 {PRICE_SESSION['priceDate']} 유지)")
-        if scan_metrics["grade"] == "warning":  # [v81.66]
-            _hc_warns.append(f"전 종목 스캔 성공률 경고({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
-        elif scan_metrics["grade"] == "caution":  # [v81.66]
-            _hc_warns.append(f"전 종목 스캔 성공률 주의({scan_metrics['successRatePct']:.1f}%, 실패 {scan_metrics['failedCount']}/{scan_metrics['targetCount']})")
-        if scan_metrics.get("suddenDropAlert"):  # [v81.66]
-            _hc_warns.append(f"직전 실행 대비 스캔 종목 수 급감(-{scan_metrics['dropPctVsPrev']:.1f}%, {scan_metrics['prevScannedCount']}->{scan_metrics['validCount']})")
-        if _active_sync_stats["fail"] > 0:  # [v81.66]
-            _hc_warns.append(f"추적 종목 시세 수집 실패/지연({_active_sync_stats['fail']}건, 기존 종가 보존)")
-
-        _is_partial_run = bool(
-            _hc_warns
-            and (
-                PRICE_SESSION.get("sourceError")
-                or scan_metrics["grade"] != "normal"
-                or scan_metrics.get("suddenDropAlert")
-                or _active_sync_stats["fail"] > 0
-                or any("공백" in w or "급감" in w or "누락" in w for w in _hc_warns)
-            )
-        )  # [v81.66]
-        _run_status = "partial" if _is_partial_run else "success"  # [v81.66]
-        payload["SOURCE_HEALTH"] = get_source_health_snapshot()  # [v81.66]
-        if isinstance(payload.get("DATA_HEALTH"), dict):  # [v81.66]
-            payload["DATA_HEALTH"]["lastRunStatus"] = _run_status
-            payload["DATA_HEALTH"]["scanSuccessRatePct"] = scan_metrics["successRatePct"]
-            payload["DATA_HEALTH"]["scanGrade"] = scan_metrics["grade"]
-            payload["DATA_HEALTH"]["activeSyncFailCount"] = _active_sync_stats["fail"]
-            payload["DATA_HEALTH"]["warnings"] = list(_hc_warns)
-
-        _sf_ot = _STAGE_FAILS.get("onset_total", 0)
-        _sf_of = _STAGE_FAILS.get("onset_fail", 0)
-        _sf_mf = _STAGE_FAILS.get("macro_fail", 0)
-        _sf_mt = _STAGE_FAILS.get("macro_total", 0)
-        _sf_tf = _STAGE_FAILS.get("top200_fail", 0)
-        _onset_fail_pct = round((_sf_of / _sf_ot) * 100, 1) if _sf_ot > 0 else 0.0
-        print(f"[Stage Fail Rate] onset={_sf_of}/{_sf_ot} ({_onset_fail_pct}%) | macro={_sf_mf}/{_sf_mt} | top200_aux_fail={_sf_tf}")
-        if _sf_ot >= 3 and _onset_fail_pct >= 30.0:
-            _hc_warns.append(f"초입 후보 평가 실패율 과다 ({_sf_of}/{_sf_ot}, {_onset_fail_pct}%)")
-        if _sf_mf >= 3:
-            _hc_warns.append(f"매크로 시계열 수집 실패 {_sf_mf}건")
-        payload["PIPELINE_HEALTH"] = {
-            "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-            "ok": len(_hc_warns) == 0,
-            "runStatus": _run_status,  # [v81.66]
-            "warnings": _hc_warns,
-            "scanMetrics": scan_metrics,  # [v81.66]
-            "activeSync": _active_sync_stats,  # [v81.66]
-        }
-        if _hc_warns:
-            print(f"[v81.25 HEALTHCHECK WARN] ({_run_status}) {', '.join(_hc_warns)}")
-            _tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-            _tg_cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-            if _tg_tok and _tg_cid:
-                _hc_lines = [
-                    f"[MOMOFORT 파이프라인 결측 경보] {PRICE_SESSION['priceDate']} ({_run_status})",
-                    "아래 핵심 섹션에서 데이터 공백/급감/지연이 감지되었습니다:",
-                ] + [f"- {w}" for w in _hc_warns]
-                _send_telegram_text_chunks(_tg_tok, _tg_cid, _hc_lines)
-        else:
-            print("[v81.25 HEALTHCHECK] 핵심 6대 섹션 정상 확인")
-    except Exception as _hce:
-        _run_status = "partial"  # [v81.66]
-        print(f"[v81.25 HEALTHCHECK] 경고: {_hce}")
-
-    # 초경량(Minified) 직렬화 + Cloudflare 25 MiB 안전 상한(18 MiB) 자동 보호
-    serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    if len(serialized.encode("utf-8")) > MAX_SAFE_JSON_BYTES:
-        print("[Size Guard] 18 MiB 초과 감지 -> 이탈 종목 주봉을 30주로 자동 압축합니다.")
-        for st in payload["STOCKS_DATA"]:
-            if st.get("stage") == "exit" and len(st.get("weeklyCandles", [])) > 30:
-                wc = st["weeklyCandles"][-30:]
-                wc[0]["marker"] = "BREAKOUT"
-                wc[-1]["marker"] = "EXIT"
-                st["weeklyCandles"] = wc
-        serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-
-    # [v81.66] 과제 ③: data.json 원자적 저장 + 재파싱·필수 구조 검증
-    def _validate_data_json(parsed_obj):
-        if not isinstance(parsed_obj.get("STOCKS_DATA"), list) or len(parsed_obj["STOCKS_DATA"]) == 0:
-            raise ValueError("STOCKS_DATA 비어 있음")
-        if not isinstance(parsed_obj.get("meta"), dict) or not parsed_obj["meta"].get("priceDate"):
-            raise ValueError("meta.priceDate 누락")
-
-    _saved_bytes = atomic_write_json(
-        data_file,
-        payload,
-        required_keys=["meta", "STOCKS_DATA", "STAGE_COUNTS", "DATA_HEALTH"],
-        min_bytes=1024,
-        validator=_validate_data_json,
-        serialized_str=serialized,
-    )  # [v81.66]
-    print(f"[Atomic Save] data.json 저장 및 검증 완료 ({_saved_bytes:,}B)")  # [v81.66]
-
-    # [v80.95/v81.66] 실행 상태 파일(update_status.json) 원자적 기록 (success / partial 구분)
-    write_update_status_file(
-        base_dir=os.path.dirname(os.path.abspath(__file__)),
-        status=_run_status,  # [v81.66]
-        last_success_at=payload.get("DATA_HEALTH", {}).get("lastSuccessAt") or datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-        last_success_date=PRICE_SESSION["priceDate"],
-        warnings=_hc_warns,  # [v81.66]
-        scan_success_rate=scan_metrics["successRatePct"],  # [v81.66]
-        price_session_state=PRICE_SESSION.get("sessionState", PRICE_SESSION["mode"]),  # [v81.66]
+    _hc_warns, _run_status = _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats)
+    _save_pipeline_outputs(
+        data_file, payload, active_stocks, stage_counts, scan_metrics, scan_results,
+        _run_status, _hc_warns, onset_transitions, my_pf_status,
+        added_onsets, added_progress, added_exits, t0,
     )
-
-    part_obj = payload.get("PARTICIPATION") or {}
-    send_telegram_closing_report(active_stocks, stage_counts, PRICE_SESSION["priceDate"], added_onsets, my_pf_status, participation=part_obj)
-    send_telegram_onset_transition_report(onset_transitions, PRICE_SESSION["priceDate"], participation=part_obj)
-    # [v81.35] send_telegram_buy_sell_calls는 SIGNAL_VERIFY 기록 연계를 위해 위에서 선실행됨
-    # [v80.61] 신호 스냅샷·검증은 payload 직렬화 직전 build_signal_verification_pipeline()에서 수행됨
-    save_full_krx_search_index()
-    sync_daily_briefing_to_gdrive(payload, active_stocks, stage_counts, PRICE_SESSION["priceDate"], my_pf_status)
-
-    final_mb = len(serialized.encode("utf-8")) / (1024 * 1024)
-    print(f"[Timer] 전체 파이프라인 총 소요시간: {time.time() - t0:.1f}s")
-    print(f"[완료] 전 종목 {len(scan_results)}개 스캔 | 신규 초입 +{added_onsets} / 신규 진행 +{added_progress} / 이탈 {added_exits} | 단계별: {stage_counts} | data.json: {final_mb:.2f} MiB ({time.time() - t0:.1f}초)")
-
 
 def build_onset_transition_summary(
     prev_onset_snapshot: dict,
