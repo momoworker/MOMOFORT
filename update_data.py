@@ -998,15 +998,20 @@ def fetch_naver_yoy_fundamentals(ticker: str) -> dict:
     try:
         integ = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/integration", timeout=7)
         if isinstance(integ, dict):
+            _ici = integ.get("industryCompareInfo")
+            _ici_name = ""
+            if isinstance(_ici, dict):
+                _ici_name = str(_ici.get("industryName") or "").strip()
+            elif isinstance(_ici, list) and _ici and isinstance(_ici[0], dict):
+                _ici_name = str(_ici[0].get("industryName") or "").strip()
             sector = str(
                 integ.get("industryCodeName")
                 or integ.get("sectorName")
-                or (integ.get("industryCompareInfo") or {}).get("industryName")
+                or _ici_name
                 or ""
             ).strip()
-            if not sector and isinstance(integ.get("industryCompareInfo"), list) and integ["industryCompareInfo"]:
-                sector = str(integ["industryCompareInfo"][0].get("industryName") or "").strip()
-    except Exception as _e:  # [v81.67]
+            record_source_event("naver_fundamentals_integration", ok=True)
+    except Exception as _e:  # [v81.78]
         record_source_event("naver_fundamentals_integration", ok=False, error=f"{tk}: {type(_e).__name__}: {_e}")
 
     # 1b) /integration에 업종명이 비어있으면 /basic 엔드포인트에서 업종명 보강
@@ -3732,10 +3737,45 @@ def fetch_buyback_data_v77(payload: dict) -> list:
             if end_s < TODAY_STR:
                 continue
             if code not in results:
+                corp_code = str(row.get("corp_code") or "").strip()
+                target_amt_eok = None
+                # [v81.78] DART 자기주식 취득/신탁 세부 API에서 실제 목표금액(억원)·기간 보강
+                if corp_code and len(rcept_dt) == 8:
+                    try:
+                        _ep = "tsstkAqTrctrCnsDecsn.json" if is_trust else "tsstkAqDecsn.json"
+                        _durl = (
+                            f"https://opendart.fss.or.kr/api/{_ep}?crtfc_key={urllib.parse.quote(dart_key)}"
+                            f"&corp_code={urllib.parse.quote(corp_code)}&bgn_de={rcept_dt}&end_de={rcept_dt}"
+                        )
+                        _dreq = urllib.request.Request(_durl, headers=HEADERS)
+                        with urllib.request.urlopen(_dreq, timeout=6) as _dresp:
+                            _dj = json.loads(_dresp.read().decode("utf-8", errors="ignore"))
+                        _drows = _dj.get("list") or []
+                        if _drows and isinstance(_drows[0], dict):
+                            _dr = _drows[0]
+                            def _parse_krw(v):
+                                s = re.sub(r"[^0-9]", "", str(v or ""))
+                                return int(s) if s else 0
+                            if is_trust:
+                                _amt_krw = _parse_krw(_dr.get("ctr_prc"))
+                                _bgd = re.sub(r"[^0-9]", "", str(_dr.get("ctr_pd_bgd") or ""))
+                                _edd = re.sub(r"[^0-9]", "", str(_dr.get("ctr_pd_edd") or ""))
+                            else:
+                                _amt_krw = _parse_krw(_dr.get("aqpln_prc_ostk")) + _parse_krw(_dr.get("aqpln_prc_estk"))
+                                _bgd = re.sub(r"[^0-9]", "", str(_dr.get("aqexpd_bgd") or ""))
+                                _edd = re.sub(r"[^0-9]", "", str(_dr.get("aqexpd_edd") or ""))
+                            if _amt_krw > 0:
+                                target_amt_eok = round(_amt_krw / 1e8, 1)
+                            if len(_bgd) == 8:
+                                start_s = f"{_bgd[:4]}-{_bgd[4:6]}-{_bgd[6:8]}"
+                            if len(_edd) == 8:
+                                end_s = f"{_edd[:4]}-{_edd[4:6]}-{_edd[6:8]}"
+                    except Exception:
+                        pass
                 results[code] = {
                     "code": code,
                     "name": nm,
-                    "targetAmt": None,
+                    "targetAmt": target_amt_eok,
                     "acquiredAmt": None,
                     "progressPct": None,
                     "startDate": start_s,
@@ -6372,8 +6412,8 @@ def fetch_catalyst_disclosure_30d(ticker: str) -> dict:
             return res
 
     try:
-        j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1", timeout=6)
-        raw_list = j if isinstance(j, list) else (j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
+        j = _fetch_json_mobile(f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=20&page=1", timeout=6)
+        raw_list = j if isinstance(j, list) else (j.get("disclosures") or j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
         items = []
         for it in raw_list:
             if not isinstance(it, dict):
@@ -6462,7 +6502,7 @@ def fetch_major_disclosures_v77(days: int = 45) -> list:
             except Exception:
                 pass
         if not raw_items:
-            for ep in (f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=20&page=1", f"https://m.stock.naver.com/api/stock/{tk}/notice?pageSize=20&page=1"):
+            for ep in (f"https://m.stock.naver.com/api/stock/{tk}/disclosure?pageSize=20&page=1",):
                 try:
                     j = _fetch_json_mobile(ep, timeout=6)
                     rlist = j if isinstance(j, list) else (j.get("disclosures") or j.get("notices") or j.get("list") or j.get("items") or [] if isinstance(j, dict) else [])
@@ -8671,10 +8711,11 @@ def main():
         _adr_hc = _part_hc.get("adr20d")  # [v81.65]
         if _adr_hc is not None and float(_adr_hc) in (40.0, 160.0):  # [v81.65]
             _hc_warns.append(f"adr20d 경계값 고정 의심({_adr_hc}, adr20dDays={_part_hc.get('adr20dDays')})")  # [v81.65]
-        _p_al = int(_part_hc.get("weeklyAlignedCount") or 0)  # [v81.65]
-        _s_al = sum(1 for s in _all_st if s.get("stage") in ("onset", "progress", "warning", "longterm"))  # [v81.65]
-        if max(_p_al, _s_al) > 0 and (abs(_p_al - _s_al) / max(_p_al, _s_al)) > 0.30:  # [v81.65]
-            _hc_warns.append(f"정배열 종목 수 괴리 >30%(PARTICIPATION {_p_al} vs STOCKS_DATA {_s_al})")  # [v81.65]
+        _p_al = int(_part_hc.get("weeklyAlignedCount") or 0)  # [v81.78]
+        _s_al = sum(1 for s in _all_st if s.get("stage") in ("onset", "progress", "warning", "longterm"))  # [v81.78]
+        # STOCKS_DATA는 시총·거래대금·준비기간 필터를 통과한 부분집합이므로 역전(_s_al > _p_al) 또는 전멸만 이상으로 판정
+        if (_p_al > 0 and _s_al > _p_al) or (_p_al >= 10 and _s_al == 0):  # [v81.78]
+            _hc_warns.append(f"정배열 종목 수 이상(PARTICIPATION {_p_al} vs STOCKS_DATA {_s_al})")  # [v81.78]
         _es_bad = []  # [v81.65]
         for _os in _all_st:  # [v81.65]
             if _os.get("stage") != "onset":  # [v81.65]
