@@ -4148,7 +4148,7 @@ export default {
         degraded,
         generatedAt: nowKstStr,
         todayMmDd,
-        note: "최근 100건 기준(동일 IP 24h 중복 제외·전역 30분 쓰로틀 적용 후 집계, 개인 IP 미포함)",
+        note: "최근 200건 기준(동일 IP 12h 중복 제외·전역 2분 쓰로틀 적용 후 집계, 개인 IP 미포함)",
         latestVisitTime: rows.length && rows[0] ? String(rows[0].time || "") : "",
         today: summarize(todayRows),
         recent: summarize(rows)
@@ -4175,6 +4175,9 @@ export default {
       const VISIT_KEY = "momofort_visits_v1";
       const managePin = (env && env.MANAGE_PIN) ? String(env.MANAGE_PIN).trim() : ((env && env.ADMIN_PIN) ? String(env.ADMIN_PIN).trim() : "");
       const myIp = request.headers.get("CF-Connecting-IP") || "-";
+      const myMaskedIp = myIp.includes(".")
+        ? myIp.replace(/\.\d+$/, ".x")
+        : (myIp.includes(":") ? myIp.split(":").slice(0, 3).join(":") + "::x" : myIp);
       const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
       if (request.method === "GET") {
@@ -4230,10 +4233,10 @@ export default {
         const uniqIps = new Set(rows.map(r => r.ip)).size;
         const humanCnt = rows.filter(r => !r.isBot).length;
         const botCnt = rows.length - humanCnt;
-        const extCnt = rows.filter(r => !r.isBot && r.ip !== myIp).length;
+        const extCnt = rows.filter(r => !r.isBot && r.ip !== myIp && r.ip !== myMaskedIp).length;
 
         const trs = rows.map(r => {
-          const isMe = r.ip === myIp;
+          const isMe = (r.ip === myIp || r.ip === myMaskedIp);
           const badge = r.isBot
             ? "<span style='color:#9ca3af'>🤖 봇</span>"
             : (isMe ? "<span style='color:#60a5fa;font-weight:700'>🙋 나</span>" : "<span style='color:#34d399;font-weight:700'>👤 외부</span>");
@@ -4256,7 +4259,7 @@ export default {
         button{padding:6px 12px;border-radius:8px;border:1px solid #30363d;background:#21262d;color:#e6edf3;font-size:12px;cursor:pointer}</style></head>
         <body><div class="wrap">
           <div class="top">
-            <h1 style="margin:0;font-size:18px">📡 MOMOFORT 최근 방문자 로그 (최대 100건)</h1>
+            <h1 style="margin:0;font-size:18px">📡 MOMOFORT 최근 방문자 로그 (최대 200건 · 전역 2분/동일IP 12시간)</h1>
             <div style="display:flex;gap:8px">
               <form method="POST" action="/api/visits" style="margin:0"><input type="hidden" name="pin" value="${esc(pin)}"><button type="submit">↻ 새로고침</button></form>
               <form method="POST" action="/api/visits" style="margin:0" onsubmit="return confirm('방문 로그를 모두 비울까요?')"><input type="hidden" name="pin" value="${esc(pin)}"><input type="hidden" name="action" value="clear"><button type="submit" style="color:#f87171">초기화</button></form>
@@ -4304,7 +4307,10 @@ export default {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
       const validSpaTabs = new Set(["", "onset", "progress", "warning", "longterm", "exit", "portfolio", "orders", "journal", "rules", "scorecard", "calendar", "etf", "credit", "derivatives", "supply", "thermometer", "market", "feargreed", "participation", "highlow", "industry", "export", "macro", "blog", "study", "research"]);
-      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^study\/[a-z0-9-]+$/i.test(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
+      const scannerProbes = new Set(["wp", "admin", "login", "php", "env", "git", "cgi", "sql", "bak", "cms", "ftp", "ssh", "xml", "rss", "feed", "ads", "test", "shell", "eval", "setup"]);
+      const hasTrailingSlash = url.pathname.length > 1 && url.pathname.endsWith("/");
+      const isTickerPath = !hasTrailingSlash && !scannerProbes.has(cleanPath.toLowerCase()) && /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(cleanPath);
+      const isValidSpaRoute = validSpaTabs.has(cleanPath) || /^study\/[a-z0-9-]+$/i.test(cleanPath) || /^(?=[0-9A-Za-z]{6}$)(?=.*\d)[0-9A-Za-z]{6}$/.test(cleanPath) || isTickerPath;
       if (request.method === "GET" && !url.pathname.includes(".") && !isValidSpaRoute) {
         return new Response("Not Found", { status: 404, headers: { ...SEC_HEADERS, "Cache-Control": "public, max-age=3600" } });
       }
@@ -4325,13 +4331,13 @@ export default {
           : (/Windows/i.test(ua) ? "Windows" : (isBot ? "Bot" : "Other")))));
         const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " ");
         console.log(`[VISIT] ${nowKst} | ${ip} | ${loc} | ${url.pathname} | ${device}`);
-        // [v81.32] 방문자 KV PUT 대폭 절감: 동일 IP 24시간 중복 제외 + 전역 10분 쓰로틀 + 메모리 선차단
+        // [v81.79] 무료 KV(일 1,000 쓰기) 안전 한도 내 방문자 집계 최적화: 전역 2분 쓰로틀(이론상 최대 720/일) + 동일 IP 12시간 중복 제외 + 최근 200건 보관
         if (!isBot && env.GUESTBOOK_KV && ctx && typeof ctx.waitUntil === "function") {
           if (!globalThis.__mfVisitIpTs) globalThis.__mfVisitIpTs = new Map();
           const nowVisitMs = Date.now();
           const memLastIp = globalThis.__mfVisitIpTs.get(ip) || 0;
           const memLastGlobal = globalThis.__mfVisitGlobalTs || 0;
-          if ((nowVisitMs - memLastIp) >= 86400000 && (nowVisitMs - memLastGlobal) >= 1800000) {
+          if ((nowVisitMs - memLastIp) >= 43200000 && (nowVisitMs - memLastGlobal) >= 120000) {
             globalThis.__mfVisitIpTs.set(ip, nowVisitMs);
             if (globalThis.__mfVisitIpTs.size > 500) globalThis.__mfVisitIpTs.clear();
             ctx.waitUntil((async () => {
@@ -4341,11 +4347,11 @@ export default {
                 const list = raw ? JSON.parse(raw) : [];
                 const arr = Array.isArray(list) ? list : [];
                 const nowMs = Date.now();
-                if (arr.length && (nowMs - (arr[0].ts || 0)) < 1800000) return;
-                const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 86400000);
+                if (arr.length && (nowMs - (arr[0].ts || 0)) < 120000) return;
+                const recentSame = arr.find(x => x.ip === ip && (nowMs - (x.ts || 0)) < 43200000);
                 if (recentSame) return;
                 globalThis.__mfVisitGlobalTs = nowMs;
-                const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 100);
+                const next = [{ ts: nowMs, time: nowKst, ip, loc, path: url.pathname, device, isBot: false }, ...arr].slice(0, 200);
                 await env.GUESTBOOK_KV.put(VISIT_KEY, JSON.stringify(next));
               } catch (e) {}
             })());
