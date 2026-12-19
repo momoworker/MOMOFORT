@@ -1523,17 +1523,41 @@ def main():
             except Exception:
                 pass
 
+    # [v81.78] CNN 공포·탐욕 지수 실측 조회 (실패 시에만 중립 50 폴백)
+    us_fg_score = None
+    try:
+        _d14 = (NOW_KST - timedelta(days=14)).strftime("%Y-%m-%d")
+        for _fg_url in (
+            f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{_d14}",
+            "https://momofort.com/api/cnn-fg",
+        ):
+            try:
+                _fg_req = urllib.request.Request(_fg_url, headers={**HEADERS, "Referer": "https://edition.cnn.com/"})
+                with urllib.request.urlopen(_fg_req, timeout=8) as _fg_resp:
+                    _fg_j = json.loads(_fg_resp.read().decode("utf-8", errors="ignore"))
+                _sc = (_fg_j.get("fear_and_greed") or {}).get("score")
+                if _sc is not None and 0.0 <= float(_sc) <= 100.0:
+                    us_fg_score = round(float(_sc), 1)
+                    break
+            except Exception:
+                continue
+    except Exception:
+        us_fg_score = None
+    _fg_used = us_fg_score if us_fg_score is not None else 50.0
+
     payload = {
         "DATA_META": {
             "market": "US",
             "priceDate": latest_date,
             "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
             "totalScanned": len(results),
-            # [v70.20] 화면의 '미국 체온' 3축(20일선 40% + 주봉정배열 35% + 공탐 25%)과 같은 식.
-            #  공탐지수는 한국장 파이프라인(data.json FEAR_GREED_DATA.US)이 계산하므로 여기서는
-            #  중립 50을 가정한 참고값이며, 화면 표시값은 index.html이 공탐 실값으로 재계산해 사용한다.
-            "thermometerScore": round(ma20_r * 0.40 + min(100.0, al_r * 3) * 0.35 + 50 * 0.25, 1),
-            "thermometerBasis": "3축(20일선 40%·주봉정배열 35%·공탐 25%) · 공탐 중립 50 가정",
+            "usFearGreedScore": us_fg_score,
+            "thermometerScore": round(ma20_r * 0.40 + min(100.0, al_r * 3) * 0.35 + _fg_used * 0.25, 1),
+            "thermometerBasis": (
+                f"3축(20일선 40%·주봉정배열 35%·공탐 25%) · CNN 공탐 실측 {us_fg_score:.1f}"
+                if us_fg_score is not None
+                else "3축(20일선 40%·주봉정배열 35%·공탐 25%) · 공탐 중립 50 폴백"
+            ),
         },
         "STAGE_COUNTS": stage_counts_out,
         "BRIDGE_QUOTES": us_bridge_quotes,
