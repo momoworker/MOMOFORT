@@ -1780,6 +1780,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         and (prep_w >= 20)
         and not_overheated
         and ma52_rising
+        and (ex["verdict_code"] != "EXIT")  # [v81.80] MDD>=25% 등 EXIT 대상의 초입<->이탈 핑퐁 방지
     )
     is_watch_onset = (  # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1)용 7~10주 W 초입 후보
         is_aligned
@@ -1788,6 +1789,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         and (prep_w >= 15)
         and not_overheated
         and ma52_rising
+        and (ex["verdict_code"] != "EXIT")  # [v81.80] 초입<->이탈 핑퐁 방지
     )
     mid_align_w = compute_mid_align_weeks(w)
     is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
