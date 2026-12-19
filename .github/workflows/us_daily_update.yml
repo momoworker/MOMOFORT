@@ -73,11 +73,36 @@ jobs:
 
       - name: Commit and push us_data.json
         if: steps.fresh.outputs.skip != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add us_data.json
+          # [v81.81 검증 게이트] us_data.json 크기 50% 이상 축소 및 휴장일 무의미 갱신 방지
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          if not os.path.isfile('us_data.json') or os.path.getsize('us_data.json') < 1024:
+              print('::error::us_data.json이 비어 있거나 너무 작아 푸시를 중단합니다.')
+              sys.exit(1)
+          cur_sz = os.path.getsize('us_data.json')
+          try:
+              prev_sz = int(subprocess.check_output(['git', 'cat-file', '-s', 'HEAD:us_data.json'], text=True).strip())
+              prev_raw = subprocess.check_output(['git', 'show', 'HEAD:us_data.json'], text=True)
+              prev_pd = str(((json.loads(prev_raw) or {}).get('DATA_META') or {}).get('priceDate') or '')
+          except Exception:
+              prev_sz, prev_pd = 0, ''
+          if prev_sz > 0 and cur_sz < prev_sz * 0.5:
+              print(f'::error::us_data.json 크기가 이전 대비 50% 이상 감소({cur_sz} < {prev_sz}*0.5) — 푸시 중단')
+              sys.exit(1)
+          cur_pd = str(((json.load(open('us_data.json', encoding='utf-8')) or {}).get('DATA_META') or {}).get('priceDate') or '')
+          if prev_pd and cur_pd == prev_pd and os.environ.get('EVENT_NAME') != 'workflow_dispatch':
+              print(f'[gate] 미국장 휴장일/동일 기준일({cur_pd}) — 불필요한 updatedAt 커밋 생략')
+              subprocess.run(['git', 'checkout', '--', 'us_data.json'], check=False)
+          PY
+          for f in us_data.json; do
+            [ -f "$f" ] && git add "$f"
+          done
           if git diff --staged --quiet; then
             echo "[push] 변경된 데이터 없음 — 커밋 생략"
             exit 0
