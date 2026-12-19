@@ -12500,24 +12500,27 @@
         if (verdictBanner) {
           let vCls = 'border-amber-500/35 bg-amber-500/5';
           let vBadge = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
-          let vTitle = `<span class="m-dot m-dot-yellow" aria-hidden="true"></span>매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
+          let vDot = '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>';
+          let vTitle = `매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
           let vSub = '거시 신호가 엇갈려 지수 추격보다 실적·RS 최상위 주도주만 선별 대응하는 구간입니다.';
           if (greenCnt >= 3 && redCnt === 0) {
             vCls = 'border-emerald-500/40 bg-emerald-500/5';
             vBadge = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
-            vTitle = `<span class="m-dot m-dot-green" aria-hidden="true"></span>주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
+            vDot = '<span class="m-dot m-dot-green" aria-hidden="true"></span>';
+            vTitle = `주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
             vSub = '물가·금리·신용 부담이 낮아 초입 돌파 매수와 추세 보유에 우호적인 거시 환경입니다.';
           } else if (redCnt >= 2) {
             const redNames = axes.filter(a => a.st === 'RED').map(a => a.shortName).join('·');
             vCls = 'border-rose-500/40 bg-rose-500/5';
             vBadge = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
-            vTitle = `<span class="m-dot m-dot-red" aria-hidden="true"></span>매크로 역풍 경계 (경계 ${redCnt}/4)`;
+            vDot = '<span class="m-dot m-dot-red" aria-hidden="true"></span>';
+            vTitle = `매크로 역풍 경계 (경계 ${redCnt}/4)`;
             vSub = `${redNames || '거시'} 압력이 겹쳐 신규 돌파 추격보다 현금 비중과 방어선 관리가 우선입니다.`;
           }
           verdictBanner.className = `p-3 rounded-xl border ${vCls} flex flex-wrap items-center justify-between gap-2`;
           verdictBanner.innerHTML = `
             <div class="space-y-0.5">
-              <div class="text-sm font-bold text-white">${escapeHtml(vTitle)}</div>
+              <div class="text-sm font-bold text-white">${vDot}${escapeHtml(vTitle)}</div>
               <div class="text-xs text-gray-300">${escapeHtml(vSub)}</div>
             </div>
             <span class="px-2.5 py-1 rounded-full border text-xs font-mono font-bold shrink-0 ${vBadge}">우호 ${greenCnt} · 중립 ${4 - greenCnt - redCnt} · 경계 ${redCnt}</span>
