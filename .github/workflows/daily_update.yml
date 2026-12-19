@@ -95,7 +95,25 @@ jobs:
           set -u
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json krx_index.json update_status.json signal_history.json briefings_top200.json 2>/dev/null || git add data.json
+          # [v81.81 검증 게이트] data.json 비어 있거나 이전 대비 50% 이상 축소 시 푸시 중단
+          python3 - <<'PY'
+          import os, subprocess, sys
+          if not os.path.isfile('data.json') or os.path.getsize('data.json') < 1024:
+              print('::error::data.json이 비어 있거나 너무 작아 푸시를 중단합니다.')
+              sys.exit(1)
+          cur_sz = os.path.getsize('data.json')
+          try:
+              prev_sz = int(subprocess.check_output(['git', 'cat-file', '-s', 'HEAD:data.json'], text=True).strip())
+          except Exception:
+              prev_sz = 0
+          if prev_sz > 0 and cur_sz < prev_sz * 0.5:
+              print(f'::error::data.json 크기가 이전 대비 50% 이상 감소({cur_sz} < {prev_sz}*0.5) — 푸시 중단')
+              sys.exit(1)
+          print(f'[gate] data.json 크기 검증 통과: {cur_sz:,} bytes (이전 {prev_sz:,} bytes)')
+          PY
+          for f in data.json krx_index.json update_status.json signal_history.json briefings_top200.json; do
+            [ -f "$f" ] && git add "$f"
+          done
           if git diff --staged --quiet; then
             echo "[push] 변경된 데이터 없음 — 커밋 생략"
             exit 0
