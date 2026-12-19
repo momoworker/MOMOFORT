@@ -402,8 +402,43 @@ export default {
         }
         return bars;
       };
+      // [v81.78] 네이버 금융 KOSPI 일봉 1순위 (Yahoo ^KS11 당일 종가 null 지연 방어)
+      const fetchNaverKospiDaily = async () => {
+        try {
+          const u = "https://fchart.stock.naver.com/sise.nhn?symbol=KOSPI&timeframe=day&count=90&requestType=0";
+          const r = await fetch(u, {
+            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+            signal: AbortSignal.timeout(6000)
+          });
+          if (!r.ok) return null;
+          const xml = await r.text();
+          const bars = [];
+          const re = /data="(\d{8})\|([^|"]+)\|([^|"]+)\|([^|"]+)\|([^|"]+)\|([^|"]+)"/g;
+          let m;
+          while ((m = re.exec(xml)) !== null) {
+            const c = Number(m[5]);
+            if (!Number.isFinite(c) || c <= 0) continue;
+            const ymd = m[1];
+            const dateStr = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+            const ts = Math.floor(Date.parse(`${dateStr}T00:00:00Z`) / 1000);
+            bars.push({
+              ts,
+              dateStr,
+              o: Number(m[2]) || c,
+              h: Number(m[3]) || c,
+              l: Number(m[4]) || c,
+              c,
+              v: Number(m[6]) || 0
+            });
+          }
+          return bars.length >= 22 ? bars : null;
+        } catch (e) {
+          return null;
+        }
+      };
       try {
-        const [ksBars, vixBars] = await Promise.all([fetchYahooChart("^KS11"), fetchYahooChart("^VIX")]);
+        const [naverKsBars, vixBars] = await Promise.all([fetchNaverKospiDaily(), fetchYahooChart("^VIX")]);
+        const ksBars = (naverKsBars && naverKsBars.length >= 22) ? naverKsBars : await fetchYahooChart("^KS11");
         if (!ksBars || ksBars.length < 22) {
           return new Response(JSON.stringify({ ok: false, error: "코스피 일봉 부족" }), {
             status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" }
@@ -464,7 +499,7 @@ export default {
         const metCount = checks.filter(c => c.met).length;
         const label = metCount >= 4 ? "강한 단기 바닥 구간" : (metCount >= 2 ? "과매도·반등 경계" : "평시·중립 구간");
         const kstDt = new Date(last.ts * 1000 + 9 * 3600 * 1000);
-        const dateFmt = `${kstDt.getUTCFullYear()}-${String(kstDt.getUTCMonth() + 1).padStart(2, "0")}-${String(kstDt.getUTCDate()).padStart(2, "0")}`;
+        const dateFmt = last.dateStr || `${kstDt.getUTCFullYear()}-${String(kstDt.getUTCMonth() + 1).padStart(2, "0")}-${String(kstDt.getUTCDate()).padStart(2, "0")}`;
 
         return new Response(JSON.stringify({
           ok: true,
