@@ -3017,6 +3017,20 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
         }
         return mapping.get(p, p.capitalize() if p else "Other")
 
+    def _canonical_model_slug(permaslug: str) -> str:
+        s = str(permaslug or "").strip().lower()
+        if not s or "/" not in s:
+            return s
+        prov, rest = s.split("/", 1)
+        variant = ""
+        if ":" in rest:
+            rest, v = rest.split(":", 1)
+            if v:
+                variant = f":{v}"
+        # [v81.90] 같은 모델의 날짜 스냅샷(-20261214, -1214 등)을 하나의 기준 슬러그로 합산
+        rest = re.sub(r"-(?:202\d{5}|\d{4})$", "", rest)
+        return f"{prov}/{rest}{variant}"
+
     def _pretty_model_name(permaslug: str) -> str:
         raw = str(permaslug or "").split("/", 1)[-1]
         variant = ""
@@ -3024,7 +3038,7 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
             raw, v = raw.split(":", 1)
             if v:
                 variant = f" ({v})"
-        raw = re.sub(r"-202\d{5}$", "", raw)
+        raw = re.sub(r"-(?:202\d{5}|\d{4})$", "", raw)
         parts = [seg for seg in raw.split("-") if seg]
         out = []
         for seg in parts:
@@ -3080,8 +3094,9 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 prov = _pretty_provider(slug.split("/", 1)[0])
                 day_prov.setdefault(dt, {})
                 day_prov[dt][prov] = day_prov[dt].get(prov, 0.0) + tok
+                m_canon = _canonical_model_slug(slug)
                 day_model.setdefault(dt, {})
-                day_model[dt][slug] = day_model[dt].get(slug, 0.0) + tok
+                day_model[dt][m_canon] = day_model[dt].get(m_canon, 0.0) + tok
 
             dates_all = sorted(day_totals.keys())
             # [v81.42] 최근 1년(365일) 추이 구성
@@ -3114,7 +3129,10 @@ def fetch_ai_token_index(prev_data: dict = None) -> dict:
                 prev_mod_map = {}
                 for item in (prev_st.get("byModel") or []):
                     if isinstance(item, dict) and item.get("id") and isinstance(item.get("series"), list):
-                        prev_mod_map[item["id"]] = dict(zip(prev_dates, item["series"]))
+                        c_id = _canonical_model_slug(item["id"])
+                        acc_d = prev_mod_map.setdefault(c_id, {})
+                        for pdt, pval in zip(prev_dates, item["series"]):
+                            acc_d[pdt] = round(acc_d.get(pdt, 0.0) + float(pval or 0.0), 2)
                 merged_dates = sorted(set(prev_dates) | set(dates_30))[-365:]
 
                 by_provider = []
