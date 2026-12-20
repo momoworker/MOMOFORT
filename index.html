@@ -1784,7 +1784,7 @@
 
       <!-- [v80.76] 주도주·매매 통합 하위 탭 바 (공개 탐색: 초입·진행·이탈 | 개인 영역: 보유 감시·매매 복기) -->
       <nav id="hub-sub-nav-bar" class="mt-0.5 pt-0.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
-        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 시작(1~6주) 신규 주도주 후보">
+        <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 시작(0~6주(첫 주 포함)) 신규 주도주 후보">
           초입<span class="t2-sub-hint">정배열 시작</span>
         </button>
         <button id="tab-progress" type="button" onclick="switchTab('progress')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 추세 유지 중인 주도주">
@@ -2122,9 +2122,9 @@
       <!-- [v80.76] P1-2-2 등급 · 상태 인라인 범례 바 (단일 소스 규칙 동기화) -->
       <div id="screener-legend-bar" class="legend-inline-bar">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span class="inline-flex items-center gap-1" title="B = 주봉 완전정배열 1~6주차 · 준비기간 20주 이상 · 비과열(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건 충족 (초입 후보 기술 7.0/12 미만 제외)">
+          <span class="inline-flex items-center gap-1" title="B = 주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 비과열(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건 충족 (초입 후보 기술 7.0/12 미만 제외)">
             <span class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 font-mono font-bold text-[10px]">B</span>
-            <span>매수 검토 <span class="text-gray-400">(1~6주·준비20주↑·비과열·52주선 유지)</span></span>
+            <span>매수 검토 <span class="text-gray-400">(0~6주(첫 주 포함)·준비20주↑·비과열·52주선 유지)</span></span>
           </span>
           <span class="inline-flex items-center gap-1" title="추세 관찰 구간 (조건 일부 미충족 또는 대기)">
             <span class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-200 font-mono font-bold text-[10px]">W</span>
@@ -2134,7 +2134,7 @@
           <span class="inline-flex items-center gap-1.5 text-emerald-300 font-semibold"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>
           <span class="inline-flex items-center gap-1.5 text-amber-300 font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>
           <span class="inline-flex items-center gap-1.5 text-rose-300 font-semibold"><span class="status-dot status-dot-danger" aria-hidden="true"></span>이격과대·눌림대기</span>
-          <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다.</span>
+          <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다. <span class="text-gray-300">(밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정)</span></span>
         </div>
         <button type="button" onclick="openRulesGuideModal('glossary')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-semibold text-blue-300 transition shrink-0">약어·용어 사전 ?</button>
       </div>
@@ -2587,7 +2587,7 @@
           </div>
         </div>
         <div id="det-onset-buy-plan-box" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs font-mono"></div>
-        <div class="text-[11px] text-gray-400 px-1 space-y-1 leading-relaxed"><div class="text-gray-300"><strong class="text-cyan-300">공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-500">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><div>손절 우선순위: ① <strong class="text-gray-200">주봉 확정(그 주 마지막 거래일) 종가</strong>가 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 주중 일별 이탈은 '주봉 확정 대기' 경보 → ③ <strong class="text-gray-200">급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절합니다.</div></div>
+        <div class="text-[11px] text-gray-400 px-1 space-y-1 leading-relaxed"><div class="text-gray-300"><strong class="text-cyan-300">공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-500">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><div>손절 우선순위 (한·미 동일): ① 장중 방어선 하향은 이탈이 아닌 <strong class="text-amber-300">경계</strong> 표시만 → ② 정규장 종가가 방어선보다 <strong class="text-gray-200">0.5% 넘게 아래(-0.5% 버퍼)</strong>에서 마감하면 1일차 경계, <strong class="text-gray-200">2거래일 연속 종가 하향 시 이탈 확정</strong> → ③ 단, <strong class="text-rose-300">급락 백스톱(3.5×ATR)</strong> 하향은 2일을 기다리지 않고 장중·1일 즉시 이탈 확정합니다.</div></div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
           <div class="bg-[#0d1117] border border-gray-800 rounded-lg p-2.5 space-y-1">
@@ -3842,7 +3842,7 @@
                   <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 0~6주(첫 주 포함) 확정 진입 구간 (신규 검토)</li>
                   <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
                   <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 52주 고점 대비 MDD -20% 내외 조정 (근거 재점검)</li>
-                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · 52주 고점 대비 MDD -25% 초과 · 주봉 확정 ATR 방어선(최근 20주 종가 고점 − 2.5×ATR, 장중 고점 아님) 또는 일별 급락 백스톱(20주 종가 고점 − 3.5×ATR) 하회</li>
+                  <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · 52주 고점 대비 MDD -25% 초과 · 정규장 종가 기준 ATR 방어선(최근 20주 종가 고점 − 2.5×ATR, 장중 고점 아님) 대비 <strong>-0.5% 버퍼 2거래일 연속 하향</strong>(장중·1일차는 경계) 또는 <strong>3.5×ATR 급락 백스톱</strong> 즉시 하향 (한국장·미국장 동일)</li>
                   <li>• <strong class="text-gray-200">MDD vs ATR 방어선 구분</strong>: MDD(20% 경계 / 25% 이탈)는 <em>52주 최고가 대비 실제 하락폭</em> 기준이며, ATR 방어선 거리(예: -20%~-35%)는 개별 종목의 주봉 변동성 폭(2.5×ATR)을 반영한 <em>예상 손절 폭</em>으로 별개 기준입니다.</li>
                 </ul>
               </div>
@@ -3867,7 +3867,9 @@
         <div id="rules-sec-sources" class="bg-[#161b22] rounded-xl border border-gray-800 p-5 space-y-2.5 text-xs text-gray-300">
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
-
+          <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
+            <span><strong class="text-gray-200">MOMOFORT v81.85</strong> · 변경 이력: 한·미 ATR 방어선 이탈 규칙(장중 경계 + 정규장 종가 0.5% 버퍼 2거래일 연속 확정 + 3.5×ATR 백스톱 즉시 이탈) 및 화면·가이드 동기화 반영</span>
+          </div>
         </div>
 
       <!-- 🇺🇸 미국판: MOMOFORT US Investment Playbook (Aligned with Selling Out) -->
@@ -3903,7 +3905,7 @@
                 <li><strong>Not Price Alone</strong>: Never sell merely because a stock is up (fear of losing gains) or down (panic), nor try to time temporary dips.</li>
                 <li><strong>Thesis Integrity</strong>: Reduce or exit when the core business thesis (growth, margins, cash flow, moat) genuinely deteriorates.</li>
                 <li><strong>Relative Selection &amp; Opportunity Cost</strong>: Ask where proceeds will go &mdash; switch only into a clearly superior risk-adjusted alternative, net of taxes and friction.</li>
-                <li><strong>Risk Alerts vs. Core Sizing</strong>: Treat Weekly ATR Stop (2.2&times;ATR) &amp; alignment breaks as <em>mandatory review triggers</em> (strict stop for tactical swings; thesis &amp; concentration review for core compounders).</li>
+                <li><strong>Risk Alerts vs. Core Sizing</strong>: Treat Weekly ATR Stop (2.5&times;ATR; intraday breach is warning only, confirmed exit after 2 consecutive closes below -0.5% buffer, immediate exit on 3.5&times;ATR hard backstop) &amp; alignment breaks as <em>mandatory review triggers</em>.</li>
               </ul>
             </div>
           </div>
@@ -4338,7 +4340,9 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    let STAGE_COUNTS = { onset: 20, progress: 3, warning: 2, longterm: 0, exit: 5 };
+    const MOMOFORT_APP_VERSION = 'v81.85';
+    let STAGE_COUNTS_LOADED = false;
+    let STAGE_COUNTS = { onset: null, progress: null, warning: null, longterm: null, exit: null };
     let PARTICIPATION = { marketName: '코스닥', date: '2026-11-16', totalScanned: 1835, upRatio: 20.66, downRatio: 77.16, high52wRatio: 19.14, low52wRatio: 31.24, netBreadth: -56.5, netHighLow: -12.1 };
     let CREDIT_DATA = { date: '2026-11-13', totalTrillion: '26.0 조원', chg1w: '-8.4%', chg1m: '-19.4%', chg1y: '+0.5%', chgPeak: '-32.7%', peakInfo: '38.6 조원 (2026-06-24)', rows: [] };
     let STOCKS_DATA = [];
@@ -5957,9 +5961,13 @@
           return stock.stage === 'onset';
         })();
         const alignTag = _isFull52 ? '완전정배열(52주)' : '단기정배열';
-        const alignWeeksDisp = Number(stock.alignWeeks || 0) <= 0 ? '1주차(신규)' : `${stock.alignWeeks}주`;
+        const alignWeeksDisp = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
         const _metaPriceDate = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : '';
-        const _isNewOnset = stock.stage === 'onset' && (Number(stock.alignWeeks || 0) <= 0 || (stock.onsetDate && _metaPriceDate && stock.onsetDate === _metaPriceDate));
+        const _metaNewTickers = (typeof DATA_META !== 'undefined' && DATA_META && Array.isArray(DATA_META.newlyAddedOnsetTickers)) ? DATA_META.newlyAddedOnsetTickers : [];
+        const _isNewOnset = stock.stage === 'onset' && (
+          (stock.onsetDate && _metaPriceDate && stock.onsetDate === _metaPriceDate) ||
+          (_metaNewTickers.length > 0 && _metaNewTickers.includes(stock.ticker))
+        );
         const newOnsetPill = _isNewOnset
           ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold shrink-0" title="신규 초입 편입 종목">NEW</span>'
           : '';
@@ -6112,9 +6120,10 @@
             const _hi = _r(Math.max(_lo * 1.02, _cP));
             return `${formatStockPrice(_lo, stock)}~${formatStockPrice(_hi, stock)}`;
           })() : null;
-          const _tAlignW = Number(stock.alignWeeks || 0) <= 0 ? '1주차(신규)' : `${stock.alignWeeks}주`;
+          const _tAlignW = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
           const _tMetaDt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : '';
-          const _tNewTag = (stock.stage === 'onset' && (Number(stock.alignWeeks || 0) <= 0 || (stock.onsetDate && _tMetaDt && stock.onsetDate === _tMetaDt)))
+          const _tMetaNewList = (typeof DATA_META !== 'undefined' && DATA_META && Array.isArray(DATA_META.newlyAddedOnsetTickers)) ? DATA_META.newlyAddedOnsetTickers : [];
+          const _tNewTag = (stock.stage === 'onset' && ((stock.onsetDate && _tMetaDt && stock.onsetDate === _tMetaDt) || (_tMetaNewList.length > 0 && _tMetaNewList.includes(stock.ticker))))
             ? ' <span class="px-1 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-mono font-extrabold align-middle">NEW</span>'
             : '';
           const _tSrcTag = stock._isLiveQuote
@@ -6160,7 +6169,7 @@
                 <th class="hidden sm:table-cell px-2.5 py-2 text-center">#</th>
                 <th class="col-sticky-name px-2.5 py-2">종목</th>
                 <th class="px-2.5 py-2 text-right">현재가</th>
-                <th class="px-2 py-2 text-center" title="B = 매수 검토 (1~6주 · 준비 20주↑ · 비과열 · 52주선 급락 아님) / W = 관찰 (종합 27점 = 기술12+수급15, 초입 후보 기술 7.0/12 미만 제외)">등급</th>
+                <th class="px-2 py-2 text-center" title="B = 매수 검토 (0~6주(첫 주 포함) · 준비 20주↑ · 비과열 · 52주선 급락 아님) / W = 관찰 (종합 27점 = 기술12+수급15, 초입 후보 기술 7.0/12 미만 제외)">등급</th>
                 <th class="px-2.5 py-2 text-right" title="종합 점수 = 기술(기, 12점 만점) + 수급(수, 15점 만점)">점수</th>
                 <th class="px-2.5 py-2 text-right" title="상대강도(Relative Strength): 시장 전체 종목 중 주가 강도 백분위(1~99)">RS</th>
                 <th class="px-2.5 py-2 text-center" title="현재가의 매수 밴드 대비 위치 (적정권 / 눌림대기 / 이격과대)">매수 상태</th>
@@ -14165,7 +14174,7 @@
           </div>
         </div>
         <div class="px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-gray-800 text-[11px] text-gray-300 leading-relaxed">
-          <div class="text-gray-200 mb-1"><strong class="text-cyan-300">방어선 공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-400">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><strong class="text-blue-300">손절 기준 우선순위</strong>: ① <strong>주봉 확정(그 주 마지막 거래일) 종가</strong>가 주봉 ATR 방어선(2.5×ATR)을 밑돌면 다음 거래일 시가 청산 → ② 그 전의 장중·일별 이탈은 '주봉 확정 대기' 경보로만 표시(매도 아님) → ③ <strong>급락 백스톱(3.5×ATR)</strong> 이탈은 확정을 기다리지 않고 즉시 축소·손절
+          <div class="text-gray-200 mb-1"><strong class="text-cyan-300">방어선 공식(B안)</strong>: 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 <span class="text-gray-400">(장중 고점 아님)</span> · 백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14</div><strong class="text-blue-300">손절 기준 우선순위 (한·미 동일)</strong>: ① 장중 방어선 하향은 <strong>경계</strong> 표시만(이탈 아님) → ② 정규장 종가가 ATR 방어선(2.5×ATR) 대비 <strong>-0.5% 버퍼 아래</strong>에서 마감하면 1일차 경계, <strong>2거래일 연속 종가 하향 시 이탈 확정</strong> → ③ <strong>급락 백스톱(3.5×ATR)</strong> 하향은 2일을 기다리지 않고 장중·1일 즉시 이탈 확정
         </div>
         <div class="space-y-1 pt-1">
           <div class="text-[10px] text-gray-400 font-semibold">최근 변경 이력 (${(cfg.history || []).length}건)</div>
@@ -20343,20 +20352,23 @@
           ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-0.5 bg-blue-600/15 text-blue-400 border border-blue-500/40'
           : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-0.5 text-gray-400 hover:text-gray-200 border border-transparent');
         if (STAGE_LABELS[t]) {
-          let cnt = 0;
-          if (t === 'progress') {
-            const sc = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS) ? STAGE_COUNTS : null;
-            cnt = sc && sc.progress != null
-              ? (Number(sc.progress || 0) + Number(sc.longterm || 0) + Number(sc.warning || 0))
-              : (STOCKS_DATA || []).filter(s => s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning').length;
-          } else {
-            cnt = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[t] != null)
-              ? STAGE_COUNTS[t]
-              : (STOCKS_DATA || []).filter(s => s.stage === t).length;
+          let cntDisp = '–';
+          const hasData = (typeof STAGE_COUNTS_LOADED !== 'undefined' && STAGE_COUNTS_LOADED) || ((STOCKS_DATA || []).length > 0);
+          if (hasData) {
+            if (t === 'progress') {
+              const sc = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS) ? STAGE_COUNTS : null;
+              cntDisp = sc && sc.progress != null
+                ? (Number(sc.progress || 0) + Number(sc.longterm || 0) + Number(sc.warning || 0))
+                : (STOCKS_DATA || []).filter(s => s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning').length;
+            } else {
+              cntDisp = (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[t] != null)
+                ? STAGE_COUNTS[t]
+                : (STOCKS_DATA || []).filter(s => s.stage === t).length;
+            }
           }
           const STAGE_HINTS = { onset: '정배열 시작', progress: '추세 유지', exit: '추세 이탈·점검' };
           const hintHtml = STAGE_HINTS[t] ? `<span class="t2-sub-hint">${STAGE_HINTS[t]}</span>` : '';
-          el.innerHTML = `${STAGE_LABELS[t]}${hintHtml}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cnt})</span>`;
+          el.innerHTML = `${STAGE_LABELS[t]}${hintHtml}<span class="text-[11px] font-mono opacity-65 ml-0.5">(${cntDisp})</span>`;
         }
       });
 
@@ -20952,7 +20964,7 @@
           const thermo = _studySafeVal(thermoNum, '점');
           const thermoNote = thermoNum == null ? '시장 온도 집계 중' : (thermoNum >= 60 ? '강세 우호 구간 참고' : (thermoNum >= 40 ? '중립·경계 구간 참고' : '위험 구간 참고 — 보수적 대응 검토'));
           const onset = _studyGetStageCount('onset');
-          const onsetNote = onset == null ? '초입 후보 스캔 중' : '시총 2,000억↑ · 주봉 정배열 1~6주 후보';
+          const onsetNote = onset == null ? '초입 후보 스캔 중' : '시총 2,000억↑ · 주봉 정배열 0~6주(첫 주 포함) 후보';
           const warn = _studyGetStageCount('warning');
           const warnNote = warn == null ? '경계 종목 점검 중' : (warn > 0 ? '고점 대비 변동이 커진 종목 점검 참고' : '현재 경계 구간 진입 종목 없음');
           return [
@@ -20979,8 +20991,8 @@
           {
             heading: '2. 초입 탭의 실제 선별 조건 이해하기',
             bullets: [
-              '모모포트 한국장 유니버스는 시가총액 2,000억 원 이상 종목만 포함하는 하드 필터입니다. 그중 주봉 4선(4·13·26·52주선) 정배열 1~6주 구간이 초입 탭에 표시됩니다.',
-              'B등급(매수 검토)은 주봉 완전정배열 1~6주차 · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 충족해야 부여됩니다(초입 후보 단계에서 기술점수 7.0/12 미만은 제외). 초입 1~6주는 백테스트상 평균 수익은 양수였으나 중앙값은 음수였으므로, 추격 위험을 줄이려는 선별 후보 구간으로 보고 실적·매수밴드를 교차 점검합니다.'
+              '모모포트 한국장 유니버스는 시가총액 2,000억 원 이상 종목만 포함하는 하드 필터입니다. 그중 주봉 4선(4·13·26·52주선) 정배열 0~6주(첫 주 포함) 구간이 초입 탭에 표시됩니다.',
+              'B등급(매수 검토)은 주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 충족해야 부여됩니다(초입 후보 단계에서 기술점수 7.0/12 미만은 제외). 초입 0~6주(첫 주 포함)는 백테스트상 평균 수익은 양수였으나 중앙값은 음수였으므로, 추격 위험을 줄이려는 선별 후보 구간으로 보고 실적·매수밴드를 교차 점검합니다.'
             ]
           },
           {
@@ -21075,7 +21087,7 @@
         summary: [
           '이동평균선은 일정 기간 종가의 단순평균입니다. 거래량 가중치나 보유자 교체를 반영하지 않으므로 투자자들의 실제 평균 매수 단가와는 다릅니다.',
           '정배열은 짧은 이동평균선이 긴 이동평균선 위에 놓인 가격 추세 구조입니다. 가격 흐름이 우상향으로 정렬됐다는 뜻이지, 보유자 대부분이 수익 중이라거나 기관 매집·실적 개선이 완성됐다는 직접 증거는 아닙니다.',
-          '모모포트는 일봉 노이즈를 줄이기 위해 시총 2,000억 원 이상 종목 중 주봉 4선(4·13·26·52주선) 정배열 1~6주 구간을 초입으로 분류하며, B등급은 정배열 1~6주차 · 준비기간 20주 이상 · 비과열 · 52주선 급락 아님 4조건을 모두 충족해야 합니다(초입 후보 단계에서 기술점수 7.0/12 미만 제외).'
+          '모모포트는 일봉 노이즈를 줄이기 위해 시총 2,000억 원 이상 종목 중 주봉 4선(4·13·26·52주선) 정배열 0~6주(첫 주 포함) 구간을 초입으로 분류하며, B등급은 정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 비과열 · 52주선 급락 아님 4조건을 모두 충족해야 합니다(초입 후보 단계에서 기술점수 7.0/12 미만 제외).'
         ],
         liveLink: { tab: 'onset', label: '주봉 정배열 초입 종목 보기' },
         getLiveMetrics: () => {
@@ -21084,7 +21096,7 @@
           const p = (typeof PARTICIPATION !== 'undefined' && PARTICIPATION) ? PARTICIPATION : null;
           const up20 = p && p.upRatio != null ? _studySafeVal(p.upRatio, '%') : null;
           return [
-            { label: '주봉 정배열 초입', value: _studySafeVal(onset, '종목'), interp: '4·13·26·52주 정배열 1~6주 후보', tab: 'onset', linkText: '초입 보기' },
+            { label: '주봉 정배열 초입', value: _studySafeVal(onset, '종목'), interp: '4·13·26·52주 정배열 0~6주(첫 주 포함) 후보', tab: 'onset', linkText: '초입 보기' },
             { label: '정배열 추세 진행', value: _studySafeVal(prog, '종목'), interp: '주봉 정배열을 유지 중인 종목', tab: 'progress', linkText: '진행 보기' },
             { label: '시장 상승 참여도', value: up20, interp: '시장 전반의 가격 흐름 확산 참고', tab: 'participation', linkText: '참여도 보기' }
           ];
@@ -21094,7 +21106,7 @@
           { title: '역배열 하락 · 횡보', sub: '단기선이 장기선 아래 위치' },
           { title: '주봉 추세 전환 시도', sub: '단기선부터 순차 상향 교차' },
           { title: '4·13·26·52주선 정배열', sub: '주봉 4선 가격 구조 정렬' },
-          { title: '모모포트 "초입" 선별', sub: '1~6주 · 준비 20주↑ · 비과열 · 52주선 유지' }
+          { title: '모모포트 "초입" 선별', sub: '0~6주(첫 주 포함) · 준비 20주↑ · 비과열 · 52주선 유지' }
         ],
         sections: [
           {
@@ -21119,7 +21131,7 @@
           },
           {
             myth: '주봉 정배열 초입에 들어가면 무조건 손익비가 좋다.',
-            reality: '초입 1~6주는 추격 위험을 줄이려는 선별 구간이지 수익을 보장하는 구간이 아닙니다. 실제로는 실패 사례도 나오므로 비중 조절과 방어선 기준이 함께 필요합니다.'
+            reality: '초입 0~6주(첫 주 포함)는 추격 위험을 줄이려는 선별 구간이지 수익을 보장하는 구간이 아닙니다. 실제로는 실패 사례도 나오므로 비중 조절과 방어선 기준이 함께 필요합니다.'
           }
         ]
       },
@@ -22196,7 +22208,7 @@
           { title: '시장 vs 이론 베이시스', sub: '금리·배당·비용 감안 차익 판단' },
           { title: '만기 전 분산 롤오버', sub: '차근월물로 포지션 순차 이월' },
           { title: '만기일 동시호가 청산', sub: '잔여 차익잔고 일괄 청산 집중' },
-          { title: '마지막 거래일 종가 확인', sub: '주봉 방어선 확정 · 다음 거래일 시가 청산' }
+          { title: '정규장 종가 2거래일 확인', sub: '-0.5% 버퍼 2거래일 연속 하향 확정 · 3.5×ATR 즉시 이탈' }
         ],
         sections: [
           {
@@ -22207,10 +22219,10 @@
             ]
           },
           {
-            heading: '2. 만기일 대응과 모모포트 주봉 확정 기준',
+            heading: '2. 만기일 대응과 모모포트 종가 확정 기준',
             bullets: [
-              '만기일 동시호가(15:20~15:30)에는 잔여 차익잔고 청산으로 대형주 호가가 일시 출렁일 수 있으므로, 당일 막판 변동에 성급히 반응하기보다 그 주 마지막 거래일 종가 기준으로 추세와 방어선을 점검합니다.',
-              '만기일 다음 날 주가가 반드시 원래 자리로 되돌아온다는 보장은 없으며, 이탈 확정 후 다음 거래일 시가 청산 시 갭 변동 위험도 함께 고려해야 합니다.'
+              '만기일 동시호가(15:20~15:30)에는 잔여 차익잔고 청산으로 대형주 호가가 일시 출렁일 수 있으므로, 장중 변동이나 단 하루의 출렁임에 성급히 반응하기보다 정규장 종가 기준 방어선 -0.5% 버퍼 2거래일 연속 하향 여부(급락 3.5×ATR 백스톱은 즉시)로 추세를 점검합니다.',
+              '만기일 다음 날 주가가 반드시 원래 자리로 되돌아온다는 보장은 없으며, 2거래일 연속 종가 이탈 확정 후 청산할 때도 시가·장중 갭 변동 위험을 함께 고려해야 합니다.'
             ]
           }
         ],
@@ -22481,8 +22493,8 @@
         whereInApp: '초입·진행 탭의 종목 카드 점수(기술/12 + 수급/15 = 종합 27점)와 B/W 배지, 그리고 상단 규칙 가이드의 정량 기준표를 함께 대조해 보세요.',
         summary: [
           '모모포트 스크리너는 시총 2,000억 원 이상 KRX 전 종목을 대상으로 기술 12점(정배열 초입 3 + 바닥 응축 3 + 주도 섹터·RS 2 + 변동성 수축 1 + 거래대금 회복 1 + 과열 방지 1 + 유동성·시총 1)과 수급 15점을 합산해 종합 27점 만점으로 순위를 매깁니다.',
-          '종합 점수가 높아도 매수 검토 등급인 B등급을 받으려면 주봉 완전정배열 1~6주차 · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 통과해야 합니다(초입 후보 단계에서 기술점수 7.0/12 미만은 제외). 4조건 중 하나라도 충족하지 못하면 고득점이어도 W(관찰) 등급으로 분리됩니다.',
-          '주봉 추세 상태는 초입(1~6주 진입 검토) → 진행/장기(추세 확산 보유) → 경계(고점 대비 −20% 내외 조정·점검) → 이탈(2.5×ATR 주봉 방어선 또는 3.5×ATR 백스톱 하회) 4단계 흐름으로 관리합니다.'
+          '종합 점수가 높아도 매수 검토 등급인 B등급을 받으려면 주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 통과해야 합니다(초입 후보 단계에서 기술점수 7.0/12 미만은 제외). 4조건 중 하나라도 충족하지 못하면 고득점이어도 W(관찰) 등급으로 분리됩니다.',
+          '주봉 추세 상태는 초입(0~6주(첫 주 포함) 진입 검토) → 진행/장기(추세 확산 보유) → 경계(고점 대비 −20% 내외 조정·장중 또는 1일차 방어선 하향 점검) → 이탈(정규장 종가 2.5×ATR 방어선 -0.5% 버퍼 2거래일 연속 하향 또는 3.5×ATR 백스톱 즉시 하향, 한·미 동일) 4단계 흐름으로 관리합니다.'
         ],
         liveLink: { tab: 'onset', label: '초입 탭에서 B/W 등급과 27점 스코어 보기' },
         getLiveMetrics: () => {
@@ -22490,7 +22502,7 @@
           const prog = _studyGetStageCount('progress');
           const warn = _studyGetStageCount('warning');
           return [
-            { label: '초입 (B/W 후보)', value: _studySafeVal(onset, '종목'), interp: '1~6주·준비 20주↑·비과열·52주선 유지 시 B등급', tab: 'onset', linkText: '초입 보기' },
+            { label: '초입 (B/W 후보)', value: _studySafeVal(onset, '종목'), interp: '0~6주(첫 주 포함)·준비 20주↑·비과열·52주선 유지 시 B등급', tab: 'onset', linkText: '초입 보기' },
             { label: '추세 진행 · 장기', value: _studySafeVal(prog, '종목'), interp: '정배열 확산 유지 구간', tab: 'progress', linkText: '진행 보기' },
             { label: '경계 종목', value: _studySafeVal(warn, '종목'), interp: '고점 대비 조정 · 근거 재점검 구간', tab: 'progress', linkText: '경계 보기' }
           ];
@@ -22498,7 +22510,7 @@
         flowTitle: '모모포트 종목 선별: 27점 산출 → B/W 적격 판정 → 밴드 확인',
         flowNodes: [
           { title: '기술 12점 + 수급 15점', sub: '종합 27점 정량 강도 산출' },
-          { title: 'B / W 적격 등급 분리', sub: '1~6주·준비 20주↑·비과열·52주선 유지 → B' },
+          { title: 'B / W 적격 등급 분리', sub: '0~6주(첫 주 포함)·준비 20주↑·비과열·52주선 유지 → B' },
           { title: '매수밴드 상태 점검', sub: '적정권 / 눌림대기 / 이격과대' },
           { title: '4단계 추세 추적 관리', sub: '초입 → 진행/장기 → 경계 → 이탈' }
         ],
@@ -22513,7 +22525,7 @@
           {
             heading: '2. 왜 종합 점수가 높은데 W(관찰) 등급이 나오나',
             bullets: [
-              '수급 점수만 일시적으로 높게 튀더라도 정배열 1~6주차가 아니거나, 준비기간이 20주 미만이거나, 과열(종가 > 13주선×1.35 또는 26주선×1.60)이거나, 52주선이 급락(4주 전×0.99 미만)한 경우에는 B등급에서 제외해 W(관찰)로 분리합니다(초입 후보 진입 자체는 기술점수 7.0/12 미만 제외).',
+              '수급 점수만 일시적으로 높게 튀더라도 정배열 0~6주차(첫 주 포함)가 아니거나, 준비기간이 20주 미만이거나, 과열(종가 > 13주선×1.35 또는 26주선×1.60)이거나, 52주선이 급락(4주 전×0.99 미만)한 경우에는 B등급에서 제외해 W(관찰)로 분리합니다(초입 후보 진입 자체는 기술점수 7.0/12 미만 제외).',
               '또한 B등급을 받았더라도 현재가가 매수밴드 상단을 크게 넘어선 "이격과대" 상태라면 즉시 추격하지 않고 눌림대기 구간으로 걸러 봅니다.'
             ]
           }
@@ -22525,7 +22537,7 @@
           },
           {
             myth: '경계 단계에 들어가면 즉시 전량 손절해야 한다.',
-            reality: '경계는 고점 대비 조정이 깊어져 근거를 재점검하라는 주의 신호이며, 실제 추세 이탈 확정은 주봉 2.5×ATR 방어선(주 마지막 거래일 종가) 또는 일별 3.5×ATR 백스톱 하회로 판정합니다.'
+            reality: '경계는 고점 대비 조정(−20%)이나 장중·1일차 방어선 하향 시 근거를 재점검하라는 주의 신호이며, 실제 추세 이탈 확정은 정규장 종가 기준 2.5×ATR 방어선 -0.5% 버퍼 2거래일 연속 하향 또는 3.5×ATR 백스톱 즉시 하향(한·미 동일)으로 판정합니다.'
           }
         ]
       },
@@ -22542,7 +22554,7 @@
         summary: [
           '모모포트의 RS(Relative Strength)는 지수 대비 초과수익률이 아니라, 시총 2,000억 원 이상 유니버스 종목들의 최근 3·6·9·12개월 수익률을 가중 합산해 1~99 백분위로 표시한 순위입니다.',
           '예를 들어 RS 90은 유니버스 종목 중 상위 약 10% 구간, RS 98은 상위 약 2% 구간에 속하는 과거 수익률 강도를 뜻합니다.',
-          'RS는 어디까지나 과거 주가 수익률 순위이지, 기관 자금 유입이나 저항 매물 감소, 실적 모멘텀을 직접 측정하는 지표가 아닙니다. 주봉 4선 정배열(4·13·26·52주선), B등급 4조건(1~6주·준비 20주↑·비과열·52주선 유지), 매수밴드·방어선과 함께 봐야 합니다.'
+          'RS는 어디까지나 과거 주가 수익률 순위이지, 기관 자금 유입이나 저항 매물 감소, 실적 모멘텀을 직접 측정하는 지표가 아닙니다. 주봉 4선 정배열(4·13·26·52주선), B등급 4조건(0~6주(첫 주 포함)·준비 20주↑·비과열·52주선 유지), 매수밴드·방어선과 함께 봐야 합니다.'
         ],
         liveLink: { tab: 'onset', label: 'RS순으로 초입 종목 정렬해 보기' },
         getLiveMetrics: () => {
@@ -22559,7 +22571,7 @@
         flowNodes: [
           { title: '유니버스 2,000억↑', sub: '하드 필터 통과 종목 대상' },
           { title: '3·6·9·12개월 가중 수익률', sub: '유니버스 내 1~99 백분위(RS)' },
-          { title: '4·13·26·52주선 정배열', sub: 'B등급: 1~6주·준비 20주↑·비과열·52주선 유지' },
+          { title: '4·13·26·52주선 정배열', sub: 'B등급: 0~6주(첫 주 포함)·준비 20주↑·비과열·52주선 유지' },
           { title: '이격 · 방어선 거리 점검', sub: '단기 과열·추격 위험 확인' }
         ],
         sections: [
@@ -22804,35 +22816,35 @@
             { label: '방어선 기준일', value: dt, interp: '20주 종가 고점 · 주봉 ATR14 자동 산출', tab: 'portfolio', linkText: '보유 감시 보기' }
           ];
         },
-        flowTitle: '2단 ATR 방어선 확정 및 청산 흐름',
+        flowTitle: 'ATR 방어선 0.5% 버퍼 · 2거래일 확정 및 백스톱 흐름 (한·미 동일)',
         flowNodes: [
           { title: '20주 종가 고점 · 주봉 ATR14', sub: '정배열 유지 중 직전 값 이상 유지(래칫) · 이탈 시 재계산' },
-          { title: '주중 2.5×ATR 일시 이탈', sub: '주중 노이즈 대기 · 종가 미확정' },
-          { title: '마지막 거래일 종가 2.5× 이탈', sub: '1차 이탈 확정 → 다음 거래일 시가 청산' },
-          { title: '일별 종가 3.5×ATR 이탈', sub: '2차 급락 백스톱 → 다음 거래일 시가 청산' }
+          { title: '장중 하향 · 1일차 종가 -0.5% 하향', sub: '이탈 아님 · 경계 표시만(1/2일 확인 중)' },
+          { title: '2거래일 연속 종가 -0.5% 하향', sub: '정규장 종가 기준 이탈 확정' },
+          { title: '3.5×ATR 급락 백스톱 하향', sub: '2일 대기 없이 장중·1일 즉시 이탈 확정' }
         ],
         sections: [
           {
             heading: '1. 주봉 ATR14 기반 방어선 거리 실제 계산 예시',
             bullets: [
               '예시 종목: 20주 종가 최고가 50,000원, 현재가 48,000원, 주봉 ATR14(14주 평균 주간 변동폭)가 3,000원이라고 가정합니다.',
-              '1차 주봉 방어선 = 50,000 − (2.5 × 3,000) = 42,500원. 현재가(48,000원) 대비 거리는 (42,500 − 48,000) ÷ 48,000 = 약 −11.5%입니다.',
-              '2차 급락 백스톱 = 50,000 − (3.5 × 3,000) = 39,500원(현재가 대비 약 −17.7%). 주중이라도 일별 종가가 39,500원 아래로 마감하면 2차 백스톱 이탈로 판정해 다음 거래일 시가 청산을 검토합니다.',
+              '1차 주봉 방어선 = 50,000 − (2.5 × 3,000) = 42,500원(현재가 대비 약 −11.5%). 장중 하향은 경계만 표시하며, 정규장 종가가 방어선 대비 0.5% 버퍼(42,287원) 아래로 1일차 마감 시 경계, 2거래일 연속 마감 시 이탈 확정입니다.',
+              '2차 급락 백스톱 = 50,000 − (3.5 × 3,000) = 39,500원(현재가 대비 약 −17.7%). 39,500원 아래로 하향하면 2거래일을 기다리지 않고 장중·1일 즉시 이탈로 확정합니다(한국장·미국장 동일).',
               '반대로 주봉 ATR14가 1,500원으로 변동성이 작은 종목이라면 1차 방어선은 46,250원(현재가 대비 약 −3.6%)으로 더 촘촘하게 산출됩니다.'
             ]
           },
           {
-            heading: '2. 주봉 확정과 3.5×ATR 백스톱의 역할 분담 및 트레이드오프',
+            heading: '2. 0.5% 버퍼·2거래일 확정과 3.5×ATR 백스톱의 역할 분담',
             bullets: [
-              '1차 주봉 확정(그 주 마지막 거래일 종가): 손실을 최소화하는 장치가 아니라, 주중 흔들림에 덜 털리도록 돕는 "보유 연장 장치"입니다. 상승장에서는 추세를 길게 가져가는 데 유리할 수 있지만, 약세장에서는 일별 손절보다 매도가 늦어져 손실이 커질 수 있는 트레이드오프가 있습니다.',
-              '2차 3.5×ATR 백스톱(일별 종가): 수익을 높이는 장치가 아니라 큰 급락 구간에서 손실 확대를 줄이기 위한 급락 보험입니다. 다만 갭 하락이나 하한가에서는 백스톱 가격보다 아래에서 체결될 수 있습니다.'
+              '1차 방어선(0.5% 버퍼 + 2거래일 연속 종가 확정): 1틱 흔들림과 장중 노이즈에 불필요하게 털리는 와리가리를 줄이기 위한 보유 연장 장치입니다. 장중 하향이나 1일차 종가 하향은 경계로만 표시하고, 2거래일 연속 조건 충족 시 이탈로 확정합니다.',
+              '2차 3.5×ATR 급락 백스톱: 2일을 기다리다 큰 손실이 나는 상황을 막는 급락 보험으로, 장중이라도 백스톱 하향 시 즉시 이탈 확정합니다. 다만 갭 하락이나 하한가에서는 백스톱 가격보다 아래에서 체결될 수 있습니다.'
             ]
           }
         ],
         myths: [
           {
-            myth: '주봉 확정 이탈은 무조건 손실을 줄여주는 방어 장치다.',
-            reality: '주봉 확정은 손실 방어보다 보유 연장에 초점을 둔 장치입니다. 주중 흔들림을 걸러주는 대신 급락 주간에는 일별 손절보다 대응이 며칠 늦어질 수 있습니다.'
+            myth: '장중에 방어선 아래로 살짝 내려가면 바로 이탈 확정이다.',
+            reality: '장중 하향은 경계 표시만 하며, 실제 이탈 확정은 정규장 종가가 방어선보다 0.5% 넘게 아래에서 2거래일 연속 마감할 때입니다. 단, 3.5×ATR 급락 백스톱 하향은 2일을 기다리지 않고 즉시 이탈합니다.'
           },
           {
             myth: 'ATR 방어선은 주가가 오를 때만 올라가고 절대 내려가지 않는다.',
@@ -23668,7 +23680,7 @@
     function applyPayloadToGlobals(d) {
       if (!d || typeof d !== 'object') return;
       DATA_META = d.meta || DATA_META;
-      STAGE_COUNTS = d.STAGE_COUNTS || STAGE_COUNTS;
+      if (d && d.STAGE_COUNTS) { STAGE_COUNTS = d.STAGE_COUNTS; STAGE_COUNTS_LOADED = true; }
       PARTICIPATION = d.PARTICIPATION || PARTICIPATION;
       CREDIT_DATA = d.CREDIT_DATA || CREDIT_DATA;
       const _etfExcludeRe = /(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))/i;
@@ -23731,12 +23743,14 @@
 
     async function loadDataAndInit() {
       loadSavedLocalState();
-      // 0ms 즉시 렌더링: 마지막 성공 스냅샷이 있으면 빈 화면('— / 계산중') 없이 바로 표시
+      // [v81.85] 부트 스냅샷 선렌더 가드: 스냅샷 priceDate가 오늘(KST)과 일치할 때만 즉시 렌더 (전날 숫자 핑퐁 노출 차단)
       try {
         const rawSnap = localStorage.getItem('momofort_boot_snap_v1');
         if (rawSnap) {
           const snap = JSON.parse(rawSnap);
-          if (snap && Array.isArray(snap.STOCKS_DATA) && snap.STOCKS_DATA.length) {
+          const _todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+          const _snapDt = String((snap && snap.meta && snap.meta.priceDate) || '');
+          if (snap && _snapDt === _todayKst && Array.isArray(snap.STOCKS_DATA) && snap.STOCKS_DATA.length) {
             applyPayloadToGlobals(snap);
             applySavedThemeAndFont();
             renderNightWatchStrip();
@@ -23801,8 +23815,8 @@
       if (provEl) provEl.textContent = DATA_META.provisionalStatus || '잠정(주중)';
       const vCount = (DATA_META.viewCount && DATA_META.viewCount > 0) ? DATA_META.viewCount : state.viewCount;
       const _vcb = document.getElementById('view-counter-badge'); if (_vcb) _vcb.textContent = '조회 ' + Number(vCount).toLocaleString();
-      const _cOn = document.getElementById('cnt-onset'); if (_cOn) _cOn.textContent = STAGE_COUNTS.onset ?? STOCKS_DATA.filter(s => s.stage === 'onset').length;
-      const _cPr = document.getElementById('cnt-progress'); if (_cPr) _cPr.textContent = STAGE_COUNTS.progress ?? STOCKS_DATA.filter(s => s.stage === 'progress').length;
+      const _cOn = document.getElementById('cnt-onset'); if (_cOn) _cOn.textContent = STAGE_COUNTS.onset ?? (STAGE_COUNTS_LOADED ? STOCKS_DATA.filter(s => s.stage === 'onset').length : '–');
+      const _cPr = document.getElementById('cnt-progress'); if (_cPr) _cPr.textContent = STAGE_COUNTS.progress != null ? (Number(STAGE_COUNTS.progress || 0) + Number(STAGE_COUNTS.longterm || 0) + Number(STAGE_COUNTS.warning || 0)) : (STAGE_COUNTS_LOADED ? STOCKS_DATA.filter(s => s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning').length : '–');
       const _cWa = document.getElementById('cnt-warning'); if (_cWa) _cWa.textContent = STAGE_COUNTS.warning ?? STOCKS_DATA.filter(s => s.stage === 'warning').length;
       const _cLt = document.getElementById('cnt-longterm'); if (_cLt) _cLt.textContent = STAGE_COUNTS.longterm ?? STOCKS_DATA.filter(s => s.stage === 'longterm').length;
       const _cEx = document.getElementById('cnt-exit'); if (_cEx) _cEx.textContent = STAGE_COUNTS.exit ?? STOCKS_DATA.filter(s => s.stage === 'exit').length;
@@ -26646,7 +26660,7 @@ document.addEventListener('keydown', (e) => {
 
     // 단일 소스 용어 사전 (화면 툴팁 · 범례 · 도움말 모달 공통 참조)
     window.MOMOFORT_GLOSSARY = [
-      { key: 'B', term: '등급 B (Buy Review)', cat: '등급', short: '매수 검토 구간 (1~6주 · 준비 20주↑ · 비과열 · 52주선 급락 아님)', detail: '주봉 완전정배열 1~6주차 · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 충족한 종목입니다. 초입 후보 단계에서 기술점수 7.0/12 미만은 제외됩니다.' },
+      { key: 'B', term: '등급 B (Buy Review)', cat: '등급', short: '매수 검토 구간 (0~6주(첫 주 포함) · 준비 20주↑ · 비과열 · 52주선 급락 아님)', detail: '주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 과열 아님(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건을 모두 충족한 종목입니다. 초입 후보 단계에서 기술점수 7.0/12 미만은 제외됩니다.' },
       { key: 'W', term: '등급 W (Watch)', cat: '등급', short: '추세 관찰 구간', detail: '주봉 정배열 추세는 형성됐으나 점수·주차 등 일부 조건을 추가 확인하며 관찰하는 단계입니다.' },
       { key: 'MTT', term: 'MTT (Minervini Trend Template)', cat: '추세', short: '마크 미너비니 8단계 추세 템플릿 충족 여부', detail: '현재가·50/150/200일 이동평균선 정배열, 52주 저점 대비 반등폭, 52주 고점 근접도, RS 등 8개 추세 조건을 점검합니다.' },
       { key: 'RS', term: 'RS (Relative Strength)', cat: '강도', short: '시장 내 전체 종목 대비 주가 상대강도 백분위 (1~99)', detail: '모모포트는 3·6·9·12개월 주가 수익률(한국은 3개월 40% · 6·9·12개월 각 20% 가중, 미국은 4기간 가중)을 합산해 시장 내 전체 종목 중 상위 몇 %인지 백분위로 나타냅니다. 80 이상을 강세 주도주로 봅니다.' },
@@ -26660,13 +26674,13 @@ document.addEventListener('keydown', (e) => {
       { key: 'Fwd PER', term: 'Fwd PER (선행 주가수익비율)', cat: '밸류', short: '향후 12개월 예상 순이익 기준 주가 배수', detail: '과거 실적이 아닌 향후 컨센서스 순이익 대비 주가 수준을 나타내며, 성장주의 현재 밸류에이션 부담을 가늠합니다.' },
       { key: 'PBR', term: 'PBR (주가순자산비율)', cat: '밸류', short: '자기자본(장부상 순자산) 대비 주가 배수', detail: '시가총액을 자기자본(순자산)으로 나눈 값으로, 경기민감주·금융주·자산주의 저평가 여부를 ROE와 함께 점검할 때 참고합니다.' },
       { key: 'ROE', term: 'ROE (자기자본이익률)', cat: '실적', short: '자기자본 대비 당기순이익 비율(%)', detail: '주주 자본을 얼마나 효율적으로 굴려 이익을 내는지 보여주는 지표로, 15% 이상을 고효율 우량 기업으로 평가합니다.' },
-      { key: '주봉 정배열', term: '주봉 정배열', cat: '추세', short: '주 단위 이동평균선들이 짧은 것부터 긴 것 순으로 위에서 아래로 늘어선 상태. 중기 상승 추세라는 뜻입니다.', detail: '모모포트에서는 4·13·26·52주 이동평균선이 차례로 정렬된 상태를 주봉 완전정배열로 정의하며, 주도주 초입(1~6주) 선별의 핵심 조건으로 씁니다.' },
+      { key: '주봉 정배열', term: '주봉 정배열', cat: '추세', short: '주 단위 이동평균선들이 짧은 것부터 긴 것 순으로 위에서 아래로 늘어선 상태. 중기 상승 추세라는 뜻입니다.', detail: '모모포트에서는 4·13·26·52주 이동평균선이 차례로 정렬된 상태를 주봉 완전정배열로 정의하며, 주도주 초입(0~6주(첫 주 포함)) 선별의 핵심 조건으로 씁니다.' },
       { key: '백스톱', term: '백스톱 (3.5×ATR)', cat: '리스크', short: '급락할 때 마지막으로 막아주는 비상 안전선. 평소 주봉 방어선보다 아래에 두어 치명적 손실을 차단합니다.', detail: '해당 주 마지막 거래일 종가 확정을 기다리다가 주중 급락으로 큰 손실을 입는 일을 막기 위해, 20주 종가 고점 대비 3.5×ATR14 일별 종가 이탈 시 즉시 경고를 띄우는 2차 안전선입니다.' },
       { key: '이격', term: '이격 (이격도)', cat: '리스크', short: '주가가 이동평균선이나 매수밴드에서 얼마나 떨어져 있는지 나타내는 거리. 너무 멀면 단기 되돌림 위험이 커집니다.', detail: '주가가 기준 이동평균선(일봉 20일선·주봉 4·13주선 등)이나 매수밴드 상단 위로 과도하게 벌어지면 차익 매물이 쏟아지기 쉬워, 모모포트에서는 적정권·눌림대기·이격과대로 진입 구간을 구분합니다.' },
       { key: '이격과대', term: '이격과대', cat: '리스크', short: '주가가 단기 급등해 이동평균선·매수밴드보다 너무 멀리 올라간 상태. 추격 매수 주의 구간입니다.', detail: '추세 자체는 강하지만 당장 추격 매수하면 손절 방어선까지의 거리가 너무 넓어져 손익비가 나빠지므로 눌림목을 기다리는 편이 유리합니다.' },
       { key: '브레드스', term: '브레드스 (시장 폭)', cat: '시장', short: '지수뿐 아니라 전체 상장 종목 중 얼마나 많은 종목이 함께 오르고 있는지 재는 시장 내부 체력 지표입니다.', detail: '상승 종목 비율, 20일선 상회 비율, 주봉 정배열 비율, 52주 신고가/신저가 차이로 측정합니다. 지수가 올라도 브레드스가 약하면 소수 대형주 쏠림장입니다.' },
-      { key: '매수밴드', term: '매수밴드', cat: '전략', short: '추격 매수를 피하고 손익비가 유리한 가격 범위를 수치로 제시한 진입 참고 구간입니다.', detail: '현재가가 매수밴드 안에 있으면 적정권, 밴드를 크게 벗어나 위로 치솟으면 이격과대로 분류해 분할 매수 시점을 판단합니다.' },
-      { key: '방어선', term: '추세 방어선 (2.5×ATR)', cat: '리스크', short: '보유 종목의 상승 추세가 깨졌는지 판단하는 자동 추적 손절 기준선입니다.', detail: '20주 종가 고점에서 2.5×ATR14를 뺀 가격으로 주가가 오르면 함께 따라 올라가며, 해당 주 마지막 거래일(통상 금요일, 휴장 시 목요일) 정규장 마감 종가 이탈 시 추세 이탈로 확정합니다.' },
+      { key: '매수밴드', term: '매수밴드', cat: '전략', short: '추격 매수를 피하고 손익비가 유리한 가격 범위를 수치로 제시한 진입 참고 구간입니다.', detail: '밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정합니다. 현재가가 매수밴드 안에 있으면 적정권, 밴드를 크게 벗어나 위로 치솟으면 이격과대로 분류해 분할 매수 시점을 판단합니다.' },
+      { key: '방어선', term: '추세 방어선 (2.5×ATR)', cat: '리스크', short: '보유 종목의 상승 추세가 깨졌는지 판단하는 자동 추적 손절 기준선입니다.', detail: '20주 종가 고점에서 2.5×ATR14를 뺀 가격으로 주가가 오르면 함께 따라 올라갑니다. 장중 하향은 경계만 표시하며, 정규장 종가가 방어선보다 0.5% 넘게 아래에서 2거래일 연속 마감 시 이탈 확정(1일차는 경계), 3.5×ATR 급락 백스톱 하향은 2일을 기다리지 않고 즉시 이탈로 판정합니다(한국장·미국장 동일).' },
       { key: '시장 체온', term: '시장 체온 (Thermometer)', cat: '시장', short: '밸류에이션(25%) · 신용·유동성(30%) · 심리·포지셔닝(20%) · 모멘텀·브레드스(15%) · 투기 열기(10%) 5축을 종합해 0~100점으로 보여줍니다.', detail: '모모포트 홈 상단과 체온계 탭에 표시되며, 점수가 낮을수록 신규 진입을 줄이고 현금 비중을 지키는 기준선으로 활용합니다.' },
       { key: '신용융자', term: '신용융자 (신용잔고)', cat: '수급', short: '투자자가 증권사에서 돈을 빌려 주식을 매수한 금액. 과열 후 하락 시 반대매매 물량이 될 수 있습니다.', detail: '신용잔고 자체보다 고객예탁금 대비 비율과 1개월 증가 속도가 중요하며, 급증 후 지수가 꺾이면 담보부족 강제 청산이 하락을 키웁니다.' },
       { key: '반대매매', term: '반대매매', cat: '수급', short: '신용·미수로 산 주가가 떨어져 담보비율이나 결제 대금이 부족해지면 증권사가 장 개시 전 동시호가에 강제로 팔아치우는 매도입니다.', detail: '전일 종가 기준 담보부족이나 미수 발생 후 기한 내 미입금 시 다음 거래일 장 개시 전 동시호가에 하한가 또는 시장가로 강제 매도가 나가며, 하락을 키운 뒤 단기 바닥 신호가 되기도 합니다.' },
