@@ -9852,6 +9852,49 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
             lines.append(f"- {s.get('name')}({s.get('ticker')}): {s.get('lastClose')} ({s.get('statusLabel','')})")
         lines.append("")
 
+    # [v81.87] 미국장 초입 TOP 3 요약 섹션 자동 병합 (us_data.json 존재 시)
+    try:
+        us_json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "us_data.json")
+        if not os.path.exists(us_json_path):
+            us_json_path = "us_data.json"
+        if os.path.exists(us_json_path):
+            with open(us_json_path, "r", encoding="utf-8") as _uf:
+                _ud = json.load(_uf)
+            _u_stocks = _ud.get("STOCKS_DATA") or []
+            _u_onsets = [s for s in _u_stocks if s.get("stage") == "onset"]
+            _u_onsets.sort(key=lambda x: (
+                float(x.get("totalScore27") or 0),
+                float(x.get("rsPercentile") or 0),
+            ), reverse=True)
+            _u_sec_no = 7 if warns else 6
+            _u_pdate = _ud.get("priceDate") or _ud.get("updatedAt") or "—"
+            _u_temp = _ud.get("thermometerScore")
+            _u_fg = _ud.get("usFearGreedScore")
+            _u_meta_parts = [f"기준일 {_u_pdate}"]
+            if _u_temp is not None:
+                _u_meta_parts.append(f"온도계 {_u_temp}점")
+            if _u_fg is not None:
+                _u_meta_parts.append(f"공포탐욕 {_u_fg}점")
+            lines.append(f"## {_u_sec_no}. 미국장 초입 TOP 3 요약 ({' · '.join(_u_meta_parts)})")
+            if _u_onsets:
+                for _ui, _us in enumerate(_u_onsets[:3], 1):
+                    _u_nm = _us.get("name") or _us.get("ticker") or "—"
+                    _u_tk = _us.get("ticker") or ""
+                    _u_px = _us.get("lastClose") or _us.get("price") or "—"
+                    _u_chg = _us.get("changeText") or ""
+                    _u_rs = _us.get("rsPercentile")
+                    _u_aw = _us.get("alignWeeks")
+                    _u_stop = _us.get("trailingStopPrice") or "—"
+                    lines.append(
+                        f"{_ui}. {_u_nm}({_u_tk}) 현재가 {_u_px} ({_u_chg}) | "
+                        f"RS {_u_rs if _u_rs is not None else '—'} | 정배열 {_u_aw if _u_aw is not None else '—'}주 | ATR 방어선 {_u_stop}"
+                    )
+            else:
+                lines.append("- 현재 미국장 초입 편입 종목 없음")
+            lines.append("")
+    except Exception as _ue:
+        print("[GDrive Briefing US TOP3 Warn]", _ue)
+
     content_txt = "\n".join(lines)
     try:
         body = json.dumps({"action": "save_briefing", "pin": pin, "content": content_txt}).encode("utf-8")
