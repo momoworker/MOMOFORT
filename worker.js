@@ -166,6 +166,123 @@ async function checkKiwoomOrderDedup(env, dedupKey) {
   return false;
 }
 
+async function clearKiwoomOrderDedup(env, dedupKey) {
+  if (!dedupKey) return;
+  try { globalThis.__mfOrderDedup && globalThis.__mfOrderDedup.delete(dedupKey); } catch (_e) {}
+  const kvStore = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
+  if (kvStore) {
+    try { await kvStore.delete(dedupKey); } catch (_e) {}
+  }
+}
+
+async function sha256Hex16(text) {
+  const data = new TextEncoder().encode(String(text || ""));
+  const hashBuf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuf))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16);
+}
+
+// [v81.85] 시장가 주문(trdeTp "03") 금액 상한 검증용 현재가 조회 (실패 시 0 반환 -> 주문 거절)
+async function fetchLivePriceForOrder(ticker, relayUrl, relaySecret) {
+  const tk = String(ticker || "").trim().toUpperCase();
+  if (!/^[0-9A-Z]{6}$/.test(tk)) return 0;
+  // 1순위: 오라클 키움 중계 서버 시세 API
+  if (relayUrl && relaySecret) {
+    try {
+      const r = await fetchWithTimeout(`${relayUrl}/quote?ticker=${encodeURIComponent(tk)}`, {
+        headers: { "X-Relay-Secret": relaySecret },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const j = await r.json().catch(() => null);
+        const px = Number((j && (j.price || j.curPrice || j.currentPrice || (j.data && j.data.price))) || 0);
+        if (Number.isFinite(px) && px > 0) return Math.round(px);
+      }
+    } catch (_e) {}
+  }
+  // 2순위: 네이버 금융 실시간 시세 API 폴백
+  try {
+    const nr = await fetchWithTimeout(`https://polling.finance.naver.com/api/realtime/domestic/stock/${encodeURIComponent(tk)}`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(4000)
+    });
+    if (nr.ok) {
+      const nj = await nr.json().catch(() => null);
+      const item = nj && Array.isArray(nj.datas) && nj.datas[0] ? nj.datas[0] : null;
+      const rawPx = item ? String(item.closePriceRaw || item.closePrice || "").replace(/[^0-9]/g, "") : "";
+      const px = Number(rawPx || 0);
+      if (Number.isFinite(px) && px > 0) return Math.round(px);
+    }
+  } catch (_e) {}
+  return 0;
+}
+
+// [v81.85] 주의: 아래 ATR 이탈 규칙 상수는 update_data.py 및 update_us_data.py와 반드시 동일한 이름·값을 유지해야 함 (한쪽만 변경 시 판정 불일치 발생)
+const ATR_STOP_BUFFER_PCT = 0.005;       // 정규장 종가 방어선 하향 버퍼 0.5% (close < tstop * 0.995)
+const ATR_STOP_CONFIRM_DAYS = 2;         // 정규장 종가 기준 2거래일 연속 하향 시 이탈 확정
+const ATR_HARD_STOP_MULT = 3.5;          // 3.5×ATR 급락 백스톱 (장중/1일 즉시 이탈)
+
+// [v81.85] 자동감시·텔레그램 알림 ATR 이탈 판정 (update_data.py와 100% 동일 규칙)
+// - 장중 가격만으로는 절대 '이탈 확정' 발송 금지(경계만 허용), 3.5×ATR 급락 백스톱만 장중 즉시 이탈 허용
+function evaluateAtrStopAlert({ curPrice = 0, stopPrice = 0, hardStopPrice = 0, breachDays = 0, isIntraday = true } = {}) {
+  const cur = Number(curPrice) || 0;
+  const stop = Number(stopPrice) || 0;
+  const hard = Number(hardStopPrice) || 0;
+  const days = Math.max(0, Math.floor(Number(breachDays) || 0));
+  const bufStop = stop > 0 ? stop * (1 - ATR_STOP_BUFFER_PCT) : 0;
+
+  if (cur <= 0) {
+    return { status: "OK", level: "OK", confirmExit: false, allowIntradayAlert: false, bufStop, label: "시세 대기" };
+  }
+  // 1) 예외: 3.5×ATR 급락 백스톱 — 장중/1일 즉시 이탈 확정
+  if (hard > 0 && cur <= hard) {
+    return {
+      status: "HARD_EXIT",
+      level: "EXIT",
+      confirmExit: true,
+      allowIntradayAlert: true,
+      bufStop,
+      label: `🚨 급락 백스톱(3.5×ATR ${Math.round(hard).toLocaleString()}원) 즉시 이탈 확정`
+    };
+  }
+  // 2) 정규장 종가 기준 2거래일 연속 -0.5% 버퍼 하향 — 이탈 확정
+  if (!isIntraday && days >= ATR_STOP_CONFIRM_DAYS) {
+    return {
+      status: "CONFIRMED_EXIT",
+      level: "EXIT",
+      confirmExit: true,
+      allowIntradayAlert: false,
+      bufStop,
+      label: `🔴 ATR 방어선(-0.5% 버퍼 ${Math.round(bufStop).toLocaleString()}원) ${days}거래일 연속 종가 이탈 확정`
+    };
+  }
+  // 3) 장중 하향 — 경계 알림만 (이탈 확정 금지)
+  if (isIntraday && bufStop > 0 && cur < bufStop) {
+    return {
+      status: "INTRADAY_WARN",
+      level: "WARN",
+      confirmExit: false,
+      allowIntradayAlert: true,
+      bufStop,
+      label: `🟡 장중 ATR 방어선(-0.5% 버퍼) 일시 하향 · 경계(종가 확정 대기)`
+    };
+  }
+  // 4) 정규장 종가 1일차 하향 — 경계
+  if (!isIntraday && (days === 1 || (bufStop > 0 && cur < bufStop))) {
+    return {
+      status: "DAY1_WARN",
+      level: "WARN",
+      confirmExit: false,
+      allowIntradayAlert: false,
+      bufStop,
+      label: `🟡 ATR 방어선(-0.5% 버퍼) 1/2일차 경계 · 2거래일 연속 시 이탈 확정`
+    };
+  }
+  return { status: "OK", level: "OK", confirmExit: false, allowIntradayAlert: false, bufStop, label: "정상 보유" };
+}
+
 function checkPublicApiRateLimit(request, pathname, limitPerMin = 60) {
   const ip = getClientIp(request);
   const now = Date.now();
@@ -1436,10 +1553,26 @@ export default {
             if (r.ok && j && j.ok) {
               globalThis.__mfWatchFailedSince = null;
               globalThis.__mfWatchLastSuccessAt = nowKst;
-              const rulesArr = Array.isArray(j.rules) ? j.rules : [];
+              const kstNowObj = new Date(Date.now() + 9 * 3600 * 1000);
+              const kstDow = kstNowObj.getUTCDay();
+              const kstHm = kstNowObj.getUTCHours() * 100 + kstNowObj.getUTCMinutes();
+              const isKrIntradayNow = (kstDow >= 1 && kstDow <= 5 && kstHm >= 900 && kstHm < 1530);
+              const rulesArr = (Array.isArray(j.rules) ? j.rules : []).map(rule => {
+                if (!rule || typeof rule !== "object") return rule;
+                const atrAlert = evaluateAtrStopAlert({
+                  curPrice: rule.curPrice || rule.lastPrice || 0,
+                  stopPrice: rule.stopPrice || 0,
+                  hardStopPrice: rule.hardStopPrice || rule.stopHardPrice || 0,
+                  breachDays: rule.stopBreachDays || rule.breachDays || 0,
+                  isIntraday: isKrIntradayNow
+                });
+                return { ...rule, atrAlert };
+              });
               const activeCnt = Number.isFinite(Number(j.activeCount)) ? Number(j.activeCount) : rulesArr.filter(x => x && x.enabled).length;
               return jsonResp({
                 ...j,
+                rules: rulesArr,
+                atrStopRule: { bufferPct: ATR_STOP_BUFFER_PCT, confirmDays: ATR_STOP_CONFIRM_DAYS, hardStopMult: ATR_HARD_STOP_MULT },
                 checkedAt: nowKst,
                 lastRunAt: j.wsLastMsgAt || j.lastCheckAt || nowKst,
                 nextRunAt: j.wsConnected ? `실시간 감시 중 (화면 갱신 ${nextKst})` : `20초 폴링 대기 (${nextKst})`,
@@ -1472,6 +1605,7 @@ export default {
         }
         const MAX_ORDER_KRW = Math.max(100000, Number(env && env.KIWOOM_MAX_ORDER_KRW) || 50000000);
         const MAX_RESERVE_TOTAL_KRW = Math.max(MAX_ORDER_KRW, Number(env && env.KIWOOM_MAX_RESERVE_TOTAL_KRW) || 100000000);
+        const MAX_ORDER_QTY = Math.max(1, Math.floor(Number(env && env.KIWOOM_MAX_QTY) || 1000));
         if (url.pathname === "/api/kiwoom/reserve-buy") {
           const orders = Array.isArray(reqBody && reqBody.orders) ? reqBody.orders : [];
           if (!orders.length) {
@@ -1493,30 +1627,51 @@ export default {
             if (o.qty < 1) {
               return jsonResp({ ok: false, error: `${o.name || o.ticker}: 주문 수량은 1주 이상이어야 합니다.` }, 400);
             }
+            if (o.qty > MAX_ORDER_QTY) {
+              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 주문 수량(${o.qty.toLocaleString()}주)이 상한(${MAX_ORDER_QTY.toLocaleString()}주)을 초과했습니다.` }, 400);
+            }
             if (o.trdeTp === "00" && o.price < 1) {
               return jsonResp({ ok: false, error: `${o.name || o.ticker}: 지정가 주문 가격은 1원 이상이어야 합니다.` }, 400);
             }
-            const ordAmt = o.qty * Math.max(0, o.price);
+            // [v81.85] 시장가(03) 또는 가격 미입력 주문은 현재가 조회로 추정 금액 상한 검증 (실패 시 거절)
+            let effPrice = o.price;
+            if (o.trdeTp === "03" || effPrice < 1) {
+              effPrice = await fetchLivePriceForOrder(o.ticker, relayUrl, relaySecret);
+              if (effPrice < 1) {
+                return jsonResp({ ok: false, error: `${o.name || o.ticker}: 현재가 조회 실패로 시장가 주문 금액 상한을 검증할 수 없어 거절되었습니다.` }, 400);
+              }
+            }
+            const ordAmt = o.qty * effPrice;
             if (ordAmt > MAX_ORDER_KRW) {
-              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 1건 주문 금액(${ordAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+              return jsonResp({ ok: false, error: `${o.name || o.ticker}: 1건 주문 추정 금액(${ordAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
             }
             totalAmt += ordAmt;
           }
           if (totalAmt > MAX_RESERVE_TOTAL_KRW) {
             return jsonResp({ ok: false, error: `예약매수 총액(${totalAmt.toLocaleString()}원)이 상한(${MAX_RESERVE_TOTAL_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
           }
-          const buySig = cleanOrders.map(o => `${o.ticker}:${o.qty}:${o.price}`).join("|").slice(0, 180);
-          if (await checkKiwoomOrderDedup(env, `kiwoom_dedup:buy:${buySig}`)) {
+          const buyRawSig = cleanOrders.map(o => `${o.ticker}:${o.qty}:${o.price}:${o.trdeTp}:${o.exchange}`).join("|");
+          const buyDedupKey = `kiwoom_dedup:buy:${await sha256Hex16(buyRawSig)}`;
+          if (await checkKiwoomOrderDedup(env, buyDedupKey)) {
             console.log(`[KIWOOM_ORDER] reserve-buy REJECTED(409_DUP) count=${cleanOrders.length}`);
             return jsonResp({ ok: false, error: "동일한 예약매수 주문이 10초 이내 중복 요청되어 차단되었습니다." }, 409);
           }
-          const r = await fetchWithTimeout(`${relayUrl}/reserve-buy`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
-            body: JSON.stringify({ orders: cleanOrders }),
-            signal: AbortSignal.timeout(25000)
-          });
+          let r;
+          try {
+            r = await fetchWithTimeout(`${relayUrl}/reserve-buy`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+              body: JSON.stringify({ orders: cleanOrders }),
+              signal: AbortSignal.timeout(25000)
+            });
+          } catch (relayErr) {
+            await clearKiwoomOrderDedup(env, buyDedupKey);
+            throw relayErr;
+          }
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          if (!r.ok || !(j && j.ok)) {
+            await clearKiwoomOrderDedup(env, buyDedupKey);
+          }
           console.log(`[KIWOOM_ORDER] reserve-buy status=${r.status} ok=${Boolean(j && j.ok)} count=${cleanOrders.length} tickers=${cleanOrders.map(o => o.ticker).join(",")}`);
           return jsonResp(j, r.status);
         }
@@ -1535,24 +1690,45 @@ export default {
           if (cleanSell.qty < 1) {
             return jsonResp({ ok: false, error: "매도 수량은 1주 이상이어야 합니다." }, 400);
           }
+          if (cleanSell.qty > MAX_ORDER_QTY) {
+            return jsonResp({ ok: false, error: `매도 수량(${cleanSell.qty.toLocaleString()}주)이 상한(${MAX_ORDER_QTY.toLocaleString()}주)을 초과했습니다.` }, 400);
+          }
           if (cleanSell.trdeTp === "00" && cleanSell.price < 1) {
             return jsonResp({ ok: false, error: "지정가 매도 가격은 1원 이상이어야 합니다." }, 400);
           }
-          const sellAmt = cleanSell.qty * Math.max(0, cleanSell.price);
-          if (sellAmt > MAX_ORDER_KRW) {
-            return jsonResp({ ok: false, error: `매도 주문 금액(${sellAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+          // [v81.85] 시장가(03) 또는 가격 미입력 매도는 현재가 조회로 추정 금액 상한 검증 (실패 시 거절)
+          let effSellPrice = cleanSell.price;
+          if (cleanSell.trdeTp === "03" || effSellPrice < 1) {
+            effSellPrice = await fetchLivePriceForOrder(cleanSell.ticker, relayUrl, relaySecret);
+            if (effSellPrice < 1) {
+              return jsonResp({ ok: false, error: "현재가 조회 실패로 시장가 매도 금액 상한을 검증할 수 없어 거절되었습니다." }, 400);
+            }
           }
-          if (await checkKiwoomOrderDedup(env, `kiwoom_dedup:sell:${cleanSell.ticker}:${cleanSell.qty}:${cleanSell.price}`)) {
+          const sellAmt = cleanSell.qty * effSellPrice;
+          if (sellAmt > MAX_ORDER_KRW) {
+            return jsonResp({ ok: false, error: `매도 주문 추정 금액(${sellAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
+          }
+          const sellDedupKey = `kiwoom_dedup:sell:${cleanSell.ticker}:${cleanSell.qty}:${cleanSell.price}:${cleanSell.trdeTp}:${cleanSell.exchange}`;
+          if (await checkKiwoomOrderDedup(env, sellDedupKey)) {
             console.log(`[KIWOOM_ORDER] sell REJECTED(409_DUP) ticker=${cleanSell.ticker} qty=${cleanSell.qty}`);
             return jsonResp({ ok: false, error: "동일한 매도 주문이 10초 이내 중복 요청되어 차단되었습니다." }, 409);
           }
-          const r = await fetchWithTimeout(`${relayUrl}/sell`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
-            body: JSON.stringify(cleanSell),
-            signal: AbortSignal.timeout(15000)
-          });
+          let r;
+          try {
+            r = await fetchWithTimeout(`${relayUrl}/sell`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8", "X-Relay-Secret": relaySecret },
+              body: JSON.stringify(cleanSell),
+              signal: AbortSignal.timeout(15000)
+            });
+          } catch (relayErr) {
+            await clearKiwoomOrderDedup(env, sellDedupKey);
+            throw relayErr;
+          }
           const j = await r.json().catch(() => ({ ok: false, error: "중계 서버 응답 파싱 실패" }));
+          if (!r.ok || !(j && j.ok)) {
+            await clearKiwoomOrderDedup(env, sellDedupKey);
+          }
           console.log(`[KIWOOM_ORDER] sell status=${r.status} ok=${Boolean(j && j.ok)} ticker=${cleanSell.ticker} qty=${cleanSell.qty}`);
           return jsonResp(j, r.status);
         }
@@ -1595,6 +1771,12 @@ export default {
             curPrice: Math.max(0, Math.round(Number((reqBody && reqBody.curPrice) || 0))),
             qty: Math.max(0, Math.floor(Number((reqBody && reqBody.qty) || 0))),
             stopPrice: Math.max(0, Math.round(Number((reqBody && reqBody.stopPrice) || 0))),
+            hardStopPrice: Math.max(0, Math.round(Number((reqBody && (reqBody.hardStopPrice || reqBody.stopHardPrice)) || 0))),
+            atrBufferPct: ATR_STOP_BUFFER_PCT,
+            atrConfirmDays: ATR_STOP_CONFIRM_DAYS,
+            atrHardStopMult: ATR_HARD_STOP_MULT,
+            intradayWarnOnly: true,
+            allowIntradayExitOnlyOnHardStop: true,
             trailActivatePct: Math.max(0, Math.min(200, Number((reqBody && reqBody.trailActivatePct) || 0))),
             trailDropPct: Math.max(0, Math.min(50, Number((reqBody && reqBody.trailDropPct) || 0))),
             sellRatio: Number((reqBody && reqBody.sellRatio) || 100) === 50 ? 50 : 100,
