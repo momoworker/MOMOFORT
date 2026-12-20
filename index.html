@@ -397,7 +397,7 @@
     html.day-mode #pwa-install-modal-card { background-color: var(--bg-surface) !important; border-color: #cbd5e1 !important; color: var(--text-primary) !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: var(--bg-canvas) !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
     /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
-    /* [v81.88] deriv-sub-btn은 .mm-subtab 공통 규칙으로 통일 */
+    /* [v81.89] deriv-sub-btn은 .mm-subtab 공통 규칙으로 통일 */
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
     /* [v80.99] 매매 복기 카드·배지 가독성 개선 (다크/데이모드) */
@@ -1649,7 +1649,7 @@
       input, select, textarea { font-size: 16px !important; }
     }
   
-    /* [v81.88] 전 메뉴 2차 소메뉴 활성/비활성 색상 완전 통일 (데이·나이트 공통 규격) */
+    /* [v81.89] 전 메뉴 2차 소메뉴 활성/비활성 색상 완전 통일 (데이·나이트 공통 규격) */
     .mm-subtab {
       border: 1px solid transparent !important;
       border-radius: 0.5rem !important;
@@ -1714,6 +1714,64 @@
     html:not(.day-mode) .mm-subtab.mm-subtab-active #study-sub-count {
       background-color: rgba(96, 165, 250, 0.18) !important;
       color: #93c5fd !important;
+    }
+
+  
+    /* [v81.89] 데이모드 포트폴리오 리스크·비중 편중 경고 배너 및 950 계열 배경 고대비 보정 */
+    html.day-mode .bg-amber-950\/25,
+    html.day-mode .bg-amber-950\/30,
+    html.day-mode .bg-amber-950\/20 {
+      background-color: #fffbeb !important;
+      border-color: #f59e0b !important;
+    }
+    html.day-mode .bg-rose-950\/30,
+    html.day-mode .bg-rose-950\/25,
+    html.day-mode .bg-rose-950\/20 {
+      background-color: #fff1f2 !important;
+      border-color: #fda4af !important;
+    }
+    html.day-mode .bg-emerald-950\/25,
+    html.day-mode .bg-emerald-950\/30 {
+      background-color: #ecfdf5 !important;
+      border-color: #6ee7b7 !important;
+    }
+    html.day-mode #my-portfolio-heat-bar {
+      color: #1e293b !important;
+    }
+    html.day-mode #my-portfolio-heat-bar .text-white,
+    html.day-mode #my-portfolio-heat-bar .text-gray-200 {
+      color: #0f172a !important;
+    }
+    html.day-mode #my-portfolio-heat-bar .text-gray-400 {
+      color: #475569 !important;
+    }
+    html.day-mode #my-portfolio-heat-bar .text-amber-300 {
+      color: #92400e !important;
+    }
+    html.day-mode #my-portfolio-heat-bar .bg-amber-500\/15 {
+      background-color: #fef3c7 !important;
+      border-color: #f59e0b !important;
+      color: #92400e !important;
+    }
+    html.day-mode #my-portfolio-heat-bar .text-rose-400 {
+      color: #be123c !important;
+    }
+    html.day-mode #my-portfolio-concentration-warn {
+      background-color: #fff1f2 !important;
+      border-color: #fb7185 !important;
+    }
+    html.day-mode #my-portfolio-concentration-warn .text-rose-200,
+    html.day-mode #my-portfolio-concentration-warn span {
+      color: #881337 !important;
+    }
+    html.day-mode #my-portfolio-concentration-warn .bg-rose-500\/20 {
+      background-color: #ffe4e6 !important;
+      border-color: #fb7185 !important;
+      color: #be123c !important;
+    }
+    html.day-mode #my-portfolio-concentration-warn .text-rose-300\/80,
+    html.day-mode .text-rose-300\/80 {
+      color: #9f1239 !important;
     }
 
   </style>
@@ -3449,7 +3507,7 @@
             <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
           </div>
         </div>
-        <!-- [v81.88] 밴드 안 진입 vs 이격과대 추격 성적표 -->
+        <!-- [v81.89] 밴드 안 진입 vs 이격과대 추격 성적표 -->
         <div id="rev-band-vs-chase" class="bg-[#0d1117] border border-gray-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <span class="text-gray-400">밴드 안 진입 vs 이격과대 추격 성적표 집계 중...</span>
         </div>
@@ -3939,7 +3997,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.88</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.89</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4411,9 +4469,9 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.88';
+    const MOMOFORT_APP_VERSION = 'v81.89';
 
-    // [v81.88] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
+    // [v81.89] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
       const s = String(sec || '').trim();
       if (!s || s === '기타' || s === '기타 업종' || s === '미분류' || /기업부/.test(s)) return '';
@@ -4452,7 +4510,7 @@
       }
     }
 
-    // [v81.88] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
+    // [v81.89] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
     function dedupKiwoomJournalEntries(saveIfChanged = false) {
       try {
         if (!Array.isArray(state.journalEntries) || state.journalEntries.length < 2) return 0;
@@ -15519,7 +15577,7 @@
         const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
         stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
       }
-      // [v81.88] 밴드 안 진입 vs 이격과대 추격 성적표 계산
+      // [v81.89] 밴드 안 진입 vs 이격과대 추격 성적표 계산
       const bandChaseEl = document.getElementById('rev-band-vs-chase');
       if (bandChaseEl) {
         const inBand = [];
@@ -18919,7 +18977,7 @@
           (execNo && String(e.execNo || '') === execNo) ||
           (ordNo && String(e.ordNo || '') === ordNo)
         );
-        // [v81.88] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
+        // [v81.89] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
         const tdMs = Date.parse(tradeDate + 'T00:00:00Z') || todayMs;
         if (!exist && tdMs > 0) {
           const dupRecent = state.journalEntries.find(e => {
