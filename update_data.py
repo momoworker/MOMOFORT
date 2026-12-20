@@ -8009,7 +8009,13 @@ def _postprocess_tracked_stocks(
     payload["meta"]["priceSessionLabel"] = _ps["label"]
     payload["meta"]["priceSessionShort"] = _ps["short"]
     payload["meta"]["scannedCount"] = len(scan_results)
-    payload["meta"]["newlyAddedOnsets"] = added_onsets
+    # [v81.86] 동일 priceDate 재실행 시에도 화면 NEW(onsetDate == priceDate) 개수와 meta.newlyAddedOnsets가 항상 일치하도록 동기화
+    _kr_new_onset_tickers = [
+        str(s.get("ticker")) for s in active_stocks
+        if s.get("stage") == "onset" and str(s.get("onsetDate") or "") == str(_ps["priceDate"])
+    ]
+    payload["meta"]["newlyAddedOnsetTickers"] = _kr_new_onset_tickers
+    payload["meta"]["newlyAddedOnsets"] = len(_kr_new_onset_tickers)
     payload["meta"]["universeTotal"] = int(total_raw)  # [v81.65]
     payload["meta"]["universeFiltered"] = len(universe)  # [v81.65]
     _is_fri_conf = is_kr_weekly_close_confirmed(_ps["priceDate"], NOW_KST)  # [v81.65]
