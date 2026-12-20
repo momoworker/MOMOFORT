@@ -750,8 +750,30 @@ def compute_mid_align_weeks(w: pd.DataFrame) -> int:
 
 
 # [v81.83] 1틱 이탈 와리가리 방지 필터 (장중 경계 + 정규장 종가 0.5% 버퍼 + 2거래일 연속 하향 확정 / 3.5×ATR 급락 백스톱 즉시 예외)
+# [v81.85] 주의: 아래 ATR 이탈 규칙 상수는 update_us_data.py 및 worker.js와 반드시 동일한 이름·값을 유지해야 함 (한쪽만 변경 시 판정 불일치 발생)
 ATR_STOP_BUFFER_PCT = 0.005       # 방어선 하향 버퍼 0.5% (close < tstop * 0.995)
 ATR_STOP_CONFIRM_DAYS = 2         # 정규장 종가 기준 2거래일 연속 하향 시 이탈 확정
+ATR_HARD_STOP_MULT = 3.5          # 3.5×ATR 급락 백스톱 (1일/장중 즉시 이탈)
+
+_KR_TICKER_RE = re.compile(r"^[0-9A-Z]{6}$")
+
+
+def normalize_kr_ticker(raw, warn_ctx: str = "") -> str:
+    """[v81.85] 한국 종목코드 정규화 (숫자+알파벳 혼합 6자리 예: 0080Y0 지원).
+    - 대문자화, 앞 'A' 접두사 제거(7자리 Axxxxxx 등), 순수 숫자는 6자리 zfill
+    - ^[0-9A-Z]{6}$ 검증 및 000000 제외; 실패 시 빈 문자열 반환(+warn_ctx 지정 시 [WARN] 출력)
+    """
+    s = str(raw or "").strip().upper()
+    if s.startswith("A") and len(s) >= 2:
+        s = s[1:]
+    s = re.sub(r"[^0-9A-Z]", "", s)
+    if s.isdigit() and 0 < len(s) < 6:
+        s = s.zfill(6)
+    if _KR_TICKER_RE.match(s) and s != "000000":
+        return s
+    if warn_ctx and str(raw or "").strip():
+        print(f"[WARN] 종목코드 정규화 제외({warn_ctx}): {raw!r}")
+    return ""
 
 
 def evaluate_atr_stop_breach(
@@ -1413,9 +1435,9 @@ def load_naver_market_sum_universe() -> tuple:
             for r in rows:
                 if not isinstance(r, dict):
                     continue
-                tk = str(r.get("itemCode") or r.get("code") or r.get("symbolCode") or "").zfill(6)
+                tk = normalize_kr_ticker(r.get("itemCode") or r.get("code") or r.get("symbolCode") or "")
                 name = str(r.get("stockName") or r.get("name") or "").strip()
-                if len(tk) != 6 or not tk.isdigit() or not name:
+                if not tk or not name:
                     continue
                 if re.search(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", name, re.I):
                     continue
@@ -1594,13 +1616,13 @@ def enrich_missing_sectors_with_cache(payload: dict, universe: list, active_stoc
 
     need_map = {}
     for st in active_stocks:
-        tk = str(st.get("ticker", "")).zfill(6)
+        tk = normalize_kr_ticker(st.get("ticker", ""))
         cur_s = str(st.get("industry") or "").strip()
-        if len(tk) == 6 and tk.isdigit() and (tk not in cache) and _is_garbage_sector(cur_s):
+        if tk and (tk not in cache) and _is_garbage_sector(cur_s):
             need_map[tk] = st.get("exchange") or "KOSPI"
     for item in universe:
-        tk = str(item.get("ticker", "")).zfill(6)
-        if len(tk) == 6 and tk.isdigit() and (tk not in cache) and _is_garbage_sector(item.get("sector")):
+        tk = normalize_kr_ticker(item.get("ticker", ""))
+        if tk and (tk not in cache) and _is_garbage_sector(item.get("sector")):
             need_map[tk] = item.get("market") or "KOSPI"
 
     todo_items = list(need_map.items())[:350]
@@ -1697,7 +1719,7 @@ def load_wics_and_kind_sector_map() -> dict:
                     dhtml = db.decode("euc-kr")
                 except Exception:
                     dhtml = db.decode("utf-8", errors="ignore")
-                for m_tk in re.finditer(r"item/main\.(?:naver|nhn)\?code=(\d{6})", dhtml):
+                for m_tk in re.finditer(r"item/main\.(?:naver|nhn)\?code=([0-9A-Za-z]{6})", dhtml):
                     found.append((m_tk.group(1), nm))
             except Exception:
                 pass
@@ -1746,9 +1768,9 @@ def load_wics_and_kind_sector_map() -> dict:
                     with urllib.request.urlopen(req_w, timeout=6) as resp_w:
                         wj = json.loads(resp_w.read().decode("utf-8", errors="ignore"))
                     for row in (wj.get("list") or []):
-                        tk = str(row.get("CMP_CD") or "").zfill(6)
+                        tk = normalize_kr_ticker(row.get("CMP_CD") or "")
                         idx_nm = str(row.get("IDX_NM_KOR") or "").replace("WICS ", "").strip()
-                        if len(tk) == 6 and tk.isdigit() and not _is_garbage_sec(idx_nm):
+                        if tk and not _is_garbage_sec(idx_nm):
                             out.append((tk, idx_nm))
                 except Exception:
                     pass
@@ -1773,9 +1795,9 @@ def load_wics_and_kind_sector_map() -> dict:
             for tr in soup.find_all("tr")[1:]:
                 tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
                 if len(tds) >= 3:
-                    tk = re.sub(r"[^0-9]", "", tds[1]).zfill(6)
+                    tk = normalize_kr_ticker(tds[1])
                     sec = tds[2].strip()
-                    if len(tk) == 6 and not _is_garbage_sec(sec) and tk not in sector_map:
+                    if tk and not _is_garbage_sec(sec) and tk not in sector_map:
                         sector_map[tk] = sec
                         kind_hits += 1
         except Exception as ek:
@@ -1815,8 +1837,8 @@ def load_full_krx_universe() -> tuple:
                         krx_df = krx_df.sort_values("Marcap", ascending=False)
                     universe = []
                     for _, r in krx_df.iterrows():
-                        tk = str(r.get(code_col, "")).zfill(6)
-                        if not tk or len(tk) != 6 or not tk.isdigit():
+                        tk = normalize_kr_ticker(r.get(code_col, ""))
+                        if not tk:
                             continue
                         mkt = "KOSDAQ" if "KOSDAQ" in str(r.get("Market", "")).upper() else "KOSPI"
                         raw_sec = wics_kind_map.get(tk, "") or str(r.get("Sector", "") or "").strip()
@@ -3462,10 +3484,9 @@ def fetch_market_supply_top_v8115(universe: list, active_stocks: list) -> dict:
             rows = (j.get("data") or {}).get("BUY") or []
             for row in rows:
                 sym = str(row.get("symbolCode") or "").strip().upper()
-                tk = sym[1:] if sym.startswith("A") else sym
-                tk = re.sub(r"[^0-9]", "", tk).zfill(6)
+                tk = normalize_kr_ticker(sym)
                 name = str(row.get("name") or "").strip()
-                if len(tk) != 6 or not name or etf_pat.search(name):
+                if not tk or not name or etf_pat.search(name):
                     continue
                 if mcap_eok_map and tk not in mcap_eok_map:
                     # 유니버스(시총 2,000억+)에 없으면 소형주/비대상으로 제외
@@ -3916,8 +3937,8 @@ def fetch_buyback_data_v77(payload: dict) -> list:
             # [v77.7_fix] 신탁계약 해지·취득 결과보고는 '진행 중 매입'이 아님
             if ("해지" in rpt) or ("취득결과" in rpt) or ("취득완료" in rpt):
                 continue
-            code = str(row.get("stock_code") or "").strip().zfill(6)
-            if not re.match(r"^\d{6}$", code):
+            code = normalize_kr_ticker(row.get("stock_code") or "")
+            if not code:
                 continue
             nm = str(row.get("corp_name") or code).strip()
             rcept_dt = str(row.get("rcept_dt") or "")
@@ -5517,12 +5538,20 @@ def update_credit_balance(payload: dict):
         chg_peak = round((latest_tr / peak_tr - 1.0) * 100.0, 1)
 
         cd = payload.get("CREDIT_DATA", {})
+        _prev_cred_src = str(cd.get("source") or "").strip()
+        # [v81.85] 신용잔고 출처 우선순위: 1순위 KOFIA 공식 API > 2순위 네이버(Npay) > 3순위 Daum
+        _new_cred_src = "KOFIA 공식 API (금융투자협회 종합통계)" if (kofia_key and latest_kp is not None) else (credit_src or "실측 집계")
         cd["date"] = latest_dt
         cd["totalTrillion"] = f"{latest_tr:.1f} 조원"
         cd["chg1w"] = f"{chg1w:+.1f}%"
         cd["chg1m"] = f"{chg1m:+.1f}%"
         cd["chgPeak"] = f"{chg_peak:+.1f}%"
-        cd["source"] = "KOFIA 공식 API (금융투자협회 종합통계)" if (kofia_key and latest_kp is not None) else (credit_src or "실측 집계")
+        cd["source"] = _new_cred_src
+        cd["sourcePriority"] = "KOFIA 공식 API > Npay(네이버) > Daum"
+        if _prev_cred_src and _prev_cred_src != _new_cred_src:
+            cd["prevSource"] = _prev_cred_src
+        else:
+            cd.pop("prevSource", None)
         cd["splitEstimated"] = (latest_kp is None or latest_kq is None)
 
         # [v80.3] 기존 KOFIA_API_KEY(증시자금 추이)로 투자자예탁금·신용/예탁금 비율·반대매매 수집
@@ -6542,8 +6571,8 @@ def prefetch_opendart_disclosures_21d() -> dict:  # [v81.67]
                 if not rows:
                     break
                 for r in rows:
-                    sc = str(r.get("stock_code") or "").strip().zfill(6)
-                    if not sc.isdigit() or sc == "000000":
+                    sc = normalize_kr_ticker(r.get("stock_code") or "")
+                    if not sc:
                         continue
                     local_cache.setdefault(sc, []).append({
                         "title": str(r.get("report_nm") or "").strip(),
@@ -6860,15 +6889,28 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
     if not holdings:
         return []
 
-    by_tk = {str(s.get("ticker", "")).zfill(6): s for s in active_stocks}
+    by_tk = {}
+    for s in active_stocks:
+        _stk = normalize_kr_ticker(s.get("ticker", ""))
+        if _stk:
+            by_tk[_stk] = s
     # [v81.49] 주봉 확정일(그 주 마지막 거래일) 여부를 루프 밖에서 1회 계산
     week_confirm = is_kr_weekly_close_confirmed(PRICE_SESSION.get("priceDate") or TODAY_STR, datetime.now(KST))
     results = []
     for h in holdings:
-        tk = str(h.get("ticker", "")).zfill(6)
-        avg_p = float(h.get("avgPrice", 0))
-        qty = int(h.get("qty", 0))
-        if not tk.isdigit() or avg_p <= 0 or qty <= 0:
+        raw_tk = str(h.get("ticker", "")).strip()
+        tk = normalize_kr_ticker(raw_tk, warn_ctx="보유종목")
+        h_name = str(h.get("name") or raw_tk or "이름없음").strip()
+        try:
+            avg_p = float(h.get("avgPrice", 0) or 0)
+            qty = int(h.get("qty", 0) or 0)
+        except Exception:
+            avg_p, qty = 0.0, 0
+        if not tk:
+            print(f"[WARN] 보유 종목 제외: {h_name}({raw_tk}) 사유=종목코드 형식 오류(^[0-9A-Z]{{6}}$ 미충족)")
+            continue
+        if avg_p <= 0 or qty <= 0:
+            print(f"[WARN] 보유 종목 제외: {h_name}({tk}) 사유=평단가({avg_p}) 또는 수량({qty}) <= 0")
             continue
         st = by_tk.get(tk)
         if st:
@@ -6936,6 +6978,8 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "alert": alert
         })
 
+    if len(results) != len(holdings):
+        print(f"[WARN] 보유 종목 수 불일치: 입력 {len(holdings)}건 vs 평가 {len(results)}건 (상단 제외 사유 확인)")
     print(f"[비공개 계좌 감시 완료] {len(results)}종목 텔레그램 전용 점검 완료 (공개 data.json 미노출)")
     return results
 
@@ -7472,8 +7516,8 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
     # 2) 시총 상위 200종목 추출 (scan_results 우선, 부족 시 universe 보완)
     by_tk = {}
     for sr in (scan_results or []):
-        tk = str(sr.get("ticker") or "").strip().zfill(6)
-        if not re.match(r"^\d{6}$", tk):
+        tk = normalize_kr_ticker(sr.get("ticker") or "")
+        if not tk:
             continue
         mc = float(sr.get("marcap") or 0.0)
         if mc <= 0:
@@ -7488,8 +7532,8 @@ def generate_top200_briefings(universe: list, scan_results: list, active_stocks:
             "sector": str(sr.get("sector") or ""),
         }
     for u in (universe or []):
-        tk = str(u.get("ticker") or "").strip().zfill(6)
-        if not re.match(r"^\d{6}$", tk) or tk in by_tk:
+        tk = normalize_kr_ticker(u.get("ticker") or "")
+        if not tk or tk in by_tk:
             continue
         mc = float(u.get("marcap") or 0.0)
         if mc <= 0:
@@ -9716,11 +9760,16 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         f"# MOMOFORT 데일리 시장·주도주 브리핑 ({price_date} {PRICE_SESSION.get('short', 'KRX 종가')} 기준)",
         f"- 생성시각: {datetime.now(KST).strftime('%Y-%m-%d %H:%M KST')}",
         f"- 단계 현황: 초입 {stage_counts.get('onset', 0)} · 진행 {stage_counts.get('progress', 0)} · 경계 {stage_counts.get('warning', 0)} · 장기 {stage_counts.get('longterm', 0)} · 이탈 {stage_counts.get('exit', 0)}",
+        "- 표기 구분: 단계(stage=초입·진행·경계·장기·이탈)는 추세 위치 축이며, 목록의 '시그널 상태(rightBadge)'는 타이밍·강도 축으로 별도 기준입니다.",
         "",
         "## 1. 시장 심리 · 참여도 · 신용잔고",
         f"- 시장 체온: {dm.get('thermometerScore', '—')}pt | 공탐지수: 한국 {kr_fg} / 미국 {us_fg}",
         f"- 시장 참여도: 20일선 상회 {part.get('aboveMa20Ratio', '—')}% · 주봉 정배열 {part.get('weeklyAlignedRatio', '—')}% · 52주 순신고가 {part.get('netHighLow', '—')}%p",
-        f"- 신용잔고: {cred.get('totalTrillion', '—')} (기준일 {cred.get('date', '—')} · 출처 {cred.get('source', '—')})",
+        f"- 신용잔고: {cred.get('totalTrillion', '—')} (기준일 {cred.get('date', '—')} · 출처 {cred.get('source', '—')} | 우선순위: KOFIA > Npay > Daum)",
+        *(
+            [f"- 신용잔고 출처 변경: {cred.get('prevSource')} → {cred.get('source')}"]
+            if cred.get("prevSource") and cred.get("prevSource") != cred.get("source") else []
+        ),
         "",
     ]
 
@@ -9751,9 +9800,13 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         lines.append("")
 
     if my_pf_status:
-        lines.append("## 3. 내 보유 종목 방어선 감시")
+        lines.append(f"## 3. 내 보유 종목 방어선 감시 ({len(my_pf_status)}종목)")
         for p in my_pf_status:
-            lines.append(f"- {p['name']}({p['ticker']}): 현재 {p['currentPrice']:,}원 (평단 {p['avgPrice']:,}원, {p['pnlPct']:+.1f}%) | 방어선 {p['stopPrice']:,}원 | {p['alert']}")
+            _gap_v = float(p.get("stopGapPct") or 0.0)
+            lines.append(
+                f"- {p['name']}({p['ticker']}): 현재 {p['currentPrice']:,}원 (평단 {p['avgPrice']:,}원, {p['pnlPct']:+.1f}%) "
+                f"| 방어선 {p['stopPrice']:,}원 (방어선 대비 {_gap_v:+.1f}%) | {p['alert']}"
+            )
         lines.append("")
 
     onsets = [s for s in stocks if s.get("stage") == "onset"]
@@ -9763,11 +9816,19 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         risk_s = f" | 🚨주의:{s.get('riskDisclosureBadge')}" if s.get("riskDisclosureBadge") else ""
         _raw_sc = str(s.get("score") or "").strip()
         _m_sc = re.search(r"([0-9]+(?:\.[0-9]+)?)", _raw_sc)
-        _sc_fmt = f"{float(_m_sc.group(1)):.1f}/12" if _m_sc else "—/12"
+        if _m_sc:
+            _sc_fmt = f"{float(_m_sc.group(1)):.1f}/12"
+        elif s.get("totalScore27") is not None:
+            try:
+                _sc_fmt = f"종합 {float(s.get('totalScore27')):.1f}/27 (12점 환산 미산출)"
+            except Exception:
+                _sc_fmt = "점수 결측(재무·수급 집계 대기)"
+        else:
+            _sc_fmt = "점수 결측(재무·수급 집계 대기)"
         _rb = str(s.get("rightBadge") or "—").strip()
         lines.append(
             f"{idx}. {s.get('name')}({s.get('ticker')}) [{s.get('industry','')}] "
-            f"현재가 {s.get('lastClose')} ({s.get('changeText')}) | 점수 {_sc_fmt} · 등급 {_rb} | RS {s.get('rsPercentile')} "
+            f"현재가 {s.get('lastClose')} ({s.get('changeText')}) | 점수 {_sc_fmt} · 시그널 {_rb} | RS {s.get('rsPercentile')} "
             f"| 실적 {s.get('opBadge')} {s.get('opmBadge','')} | 수급 {s.get('supplyLine','')} | 방어선 {s.get('trailingStopPrice','—')}{cat_s}{risk_s}"
         )
     lines.append("")
@@ -9810,8 +9871,8 @@ def save_full_krx_search_index():
                     if "Marcap" in df_all.columns:
                         df_all = df_all.sort_values("Marcap", ascending=False)
                     for _, r in df_all.iterrows():
-                        tk = str(r.get(c_col, "")).strip().zfill(6)
-                        if not re.match(r"^\d{6}$", tk) or tk in seen:
+                        tk = normalize_kr_ticker(r.get(c_col, ""))
+                        if not tk or tk in seen:
                             continue
                         nm = str(r.get("Name", "")).strip()
                         if not nm:
@@ -10259,9 +10320,15 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
     live_events = list(prev_sv.get("liveEvents") or [])
     daily_log = list(prev_sv.get("dailyLog") or [])
 
-    # [v81.81] 기존 로컬 signal_history.json 안전 로드 (손상 시 백업 후 경고, 백업 실패 시 저장 중단)
+    # [v81.85] 기존 로컬 signal_history.json 안전 로드 + payload/파일 합집합 병합 (저장 정체 방지)
     _abort_hist_save = False
     _prev_live_count = len(live_events)
+    def _sv_ev_key(_ev: dict):
+        return (
+            str(_ev.get("date") or ""),
+            normalize_kr_ticker(_ev.get("ticker") or "") or str(_ev.get("ticker") or "").strip().upper(),
+            str(_ev.get("grade") or "").strip().upper(),
+        )
     if os.path.exists(hist_path):
         try:
             with open(hist_path, "r", encoding="utf-8") as f:
@@ -10269,10 +10336,25 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             if isinstance(raw_h, dict):
                 _file_live = raw_h.get("liveEvents") if isinstance(raw_h.get("liveEvents"), list) else []
                 _prev_live_count = max(_prev_live_count, len(_file_live))
-                if not live_events and _file_live:
-                    live_events = list(_file_live)
-                if not daily_log and isinstance(raw_h.get("dailyLog"), list):
-                    daily_log = list(raw_h["dailyLog"])
+                if _file_live:
+                    _seen_lv = {_sv_ev_key(x) for x in live_events if isinstance(x, dict)}
+                    for _fe in _file_live:
+                        if not isinstance(_fe, dict):
+                            continue
+                        _fk = _sv_ev_key(_fe)
+                        if _fk[0] and _fk[1] and _fk not in _seen_lv:
+                            live_events.append(_fe)
+                            _seen_lv.add(_fk)
+                _file_dl = raw_h.get("dailyLog") if isinstance(raw_h.get("dailyLog"), list) else []
+                if _file_dl:
+                    _seen_dl = {_sv_ev_key(x) for x in daily_log if isinstance(x, dict)}
+                    for _fd in _file_dl:
+                        if not isinstance(_fd, dict):
+                            continue
+                        _dk = _sv_ev_key(_fd)
+                        if _dk[0] and _dk[1] and _dk not in _seen_dl:
+                            daily_log.append(_fd)
+                            _seen_dl.add(_dk)
             elif isinstance(raw_h, list):
                 existing_dl = {(str(x.get("date") or ""), str(x.get("ticker") or ""), str(x.get("grade") or "")) for x in daily_log if isinstance(x, dict)}
                 for row in raw_h:
@@ -10540,7 +10622,6 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
     elif len(live_events) < _prev_live_count:
         print(f"[Signal Verify Guard] liveEvents 감소 감지({len(live_events)} < {_prev_live_count}) — 누적 이력 보호를 위해 저장 중단")
     else:
-        assert len(live_events) >= _prev_live_count, f"liveEvents shrank: {len(live_events)} < {_prev_live_count}"
         try:
             atomic_write_json(hist_path, sv_payload, required_keys=["version", "priceDate", "liveEvents", "dailyLog"], min_bytes=64)  # [v81.66]
             print(f"[Signal Verify] 실측 이벤트 +{added_events}건 (누적 {len(live_events)}건, 소급 {len(retro_events)}건, dailyLog {len(active_daily_log)}건)")
