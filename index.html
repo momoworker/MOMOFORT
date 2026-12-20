@@ -70,25 +70,26 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
   <style>
     :root {
-      /* Surface & Border Tokens (Dark Obsidian) */
-      --bg-canvas: #09090b;
-      --bg-surface: #121317;
-      --bg-surface-hover: #181a20;
-      --bg-subtle: #191b22;
-      --border-hairline: rgba(255, 255, 255, 0.07);
-      --border-strong: rgba(255, 255, 255, 0.13);
+      /* [v81.94] Surface & Border Tokens (Fixed Neutral Navy Palette) */
+      --bg-canvas: #05070D;
+      --bg-surface: #0B1220;
+      --bg-surface-hover: #111A2E;
+      --bg-subtle: #111A2E;
+      --border-hairline: #1E2A3D;
+      --border-strong: #1E2A3D;
       /* Typography Color Tokens */
-      --text-primary: #f4f4f5;
-      --text-secondary: #b4b4bd;
-      --text-muted: #94a3b8;
+      --text-primary: #E6EDF7;
+      --text-secondary: #8B98AD;
+      --text-muted: #8B98AD;
       /* Brand & Market Semantic Tokens */
-      --accent-blue: #3182f6;
-      --kr-up: #f04452;
-      --kr-down: #3182f6;
-      /* Status 3-Tier Tokens (적정권 / 눌림대기 / 이격과대) */
-      --status-good: #34d399;
-      --status-warn: #fbbf24;
-      --status-danger: #fb7185;
+      --accent-blue: #2F7CF6;
+      --accent-blue-text: #7AB8FF;
+      --kr-up: #F04452;
+      --kr-down: #4C9AFF;
+      /* Status 3-Tier Tokens (적정·정상 / 주의·대기·이격과대 / 위험·공시경고) */
+      --status-good: #22C55E;
+      --status-warn: #F59E0B;
+      --status-danger: #F04452;
       /* Spacing, Radius & Typography Scale */
       --space-1: 4px;
       --space-2: 8px;
@@ -212,15 +213,22 @@
     /* 모던 데이 모드 (Toss / Apple Clean White 스타일) */
     /* ===================================================================== */
     html.day-mode {
-      --bg-canvas: #f4f6f9;
-      --bg-surface: #ffffff;
-      --bg-surface-hover: #f9fafb;
-      --bg-subtle: #f2f4f6;
-      --border-hairline: #e5e8eb;
-      --border-strong: #d1d6db;
-      --text-primary: #191f28;
-      --text-secondary: #4e5968;
-      --text-muted: #8b95a1;
+      --bg-canvas: #F4F6FA;
+      --bg-surface: #FFFFFF;
+      --bg-surface-hover: #F8FAFC;
+      --bg-subtle: #EEF2F7;
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #5B677A;
+      --text-muted: #64748B;
+      --accent-blue: #2F7CF6;
+      --accent-blue-text: #1D5FD6;
+      --kr-up: #E02E3D;
+      --kr-down: #1D6FE2;
+      --status-good: #16A34A;
+      --status-warn: #D97706;
+      --status-danger: #E02E3D;
     }
 
     html.day-mode body {
@@ -461,12 +469,12 @@
     /* [v73.9] Commercial Fintech UI Polish (Toss / Apple Stocks / Linear) */
     /* ===================================================================== */
     :root {
-      --bg-canvas: #080a0f;
-      --bg-surface: #11141d;
-      --bg-surface-hover: #171b26;
-      --bg-subtle: #161a24;
-      --border-hairline: rgba(255, 255, 255, 0.065);
-      --border-strong: rgba(255, 255, 255, 0.13);
+      --bg-canvas: #05070D;
+      --bg-surface: #0B1220;
+      --bg-surface-hover: #111A2E;
+      --bg-subtle: #111A2E;
+      --border-hairline: #1E2A3D;
+      --border-strong: #1E2A3D;
     }
 
     button { transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease; }
@@ -1964,6 +1972,216 @@
       color: #cbd5e1 !important;
     }
 
+  
+    /* =========================================================================
+       [v81.94] 모모포트 색상 체계 정리 (2026-12-20 지시문 기준)
+       - 중립 남색·회색 90% (#05070D / #0B1220 / #111A2E / #1E2A3D / #E6EDF7 / #8B98AD)
+       - 브랜드·선택·B등급 단일 파랑 (#2F7CF6, 어두운 배경 작은 글자 #7AB8FF)
+       - 상태색 3색 예약: 초록(#22C55E)=적정·정상 / 호박(#F59E0B)=주의·대기·이격과대 / 빨강(#F04452)=위험·공시경고
+       - 등락: 상승 #F04452 / 하락 #4C9AFF (브랜드 파랑과 명도 분리), 방어선 거리 등 정보성 음수=#8B98AD
+       - 종목 카드 상태 필: 틴트 배경 제거, 점+글자만 유지
+       - 데이 모드 동일 의미 규칙 대응 · 모바일 375px 최적화 · 금색 미사용
+       ========================================================================= */
+
+    /* --- 1. 나이트 모드 중립 90% 서피스·보더·텍스트 고정 토큰 --- */
+    html:not(.day-mode),
+    html:not(.day-mode) body {
+      background-color: var(--bg-canvas) !important;
+      color: var(--text-primary) !important;
+    }
+    html:not(.day-mode) header {
+      background-color: rgba(5, 7, 13, 0.94) !important;
+      border-color: var(--border-hairline) !important;
+    }
+    html:not(.day-mode) .bg-\[\#161b22\],
+    html:not(.day-mode) .stock-card-modern,
+    html:not(.day-mode) .study-home-banner {
+      background-color: var(--bg-surface) !important;
+      border-color: var(--border-hairline) !important;
+    }
+    html:not(.day-mode) .bg-\[\#0d1117\],
+    html:not(.day-mode) .bg-\[\#111722\],
+    html:not(.day-mode) .bg-\[\#121721\],
+    html:not(.day-mode) .bg-\[\#0f1520\] {
+      background-color: var(--bg-subtle) !important;
+      border-color: var(--border-hairline) !important;
+    }
+    html:not(.day-mode) .border-gray-800,
+    html:not(.day-mode) .border-gray-800\/90,
+    html:not(.day-mode) .border-gray-800\/80,
+    html:not(.day-mode) .border-gray-800\/70,
+    html:not(.day-mode) .border-gray-700 {
+      border-color: var(--border-hairline) !important;
+    }
+    html:not(.day-mode) .text-white {
+      color: var(--text-primary) !important;
+    }
+    html:not(.day-mode) .text-gray-400,
+    html:not(.day-mode) .text-gray-500 {
+      color: var(--text-secondary) !important;
+    }
+
+    /* --- 2. 규칙 1: 활성 탭·활성 필터·게이지 단일 브랜드 파랑(#2F7CF6) 채움 / 링크 밑줄 --- */
+    .t1-btn.bg-blue-600,
+    #market-switch-seg button.bg-blue-600,
+    .preset-btn.bg-blue-600,
+    .mm-subtab.mm-subtab-active,
+    header .t2-btn.mm-subtab-active,
+    header .t2-btn.bg-blue-600,
+    #strategy-preset-bar button.bg-blue-600,
+    #view-etf button.bg-blue-600,
+    #view-industry button.bg-blue-600,
+    #view-stock-detail button.bg-blue-600,
+    #exp-bar-stock {
+      background: var(--accent-blue) !important;
+      background-color: var(--accent-blue) !important;
+      border-color: var(--accent-blue) !important;
+      color: #FFFFFF !important;
+      box-shadow: none !important;
+    }
+    .mm-subtab.mm-subtab-active > span,
+    header .t2-btn.mm-subtab-active > span,
+    .mm-subtab.mm-subtab-active svg {
+      color: #FFFFFF !important;
+    }
+    .mm-subtab.mm-subtab-active > span.rounded-full,
+    .mm-subtab.mm-subtab-active #study-sub-count {
+      background-color: rgba(255, 255, 255, 0.22) !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.day-mode) a[href]:not(.hdr-pill):not(.t1-btn):not(.t2-btn),
+    html.day-mode a[href]:not(.hdr-pill):not(.t1-btn):not(.t2-btn) {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    html:not(.day-mode) .text-blue-400,
+    html:not(.day-mode) .text-blue-300 {
+      color: var(--accent-blue-text) !important;
+    }
+    html.day-mode .text-blue-400,
+    html.day-mode .text-blue-300 {
+      color: var(--accent-blue-text) !important;
+    }
+
+    /* --- 3. 규칙 2: B등급 파랑 채움 / W등급 중립 회색 / NEW·점수·TOP 무채색 외곽선 칩 --- */
+    .mm-grade-b,
+    #det-badge.bg-blue-600 {
+      background-color: var(--accent-blue) !important;
+      border: 1px solid var(--accent-blue) !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.day-mode) .mm-grade-w {
+      background-color: #111A2E !important;
+      border: 1px solid #1E2A3D !important;
+      color: #8B98AD !important;
+    }
+    html.day-mode .mm-grade-w {
+      background-color: #EEF2F7 !important;
+      border: 1px solid #CBD5E1 !important;
+      color: #475569 !important;
+    }
+    html:not(.day-mode) .mm-outline-chip,
+    html:not(.day-mode) span[title="신규 초입 편입 종목"] {
+      background-color: transparent !important;
+      border: 1px solid #1E2A3D !important;
+      color: #8B98AD !important;
+    }
+    html.day-mode .mm-outline-chip,
+    html.day-mode span[title="신규 초입 편입 종목"] {
+      background-color: transparent !important;
+      border: 1px solid #CBD5E1 !important;
+      color: #5B677A !important;
+    }
+
+    /* --- 4. 규칙 3 & 6: 상태 3색 예약 + 종목 카드 상태 필(틴트 배경 제거, 점+글자만) --- */
+    .status-dot-good { background-color: var(--status-good) !important; }
+    .status-dot-warn { background-color: var(--status-warn) !important; }
+    .status-dot-danger { background-color: var(--status-danger) !important; }
+
+    .mm-status-pill {
+      background-color: transparent !important;
+      border: 0 !important;
+      padding: 0 2px !important;
+      box-shadow: none !important;
+    }
+    .mm-status-good { color: var(--status-good) !important; }
+    .mm-status-warn { color: var(--status-warn) !important; }
+    .mm-status-danger { color: var(--status-danger) !important; }
+
+    /* --- 5. 규칙 4: 등락(상승 #F04452 / 하락 #4C9AFF) vs 정보성 음수(방어선 거리 #8B98AD) --- */
+    .mm-chg-up { color: var(--kr-up) !important; }
+    .mm-chg-down { color: var(--kr-down) !important; }
+    .mm-stop-dist {
+      color: var(--text-secondary) !important;
+      font-weight: 500 !important;
+    }
+
+    /* --- 6. 규칙 5: 장식색 제거 (장바구니·내 관리·예시·헤더 아이콘·일괄담기 -> 회색/브랜드파랑) --- */
+    html.day-mode #btn-kiwoom-sync-acnt,
+    html.day-mode #btn-onset-bulk-cart {
+      background-color: #FFFFFF !important;
+      border-color: #CBD5E1 !important;
+      color: #0F172A !important;
+    }
+    html.day-mode #btn-kiwoom-sync-acnt svg,
+    html.day-mode #btn-onset-bulk-cart svg,
+    html.day-mode #btn-kiwoom-cart-open,
+    html.day-mode #btn-theme-toggle svg,
+    html.day-mode #font-size-label,
+    html.day-mode #btn-pwa-install {
+      color: #475569 !important;
+    }
+    html.day-mode #btn-pwa-install,
+    html.day-mode #btn-kiwoom-cart-open {
+      background-color: #FFFFFF !important;
+      border-color: #E2E8F0 !important;
+    }
+    html:not(.day-mode) #btn-kiwoom-cart-open,
+    html:not(.day-mode) #btn-pwa-install,
+    html:not(.day-mode) #font-size-label {
+      background-color: #111A2E !important;
+      border-color: #1E2A3D !important;
+      color: #8B98AD !important;
+    }
+    html:not(.day-mode) #btn-kiwoom-cart-open #kiwoom-cart-badge {
+      color: #E6EDF7 !important;
+    }
+    html.day-mode #btn-kiwoom-cart-open #kiwoom-cart-badge {
+      color: #0F172A !important;
+    }
+    /* 시장 폭 주의 배너는 주의·대기(호박 #F59E0B) 의미 유지 */
+    html:not(.day-mode) #breadth-entry-guard-banner {
+      background-color: rgba(245, 158, 11, 0.08) !important;
+      border-color: rgba(245, 158, 11, 0.42) !important;
+    }
+    html:not(.day-mode) #breadth-entry-guard-banner .text-amber-200 {
+      color: #F59E0B !important;
+    }
+    html.day-mode #breadth-entry-guard-banner {
+      background-color: #FFFBEB !important;
+      border-color: #F59E0B !important;
+    }
+    html.day-mode #breadth-entry-guard-banner .text-amber-200 {
+      color: #B45309 !important;
+    }
+
+    /* --- 7. 모바일 375px 검증 보정 (칩·상태 필 줄바꿈 및 가독성 유지) --- */
+    @media (max-width: 420px) {
+      .stock-card-modern {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+      }
+      .mm-status-pill {
+        font-size: 11px !important;
+        white-space: nowrap;
+      }
+      .mm-outline-chip {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+        font-size: 10px !important;
+      }
+    }
+
   </style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
@@ -2025,7 +2243,7 @@
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <div id="header-tools-group" class="hidden sm:flex flex-wrap items-center gap-1.5">
             <button id="btn-theme-toggle" type="button" onclick="toggleDayNightTheme()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 transition" title="데이/나이트 전환">
-              <span id="theme-toggle-icon" class="text-[13px] leading-none"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+              <span id="theme-toggle-icon" class="text-[13px] leading-none"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
               <span id="theme-toggle-text">데이 모드</span>
             </button>
             <button id="btn-live-quotes" type="button" onclick="toggleLiveQuotesMode()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 transition" title="초입·보유 종목 장중 실시간 시세 (평일 09:00~15:30 자동)">
@@ -2035,11 +2253,11 @@
             <button id="btn-nw-visibility" type="button" onclick="toggleNightWatchVisibility()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-200 transition" title="상단 지수 바 표시/숨김">
               <span>지수바</span>
             </button>
-            <button id="btn-pwa-install" type="button" onclick="triggerPwaInstall()" class="hdr-pill bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 transition" title="홈 화면에 모모포트 웹앱 설치">
+            <button id="btn-pwa-install" type="button" onclick="triggerPwaInstall()" class="hdr-pill bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="홈 화면에 모모포트 웹앱 설치">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
               <span>앱 설치</span>
             </button>
-            <button type="button" id="font-size-label" onclick="cycleRootFontSize()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-blue-400 hover:text-white transition leading-none" title="글자 크기 조절 (클릭 시 단계 순환)">가</button>
+            <button type="button" id="font-size-label" onclick="cycleRootFontSize()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition leading-none" title="글자 크기 조절 (클릭 시 단계 순환)">가</button>
           </div>
           <button type="button" id="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" class="sm:hidden hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition" title="종목 검색" aria-label="종목 검색"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
           <button type="button" id="btn-rules-help-modal" onclick="openRulesGuideModal()" class="hdr-pill w-8 !px-0 justify-center bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition font-bold leading-none" title="매수·매도 규칙 및 사용 가이드">?</button>
@@ -2056,7 +2274,7 @@
               <button type="button" onclick="closeUnifiedKiwoomMenu(); lockKiwoomAdminSession();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-300 font-semibold transition">연결 해제 (계좌·동기화 잠금)</button>
             </div>
           </div>
-          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill !px-2.5 gap-1 bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-emerald-300 transition" title="예약매수 장바구니 (클릭하여 열기)" aria-label="예약매수 장바구니">
+          <button id="btn-kiwoom-cart-open" type="button" onclick="openKiwoomCartModal()" class="hdr-pill !px-2.5 gap-1 bg-[#161b22] hover:bg-gray-800 border border-gray-800 text-gray-300 transition" title="예약매수 장바구니 (클릭하여 열기)" aria-label="예약매수 장바구니">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <span id="kiwoom-cart-badge" class="font-bold text-white">0</span>
           </button>
@@ -2108,7 +2326,7 @@
         <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 이탈·재점검 필요 종목">
           이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
-        <span class="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-400 shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
+        <span class="ml-2 px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 계좌 잔고 · 보유 종목 · 방어선 관리 (개인 영역)">
           계좌
         </button>
@@ -2305,17 +2523,17 @@
           <div class="lg:col-span-7 p-3 rounded-xl bg-[#0d1117] border border-gray-800 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold">예시</span>
+                <span class="px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold">예시</span>
                 <strong class="text-white">등급 B 카드 읽는 법</strong>
               </div>
               <span class="text-[11px] font-mono text-gray-400">실제 시세 아님 · 화면 안내용</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] pt-0.5">
-              <span class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 font-bold">B</span>
+              <span class="px-1.5 py-0.5 rounded mm-grade-b font-bold">B</span>
               <span class="text-white font-bold">21.6/27 <span class="text-gray-400 font-normal">(기8.6+수13.0)</span> · RS 91</span>
-              <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-sans font-bold"><span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span></span>
+              <span class="mm-status-pill mm-status-good font-sans font-bold"><span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span></span>
               <span class="text-gray-300">매수밴드 <strong class="text-white">48,500~51,200</strong></span>
-              <span class="text-gray-300">방어선 <strong class="text-white">44,800</strong> <span class="text-amber-300">(-7.6%)</span></span>
+              <span class="text-gray-300">방어선 <strong class="text-white">44,800</strong> <span class="mm-stop-dist">(-7.6%)</span></span>
             </div>
           </div>
 
@@ -2327,7 +2545,7 @@
             </div>
             <div class="text-[11px] text-gray-300 leading-relaxed space-y-0.5">
               <div><strong class="text-blue-300">바로 이용(공개):</strong> 한·미 주도주 스크리너, 시장 진단, 수급, 산업 강도, ETF, 수출, 매크로, 블로그·공부</div>
-              <div><strong class="text-emerald-300">내 관리(브라우저·PIN 동기화):</strong> 보유 감시, 매매 복기, 근거 기록, 매도 4문항 게이트</div>
+              <div><strong class="text-gray-200">내 관리(브라우저·PIN 동기화):</strong> 보유 감시, 매매 복기, 근거 기록, 매도 4문항 게이트</div>
             </div>
           </div>
         </div>
@@ -2378,7 +2596,7 @@
       <!-- [v81.53] 홈 첫 화면 공부노트 진입 안내 카드 -->
       <div id="home-study-entry-card" class="study-home-banner px-2.5 py-1 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-6 h-6 rounded-md bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+          <span class="w-6 h-6 rounded-md mm-outline-chip flex items-center justify-center shrink-0">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           </span>
           <div class="min-w-0 text-xs leading-snug truncate">
@@ -2418,7 +2636,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button type="button" id="btn-onset-bulk-cart" onclick="openOnsetBulkCartModal()" class="hidden px-2.5 py-1 rounded-md bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition inline-flex items-center gap-1" title="현재 초입 목록 종목을 금액 기준으로 계산해 키움 장바구니에 한 번에 담기"><svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
+            <button type="button" id="btn-onset-bulk-cart" onclick="openOnsetBulkCartModal()" class="hidden px-2.5 py-1 rounded-md bg-[#111A2E] hover:bg-gray-800 border border-[#1E2A3D] text-[#E6EDF7] font-bold transition inline-flex items-center gap-1" title="현재 초입 목록 종목을 금액 기준으로 계산해 키움 장바구니에 한 번에 담기"><svg class="m-ico text-[#8B98AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
             <button type="button" id="btn-home-adv-drawer" onclick="toggleHomeAdvancedDrawer()" class="px-2.5 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-300 font-semibold transition"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>상세 필터 · 히트맵 · 2D 지도 ▾</button>
             <button type="button" onclick="switchTab('feargreed')" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-gray-400 hover:text-white transition">미장→국장 연결 →</button>
             <button type="button" onclick="switchTab('industry')" class="px-2 py-1 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-800 text-gray-400 hover:text-white transition">산업 강도 →</button>
@@ -2449,17 +2667,17 @@
       <div id="screener-legend-bar" class="legend-inline-bar">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span class="inline-flex items-center gap-1" title="B = 주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 비과열(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건 충족 (초입 후보 기술 7.0/12 미만 제외)">
-            <span class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 font-mono font-bold text-[10px]">B</span>
+            <span class="px-1.5 py-0.5 rounded mm-grade-b font-mono font-bold text-[10px]">B</span>
             <span>매수 검토 <span class="text-gray-400">(0~6주(첫 주 포함)·준비20주↑·비과열·52주선 유지)</span></span>
           </span>
           <span class="inline-flex items-center gap-1" title="추세 관찰 구간 (조건 일부 미충족 또는 대기)">
-            <span class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-200 font-mono font-bold text-[10px]">W</span>
+            <span class="px-1.5 py-0.5 rounded mm-grade-w font-mono font-bold text-[10px]">W</span>
             <span>관찰</span>
           </span>
           <span class="hidden sm:inline text-gray-600">|</span>
-          <span class="inline-flex items-center gap-1.5 text-emerald-300 font-semibold"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>
-          <span class="inline-flex items-center gap-1.5 text-amber-300 font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>
-          <span class="inline-flex items-center gap-1.5 text-rose-300 font-semibold"><span class="status-dot status-dot-danger" aria-hidden="true"></span>이격과대·눌림대기</span>
+          <span class="inline-flex items-center gap-1.5 mm-status-good font-semibold"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>
+          <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>
+          <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>이격과대·눌림대기</span>
           <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다. <span class="text-gray-300">(밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정)</span></span>
         </div>
         <button type="button" onclick="openRulesGuideModal('glossary')" class="px-2 py-0.5 rounded-md bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-[11px] font-semibold text-blue-300 transition shrink-0">약어·용어 사전 ?</button>
@@ -2524,7 +2742,7 @@
               <h2 id="det-name" class="text-lg font-bold text-white">펌텍코리아</h2>
               <span id="det-ticker" class="hidden text-sm font-mono text-gray-400">251970</span>
               <span id="det-badge" class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-blue-600 text-white">등급 B</span>
-              <button id="det-score-btn" type="button" onclick="toggleDetailDropdown('score')" class="px-2.5 py-0.5 rounded bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/40 text-blue-300 text-xs font-mono font-semibold">
+              <button id="det-score-btn" type="button" onclick="toggleDetailDropdown('score')" class="px-2.5 py-0.5 rounded mm-outline-chip text-xs font-mono font-semibold">
                 점수 12 ▾
               </button>
               <span id="det-prep-meta" class="text-xs font-mono text-gray-300">준비 20주 · onset 2026-11-13 · 섹터 #23</span>
@@ -3598,7 +3816,7 @@
             <span id="unrecorded-thesis-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-sans font-bold"></span>
           </div>
           <div id="kiwoom-os-toolbar" class="flex flex-wrap items-center gap-1.5 text-xs font-sans">
-            <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>키움 잔고 불러오기</button>
+            <button type="button" id="btn-kiwoom-sync-acnt" onclick="syncKiwoomAccountHoldings(true)" class="px-2.5 py-1.5 rounded-lg bg-[#111A2E] hover:bg-gray-800 border border-[#1E2A3D] text-[#E6EDF7] font-semibold transition"><svg class="m-ico text-[#8B98AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>키움 잔고 불러오기</button>
             <button type="button" id="btn-discipline-cfg-drawer" onclick="toggleDisciplineConfigDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition"><svg class="m-ico text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>규율 설정</button>
           </div>
         </div>
@@ -3635,7 +3853,7 @@
               <p class="text-[11px] text-gray-400 mt-0.5">초입 종목을 한 번에 장바구니에 담고, PIN 확인 후 키움 일괄 주문을 실행합니다.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-300 font-bold transition"><svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
+              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-[#111A2E] hover:bg-gray-800 border border-[#1E2A3D] text-[#E6EDF7] font-bold transition"><svg class="m-ico text-[#8B98AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
               <button type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition">장바구니 열기 · 주문 (<span id="orders-panel-cart-count">0</span>)</button>
             </div>
           </div>
@@ -4198,7 +4416,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.93</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.94</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4670,7 +4888,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.93';
+    const MOMOFORT_APP_VERSION = 'v81.94';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -6426,15 +6644,13 @@
 
       const normTechScore = (sc) => String(sc || '').replace(/\/12\b/g, '').trim();
       const riskPctColor = (pct) => {
-        if (!Number.isFinite(pct)) return 'text-gray-400';
-        if (pct < 0) return 'text-rose-400 font-bold';
-        if (pct <= 8) return 'text-emerald-400';
-        if (pct <= 15) return 'text-amber-300';
-        return 'text-rose-400';
+        if (!Number.isFinite(pct)) return 'mm-stop-dist';
+        if (pct < 0) return 'mm-status-danger font-bold';
+        return 'mm-stop-dist';
       };
 
       const buildCardHtml = ((stock, cardIdx) => {
-        const chgColor = stock.changePct > 0 ? 'text-red-400' : (stock.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
+        const chgColor = stock.changePct > 0 ? 'mm-chg-up' : (stock.changePct < 0 ? 'mm-chg-down' : 'text-gray-400');
 
         let badgeStyle = 'bg-blue-600/15 text-blue-300 border-blue-500/30';
         if (stock.rightBadge === 'W' || stock.rightBadgeType === 'WARN') {
@@ -6463,11 +6679,11 @@
         const alignWeeksDisp = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
         const _isNewOnset = _isStockNewOnset(stock);
         const newOnsetPill = _isNewOnset
-          ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold shrink-0" title="신규 초입 편입 종목">NEW</span>'
+          ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full mm-outline-chip font-bold shrink-0" title="신규 초입 편입 종목">NEW</span>'
           : '';
         const priceSrcTag = stock._isLiveQuote
-          ? '<span class="ml-1 px-1 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[9px] font-mono font-bold align-middle">LIVE</span>'
-          : '<span class="ml-1 px-1 py-0.2 rounded bg-gray-800 border border-gray-700 text-gray-400 text-[9px] font-mono align-middle">종가</span>';
+          ? '<span class="ml-1 px-1 py-0.2 rounded mm-outline-chip text-[9px] font-mono font-bold align-middle">LIVE</span>'
+          : '<span class="ml-1 px-1 py-0.2 rounded mm-outline-chip text-[9px] font-mono align-middle">종가</span>';
         const opTextColor = stock.opPositive ? 'text-red-400' : 'text-blue-400';
         const _sP = parsePriceNum(stock.trailingStopPrice), _cP = parsePriceNum(stock.lastClose || stock.price);
         const cleanStop = (_sP > 0 && _cP > 0 && _sP > _cP) ? '방어선 붕괴' : (stock.trailingStopPrice || '—');
@@ -6495,10 +6711,10 @@
         const isOverheated = /이격/.test(String(sig.label || ''));
         const rankPill = ((st === 'onset' || st === 'progress') && cardIdx === 0)
           ? (stock.rightBadge === 'B' && !isOverheated
-            ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>최선호 #1</span>'
-            : '<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>점수 #1</span>')
+            ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full mm-outline-chip font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>최선호 #1</span>'
+            : '<span class="text-[11px] font-mono px-2 py-0.5 rounded-full mm-outline-chip font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>점수 #1</span>')
           : ((st === 'onset' || st === 'progress') && cardIdx < 3
-            ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300 font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>TOP ${cardIdx + 1}</span>`
+            ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full mm-outline-chip font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>TOP ${cardIdx + 1}</span>`
             : '');
         const lc = (typeof getDisciplineConfig === 'function') ? getDisciplineConfig().lateCycleWeeks : 12;
 
@@ -6537,8 +6753,8 @@
         const bandSummaryLabel = bp ? '매수밴드' : (_progBand ? '지지·눌림밴드' : '추세구간');
         const bandSummaryTxt = bp ? `${formatStockPrice(bp.bandLow, stock)} ~ ${formatStockPrice(bp.bandHigh, stock)}` : (_progBand ? `${formatStockPrice(_progBand.low, stock)} ~ ${formatStockPrice(_progBand.high, stock)}` : `${alignTag} ${alignWeeksDisp}`);
         const statusPillHtml = bp
-          ? `<span class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${bp.statusCls}">${bp.statusBadge}</span>`
-          : `<span class="text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon} ${sig.label}</span>`;
+          ? `<span class="text-[11px] font-sans font-bold shrink-0 ${bp.statusCls}">${bp.statusBadge}</span>`
+          : `<span class="text-[11px] font-sans font-bold shrink-0 inline-flex items-center gap-1.5 ${sig.badgeCls}" title="${escapeHtml(sig.reason || '')}">${sig.icon}<span>${sig.label}</span></span>`;
         const _isGradeB = String(stock.rightBadge || '').toUpperCase() === 'B';
         const _gradeCode = _isGradeB ? 'B' : 'W';
         const _stagePillTxt = (stock.rightBadge && stock.rightBadge !== 'B' && stock.rightBadge !== 'W') ? stock.rightBadge : '';
@@ -6565,7 +6781,7 @@
             <div class="flex items-start justify-between gap-3">
               <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                 ${rankPill}
-                <span title="${gradeTitle}" class="min-w-[24px] h-[24px] px-1.5 inline-flex items-center justify-center rounded-md text-[11px] font-mono font-extrabold border shrink-0 ${_isGradeB ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-gray-800 text-gray-200 border-gray-700'}">
+                <span title="${gradeTitle}" class="min-w-[24px] h-[24px] px-1.5 inline-flex items-center justify-center rounded-md text-[11px] font-mono font-extrabold shrink-0 ${_isGradeB ? 'mm-grade-b' : 'mm-grade-w'}">
                   ${_gradeCode}
                 </span>
                 ${newOnsetPill}
@@ -6601,7 +6817,7 @@
 
       const buildTableHtml = (rows) => {
         const trs = rows.map((stock, idx) => {
-          const chgColor = stock.changePct > 0 ? 'text-red-400' : (stock.changePct < 0 ? 'text-blue-400' : 'text-gray-400');
+          const chgColor = stock.changePct > 0 ? 'mm-chg-up' : (stock.changePct < 0 ? 'mm-chg-down' : 'text-gray-400');
           const opTextColor = stock.opPositive ? 'text-red-400' : 'text-blue-400';
           const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
           const sig = computeTimingSignal(stock);
@@ -6622,13 +6838,13 @@
           })() : null;
           const _tAlignW = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
           const _tNewTag = _isStockNewOnset(stock)
-            ? ' <span class="px-1 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-mono font-extrabold align-middle">NEW</span>'
+            ? ' <span class="px-1 py-0.2 rounded mm-outline-chip text-[9px] font-mono font-bold align-middle">NEW</span>'
             : '';
           const _tSrcTag = stock._isLiveQuote
-            ? ' <span class="px-1 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[9px] font-mono font-bold align-middle">LIVE</span>'
-            : ' <span class="px-1 py-0.2 rounded bg-gray-800 border border-gray-700 text-gray-400 text-[9px] font-mono align-middle">종가</span>';
+            ? ' <span class="px-1 py-0.2 rounded mm-outline-chip text-[9px] font-mono font-bold align-middle">LIVE</span>'
+            : ' <span class="px-1 py-0.2 rounded mm-outline-chip text-[9px] font-mono align-middle">종가</span>';
           const bandTxt = bp ? `${formatStockPrice(bp.bandLow, stock)}~${formatStockPrice(bp.bandHigh, stock)}` : (_tProgBand || `정배열 ${_tAlignW}`);
-          const gradeCls = stock.rightBadge === 'B' ? 'bg-blue-600/20 text-blue-300 border-blue-500/40' : 'bg-gray-800 text-gray-300 border-gray-700';
+          const gradeCls = stock.rightBadge === 'B' ? 'mm-grade-b' : 'mm-grade-w';
           return `<tr onclick="openStockDetailView('${stock.id}')" class="cursor-pointer border-b border-gray-800/70 hover:bg-blue-950/25 transition">
             <td class="hidden sm:table-cell px-2.5 py-2.5 text-center font-mono text-[11px] text-gray-400 tnum">${idx + 1}</td>
             <td class="col-sticky-name px-2.5 py-2.5 whitespace-nowrap">
@@ -6648,7 +6864,7 @@
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono font-bold text-[13px] text-blue-300 tnum whitespace-nowrap">${stock.rsPercentile || '—'}</td>
             <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
-              <span class="px-1.5 py-0.5 rounded border text-[10px] font-sans font-bold ${bp ? bp.statusCls : sig.badgeCls}">${bp ? bp.statusBadge : (sig.icon + ' ' + sig.label)}</span>
+              <span class="text-[11px] font-sans font-bold inline-flex items-center gap-1.5 ${bp ? bp.statusCls : sig.badgeCls}">${bp ? bp.statusBadge : (sig.icon + '<span>' + sig.label + '</span>')}</span>
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono text-[11px] text-gray-200 tnum whitespace-nowrap">${bandTxt}</td>
             <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
@@ -16702,16 +16918,16 @@
       const isExtended = isRedSig || (basePivot > 0 && curP > basePivot * 1.06) || (curP > bandHigh) || (curStopPct > 14.0);
 
       let statusBadge = '<span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>';
-      let statusCls = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+      let statusCls = 'mm-status-pill mm-status-warn';
       if (isRedSig) {
-        statusBadge = '<span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-danger" aria-hidden="true"></span>이격과대 · 눌림대기</span>';
-        statusCls = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
+        statusBadge = '<span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-warn" aria-hidden="true"></span>이격과대 · 눌림대기</span>';
+        statusCls = 'mm-status-pill mm-status-warn';
       } else if (!isExtended && isGreenSig) {
         statusBadge = '<span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>';
-        statusCls = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+        statusCls = 'mm-status-pill mm-status-good';
       } else if (!isExtended) {
         statusBadge = '<span class="inline-flex items-center gap-1.5"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 내 · 수급확인</span>';
-        statusCls = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+        statusCls = 'mm-status-pill mm-status-warn';
       }
 
       return {
@@ -16801,12 +17017,12 @@
     }
 
     function computeTimingSignal(stock) {
-      if (!stock) return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '눌림대기', reason: '', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
+      if (!stock) return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '눌림대기', reason: '', badgeCls: 'mm-status-pill mm-status-warn' };
       if (stock.stage === 'exit') {
-        return { level: 'RED', icon: '<span class="status-dot status-dot-danger" aria-hidden="true"></span>', label: '추세이탈', reason: '이탈 종목 · 신규 진입 금지', badgeCls: 'bg-[#0d1117] border-gray-700 text-blue-400' };
+        return { level: 'RED', icon: '<span class="status-dot status-dot-danger" aria-hidden="true"></span>', label: '추세이탈', reason: '이탈 종목 · 신규 진입 금지', badgeCls: 'mm-status-pill mm-status-danger' };
       }
       if (stock.stage === 'warning') {
-        return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '경계점검', reason: '고점 -20% 이상 조정 · 지지 확인 필요', badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300' };
+        return { level: 'YELLOW', icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>', label: '경계점검', reason: '고점 -20% 이상 조정 · 지지 확인 필요', badgeCls: 'mm-status-pill mm-status-warn' };
       }
       const curP = parsePriceNum(stock.lastClose || stock.price);
       const stopP = parsePriceNum(stock.trailingStopPrice);
@@ -16819,21 +17035,28 @@
       const nearHigh = (stock.dist52wHighPct !== undefined && Number(stock.dist52wHighPct) >= -8.0) || Boolean(stock.breakoutImminent);
 
       if ((stopP > 0 && curP <= stopP) || stopGapPct > 15.0 || ma4GapPct > 12.0) {
-        const why = (stopP > 0 && curP <= stopP)
+        const isStopBreach = (stopP > 0 && curP <= stopP);
+        const why = isStopBreach
           ? '주봉 ATR 방어선 이탈'
           : (ma4GapPct > 12 ? `4주선 이격 +${ma4GapPct.toFixed(1)}% · 단기과열` : `손절폭 -${stopGapPct.toFixed(1)}% · 방어선 재점검`);
-        return { level: 'RED', icon: '<span class="status-dot status-dot-danger" aria-hidden="true"></span>', label: '이격과대', reason: why, badgeCls: 'bg-[#0d1117] border-gray-700 text-blue-400' };
+        return {
+          level: 'RED',
+          icon: `<span class="status-dot ${isStopBreach ? 'status-dot-danger' : 'status-dot-warn'}" aria-hidden="true"></span>`,
+          label: '이격과대',
+          reason: why,
+          badgeCls: isStopBreach ? 'mm-status-pill mm-status-danger' : 'mm-status-pill mm-status-warn'
+        };
       }
       if (stopGapPct <= 11.0 && oscPos && (nearHigh || Math.abs(ma4GapPct) <= 4.5)) {
         const why = `손절폭 -${stopGapPct.toFixed(1)}% · ${nearHigh ? '신고가근접' : '4주선지지'}`;
-        return { level: 'GREEN', icon: '<span class="status-dot status-dot-good" aria-hidden="true"></span>', label: '조건부합', reason: why, badgeCls: 'bg-blue-600/15 border-blue-500/40 text-white font-semibold' };
+        return { level: 'GREEN', icon: '<span class="status-dot status-dot-good" aria-hidden="true"></span>', label: '조건부합', reason: why, badgeCls: 'mm-status-pill mm-status-good' };
       }
       return {
         level: 'YELLOW',
         icon: '<span class="status-dot status-dot-warn" aria-hidden="true"></span>',
         label: '눌림대기',
         reason: `손절폭 -${stopGapPct.toFixed(1)}% · 4주선 눌림 대기`,
-        badgeCls: 'bg-[#0d1117] border-gray-700 text-gray-300'
+        badgeCls: 'mm-status-pill mm-status-warn'
       };
     }
 
