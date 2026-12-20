@@ -1331,7 +1331,7 @@ def main():
             "mcapText": _mc_txt,
             "mc": _mc_musd,
             "mcBasis": "USD 백만 달러",
-            "onsetDate": r["priceDate"],
+            "onsetDate": (_prev_us_onset_dates.get(tk, r["priceDate"]) if _prev_us_has_tracking else ""),
             "opBadge": f"RS {rs_v}",
             "opPositive": True,
             "opmBadge": "",
@@ -1367,6 +1367,28 @@ def main():
                 "updatedAt": r["priceDate"],
             },
         }
+
+    # [v81.86] 이전 us_data.json의 초입(onset) 이력을 불러와 실제 신규 편입 종목만 onsetDate=priceDate로 기록
+    _prev_us_onset_dates = {}
+    _prev_us_has_tracking = False
+    try:
+        if os.path.exists("us_data.json"):
+            with open("us_data.json", "r", encoding="utf-8") as _pf:
+                _prev_us = json.load(_pf)
+            _prev_meta = _prev_us.get("DATA_META") or {}
+            _prev_stocks = _prev_us.get("STOCKS_DATA") or []
+            _prev_onsets = [s for s in _prev_stocks if isinstance(s, dict) and s.get("stage") == "onset" and s.get("ticker")]
+            if _prev_onsets:
+                _prev_us_has_tracking = True
+                _prev_has_new_meta = ("newlyAddedOnsets" in _prev_meta) or ("newlyAddedOnsetTickers" in _prev_meta)
+                _prev_dates_set = {str(s.get("onsetDate") or "") for s in _prev_onsets if s.get("onsetDate")}
+                # 레거시 스냅샷(신규 메타 없이 전 종목 동일 priceDate 스탬프)이면 기존 종목의 onsetDate를 비워 전 종목 NEW 방지
+                _is_legacy_all_stamped = (not _prev_has_new_meta) and len(_prev_onsets) >= 3 and len(_prev_dates_set) <= 1
+                for _ps_u in _prev_onsets:
+                    _ptk = str(_ps_u.get("ticker"))
+                    _prev_us_onset_dates[_ptk] = "" if _is_legacy_all_stamped else str(_ps_u.get("onsetDate") or "")
+    except Exception as _pe_us:
+        print(f"[US 경고] 이전 us_data.json 신규 초입 비교 로드 실패: {_pe_us}")
 
     buckets = {"onset": [], "progress": [], "warning": [], "longterm": [], "exit": []}
     for r in results:
@@ -1695,6 +1717,14 @@ def main():
             "market": "US",
             "priceDate": latest_date,
             "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+            "newlyAddedOnsetTickers": [
+                str(s["ticker"]) for s in stocks_out
+                if s.get("stage") == "onset" and s.get("onsetDate") and str(s.get("onsetDate")) == str(latest_date)
+            ],
+            "newlyAddedOnsets": sum(
+                1 for s in stocks_out
+                if s.get("stage") == "onset" and s.get("onsetDate") and str(s.get("onsetDate")) == str(latest_date)
+            ),
             "totalScanned": len(results),
             "usFearGreedScore": us_fg_score,
             "thermometerScore": round(ma20_r * 0.40 + min(100.0, al_r * 3) * 0.35 + _fg_used * 0.25, 1),
