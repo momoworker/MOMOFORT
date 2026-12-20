@@ -18566,22 +18566,33 @@
       }
     }
 
-    // [v80.5] 키움 당일 매도 체결(ka10170+ka10072) → 매매복기 자동 반영 (동일 종목 추가 분할매도 시 수량·단가 자동 갱신)
+    // [v81.84] 키움 당일 매도 체결(ka10170+ka10072) → 매매복기 자동 반영 (주말·장전 직전거래일 중복 복제 차단)
     function autoImportKiwoomDailyJournal(diaryList, opts = {}) {
       const silent = Boolean(opts && opts.silent);
       const sellDiary = (Array.isArray(diaryList) ? diaryList : []).filter(d => Number(d.sellQty) > 0);
       if (!sellDiary.length) return { added: 0, updated: 0 };
-      const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+      const todayKst = kstNow.toISOString().slice(0, 10);
+      const kstDay = kstNow.getUTCDay(); // 0=일, 6=토
+      const kstHour = kstNow.getUTCHours();
+      // [v81.84] 주말(토·일) 또는 평일 정규장 개장 전(09:00 이전)에는 키움 ka10170이 직전 거래일 내역을 그대로 반환하므로 자동이관 스킵
+      if (kstDay === 0 || kstDay === 6 || kstHour < 9) {
+        return { added: 0, updated: 0 };
+      }
       if (!Array.isArray(state.journalEntries)) state.journalEntries = [];
       let added = 0;
       let updated = 0;
+      const todayMs = Date.parse(todayKst + 'T00:00:00Z') || 0;
       sellDiary.forEach((d, idx) => {
         const tk = String(d.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
-        const key = `${todayKst}:${tk}`;
+        const rawTd = String(d.tradeDate || d.ordDt || '').replace(/[^0-9]/g, '');
+        const tradeDate = rawTd.length === 8 ? `${rawTd.slice(0, 4)}-${rawTd.slice(4, 6)}-${rawTd.slice(6, 8)}` : todayKst;
+        const key = `${tradeDate}:${tk}`;
         const qty = Number(d.sellQty) || 0;
         const buyP = Number(d.buyAvgPrice) || 0;
         const sellP = Number(d.sellAvgPrice) || 0;
         const plAmt = Number(d.plAmt) || 0;
+        if (sellP <= 0) return;
         const stillHeld = (state.myHoldings || []).some(h =>
           (h.market || 'KR') !== 'US' &&
           String(h.ticker || '').trim().toUpperCase().padStart(6, '0') === tk &&
@@ -18594,6 +18605,19 @@
         const pendingReason = readPendingSellReason(key);
         const pendingMeta = (typeof readPendingSellMeta === 'function') ? readPendingSellMeta(key) : { replacementTicker: null, replacementThesisPass: null, gateBypassReason: null };
         const exist = state.journalEntries.find(e => e.kiwoomImportKey === key);
+        // [v81.84] 최근 5일 이내 동일 종목·수량·매도가(또는 매입가 0 불완전 복제) 자동이관 기록이 이미 있으면 중복 생성 방지
+        if (!exist && todayMs > 0) {
+          const dupRecent = state.journalEntries.find(e => {
+            if (!e || !String(e.kiwoomImportKey || '')) return false;
+            const etk = String(e.ticker || '').trim().toUpperCase().padStart(6, '0');
+            if (etk !== tk || Number(e.qty) !== qty) return false;
+            const ems = Date.parse(String(e.date || '') + 'T00:00:00Z') || 0;
+            const diffDays = Math.abs(todayMs - ems) / 86400000;
+            if (diffDays > 5) return false;
+            return (Number(e.sellPrice) === sellP) || (buyP === 0 && Number(e.buyPrice) > 0);
+          });
+          if (dupRecent) return;
+        }
         if (exist) {
           let changed = false;
           if (Number(exist.qty) !== qty || Number(exist.sellPrice) !== sellP || (buyP > 0 && Number(exist.buyPrice) !== buyP)) {
@@ -18618,7 +18642,7 @@
         const sec = resolveJournalSector({ stock: d.name });
         state.journalEntries.unshift({
           id: Date.now() + idx,
-          date: todayKst,
+          date: tradeDate,
           ticker: tk,
           name: d.name,
           stock: d.name,
