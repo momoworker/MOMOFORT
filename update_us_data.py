@@ -31,9 +31,26 @@ TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 LONGTERM_USE_MID3 = True
 LONGTERM_MIN_WEEKS = 52
 WARNING_MDD_PCT = 20
-# [v81.83] 한·미 동일 ATR 방어선(B안 20주 단조 추적 2.5×ATR / 3.5×ATR 급락 백스톱) + 와리가리 방지 필터
+# [v81.85] 한·미 동일 ATR 방어선(B안 20주 단조 추적 2.5×ATR / 3.5×ATR 급락 백스톱) + 와리가리 방지 필터
+# 주의: 아래 상수는 update_data.py 및 worker.js와 반드시 동일한 이름·값을 유지해야 함 (한쪽만 변경 시 판정 불일치 발생)
 ATR_STOP_BUFFER_PCT = 0.005       # 정규장 종가 방어선 하향 버퍼 0.5% (close < tstop * 0.995)
 ATR_STOP_CONFIRM_DAYS = 2         # 정규장 종가 기준 2거래일 연속 하향 시 이탈 확정
+ATR_HARD_STOP_MULT = 3.5          # 3.5×ATR 급락 백스톱 (1일/장중 즉시 이탈)
+
+
+def is_us_regular_session_open(now_utc: datetime = None) -> tuple:
+    """[v81.85] 미국 정규장(NYSE/NASDAQ 09:30~16:05 America/New_York, 정산 여유 5분 포함) 개장 여부와 ET 날짜(YYYY-MM-DD)를 반환."""
+    try:
+        from zoneinfo import ZoneInfo
+        et_tz = ZoneInfo("America/New_York")
+    except Exception:
+        et_tz = timezone(timedelta(hours=-5))
+    now_et = (now_utc or datetime.now(timezone.utc)).astimezone(et_tz)
+    today_et = now_et.strftime("%Y-%m-%d")
+    if now_et.weekday() >= 5:
+        return False, today_et
+    hm = now_et.hour * 100 + now_et.minute
+    return (930 <= hm < 1605), today_et
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     "Accept": "application/json,text/html,*/*",
@@ -403,11 +420,14 @@ def fetch_us_daily_change(ticker: str) -> dict:
             prev_c = rows[-2][1]
             if prev_c <= 0:
                 return {}
+            _us_open, _today_et = is_us_regular_session_open()
+            _is_intraday_bar = bool(_us_open and last_d == _today_et)
             return {
                 "dayDate": last_d,
                 "dayClose": round(last_c, 2),
                 "dayChangePct": round((last_c / prev_c - 1.0) * 100.0, 2),
                 "recentCloses": [round(v, 4) for _, v in rows[-5:]],
+                "isIntradayBar": _is_intraday_bar,
             }
         except Exception:
             time.sleep(0.5)
@@ -675,12 +695,13 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
 
 
 
-def apply_us_atr_stop_rule(r: dict, recent_closes: list = None) -> dict:
+def apply_us_atr_stop_rule(r: dict, recent_closes: list = None, is_intraday: bool = False, live_price: float = None) -> dict:
     """
-    [v81.83] 미국장 ATR 방어선 이탈 판정 (한국장 v81.83과 동일 규칙)
-    - 3.5×ATR 급락 백스톱(stop_hard_p) 이하: 1일 즉시 이탈 확정(HARD_EXIT)
+    [v81.85] 미국장 ATR 방어선 이탈 판정 (한국장 v81.85와 100% 동일 규칙)
+    - 3.5×ATR 급락 백스톱(stop_hard_p) 이하: 장중/1일 즉시 이탈 확정(HARD_EXIT)
+    - 미국 정규장 개장 중(is_intraday=True): 마지막 미확정 봉은 종가 카운트에서 제외하고 장중 하향은 경계(INTRADAY_WARN)만 표시
     - 정규장 종가 기준 ATR 방어선 -0.5% 버퍼(stop_p * 0.995) 미만 2거래일 연속: 이탈 확정(CONFIRMED_EXIT)
-    - 정규장 종가 기준 -0.5% 버퍼 미만 1일차: 경계(warning, 1/2경계)
+    - 정규장 종가 기준 -0.5% 버퍼 미만 1일차: 경계(warning, DAY1_WARN, 1/2경계)
     - 버퍼 이내(-0.5% ~ 0%) 또는 방어선 상단: 기존 단계 유지(OK)
     """
     if not r or not r.get("stage"):
@@ -701,15 +722,15 @@ def apply_us_atr_stop_rule(r: dict, recent_closes: list = None) -> dict:
     if not closes:
         lc = float(r.get("last_c") or 0.0)
         closes = [lc] if lc > 0 else []
-    if not closes:
+    if not closes and not live_price:
         r["stopBreachDays"] = 0
         r["stopBreachStatus"] = "OK"
         return r
 
-    cur_close = closes[-1]
+    cur_price = float(live_price) if (live_price is not None and math.isfinite(float(live_price)) and float(live_price) > 0) else closes[-1]
 
-    # 1) 예외: 3.5×ATR 급락 백스톱 1일 즉시 이탈
-    if tstop_hard > 0 and cur_close <= tstop_hard:
+    # 1) 예외: 3.5×ATR 급락 백스톱 1일/장중 즉시 이탈
+    if tstop_hard > 0 and cur_price <= tstop_hard:
         r["stage"] = "exit"
         r["stopBreachDays"] = 1
         r["stopBreachStatus"] = "HARD_EXIT"
@@ -719,9 +740,13 @@ def apply_us_atr_stop_rule(r: dict, recent_closes: list = None) -> dict:
         return r
 
     # 2) 정규장 종가 기준 방어선 -0.5% 버퍼 연속 하향 일수 카운트
+    # [v81.85] 장중 실행 시 미확정 마지막 봉을 제외해 장중가가 종가로 오확정되는 것을 차단
+    confirmed_closes = closes[:-1] if (is_intraday and len(closes) >= 1) else closes
+    # 참고(한계): breach_days는 과거 확정 종가를 현재 방어선(buf_stop)과 비교함(한국장 update_data.py와 동일 방식;
+    # 방어선이 상향된 당일에는 과거 종가가 보수적으로 카운트될 수 있으며, 필요 시 후속 과제로 검토).
     breach_days = 0
     if buf_stop > 0:
-        for v in reversed(closes[-5:]):
+        for v in reversed(confirmed_closes[-5:]):
             if v < buf_stop:
                 breach_days += 1
             else:
@@ -734,6 +759,12 @@ def apply_us_atr_stop_rule(r: dict, recent_closes: list = None) -> dict:
         r["stopBadgeOverride"] = "EXIT"
         r["stopBadgeTypeOverride"] = "EXIT"
         r["stopVerdictNote"] = f"ATR 방어선(-0.5% 버퍼 ${buf_stop:,.2f}) {breach_days}거래일 연속 종가 이탈"
+    elif is_intraday and buf_stop > 0 and cur_price < buf_stop:
+        r["stage"] = "warning"
+        r["stopBreachStatus"] = "INTRADAY_WARN"
+        r["stopBadgeOverride"] = "장중경계"
+        r["stopBadgeTypeOverride"] = "WARN"
+        r["stopVerdictNote"] = f"장중 ATR 방어선(-0.5% 버퍼 ${buf_stop:,.2f}) 일시 하향 · 정규장 종가 확정 대기"
     elif breach_days == 1:
         r["stage"] = "warning"
         r["stopBreachStatus"] = "DAY1_WARN"
@@ -1146,7 +1177,12 @@ def main():
             if r.get("stop_p") and r["last_c"] > 0:
                 r["stop_pct"] = round((float(r["stop_p"]) / float(r["last_c"]) - 1.0) * 100.0, 1)
         r["changeBasis"] = "1일" if day else "1주"
-        apply_us_atr_stop_rule(r, recent_closes=(day.get("recentCloses") if day else None))
+        apply_us_atr_stop_rule(
+            r,
+            recent_closes=(day.get("recentCloses") if day else None),
+            is_intraday=bool(day.get("isIntradayBar")) if day else False,
+            live_price=(day.get("dayClose") if day else None),
+        )
         return r
 
     with ThreadPoolExecutor(max_workers=16) as ex:
