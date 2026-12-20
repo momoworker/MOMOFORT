@@ -3382,6 +3382,10 @@
             <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
           </div>
         </div>
+        <!-- [v81.87] 밴드 안 진입 vs 이격과대 추격 성적표 -->
+        <div id="rev-band-vs-chase" class="bg-[#0d1117] border border-gray-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <span class="text-gray-400">밴드 안 진입 vs 이격과대 추격 성적표 집계 중...</span>
+        </div>
 
         <!-- 실전 매매 시각화 차트 2종 (누적 수익 곡선 + 월별 수익률 막대) -->
         <div id="journal-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -3868,7 +3872,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.85</strong> · 변경 이력: 한·미 ATR 방어선 이탈 규칙(장중 경계 + 정규장 종가 0.5% 버퍼 2거래일 연속 확정 + 3.5×ATR 백스톱 즉시 이탈) 및 화면·가이드 동기화 반영</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.87</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4340,7 +4344,118 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.85';
+    const MOMOFORT_APP_VERSION = 'v81.87';
+
+    // [v81.87] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
+    function _normalizeSectorKeyV8187(sec) {
+      const s = String(sec || '').trim();
+      if (!s || s === '기타' || s === '기타 업종' || s === '미분류' || /기업부/.test(s)) return '';
+      return s.replace(/\s+/g, '').toLowerCase();
+    }
+    function _getMySectorOverlap(stock) {
+      try {
+        if (!stock || !Array.isArray(state.myHoldings) || !state.myHoldings.length) return null;
+        const curMkt = state.marketCountry === 'US' ? 'US' : 'KR';
+        const rawSec = (typeof normalizeSectorName === 'function') ? normalizeSectorName(stock.industry || '') : (stock.industry || '');
+        const secKey = _normalizeSectorKeyV8187(rawSec);
+        if (!secKey) return null;
+        const selfTk = String(stock.ticker || '').trim().toUpperCase();
+        const heldNames = [];
+        const seenTk = new Set();
+        state.myHoldings.forEach(h => {
+          if (!h || Number(h.qty || 0) <= 0) return;
+          const hMkt = (h.market || 'KR') === 'US' ? 'US' : 'KR';
+          if (hMkt !== curMkt) return;
+          const hTk = String(h.ticker || '').trim().toUpperCase();
+          if (!hTk || hTk === selfTk || seenTk.has(hTk)) return;
+          const st = (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA))
+            ? STOCKS_DATA.find(x => String(x.ticker || '').trim().toUpperCase() === hTk && x.stage !== 'holding')
+            : null;
+          const hRawSec = (st && st.industry) || (h.entrySnapshot && h.entrySnapshot.sector) || h.sector || '';
+          const hDispSec = (typeof normalizeSectorName === 'function') ? normalizeSectorName(hRawSec) : hRawSec;
+          if (_normalizeSectorKeyV8187(hDispSec) === secKey) {
+            seenTk.add(hTk);
+            heldNames.push(String(h.name || hTk));
+          }
+        });
+        if (!heldNames.length) return null;
+        return { count: heldNames.length, sector: rawSec, names: heldNames };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // [v81.87] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
+    function dedupKiwoomJournalEntries(saveIfChanged = false) {
+      try {
+        if (!Array.isArray(state.journalEntries) || state.journalEntries.length < 2) return 0;
+        const normTk = (e) => String(e.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
+        const isKiwoomAuto = (e) => Boolean(e && (String(e.kiwoomImportKey || '') || String(e.note || '').startsWith('[키움 자동이관')));
+        const completenessScore = (e) => {
+          let sc = 0;
+          if (Number(e.buyPrice) > 0) sc += 4;
+          if (Number(e.sellPrice) > 0) sc += 4;
+          if (String(e.sellReason || '').trim()) sc += 2;
+          if (e.entrySnapshot && Number(e.entrySnapshot.buyBandHigh) > 0) sc += 1;
+          if (String(e.ordNo || e.execNo || '').trim()) sc += 1;
+          return sc;
+        };
+        const toRemove = new Set();
+        const list = state.journalEntries;
+        for (let i = 0; i < list.length; i++) {
+          if (toRemove.has(i)) continue;
+          const a = list[i];
+          if (!isKiwoomAuto(a)) continue;
+          const aTk = normTk(a);
+          const aQty = Number(a.qty || 0);
+          const aMs = Date.parse(String(a.date || '') + 'T00:00:00Z') || 0;
+          const aOrd = String(a.execNo || a.ordNo || '').trim();
+          for (let j = i + 1; j < list.length; j++) {
+            if (toRemove.has(j)) continue;
+            const b = list[j];
+            if (!isKiwoomAuto(b)) continue;
+            const bTk = normTk(b);
+            const bQty = Number(b.qty || 0);
+            if (!aTk || aTk !== bTk) continue;
+            const bOrd = String(b.execNo || b.ordNo || '').trim();
+            let isDup = false;
+            if (aOrd && bOrd && aOrd === bOrd) {
+              isDup = true;
+            } else if (aQty > 0 && aQty === bQty && aMs > 0) {
+              const bMs = Date.parse(String(b.date || '') + 'T00:00:00Z') || 0;
+              const diffDays = bMs > 0 ? Math.abs(aMs - bMs) / 86400000 : 999;
+              if (diffDays <= 5) {
+                const aBuy = Number(a.buyPrice || 0), bBuy = Number(b.buyPrice || 0);
+                const aSell = Number(a.sellPrice || 0), bSell = Number(b.sellPrice || 0);
+                const sameSell = (aSell > 0 && bSell > 0 && Math.abs(aSell - bSell) / Math.max(aSell, bSell) <= 0.005);
+                const oneIncomplete = (aBuy <= 0 || aSell <= 0 || bBuy <= 0 || bSell <= 0);
+                if (sameSell || oneIncomplete) isDup = true;
+              }
+            }
+            if (isDup) {
+              const sA = completenessScore(a);
+              const sB = completenessScore(b);
+              if (sA >= sB) {
+                toRemove.add(j);
+              } else {
+                toRemove.add(i);
+                break;
+              }
+            }
+          }
+        }
+        if (toRemove.size > 0) {
+          state.journalEntries = list.filter((_, idx) => !toRemove.has(idx));
+          if (saveIfChanged && typeof saveLocalState === 'function') saveLocalState();
+          const _jc = document.getElementById('journal-count-badge');
+          if (_jc) _jc.textContent = state.journalEntries.length;
+        }
+        return toRemove.size;
+      } catch (e) {
+        return 0;
+      }
+    }
+
     let STAGE_COUNTS_LOADED = false;
     let STAGE_COUNTS = { onset: null, progress: null, warning: null, longterm: null, exit: null };
     let PARTICIPATION = { marketName: '코스닥', date: '2026-11-16', totalScanned: 1835, upRatio: 20.66, downRatio: 77.16, high52wRatio: 19.14, low52wRatio: 31.24, netBreadth: -56.5, netHighLow: -12.1 };
@@ -6130,6 +6245,12 @@
                 ${newOnsetPill}
                 <span class="text-[17px] sm:text-[18px] font-extrabold text-white tracking-tight truncate">${escapeHtml(stock.name)}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#0d1117] text-gray-400 font-medium shrink-0" title="원본 분류: ${escapeHtml(stock.industry || '')}">${escapeHtml(dispIndustry)}</span>
+                ${(() => {
+                  const _ov = (stock.stage === 'onset' && typeof _getMySectorOverlap === 'function') ? _getMySectorOverlap(stock) : null;
+                  if (!_ov) return '';
+                  const _tip = `계좌 동일 섹터(${_ov.sector}) 보유 중: ${_ov.names.join(', ')}`;
+                  return `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0" title="${escapeHtml(_tip)}">계좌 동일 섹터 ${_ov.count}종목 보유</span>`;
+                })()}
                 ${stock.riskDisclosureBadge ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold shrink-0" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${escapeHtml(stock.riskDisclosureBadge)}</span>` : ''}
               </div>
               <div class="text-right font-mono tnum shrink-0">
@@ -14938,6 +15059,7 @@
           } else {
             let totVal = 0, totCost = 0, totStopRisk = 0, totStopExitPnl = 0, breachedCnt = 0, levVal = 0, watchedCnt = 0, krWatchTotal = 0;
             const secVal = {};
+            const stockValList = [];
             const unwatchedAtrItems = [];
             syncHoldingsLiveMetadata();
             merged.forEach(h => {
@@ -14955,7 +15077,8 @@
               totStopRisk += Math.max(0, (curP - stopP) * q);
               totStopExitPnl += (exitP - avgP) * q;
               if (stopP > 0 && curP <= stopP) breachedCnt += 1;
-              if (/레버리지|2X|인버스/i.test(String(h.name || ''))) levVal += val;
+              stockValList.push({ name: String(h.name || h.ticker || ''), val });
+              if (/레버리지|2X|3X|인버스|TQQQ|SOXL|QLD|SSO|UPRO|SQQQ|SOXS/i.test(String(h.name || '') + ' ' + String(h.ticker || ''))) levVal += val;
               const sec = (st && st.industry && !/기업부/.test(st.industry)) ? st.industry : (/레버리지|ETF|KODEX|TIGER|SOL|ACE/i.test(String(h.name || '')) ? 'ETF·레버리지' : '기타');
               secVal[sec] = (secVal[sec] || 0) + val;
               if (!isUsHold && tk6 && q > 0) {
@@ -15020,8 +15143,22 @@
                   ? `<button type="button" onclick="bulkRegisterAtrWatchV8125()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] transition shrink-0">미등록 ${unwatchedAtrItems.length}종목 ATR 방어선 일괄 감시 등록</button>`
                   : `<span class="text-emerald-400 font-semibold">전종목 방어선 감시 가동 중</span>`}
               </div>` : '';
+            const maxStockItem = stockValList.sort((a, b) => b.val - a.val)[0] || null;
+            const maxStockPct = (maxStockItem && totVal > 0) ? (maxStockItem.val / totVal) * 100 : 0;
+            const _concMsgs = [];
+            if (maxStockPct >= 20 && maxStockItem) _concMsgs.push(`단일 종목 편중: ${maxStockItem.name} ${maxStockPct.toFixed(1)}% (권장 <20%)`);
+            if (levPct >= 30) _concMsgs.push(`레버리지 ETF 합산 ${levPct.toFixed(1)}% (권장 <30%)`);
+            const _concWarnBarHtml = _concMsgs.length ? `
+              <div id="my-portfolio-concentration-warn" class="col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-950/30 border border-rose-500/45 text-xs font-sans">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-rose-200">
+                  <span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">비중 편중 경고</span>
+                  <span>${escapeHtml(_concMsgs.join(' · '))}</span>
+                </div>
+                <span class="text-[11px] text-rose-300/80 shrink-0">신규 진입 전 비중 분산 점검</span>
+              </div>` : '';
             riskBox.innerHTML = `
               ${_heatBarHtml}
+              ${_concWarnBarHtml}
               <div class="bg-[#0d1117] border border-gray-800 rounded-xl p-2.5">
                 <div class="text-[10px] text-gray-400">총 평가금액</div>
                 <div class="text-sm font-bold text-white mt-0.5">${_m(fmtCurMoney(totVal))}</div>
@@ -15248,6 +15385,7 @@
       }
 
       // 2) 실전 매매 복기 통계 집계 + 시각화 (누적 수익곡선 · 월별 막대 · R배수 · 업종별 승률)
+      if (typeof dedupKiwoomJournalEntries === 'function') dedupKiwoomJournalEntries(true);
       const closed = (state.journalEntries || [])
         .filter(x => Number(x.buyPrice) > 0 && Number(x.sellPrice) > 0)
         .map(x => ({
@@ -15313,6 +15451,44 @@
         const oAvg = onsetC.length ? (onsetC.reduce((a, b) => a + b.ret, 0) / onsetC.length).toFixed(1) : '—';
         const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
         stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
+      }
+      // [v81.87] 밴드 안 진입 vs 이격과대 추격 성적표 계산
+      const bandChaseEl = document.getElementById('rev-band-vs-chase');
+      if (bandChaseEl) {
+        const inBand = [];
+        const chased = [];
+        closed.forEach(tr => {
+          const bh = Number(tr && tr.entrySnapshot && tr.entrySnapshot.buyBandHigh || 0);
+          const bp = Number(tr && tr.buyPrice || 0);
+          if (bh > 0 && bp > 0) {
+            if (bp <= bh) inBand.push(tr);
+            else chased.push(tr);
+          }
+        });
+        const fmtGrp = (arr, colorCls) => {
+          if (!arr.length) return `<span class="text-gray-500">0건</span>`;
+          const wr = (arr.filter(x => x.ret > 0).length / arr.length) * 100;
+          const avg = arr.reduce((a, b) => a + b.ret, 0) / arr.length;
+          return `<strong class="${colorCls}">승률 ${wr.toFixed(0)}% · 평균 ${avg >= 0 ? '+' : ''}${avg.toFixed(1)}%</strong> <span class="text-gray-400">(${arr.length}건)</span>`;
+        };
+        if (inBand.length + chased.length === 0) {
+          bandChaseEl.innerHTML = `<div class="flex flex-wrap items-center gap-2"><span class="text-gray-300 font-sans font-bold">진입 규율 성적표</span><span class="text-gray-500 font-sans">밴드 스냅샷이 기록된 청산 내역이 쌓이면 ‘밴드 안 진입 vs 이격과대 추격’ 승률·평균수익률이 자동 비교됩니다.</span></div>`;
+        } else {
+          const edgeDiff = (inBand.length && chased.length)
+            ? ((inBand.reduce((a, b) => a + b.ret, 0) / inBand.length) - (chased.reduce((a, b) => a + b.ret, 0) / chased.length))
+            : null;
+          const edgeTag = edgeDiff !== null
+            ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${edgeDiff >= 0 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35' : 'bg-amber-500/15 text-amber-300 border border-amber-500/35'}">밴드 진입 우위 ${edgeDiff >= 0 ? '+' : ''}${edgeDiff.toFixed(1)}%p</span>`
+            : `<span class="text-[11px] text-gray-500 font-sans">스냅샷 보유 ${inBand.length + chased.length}/${closed.length}건</span>`;
+          bandChaseEl.innerHTML = `
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span class="text-gray-300 font-sans font-bold">진입 규율 성적표</span>
+              <span>밴드 안 진입: ${fmtGrp(inBand, 'text-emerald-400')}</span>
+              <span class="text-gray-600">vs</span>
+              <span>이격과대 추격: ${fmtGrp(chased, 'text-amber-300')}</span>
+            </div>
+            ${edgeTag}`;
+        }
       }
 
       // 차트 & 업종별 승률 렌더링
@@ -17902,11 +18078,15 @@
           const sc = s.totalScore27 != null ? `${Number(s.totalScore27).toFixed(1)}점` : (s.score || '');
           const bandInfo = (bp && bp.bandLow > 0) ? `밴드 ${bp.bandLow.toLocaleString('ko-KR')}~${bp.bandHigh.toLocaleString('ko-KR')}` : '';
           const bandPill = bp ? `<span class="px-1.5 py-0.2 rounded border text-[9px] font-sans ${bp.statusCls}">${bp.statusBadge}</span>` : '';
+          const _ovCart = (typeof _getMySectorOverlap === 'function') ? _getMySectorOverlap(s) : null;
+          const _ovCartPill = _ovCart
+            ? `<span class="px-1.5 py-0.2 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[9px] font-sans font-bold" title="${escapeHtml(`계좌 동일 섹터(${_ovCart.sector}) 보유: ${_ovCart.names.join(', ')}`)}">계좌 동일 섹터 ${_ovCart.count}종목</span>`
+            : '';
           return `<label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0d1117] border border-emerald-500/40 cursor-pointer transition">
             <div class="flex items-center gap-2 min-w-0">
               <input type="checkbox" checked onchange="toggleOnsetBulkTicker('${tk}')" class="rounded border-gray-600 bg-[#161b22] text-emerald-500">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-white flex flex-wrap items-center gap-1"><span>${escapeHtml(s.name)}</span><span class="text-[10px] font-mono text-gray-400 font-normal">${tk}${sc ? ' · ' + escapeHtml(sc) : ''}</span>${bandPill}</div>
+                <div class="text-xs font-bold text-white flex flex-wrap items-center gap-1"><span>${escapeHtml(s.name)}</span><span class="text-[10px] font-mono text-gray-400 font-normal">${tk}${sc ? ' · ' + escapeHtml(sc) : ''}</span>${bandPill}${_ovCartPill}</div>
                 <div class="text-[11px] font-mono text-gray-400">진입(밴드상단) <strong class="text-gray-200">${orderP > 0 ? orderP.toLocaleString('ko-KR') + '원' : '가격없음'}</strong>${stopP > 0 ? ' · ATR손절 ' + stopP.toLocaleString('ko-KR') + '원' : ''}${bandInfo ? ' · ' + bandInfo : ''}</div>
               </div>
             </div>
@@ -18648,33 +18828,44 @@
         const rawTd = String(d.tradeDate || d.ordDt || '').replace(/[^0-9]/g, '');
         const tradeDate = rawTd.length === 8 ? `${rawTd.slice(0, 4)}-${rawTd.slice(4, 6)}-${rawTd.slice(6, 8)}` : todayKst;
         const key = `${tradeDate}:${tk}`;
+        const ordNo = String(d.ordNo || d.ord_no || '').trim();
+        const execNo = String(d.execNo || d.exec_no || d.cntr_no || '').trim();
         const qty = Number(d.sellQty) || 0;
         const buyP = Number(d.buyAvgPrice) || 0;
         const sellP = Number(d.sellAvgPrice) || 0;
         const plAmt = Number(d.plAmt) || 0;
         if (sellP <= 0) return;
-        const stillHeld = (state.myHoldings || []).some(h =>
+        const matchedHold = (state.myHoldings || []).find(h =>
           (h.market || 'KR') !== 'US' &&
-          String(h.ticker || '').trim().toUpperCase().padStart(6, '0') === tk &&
-          Number(h.qty) > 0
+          String(h.ticker || '').trim().toUpperCase().padStart(6, '0') === tk
         );
+        const stillHeld = Boolean(matchedHold && Number(matchedHold.qty) > 0);
+        const inheritedSnap = (matchedHold && matchedHold.entrySnapshot) ? Object.assign({}, matchedHold.entrySnapshot) : null;
         const stageLbl = stillHeld
           ? (plAmt >= 0 ? '분할익절' : '분할손절')
           : (plAmt >= 0 ? '익절' : '손절');
         const noteTxt = `[키움 자동이관${stillHeld ? ' · 분할매도' : ''}] ${qty.toLocaleString()}주 · 실현손익 ${plAmt >= 0 ? '+' : ''}${plAmt.toLocaleString()}원`;
         const pendingReason = readPendingSellReason(key);
         const pendingMeta = (typeof readPendingSellMeta === 'function') ? readPendingSellMeta(key) : { replacementTicker: null, replacementThesisPass: null, gateBypassReason: null };
-        const exist = state.journalEntries.find(e => e.kiwoomImportKey === key);
-        // [v81.84] 최근 5일 이내 동일 종목·수량·매도가(또는 매입가 0 불완전 복제) 자동이관 기록이 이미 있으면 중복 생성 방지
-        if (!exist && todayMs > 0) {
+        const exist = state.journalEntries.find(e =>
+          e.kiwoomImportKey === key ||
+          (execNo && String(e.execNo || '') === execNo) ||
+          (ordNo && String(e.ordNo || '') === ordNo)
+        );
+        // [v81.87] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
+        const tdMs = Date.parse(tradeDate + 'T00:00:00Z') || todayMs;
+        if (!exist && tdMs > 0) {
           const dupRecent = state.journalEntries.find(e => {
-            if (!e || !String(e.kiwoomImportKey || '')) return false;
-            const etk = String(e.ticker || '').trim().toUpperCase().padStart(6, '0');
+            if (!e || !(String(e.kiwoomImportKey || '') || String(e.note || '').startsWith('[키움 자동이관'))) return false;
+            const etk = String(e.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
             if (etk !== tk || Number(e.qty) !== qty) return false;
             const ems = Date.parse(String(e.date || '') + 'T00:00:00Z') || 0;
-            const diffDays = Math.abs(todayMs - ems) / 86400000;
+            const diffDays = ems > 0 ? Math.abs(tdMs - ems) / 86400000 : 999;
             if (diffDays > 5) return false;
-            return (Number(e.sellPrice) === sellP) || (buyP === 0 && Number(e.buyPrice) > 0);
+            const eSell = Number(e.sellPrice || 0);
+            const sameSell = (eSell > 0 && Math.abs(eSell - sellP) / Math.max(eSell, sellP) <= 0.005);
+            const incompleteDup = (buyP <= 0 && Number(e.buyPrice || 0) > 0) || (eSell <= 0);
+            return sameSell || incompleteDup;
           });
           if (dupRecent) return;
         }
@@ -18716,6 +18907,9 @@
           replacementTicker: pendingMeta.replacementTicker,
           replacementThesisPass: pendingMeta.replacementThesisPass,
           gateBypassReason: pendingMeta.gateBypassReason,
+          ordNo: ordNo || undefined,
+          execNo: execNo || undefined,
+          entrySnapshot: inheritedSnap || undefined,
           note: noteTxt,
           kiwoomImportKey: key
         });
