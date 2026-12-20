@@ -38,12 +38,43 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "v80.24"
+VERSION = "v81.87"
+
+# [v81.87] 한·미·릴레이 종단간 ATR 방어선 정책 상수 동기화
+# (update_data.py / update_us_data.py / worker.js / index.html 과 100% 동일 유지)
+ATR_STOP_BUFFER_PCT = 0.005     # 0.5% 종가 버퍼
+ATR_STOP_CONFIRM_DAYS = 2       # 정규장 종가 2거래일 연속 이탈 확정
+ATR_HARD_STOP_MULT = 3.5        # 3.5×ATR 급락 백스톱 (장중 즉시 이탈 확정 허용)
+
+# [v81.51] KRX 공식 휴장일 (주봉 방어선 마감 점검일 판정용)
+KR_MARKET_HOLIDAYS = {
+    "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02",
+    "2026-05-01", "2026-05-05", "2026-05-25", "2026-06-03", "2026-08-17",
+    "2026-09-24", "2026-09-25", "2026-10-05", "2026-10-09", "2026-12-25", "2026-12-31",
+    "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-05",
+    "2027-05-13", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16",
+    "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31",
+}
+
+
+def is_week_last_trading_day(dt_obj: datetime) -> bool:
+    """dt_obj가 그 주(월~금)의 마지막 거래일이면 True."""
+    wd = dt_obj.weekday()
+    if wd >= 5:
+        return False
+    if dt_obj.strftime("%Y-%m-%d") in KR_MARKET_HOLIDAYS:
+        return False
+    for offset in range(1, 5 - wd):
+        nxt = (dt_obj + timedelta(days=offset)).strftime("%Y-%m-%d")
+        if nxt not in KR_MARKET_HOLIDAYS:
+            return False
+    return True
 KST = timezone(timedelta(hours=9))
 STATE_FILE = os.environ.get("STATE_FILE", "/opt/kiwoom-relay/today_orders.json")
 WATCH_FILE = os.environ.get("WATCH_FILE", "/opt/kiwoom-relay/watch_rules.json")
 
 _TOKEN_CACHE = {"token": "", "expires_ts": 0.0}
+_TOKEN_LOCK = threading.Lock()
 _ACNT_LOCK = threading.Lock()
 _LAST_ACNT_CALL_TS = 0.0
 _ACNT_MIN_INTERVAL = 1.15  # 2026.11 계좌 TR 초당 1회 유량 제한 안전 마진
@@ -76,8 +107,8 @@ def cfg():
         "secret_key": os.environ.get("KIWOOM_SECRET_KEY", "").strip(),
         "relay_secret": os.environ.get("RELAY_SECRET", "").strip(),
         "dry_run": os.environ.get("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"),
-        "max_order_krw": int(os.environ.get("MAX_ORDER_KRW", "5000000")),
-        "max_daily_krw": int(os.environ.get("MAX_DAILY_KRW", "15000000")),
+        "max_order_krw": int(os.environ.get("MAX_ORDER_KRW", "30000000")),
+        "max_daily_krw": int(os.environ.get("MAX_DAILY_KRW", "50000000")),
         "allow_anytime_dryrun": os.environ.get("ALLOW_ANYTIME_DRYRUN", "true").strip().lower() not in ("0", "false", "no"),
         "tg_token": os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(),
         "tg_chat": os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
@@ -181,40 +212,77 @@ def send_telegram(c: dict, text: str):
         pass
 
 
-def get_kiwoom_token(c: dict) -> str:
-    now_ts = time.time()
-    if _TOKEN_CACHE["token"] and _TOKEN_CACHE["expires_ts"] > now_ts + 120:
-        return _TOKEN_CACHE["token"]
-    if not c["app_key"] or not c["secret_key"]:
-        raise RuntimeError("KIWOOM_APP_KEY / KIWOOM_SECRET_KEY가 .env에 설정되지 않았습니다.")
-    url = f"{c['base_url']}/oauth2/token"
-    payload = json.dumps({
-        "grant_type": "client_credentials",
-        "appkey": c["app_key"],
-        "secretkey": c["secret_key"],
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Content-Type": "application/json;charset=UTF-8",
-            "api-id": "au10001",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        j = json.loads(resp.read().decode("utf-8", errors="ignore"))
-    token = j.get("token") or j.get("access_token") or ""
-    if not token:
-        raise RuntimeError(f"토큰 발급 실패: {j.get('return_msg') or j}")
-    _TOKEN_CACHE["token"] = token
-    _TOKEN_CACHE["expires_ts"] = now_ts + 3600 * 6
-    return token
+def invalidate_kiwoom_token(bad_token: str = ""):
+    with _TOKEN_LOCK:
+        if not bad_token or _TOKEN_CACHE["token"] == bad_token:
+            _TOKEN_CACHE["token"] = ""
+            _TOKEN_CACHE["expires_ts"] = 0.0
 
 
-def _post_kiwoom_api(c: dict, endpoint: str, api_id: str, body: dict, token: str, throttle_acnt: bool = False) -> dict:
+def _parse_kiwoom_expires_ts(expires_dt: str, fallback_ts: float) -> float:
+    s = re.sub(r"[^0-9]", "", str(expires_dt or ""))
+    if len(s) >= 14:
+        try:
+            dt = datetime.strptime(s[:14], "%Y%m%d%H%M%S").replace(tzinfo=KST)
+            ts = dt.timestamp()
+            if ts > time.time() + 60:
+                return min(ts, fallback_ts)
+        except Exception:
+            pass
+    return fallback_ts
+
+
+def _is_kiwoom_token_invalid(res: dict) -> bool:
+    if not isinstance(res, dict):
+        return False
+    if res.get("_http") == 401:
+        return True
+    err_s = str(res.get("error") or "")
+    if "8005" in err_s or "Token이 유효하지" in err_s or "유효하지 않은 토큰" in err_s:
+        return True
+    j = res.get("data")
+    if isinstance(j, dict):
+        msg = str(j.get("return_msg") or "")
+        if "8005" in msg or "Token이 유효하지" in msg or "유효하지 않은 토큰" in msg:
+            return True
+    return False
+
+
+def get_kiwoom_token(c: dict, force_refresh: bool = False) -> str:
+    with _TOKEN_LOCK:
+        now_ts = time.time()
+        if not force_refresh and _TOKEN_CACHE["token"] and _TOKEN_CACHE["expires_ts"] > now_ts + 300:
+            return _TOKEN_CACHE["token"]
+        if not c["app_key"] or not c["secret_key"]:
+            raise RuntimeError("KIWOOM_APP_KEY / KIWOOM_SECRET_KEY가 .env에 설정되지 않았습니다.")
+        url = f"{c['base_url']}/oauth2/token"
+        payload = json.dumps({
+            "grant_type": "client_credentials",
+            "appkey": c["app_key"],
+            "secretkey": c["secret_key"],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json;charset=UTF-8",
+                "api-id": "au10001",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            j = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        token = j.get("token") or j.get("access_token") or ""
+        if not token:
+            raise RuntimeError(f"토큰 발급 실패: {j.get('return_msg') or j}")
+        _TOKEN_CACHE["token"] = token
+        _TOKEN_CACHE["expires_ts"] = _parse_kiwoom_expires_ts(j.get("expires_dt", ""), now_ts + 3600 * 6)
+        return token
+
+
+def _post_kiwoom_api(c: dict, endpoint: str, api_id: str, body: dict, token: str, throttle_acnt: bool = False, _retry: bool = True) -> dict:
     global _LAST_ACNT_CALL_TS
     if throttle_acnt:
         with _ACNT_LOCK:
@@ -239,12 +307,23 @@ def _post_kiwoom_api(c: dict, endpoint: str, api_id: str, body: dict, token: str
     try:
         with urllib.request.urlopen(req, timeout=12) as resp:
             j = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            return {"_http": resp.status, "data": j}
+            res = {"_http": resp.status, "data": j}
     except urllib.error.HTTPError as he:
         err_txt = he.read().decode("utf-8", errors="ignore")[:300]
-        return {"_http": he.code, "error": f"HTTP {he.code}: {err_txt}", "data": {}}
+        res = {"_http": he.code, "error": f"HTTP {he.code}: {err_txt}", "data": {}}
     except Exception as e:
-        return {"_http": 0, "error": str(e), "data": {}}
+        res = {"_http": 0, "error": str(e), "data": {}}
+
+    if _retry and _is_kiwoom_token_invalid(res):
+        print(f"[KiwoomAuth] {api_id} 토큰 무효(8005/401) 감지 — 토큰 재발급 후 1회 재시도", flush=True)
+        invalidate_kiwoom_token(token)
+        try:
+            fresh_token = get_kiwoom_token(c, force_refresh=True)
+            if fresh_token:
+                return _post_kiwoom_api(c, endpoint, api_id, body, fresh_token, throttle_acnt=throttle_acnt, _retry=False)
+        except Exception as re_err:
+            print(f"[KiwoomAuth] 토큰 재발급 실패: {re_err}", flush=True)
+    return res
 
 
 def _post_kiwoom_order(c: dict, api_id: str, body: dict, token: str, order_type: str) -> dict:
@@ -1073,6 +1152,7 @@ class KiwoomWatchManager:
                     if trnm == "LOGIN":
                         rc = _to_int(msg.get("return_code"), 0)
                         if rc != 0:
+                            invalidate_kiwoom_token(token)
                             raise ConnectionError(f"WS LOGIN 실패({rc}): {msg.get('return_msg')}")
                         login_ok = True
                         break
@@ -1248,6 +1328,8 @@ class KiwoomWatchManager:
 
             avg_p = _to_int(rule.get("avgPrice"), 0)
             stop_p = _to_int(rule.get("stopPrice"), 0)
+            weekly_stop_p = _to_int(rule.get("weeklyStopPrice"), 0)
+            stop_type = str(rule.get("stopType") or "backstop").strip().lower()
             trail_act = _to_float(rule.get("trailActivatePct"), 0.0)
             trail_drop = _to_float(rule.get("trailDropPct"), 0.0)
             hwm = _to_int(rule.get("highWaterMark"), 0)
@@ -1274,21 +1356,79 @@ class KiwoomWatchManager:
             #    - 이미 기준가 아래에 머물거나, 아래에서 위로 올라오며 도달하는 경우에는 알림/매도 미발동
             #    - 기준가 위(> 기준가)에 있던 가격이 아래(<= 기준가)로 내려올 때만 1회 발동 후, 다시 위(> 기준가)로 회복해야 재무장
             trigger_reason = ""
-            if stop_p > 0:
+            # [v81.87] 통합 ATR 방어선 정책 (update_data.py / worker.js / index.html 동일):
+            # 1) 1차 방어선(2.5×ATR, weeklyStopPrice): 장중 이탈은 '경계' 알림 전용 (자동매도·이탈 확정 금지)
+            # 2) 정규장 마감 확정(15:30 이후): 종가 < 방어선 × (1 - atrBufferPct) 일수 누적 → 1일차 '경계(1/2일)', 2거래일 연속 '이탈 확정(2/2일)'
+            # 3) 3.5×ATR 급락 백스톱(hardStopPrice 또는 stopType=='backstop') 및 fixed 고정손절가: 장중 즉시 '이탈 확정' 허용
+            hm_now = dt.hour * 100 + dt.minute
+            today_key = dt.strftime("%Y-%m-%d")
+            buf_pct = _to_float(rule.get("atrBufferPct"), ATR_STOP_BUFFER_PCT)
+            confirm_days = max(1, _to_int(rule.get("atrConfirmDays"), ATR_STOP_CONFIRM_DAYS))
+            hard_stop_p = _to_int(rule.get("hardStopPrice"), 0)
+            eff_hard_p = hard_stop_p if hard_stop_p > 0 else (stop_p if stop_type in ("backstop", "fixed") else 0)
+            eff_weekly_p = weekly_stop_p if weekly_stop_p > 0 else (stop_p if stop_type == "weekly" else 0)
+
+            # (A) 급락 백스톱(3.5×ATR) / 고정 손절가 — 장중 즉시 이탈 확정 허용
+            if eff_hard_p > 0:
                 was_above_stop = rule.get("wasAboveStop")
                 if was_above_stop is None:
-                    was_above_stop = (prev_price > stop_p) if prev_price > 0 else (price > stop_p)
+                    was_above_stop = (prev_price > eff_hard_p) if prev_price > 0 else (price > eff_hard_p)
                     rule["wasAboveStop"] = was_above_stop
                     dirty = True
-                if price > stop_p:
+                if price > eff_hard_p:
                     if not was_above_stop:
                         rule["wasAboveStop"] = True
                         dirty = True
                 elif was_above_stop:
                     rule["wasAboveStop"] = False
                     dirty = True
-                    prev_txt = f"직전 {prev_price:,}원 → " if prev_price > stop_p else ""
-                    trigger_reason = f"방어선 하향 이탈 ({prev_txt}현재가 {price:,}원 ≤ 방어선 {stop_p:,}원)"
+                    prev_txt = f"직전 {prev_price:,}원 → " if prev_price > eff_hard_p else ""
+                    lbl = "고정 손절가" if stop_type == "fixed" else f"급락 백스톱({ATR_HARD_STOP_MULT}×ATR)"
+                    trigger_reason = f"{lbl} 즉시 이탈 확정 ({prev_txt}현재가 {price:,}원 ≤ {eff_hard_p:,}원)"
+
+            # (B) 1차 ATR 방어선(2.5×ATR) — 장중 '경계' 알림 전용 + 정규장 종가 0.5% 버퍼 2거래일 연속 이탈 확정
+            if eff_weekly_p > 0:
+                buf_threshold = int(round(eff_weekly_p * (1.0 - buf_pct)))
+                if hm_now < 1530:
+                    # 장중(09:00~15:29): 경계 알림만 1일 1회 발송 (절대 자동매도/이탈 확정 금지)
+                    if price <= eff_weekly_p and rule.get("lastIntradayWarnDate") != today_key:
+                        rule["lastIntradayWarnDate"] = today_key
+                        dirty = True
+                        wmsg = (
+                            f"⚠️ [ATR 방어선 장중 경계] {nm}({ticker}) 현재 {price:,}원 ≤ 1차 방어선 {eff_weekly_p:,}원 "
+                            f"(장중 경계 전용 · 정규장 종가 {buf_threshold:,}원 이하 {confirm_days}거래일 연속 시 이탈 확정)"
+                        )
+                        self._add_event_unlocked("atr_intraday_warn", ticker, nm, wmsg, f"source={source}")
+                        tg_messages.append(wmsg)
+                else:
+                    # 정규장 마감 확정(15:30 이후): 거래일당 1회 종가 판정
+                    if rule.get("lastCloseEvalDate") != today_key:
+                        rule["lastCloseEvalDate"] = today_key
+                        dirty = True
+                        if price <= buf_threshold:
+                            breach_days = _to_int(rule.get("atrBreachDays"), 0) + 1
+                            rule["atrBreachDays"] = breach_days
+                            if breach_days >= confirm_days:
+                                cmsg = (
+                                    f"🚨 [ATR 방어선 이탈 확정 ({breach_days}/{confirm_days}일)] {nm}({ticker}) "
+                                    f"정규장 종가 {price:,}원 ≤ 버퍼 기준 {buf_threshold:,}원 (1차 방어선 {eff_weekly_p:,}원 -{buf_pct*100:.1f}%)"
+                                )
+                                self._add_event_unlocked("atr_close_confirmed", ticker, nm, cmsg, f"source={source}")
+                                tg_messages.append(cmsg)
+                                if not trigger_reason:
+                                    trigger_reason = f"ATR 방어선 정규장 종가 {breach_days}/{confirm_days}일 연속 이탈 확정 ({price:,}원 ≤ {buf_threshold:,}원)"
+                            else:
+                                wmsg = (
+                                    f"⚠️ [ATR 방어선 종가 경계 ({breach_days}/{confirm_days}일)] {nm}({ticker}) "
+                                    f"정규장 종가 {price:,}원 ≤ 버퍼 기준 {buf_threshold:,}원 — 내일 정규장 종가 재이탈 시 이탈 확정"
+                                )
+                                self._add_event_unlocked("atr_close_warn", ticker, nm, wmsg, f"source={source}")
+                                tg_messages.append(wmsg)
+                        else:
+                            if _to_int(rule.get("atrBreachDays"), 0) > 0:
+                                rule["atrBreachDays"] = 0
+                                rmsg = f"✅ [ATR 방어선 회복] {nm}({ticker}) 정규장 종가 {price:,}원 > 버퍼 기준 {buf_threshold:,}원 (연속 이탈 카운트 초기화)"
+                                self._add_event_unlocked("atr_recovered", ticker, nm, rmsg, f"source={source}")
 
             if rule.get("trailingArmed") and trail_drop > 0 and hwm > 0:
                 trail_stop_px = int(round(hwm * (1.0 - trail_drop / 100.0)))
@@ -1425,6 +1565,16 @@ class KiwoomWatchManager:
                 avg_p = abs(_to_int(body.get("avgPrice") if body.get("avgPrice") is not None else prev.get("avgPrice"), 0))
                 qty = max(0, _to_int(body.get("qty") if body.get("qty") is not None else prev.get("qty"), 0))
                 stop_p = max(0, _to_int(body.get("stopPrice") if body.get("stopPrice") is not None else prev.get("stopPrice"), 0))
+                weekly_stop_p = max(0, _to_int(body.get("weeklyStopPrice") if body.get("weeklyStopPrice") is not None else prev.get("weeklyStopPrice"), 0))
+                hard_stop_p = max(0, _to_int(body.get("hardStopPrice") if body.get("hardStopPrice") is not None else prev.get("hardStopPrice"), 0))
+                atr_buf_pct = max(0.0, min(0.05, _to_float(body.get("atrBufferPct") if body.get("atrBufferPct") is not None else prev.get("atrBufferPct"), ATR_STOP_BUFFER_PCT)))
+                atr_confirm_days = max(1, min(5, _to_int(body.get("atrConfirmDays") if body.get("atrConfirmDays") is not None else prev.get("atrConfirmDays"), ATR_STOP_CONFIRM_DAYS)))
+                atr_hard_mult = max(2.0, min(6.0, _to_float(body.get("atrHardStopMult") if body.get("atrHardStopMult") is not None else prev.get("atrHardStopMult"), ATR_HARD_STOP_MULT)))
+                intraday_warn_only = bool(body.get("intradayWarnOnly") if body.get("intradayWarnOnly") is not None else prev.get("intradayWarnOnly", True))
+                allow_intraday_hard = bool(body.get("allowIntradayExitOnlyOnHardStop") if body.get("allowIntradayExitOnlyOnHardStop") is not None else prev.get("allowIntradayExitOnlyOnHardStop", True))
+                stop_type = str(body.get("stopType") or prev.get("stopType") or "backstop").strip().lower()
+                if stop_type not in ("backstop", "fixed", "weekly"):
+                    stop_type = "backstop"
                 trail_act = max(0.0, min(200.0, _to_float(body.get("trailActivatePct") if body.get("trailActivatePct") is not None else prev.get("trailActivatePct"), 0.0)))
                 trail_drop = max(0.0, min(50.0, _to_float(body.get("trailDropPct") if body.get("trailDropPct") is not None else prev.get("trailDropPct"), 0.0)))
                 enabled = bool(body.get("enabled", True))
@@ -1441,6 +1591,17 @@ class KiwoomWatchManager:
                     "avgPrice": avg_p,
                     "qty": qty,
                     "stopPrice": stop_p,
+                    "weeklyStopPrice": weekly_stop_p,
+                    "hardStopPrice": hard_stop_p,
+                    "atrBufferPct": round(atr_buf_pct, 4),
+                    "atrConfirmDays": atr_confirm_days,
+                    "atrHardStopMult": round(atr_hard_mult, 2),
+                    "intradayWarnOnly": intraday_warn_only,
+                    "allowIntradayExitOnlyOnHardStop": allow_intraday_hard,
+                    "atrBreachDays": _to_int(prev.get("atrBreachDays"), 0),
+                    "lastCloseEvalDate": str(prev.get("lastCloseEvalDate") or ""),
+                    "lastIntradayWarnDate": str(prev.get("lastIntradayWarnDate") or ""),
+                    "stopType": stop_type,
                     "trailActivatePct": round(trail_act, 2),
                     "trailDropPct": round(trail_drop, 2),
                     "sellRatio": sell_ratio,
