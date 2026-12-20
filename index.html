@@ -397,8 +397,7 @@
     html.day-mode #pwa-install-modal-card { background-color: var(--bg-surface) !important; border-color: #cbd5e1 !important; color: var(--text-primary) !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: var(--bg-canvas) !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
     /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
-    html.day-mode #view-derivatives .deriv-sub-btn.is-sub-active { color: var(--text-primary) !important; border-bottom-color: var(--accent-blue) !important; }
-    html.day-mode #view-derivatives .deriv-sub-btn:not(.is-sub-active) { color: var(--text-muted) !important; }
+    /* [v81.88] deriv-sub-btn은 .mm-subtab 공통 규칙으로 통일 */
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
     /* [v80.99] 매매 복기 카드·배지 가독성 개선 (다크/데이모드) */
@@ -1649,6 +1648,74 @@
     @media (max-width: 768px) {
       input, select, textarea { font-size: 16px !important; }
     }
+  
+    /* [v81.88] 전 메뉴 2차 소메뉴 활성/비활성 색상 완전 통일 (데이·나이트 공통 규격) */
+    .mm-subtab {
+      border: 1px solid transparent !important;
+      border-radius: 0.5rem !important;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+    }
+    html.day-mode .mm-subtab,
+    html.day-mode header .t2-btn {
+      background-color: transparent !important;
+      color: #475569 !important;
+      border: 1px solid transparent !important;
+      box-shadow: none !important;
+    }
+    html.day-mode .mm-subtab:hover,
+    html.day-mode header .t2-btn:hover {
+      background-color: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+    html.day-mode .mm-subtab.mm-subtab-active,
+    html.day-mode header .t2-btn.mm-subtab-active {
+      background-color: #eff6ff !important;
+      color: #2563eb !important;
+      border-color: #bfdbfe !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
+    }
+    html.day-mode .mm-subtab.mm-subtab-active > span,
+    html.day-mode header .t2-btn.mm-subtab-active > span,
+    html.day-mode .mm-subtab.mm-subtab-active svg {
+      color: #2563eb !important;
+    }
+    html.day-mode .mm-subtab.mm-subtab-active > span.rounded-full,
+    html.day-mode .mm-subtab.mm-subtab-active #study-sub-count {
+      background-color: rgba(37, 99, 235, 0.12) !important;
+      color: #1d4ed8 !important;
+    }
+    html:not(.day-mode) .mm-subtab,
+    html:not(.day-mode) header .t2-btn {
+      background-color: transparent !important;
+      color: #9ca3af !important;
+      border: 1px solid transparent !important;
+      box-shadow: none !important;
+    }
+    html:not(.day-mode) .mm-subtab:hover,
+    html:not(.day-mode) header .t2-btn:hover {
+      background-color: rgba(255, 255, 255, 0.05) !important;
+      color: #f3f4f6 !important;
+    }
+    html:not(.day-mode) .mm-subtab.mm-subtab-active,
+    html:not(.day-mode) header .t2-btn.mm-subtab-active {
+      background-color: rgba(59, 130, 246, 0.16) !important;
+      color: #60a5fa !important;
+      border-color: rgba(59, 130, 246, 0.42) !important;
+      font-weight: 700 !important;
+      box-shadow: none !important;
+    }
+    html:not(.day-mode) .mm-subtab.mm-subtab-active > span,
+    html:not(.day-mode) header .t2-btn.mm-subtab-active > span,
+    html:not(.day-mode) .mm-subtab.mm-subtab-active svg {
+      color: #60a5fa !important;
+    }
+    html:not(.day-mode) .mm-subtab.mm-subtab-active > span.rounded-full,
+    html:not(.day-mode) .mm-subtab.mm-subtab-active #study-sub-count {
+      background-color: rgba(96, 165, 250, 0.18) !important;
+      color: #93c5fd !important;
+    }
+
   </style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
@@ -2682,10 +2749,10 @@
             <h2 id="cal-view-title" class="text-base sm:text-lg font-bold text-white">일정 · 실적 캘린더</h2>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-            <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="px-2.5 py-1 rounded-md bg-blue-600 text-white">전체</button>
-            <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇺🇸 미국 거시</button>
-            <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">🇰🇷 한국 거시</button>
-            <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800">실적 · 시즌</button>
+            <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
+            <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="mm-subtab px-2.5 py-1 text-xs font-semibold">🇺🇸 미국 거시</button>
+            <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">🇰🇷 한국 거시</button>
+            <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="mm-subtab px-2.5 py-1 text-xs font-semibold">실적 · 시즌</button>
           </div>
         </div>
         <div id="cal-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono"></div>
@@ -2721,10 +2788,10 @@
     <!-- =================================================================== -->
     <div id="view-derivatives" class="hidden space-y-3.5">
       <!-- [v80.82] 상단 서브탭 간소화: 한눈에 보기 · 주목 종목 · 연속 순매수 TOP10 (개별 차트는 카드 클릭으로 확대) -->
-      <div class="border-b border-gray-800 flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar px-1">
-        <button type="button" id="deriv-sub-all" onclick="setDerivSubTab('all')" class="deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition">한눈에 보기</button>
-        <button type="button" id="deriv-sub-movers" onclick="setDerivSubTab('movers')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">주목 종목</button>
-        <button type="button" id="deriv-sub-streaks" onclick="setDerivSubTab('streaks')" class="deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">연속 순매수 TOP10</button>
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" id="deriv-sub-all" onclick="setDerivSubTab('all')" class="deriv-sub-btn mm-subtab mm-subtab-active is-sub-active shrink-0 px-3 py-1.5 text-xs font-bold transition">한눈에 보기</button>
+        <button type="button" id="deriv-sub-movers" onclick="setDerivSubTab('movers')" class="deriv-sub-btn mm-subtab shrink-0 px-3 py-1.5 text-xs font-semibold transition">주목 종목</button>
+        <button type="button" id="deriv-sub-streaks" onclick="setDerivSubTab('streaks')" class="deriv-sub-btn mm-subtab shrink-0 px-3 py-1.5 text-xs font-semibold transition">연속 순매수 TOP10</button>
       </div>
 
       <!-- 컨트롤 바 (전체 | 3시간 | 1시간 + 갱신 변화량 + 다음 업데이트 카운트다운) -->
@@ -2776,10 +2843,10 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-semibold">
-              <button type="button" onclick="setEtfCat('ALL')" id="btn-etf-cat-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">전체</button>
-              <button type="button" onclick="setEtfCat('INDEX')" id="btn-etf-cat-INDEX" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">지수</button>
-              <button type="button" onclick="setEtfCat('SECTOR')" id="btn-etf-cat-SECTOR" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">핵심 섹터</button>
-              <button type="button" onclick="setEtfCat('ASSET')" id="btn-etf-cat-ASSET" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">채권·원자재</button>
+              <button type="button" onclick="setEtfCat('ALL')" id="btn-etf-cat-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
+              <button type="button" onclick="setEtfCat('INDEX')" id="btn-etf-cat-INDEX" class="mm-subtab px-2.5 py-1 text-xs font-semibold">지수</button>
+              <button type="button" onclick="setEtfCat('SECTOR')" id="btn-etf-cat-SECTOR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">핵심 섹터</button>
+              <button type="button" onclick="setEtfCat('ASSET')" id="btn-etf-cat-ASSET" class="mm-subtab px-2.5 py-1 text-xs font-semibold">채권·원자재</button>
             </div>
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 font-mono font-semibold">
               <button type="button" onclick="setEtfSort('r1w')" id="btn-etf-sort-r1w" class="px-2 py-1 rounded text-gray-400 hover:text-white">1주</button>
@@ -3101,9 +3168,9 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
-              <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="px-2.5 py-1 rounded bg-blue-600 text-white">4사분면 로테이션</button>
-              <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">세부 업종 비교</button>
-              <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">트리맵</button>
+              <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">4사분면 로테이션</button>
+              <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="mm-subtab px-2.5 py-1 text-xs font-semibold">세부 업종 비교</button>
+              <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="mm-subtab px-2.5 py-1 text-xs font-semibold">트리맵</button>
             </div>
             <div class="inline-flex rounded-lg bg-[#0d1117] p-0.5 border border-gray-800 text-xs font-semibold">
               <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
@@ -3347,8 +3414,8 @@
           <div class="flex flex-wrap items-center gap-2">
             <h2 id="journal-panel-title" class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
             <div class="inline-flex rounded-lg bg-[#0d1117] border border-gray-800 p-0.5 text-xs font-semibold">
-              <button type="button" id="btn-j-sub-review" onclick="switchJournalSubView('review')" class="px-2.5 py-1 rounded-md bg-blue-600 text-white transition">실전 매매 복기</button>
-              <button type="button" id="btn-j-sub-verify" onclick="switchJournalSubView('verify')" class="px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition">신호 검증 (B/W)</button>
+              <button type="button" id="btn-j-sub-review" onclick="switchJournalSubView('review')" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold transition">실전 매매 복기</button>
+              <button type="button" id="btn-j-sub-verify" onclick="switchJournalSubView('verify')" class="mm-subtab px-2.5 py-1 text-xs font-semibold transition">신호 검증 (B/W)</button>
             </div>
           </div>
           <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
@@ -3382,7 +3449,7 @@
             <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
           </div>
         </div>
-        <!-- [v81.87] 밴드 안 진입 vs 이격과대 추격 성적표 -->
+        <!-- [v81.88] 밴드 안 진입 vs 이격과대 추격 성적표 -->
         <div id="rev-band-vs-chase" class="bg-[#0d1117] border border-gray-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <span class="text-gray-400">밴드 안 진입 vs 이격과대 추격 성적표 집계 중...</span>
         </div>
@@ -3872,7 +3939,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.87</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.88</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4194,11 +4261,11 @@
       <!-- [v81.51] 블로그 / 공부노트 서브탭 바 -->
       <div id="blog-sub-nav-bar" class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#161b22] border border-gray-800" role="tablist" aria-label="블로그 및 공부노트 전환">
-          <button id="blog-sub-btn-posts" type="button" role="tab" aria-selected="true" onclick="setBlogSubTab('posts')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm">
+          <button id="blog-sub-btn-posts" type="button" role="tab" aria-selected="true" onclick="setBlogSubTab('posts')" class="mm-subtab mm-subtab-active px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
             <span>블로그</span>
           </button>
-          <button id="blog-sub-btn-study" type="button" role="tab" aria-selected="false" onclick="setBlogSubTab('study')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white">
+          <button id="blog-sub-btn-study" type="button" role="tab" aria-selected="false" onclick="setBlogSubTab('study')" class="mm-subtab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <span>공부노트</span>
             <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">23</span>
@@ -4344,9 +4411,9 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.87';
+    const MOMOFORT_APP_VERSION = 'v81.88';
 
-    // [v81.87] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
+    // [v81.88] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
       const s = String(sec || '').trim();
       if (!s || s === '기타' || s === '기타 업종' || s === '미분류' || /기업부/.test(s)) return '';
@@ -4385,7 +4452,7 @@
       }
     }
 
-    // [v81.87] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
+    // [v81.88] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
     function dedupKiwoomJournalEntries(saveIfChanged = false) {
       try {
         if (!Array.isArray(state.journalEntries) || state.journalEntries.length < 2) return 0;
@@ -8601,8 +8668,8 @@
         const p = document.getElementById('fnd-pane-' + k);
         if (b) {
           b.className = (k === sub)
-            ? 'px-3 py-1.5 rounded-md bg-blue-600 text-white font-bold transition shadow'
-            : 'px-3 py-1.5 rounded-md text-gray-300 hover:text-white transition';
+            ? 'mm-subtab mm-subtab-active px-3 py-1.5 text-xs font-bold transition'
+            : 'mm-subtab px-3 py-1.5 text-xs font-semibold transition';
         }
         if (p) {
           p.classList.toggle('hidden', k !== sub);
@@ -9660,8 +9727,8 @@
         const b = document.getElementById('btn-cal-' + k);
         if (!b) return;
         b.className = (k === f)
-          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white'
-          : 'px-2.5 py-1 rounded-md bg-[#0d1117] text-gray-300 border border-gray-700 hover:bg-gray-800';
+          ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold'
+          : 'mm-subtab px-2.5 py-1 text-xs font-semibold';
       });
       renderCalendarTab();
     }
@@ -9907,8 +9974,8 @@
       ['ALL', 'INDEX', 'SECTOR', 'ASSET'].forEach(k => {
         const b = document.getElementById('btn-etf-cat-' + k);
         if (b) b.className = (k === cat)
-          ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
-          : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+          ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold'
+          : 'mm-subtab px-2.5 py-1 text-xs font-semibold';
       });
       renderEtfTab();
     }
@@ -10864,8 +10931,8 @@
         const b = document.getElementById('btn-ind-vtab-' + k);
         if (!b) return;
         b.className = (k === indTreemapState.viewTab)
-          ? 'px-2.5 py-1 rounded bg-blue-600 text-white'
-          : 'px-2.5 py-1 rounded text-gray-400 hover:text-white';
+          ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold'
+          : 'mm-subtab px-2.5 py-1 text-xs font-semibold';
       });
       const vt = indTreemapState.viewTab;
       const qEl = document.getElementById('ind-quadrant-section');
@@ -12855,8 +12922,8 @@
       const cur = state.macroSubTab || 'ALL';
       const totalCnt = (MACRO_YIELDS || []).length;
       const btnCls = (active) => active
-        ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
-        : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+        ? 't2-btn mm-subtab mm-subtab-active shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-bold transition flex items-center gap-1'
+        : 't2-btn mm-subtab shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-medium transition flex items-center gap-1';
 
       const allBtn = `<button type="button" data-macro-sub="ALL" onclick="setMacroSubTab('ALL')" class="${btnCls(cur === 'ALL')}">전체</button>`;
       const secBtns = (sectionOrder || []).map(secId => {
@@ -12875,8 +12942,8 @@
       document.querySelectorAll('#macro-sub-nav-bar [data-macro-sub]').forEach(btn => {
         const active = btn.getAttribute('data-macro-sub') === cur;
         btn.className = active
-          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
-          : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+          ? 't2-btn mm-subtab mm-subtab-active shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-bold transition flex items-center gap-1'
+          : 't2-btn mm-subtab shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-medium transition flex items-center gap-1';
       });
       document.querySelectorAll('.macro-sec-wrap').forEach(el => {
         const secId = el.getAttribute('data-macro-sec');
@@ -15452,7 +15519,7 @@
         const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
         stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
       }
-      // [v81.87] 밴드 안 진입 vs 이격과대 추격 성적표 계산
+      // [v81.88] 밴드 안 진입 vs 이격과대 추격 성적표 계산
       const bandChaseEl = document.getElementById('rev-band-vs-chase');
       if (bandChaseEl) {
         const inBand = [];
@@ -17071,8 +17138,8 @@
         if (!b) return;
         const on = (k === derivUiState.subTab) || (k === 'all' && derivUiState.subTab !== 'movers' && derivUiState.subTab !== 'streaks');
         b.className = on
-          ? 'deriv-sub-btn is-sub-active shrink-0 pb-2.5 text-sm font-bold text-white border-b-2 border-white transition'
-          : 'deriv-sub-btn shrink-0 pb-2.5 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition';
+          ? 'deriv-sub-btn mm-subtab mm-subtab-active is-sub-active shrink-0 px-3 py-1.5 text-xs font-bold transition'
+          : 'deriv-sub-btn mm-subtab shrink-0 px-3 py-1.5 text-xs font-semibold transition';
       });
       const isMovers = derivUiState.subTab === 'movers';
       const isStreaks = derivUiState.subTab === 'streaks';
@@ -17114,8 +17181,8 @@
         const b = document.getElementById('btn-deriv-rng-' + k);
         if (!b) return;
         b.className = (k === derivUiState.range)
-          ? 'is-rng-active px-3 py-1 rounded-lg bg-[#272e3b] text-white'
-          : 'px-3 py-1 rounded-lg text-gray-400 hover:text-white';
+          ? 'mm-subtab mm-subtab-active is-rng-active px-3 py-1 text-xs font-bold'
+          : 'mm-subtab px-3 py-1 text-xs font-semibold';
       });
       renderDerivativesCards();
     }
@@ -18852,7 +18919,7 @@
           (execNo && String(e.execNo || '') === execNo) ||
           (ordNo && String(e.ordNo || '') === ordNo)
         );
-        // [v81.87] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
+        // [v81.88] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
         const tdMs = Date.parse(tradeDate + 'T00:00:00Z') || todayMs;
         if (!exist && tdMs > 0) {
           const dupRecent = state.journalEntries.find(e => {
@@ -20576,8 +20643,8 @@
         if (!el) return;
         const isAct = state.activeTab === t || (t === 'feargreed' && state.activeTab === 'thermometer');
         el.className = isAct
-          ? 't2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-1 bg-blue-600/15 text-blue-400 border border-blue-500/40'
-          : 't2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-1 text-gray-400 hover:text-gray-200 border border-transparent';
+          ? 't2-btn mm-subtab mm-subtab-active shrink-0 px-3 py-1 rounded-lg text-[13px] font-bold transition flex items-center gap-1'
+          : 't2-btn mm-subtab shrink-0 px-3 py-1 rounded-lg text-[13px] font-medium transition flex items-center gap-1';
       });
       // Hide KR-only Live Quotes pill & KR summary strip on US mode
       const liveBtn = document.getElementById('btn-live-quotes');
@@ -20594,8 +20661,8 @@
         if (!el) return;
         const hideSub = isUsMode && KR_ONLY_TABS.includes(t);
         el.className = (hideSub ? 'hidden ' : '') + (state.activeTab === t
-          ? 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-bold transition flex items-center gap-0.5 bg-blue-600/15 text-blue-400 border border-blue-500/40'
-          : 't2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition flex items-center gap-0.5 text-gray-400 hover:text-gray-200 border border-transparent');
+          ? 't2-btn mm-subtab mm-subtab-active shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-bold transition flex items-center gap-0.5'
+          : 't2-btn mm-subtab shrink-0 px-2.5 py-1 rounded-lg text-[13px] font-medium transition flex items-center gap-0.5');
         if (STAGE_LABELS[t]) {
           let cntDisp = '–';
           const hasData = (typeof STAGE_COUNTS_LOADED !== 'undefined' && STAGE_COUNTS_LOADED) || ((STOCKS_DATA || []).length > 0);
@@ -20783,8 +20850,8 @@
       bar.innerHTML = btns.map(b => {
         const active = _blogCatFilter === b.key;
         const cls = active
-          ? 'blog-cat-btn px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold transition'
-          : 'blog-cat-btn px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+          ? 'blog-cat-btn mm-subtab mm-subtab-active px-2.5 py-1 font-bold transition'
+          : 'blog-cat-btn mm-subtab px-2.5 py-1 font-semibold transition';
         return `<button type="button" onclick="setBlogCatFilter('${escapeHtml(b.key).replace(/'/g, "\\'")}')" class="${cls}">${escapeHtml(b.label)}</button>`;
       }).join('');
     }
@@ -23137,8 +23204,8 @@
       const countEl = document.getElementById('study-sub-count');
       if (countEl) countEl.textContent = String(STUDY_NOTES_DATA.length);
 
-      const activeCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
-      const idleCls = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white';
+      const activeCls = 'mm-subtab mm-subtab-active px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5';
+      const idleCls = 'mm-subtab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5';
       if (btnPosts) {
         btnPosts.className = _blogSubTab === 'posts' ? activeCls : idleCls;
         btnPosts.setAttribute('aria-selected', _blogSubTab === 'posts' ? 'true' : 'false');
@@ -23252,8 +23319,8 @@
           : STUDY_NOTES_DATA.filter(n => n.cat === c.key).length;
         const active = _studyCatFilter === c.key;
         const cls = active
-          ? 'px-2.5 py-1 rounded-full bg-blue-600 text-white font-bold transition'
-          : 'px-2.5 py-1 rounded-full bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+          ? 'mm-subtab mm-subtab-active px-2.5 py-1 font-bold transition'
+          : 'mm-subtab px-2.5 py-1 font-semibold transition';
         return `<button type="button" onclick="setStudyCatFilter('${c.key}')" class="${cls}">${escapeHtml(c.label)} <span class="opacity-75 font-mono text-[10px]">${cnt}</span></button>`;
       }).join('');
     }
@@ -23270,8 +23337,8 @@
       bar.innerHTML = levels.map(lv => {
         const active = _studyLevelFilter === lv.key;
         const cls = active
-          ? 'px-2.5 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/60 text-blue-300 font-bold transition'
-          : 'px-2.5 py-0.5 rounded-md bg-[#0d1117] border border-gray-800 text-gray-400 hover:text-white transition';
+          ? 'mm-subtab mm-subtab-active px-2.5 py-0.5 font-bold transition'
+          : 'mm-subtab px-2.5 py-0.5 font-semibold transition';
         return `<button type="button" onclick="setStudyLevelFilter('${lv.key}')" class="${cls}">${escapeHtml(lv.label)}</button>`;
       }).join('');
     }
@@ -24481,7 +24548,7 @@
         }
       }
       const mTab = window._marketSupTopTab || 'both';
-      const mBtn = (k, lbl) => `<button type="button" onclick="setMarketSupTopTab('${k}')" class="px-2.5 py-1 rounded text-xs font-semibold transition ${mTab === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}">${lbl}</button>`;
+      const mBtn = (k, lbl) => `<button type="button" onclick="setMarketSupTopTab('${k}')" class="mm-subtab px-2.5 py-1 text-xs font-semibold transition ${mTab === k ? 'mm-subtab-active' : ''}">${lbl}</button>`;
       let marketTopHtml = '';
       if (ms && (Array.isArray(ms.bothTop) || Array.isArray(ms.foreignTop) || Array.isArray(ms.instTop))) {
         const list = mTab === 'foreign' ? (ms.foreignTop || []) : (mTab === 'inst' ? (ms.instTop || []) : (ms.bothTop || []));
@@ -25983,11 +26050,11 @@
       if (pRev) pRev.classList.toggle('hidden', svUiState.subView !== 'review');
       if (pVer) pVer.classList.toggle('hidden', svUiState.subView !== 'verify');
       if (bRev) bRev.className = svUiState.subView === 'review'
-        ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white transition'
-        : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+        ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold transition'
+        : 'mm-subtab px-2.5 py-1 text-xs font-semibold transition';
       if (bVer) bVer.className = svUiState.subView === 'verify'
-        ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white transition'
-        : 'px-2.5 py-1 rounded-md text-gray-400 hover:text-white transition';
+        ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold transition'
+        : 'mm-subtab px-2.5 py-1 text-xs font-semibold transition';
       if (titleEl) {
         titleEl.textContent = svUiState.subView === 'verify'
           ? '신호 성과 검증 (등급 B · W 실측)'
