@@ -4914,6 +4914,63 @@
       return Math.round(n).toLocaleString('ko-KR') + '원';
     }
 
+    // [v81.86] 한·미 공통 신규 초입(NEW) 판정: 실제 신규 편입만 표시, 미국 레거시 전종목 스탬프(25/25)는 숨김
+    function _isStockNewOnset(stock) {
+      if (!stock || stock.stage !== 'onset') return false;
+      const meta = (typeof DATA_META !== 'undefined' && DATA_META) ? DATA_META : null;
+      if (!meta) return false;
+      if (Array.isArray(meta.newlyAddedOnsetTickers)) {
+        return meta.newlyAddedOnsetTickers.includes(stock.ticker);
+      }
+      const metaDt = meta.priceDate ? String(meta.priceDate) : '';
+      if (!metaDt || !stock.onsetDate || String(stock.onsetDate) !== metaDt) return false;
+      const hasMetaCnt = (meta.newlyAddedOnsets !== undefined && meta.newlyAddedOnsets !== null && Number.isFinite(Number(meta.newlyAddedOnsets)));
+      if (hasMetaCnt && Number(meta.newlyAddedOnsets) <= 0) return false;
+      const onsetList = Array.isArray(STOCKS_DATA) ? STOCKS_DATA.filter(s => s && s.stage === 'onset') : [];
+      const matchedList = onsetList.filter(s => String(s.onsetDate || '') === metaDt);
+      // 미국 등 신규 편입 메타가 없는 레거시 데이터에서 초입 전 종목이 priceDate로 찍혀 있으면 NEW 표시 숨김
+      if (!hasMetaCnt && onsetList.length >= 3 && matchedList.length === onsetList.length) {
+        return false;
+      }
+      return true;
+    }
+
+    // [v81.86] 시장 전환(KR↔US) 즉시 이전 시장 숫자 영역을 로딩 표시('–')로 초기화
+    function _clearMarketNumbersForSwitch(targetCountry) {
+      const STAGE_LABELS = { onset: '초입', progress: '진행', exit: '이탈' };
+      const STAGE_HINTS = { onset: '정배열 시작', progress: '추세 유지', exit: '추세 이탈·점검' };
+      ['onset', 'progress', 'exit'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        if (el) {
+          const hintHtml = STAGE_HINTS[t] ? `<span class="t2-sub-hint">${STAGE_HINTS[t]}</span>` : '';
+          el.innerHTML = `${STAGE_LABELS[t]}${hintHtml}<span class="text-[11px] font-mono opacity-65 ml-0.5">(–)</span>`;
+        }
+      });
+      const mttBtn = document.getElementById('btn-mtt-pass');
+      if (mttBtn) {
+        try {
+          mttBtn.innerHTML = (typeof mIco === 'function' ? mIco('check') : '') + 'MTT 충족 (–)';
+        } catch (e) {
+          mttBtn.textContent = 'MTT 충족 (–)';
+        }
+      }
+      const bulkBtn = document.getElementById('btn-onset-bulk-cart');
+      if (bulkBtn) {
+        bulkBtn.classList.add('hidden');
+        bulkBtn.textContent = '초입 일괄 담기 –';
+      }
+      ['mp-temp', 'mp-align', 'mp-nhl', 'exp-stock-pct', 'exp-cash-pct', 'exp-max-single', 'cnt-onset', 'cnt-progress', 'cnt-exit'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.textContent = '–';
+      });
+      const loadingLbl = targetCountry === 'US' ? '미국장 로딩 중' : '한국장 로딩 중';
+      ['mp-temp-sub', 'mp-ma20-sub', 'mp-fg-sub'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.textContent = loadingLbl;
+      });
+      const _eb = document.getElementById('exp-bar-stock'); if (_eb) _eb.style.width = '0%';
+      const _bb = document.getElementById('breadth-entry-guard-banner'); if (_bb) _bb.classList.add('hidden');
+      const _rp = document.getElementById('exp-regime-pill'); if (_rp) _rp.textContent = loadingLbl;
+    }
+
     async function switchMarketCountry(country) {
       const target = (country === 'US') ? 'US' : 'KR';
       if (!KR_STOCKS_CACHE) {
@@ -4926,6 +4983,7 @@
         KR_MARKET_SIGNAL_CACHE = MARKET_SIGNAL_LIGHT;
       }
       state.marketCountry = target;
+      _clearMarketNumbersForSwitch(target);
       state.detailOpen = false;
       state.selectedStockId = null;
       try {
@@ -5962,12 +6020,7 @@
         })();
         const alignTag = _isFull52 ? '완전정배열(52주)' : '단기정배열';
         const alignWeeksDisp = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
-        const _metaPriceDate = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : '';
-        const _metaNewTickers = (typeof DATA_META !== 'undefined' && DATA_META && Array.isArray(DATA_META.newlyAddedOnsetTickers)) ? DATA_META.newlyAddedOnsetTickers : [];
-        const _isNewOnset = stock.stage === 'onset' && (
-          (stock.onsetDate && _metaPriceDate && stock.onsetDate === _metaPriceDate) ||
-          (_metaNewTickers.length > 0 && _metaNewTickers.includes(stock.ticker))
-        );
+        const _isNewOnset = _isStockNewOnset(stock);
         const newOnsetPill = _isNewOnset
           ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold shrink-0" title="신규 초입 편입 종목">NEW</span>'
           : '';
@@ -6121,9 +6174,7 @@
             return `${formatStockPrice(_lo, stock)}~${formatStockPrice(_hi, stock)}`;
           })() : null;
           const _tAlignW = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
-          const _tMetaDt = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : '';
-          const _tMetaNewList = (typeof DATA_META !== 'undefined' && DATA_META && Array.isArray(DATA_META.newlyAddedOnsetTickers)) ? DATA_META.newlyAddedOnsetTickers : [];
-          const _tNewTag = (stock.stage === 'onset' && ((stock.onsetDate && _tMetaDt && stock.onsetDate === _tMetaDt) || (_tMetaNewList.length > 0 && _tMetaNewList.includes(stock.ticker))))
+          const _tNewTag = _isStockNewOnset(stock)
             ? ' <span class="px-1 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-mono font-extrabold align-middle">NEW</span>'
             : '';
           const _tSrcTag = stock._isLiveQuote
@@ -6155,7 +6206,7 @@
             <td class="px-2.5 py-2.5 text-right font-mono text-[11px] text-gray-200 tnum whitespace-nowrap">${bandTxt}</td>
             <td class="px-2.5 py-2.5 text-right font-mono tnum whitespace-nowrap">
               <div class="text-[12px] text-gray-200">${stopPriceTxt}</div>
-              <div class="text-[10px] font-bold ${riskPctColor(stopPct)}">${Number.isFinite(stopPct) ? (stopPct < 0 ? '이탈' : '-' + stopPct.toFixed(1) + '%') : '—'}${stock.trailingStopHardPrice ? `<span class="ml-1 text-[10px] text-gray-500 font-normal" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (일별 종가 이탈 시 즉시 대응)">· 백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</div>
+              <div class="text-[10px] font-bold ${riskPctColor(stopPct)}">${Number.isFinite(stopPct) ? (stopPct < 0 ? '이탈' : '-' + stopPct.toFixed(1) + '%') : '—'}${stock.trailingStopHardPrice ? `<span class="ml-1 text-[10px] text-gray-500 font-normal" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (장중·종가 이탈 시 즉시 대응)">· 백스톱 ${escapeHtml(fmtStrComma(stock.trailingStopHardPrice))}</span>` : ''}</div>
             </td>
             <td class="px-2.5 py-2.5 text-right font-mono font-bold text-[12px] ${opTextColor} tnum whitespace-nowrap">${stock.opBadge || '—'}</td>
             <td class="px-2.5 py-2.5 text-left text-[11px] text-gray-300 max-w-[150px] truncate" title="${escapeHtml(cleanSupply)}">${escapeHtml(cleanSupply)}</td>
@@ -8092,7 +8143,7 @@
             buildRsMiniStripHtml(stObj, false),
             stObj.opmBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">마진 ${cleanText(stObj.opmBadge)}</span>` : '',
             _hardChipTxt
-              ? `<span class="px-2.5 py-0.5 rounded bg-rose-950/35 text-rose-300 border border-rose-500/35" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (${_basisLbl} 기준 % · 일별 종가 이탈 시 즉시 대응)">${escapeHtml(_hardChipTxt)}</span>`
+              ? `<span class="px-2.5 py-0.5 rounded bg-rose-950/35 text-rose-300 border border-rose-500/35" title="백스톱 = 최근 20주 종가 고점 − 3.5×주봉 ATR14 (${_basisLbl} 기준 % · 장중·종가 이탈 시 즉시 대응)">${escapeHtml(_hardChipTxt)}</span>`
               : '',
             stObj.supplyCorrobBadge ? `<span class="px-2.5 py-0.5 rounded bg-[#0d1117] text-gray-300 border border-gray-800">${cleanText(stObj.supplyCorrobBadge)}</span>` : ''
           ].filter(Boolean);
@@ -20735,7 +20786,17 @@
     }
 
     function _studyGetStageCount(stage) {
-      if (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && Number.isFinite(Number(STAGE_COUNTS[stage]))) {
+      // [v81.86] 'progress'는 진행 탭(cnt-progress / tab-progress)과 동일하게 progress+longterm+warning 합산 기준 통일
+      if (stage === 'progress') {
+        if (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS.progress != null && Number.isFinite(Number(STAGE_COUNTS.progress))) {
+          return Number(STAGE_COUNTS.progress || 0) + Number(STAGE_COUNTS.longterm || 0) + Number(STAGE_COUNTS.warning || 0);
+        }
+        if (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length) {
+          return STOCKS_DATA.filter(s => s && (s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning')).length;
+        }
+        return null;
+      }
+      if (typeof STAGE_COUNTS !== 'undefined' && STAGE_COUNTS && STAGE_COUNTS[stage] != null && Number.isFinite(Number(STAGE_COUNTS[stage]))) {
         return Number(STAGE_COUNTS[stage]);
       }
       if (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA) && STOCKS_DATA.length) {
@@ -20956,7 +21017,7 @@
         summary: [
           '종목을 고르기 전에 시장 환경(시장 체온·브레드스·매크로)을 먼저 살피는 탑다운(Top-Down) 순서가 성급한 진입 실수를 줄이는 데 도움이 됩니다.',
           '모모포트의 5개 단계(초입·진행·장기·경계·이탈)는 현재 추세 상태를 구분한 화면입니다. 모든 종목이 순서대로 거치는 고정 생애주기는 아니며, 단계를 건너뛰거나 되돌아갈 수 있습니다.',
-          '매일 장 마감 후 5분, 특히 그 주 마지막 거래일 종가 기준으로 보유 종목의 주봉 방어선 이탈 여부를 점검하는 습관을 들이면 감정적 매매를 줄이는 데 도움이 됩니다.'
+          '매일 장 마감 후 5분, 정규장 종가 기준으로 보유 종목의 주봉 ATR 방어선(-0.5% 버퍼 2거래일 연속 하향 · 3.5×ATR 백스톱 즉시) 이탈 여부를 점검하는 습관을 들이면 감정적 매매를 줄이는 데 도움이 됩니다.'
         ],
         liveLink: { tab: 'onset', label: '주도주 초입 화면 보기' },
         getLiveMetrics: () => {
@@ -20978,7 +21039,7 @@
           { title: '시장 체온 · 매크로', sub: '시장 환경과 참고 비중 확인' },
           { title: '초입 · 수출 · 업종', sub: '시총 2,000억↑ 신규 후보 선별' },
           { title: '차트 · 실적 · 매수밴드', sub: '4·13·26·52주 정배열과 이격 점검' },
-          { title: '방어선 · 보유 감시', sub: '마지막 거래일 종가 기준 점검' }
+          { title: '방어선 · 보유 감시', sub: '정규장 종가 2거래일 확정 점검' }
         ],
         sections: [
           {
@@ -20999,7 +21060,7 @@
             heading: '3. 종목 상세에서 매수밴드와 방어선 거리 확인',
             bullets: [
               '진입 전 현재가가 매수밴드 적정권인지 이격과대인지 살피고, 1차 방어선(20주 종가 고점 − 2.5 × 주봉 ATR14)과 2차 백스톱(20주 종가 고점 − 3.5 × 주봉 ATR14)까지의 거리가 감당 가능한 수준인지 확인합니다.',
-              '1차 방어선 이탈은 매일 장중에 반응하는 기준이 아니라 그 주 마지막 거래일 종가로 확정하고, 실제 청산은 다음 거래일 시가 기준이므로 갭 하락 위험을 염두에 둡니다.'
+              '장중 방어선 하향은 경계만 표시하며, 1차 방어선 이탈은 정규장 종가가 방어선보다 0.5% 넘게 아래에서 2거래일 연속 마감할 때 확정합니다(1일차 경계, 3.5×ATR 백스톱은 즉시 이탈). 실제 청산 시 갭 하락 위험도 함께 염두에 둡니다.'
             ]
           }
         ],
@@ -22186,7 +22247,7 @@
         title: '선물 · 옵션 만기일과 프로그램 차익거래 · 롤오버',
         subtitle: '한국·미국 파생 만기 구조, 이론 베이시스 기반 차익거래 원리, 그리고 만기 주간 대응 기준을 정리합니다.',
         tags: ['선물', '옵션', '만기일', '동시만기', '트리플위칭', '베이시스', '롤오버'],
-        whereInApp: '일정·실적 탭에서 만기 일정을 확인하고 1단 수급 탭에서 외국인 선물 흐름을 점검하세요. 모모포트의 1차 방어선 확정은 그 주 마지막 거래일 종가 기준이며, 실제 청산은 다음 거래일 시가 기준(갭 위험 유의)입니다.',
+        whereInApp: '일정·실적 탭에서 만기 일정을 확인하고 1단 수급 탭에서 외국인 선물 흐름을 점검하세요. 모모포트의 1차 방어선 확정은 정규장 종가 -0.5% 버퍼 2거래일 연속 하향 기준(장중·1일차는 경계, 3.5×ATR 백스톱은 즉시 이탈)이며, 청산 시 갭 위험에 유의하세요.',
         summary: [
           '한국은 매월 둘째 주 목요일이 옵션 만기일, 3·6·9·12월 둘째 주 목요일이 선물·옵션 동시만기일입니다. 미국은 표준 월물 옵션·주가지수 선물이 주로 매월 셋째 주 금요일 만기이나 주간·일일 만기 옵션도 활발하며, 단일주식선물은 사실상 거래되지 않아 오늘날 보통 트리플 위칭(Triple Witching)으로 부릅니다.',
           '프로그램 차익거래는 단순히 선물 > 현물일 때가 아니라, 시장 베이시스가 이론 베이시스(금리·예상배당 반영)보다 거래비용을 감안한 뒤에도 충분히 클 때 성립합니다.',
@@ -22503,7 +22564,7 @@
           const warn = _studyGetStageCount('warning');
           return [
             { label: '초입 (B/W 후보)', value: _studySafeVal(onset, '종목'), interp: '0~6주(첫 주 포함)·준비 20주↑·비과열·52주선 유지 시 B등급', tab: 'onset', linkText: '초입 보기' },
-            { label: '추세 진행 · 장기', value: _studySafeVal(prog, '종목'), interp: '정배열 확산 유지 구간', tab: 'progress', linkText: '진행 보기' },
+            { label: '추세 진행 · 장기', value: _studySafeVal(prog, '종목'), interp: '진행 탭 합산(진행·장기·경계)', tab: 'progress', linkText: '진행 보기' },
             { label: '경계 종목', value: _studySafeVal(warn, '종목'), interp: '고점 대비 조정 · 근거 재점검 구간', tab: 'progress', linkText: '경계 보기' }
           ];
         },
@@ -22802,7 +22863,7 @@
         whereInApp: '종목 카드의 방어선 가격·거리 표시, 상세 화면의 1차 방어선(2.5×ATR)·2차 급락 백스톱(3.5×ATR), 그리고 계좌 탭에서 매일 확인할 수 있습니다.',
         summary: [
           '모모포트 1차 방어선은 "20주 종가 고점 − 2.5 × 주봉 ATR14", 2차 백스톱은 "20주 종가 고점 − 3.5 × 주봉 ATR14"로 계산합니다(장중 윗꼬리 왜곡을 막기 위해 장중 고가가 아닌 주봉 종가 고점을 사용하며, 현재가 기준이나 일봉 ATR도 아닙니다).',
-          '1차 방어선 이탈은 주중 흔들림을 걸러내고 "그 주 마지막 거래일 종가"(금요일이 휴장이면 목요일 등)로 확정하며, 2차 백스톱은 "일별 종가"로 확인합니다. 실제 청산은 모두 "다음 거래일 시가" 기준이므로 갭 하락·하한가에서는 방어선이나 백스톱 아래에서 체결될 수 있으며 최대 낙폭을 보장하지 않습니다.',
+          '장중 방어선 하향은 경계만 표시하고, 1차 방어선(2.5×ATR) 이탈은 정규장 종가가 방어선보다 0.5% 넘게 아래에서 2거래일 연속 마감할 때 확정합니다(1일차 경계). 단, 2차 급락 백스톱(3.5×ATR) 하향은 2일을 기다리지 않고 즉시 이탈합니다(한·미 동일). 실제 청산 시 갭 하락·하한가에서는 방어선이나 백스톱 아래에서 체결될 수 있으며 최대 낙폭을 보장하지 않습니다.',
           '방어선은 정배열이 유지되고 종가가 직전 방어선 위에 있는 동안에는 직전 값 아래로 내려가지 않습니다(20주 종가 고점 − 2.5 × 주봉 ATR14와 직전 방어선 중 큰 값으로 매주 갱신되는 래칫). 정배열이 깨지거나 종가가 직전 방어선을 밑돌면 그 주의 20주 종가 고점 − 2.5 × 주봉 ATR14로 다시 계산됩니다.'
         ],
         liveLink: { tab: 'progress', label: '추세 진행 · 방어선 화면 보기' },
@@ -22811,7 +22872,7 @@
           const exit = _studyGetStageCount('exit');
           const dt = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.priceDate) : null;
           return [
-            { label: '경계 단계 종목', value: _studySafeVal(warn, '종목'), interp: '방어선 근접 · 마지막 거래일 종가 주시', tab: 'progress', linkText: '경계 보기' },
+            { label: '경계 단계 종목', value: _studySafeVal(warn, '종목'), interp: '방어선 근접 · 종가 -0.5% 2거래일 주시', tab: 'progress', linkText: '경계 보기' },
             { label: '추세 이탈 종목', value: _studySafeVal(exit, '종목'), interp: '방어선 이탈 확정 — 관망 전환', tab: 'exit', linkText: '이탈 보기' },
             { label: '방어선 기준일', value: dt, interp: '20주 종가 고점 · 주봉 ATR14 자동 산출', tab: 'portfolio', linkText: '보유 감시 보기' }
           ];
@@ -26675,7 +26736,7 @@ document.addEventListener('keydown', (e) => {
       { key: 'PBR', term: 'PBR (주가순자산비율)', cat: '밸류', short: '자기자본(장부상 순자산) 대비 주가 배수', detail: '시가총액을 자기자본(순자산)으로 나눈 값으로, 경기민감주·금융주·자산주의 저평가 여부를 ROE와 함께 점검할 때 참고합니다.' },
       { key: 'ROE', term: 'ROE (자기자본이익률)', cat: '실적', short: '자기자본 대비 당기순이익 비율(%)', detail: '주주 자본을 얼마나 효율적으로 굴려 이익을 내는지 보여주는 지표로, 15% 이상을 고효율 우량 기업으로 평가합니다.' },
       { key: '주봉 정배열', term: '주봉 정배열', cat: '추세', short: '주 단위 이동평균선들이 짧은 것부터 긴 것 순으로 위에서 아래로 늘어선 상태. 중기 상승 추세라는 뜻입니다.', detail: '모모포트에서는 4·13·26·52주 이동평균선이 차례로 정렬된 상태를 주봉 완전정배열로 정의하며, 주도주 초입(0~6주(첫 주 포함)) 선별의 핵심 조건으로 씁니다.' },
-      { key: '백스톱', term: '백스톱 (3.5×ATR)', cat: '리스크', short: '급락할 때 마지막으로 막아주는 비상 안전선. 평소 주봉 방어선보다 아래에 두어 치명적 손실을 차단합니다.', detail: '해당 주 마지막 거래일 종가 확정을 기다리다가 주중 급락으로 큰 손실을 입는 일을 막기 위해, 20주 종가 고점 대비 3.5×ATR14 일별 종가 이탈 시 즉시 경고를 띄우는 2차 안전선입니다.' },
+      { key: '백스톱', term: '백스톱 (3.5×ATR)', cat: '리스크', short: '급락할 때 마지막으로 막아주는 비상 안전선. 평소 주봉 방어선보다 아래에 두어 치명적 손실을 차단합니다.', detail: '1차 방어선(2.5×ATR) 2거래일 종가 확정을 기다리다가 급락으로 큰 손실을 입는 일을 막기 위해, 20주 종가 고점 대비 3.5×ATR14 하향 시 장중·종가 모두 즉시 이탈로 판정하는 2차 안전선입니다(한·미 동일).' },
       { key: '이격', term: '이격 (이격도)', cat: '리스크', short: '주가가 이동평균선이나 매수밴드에서 얼마나 떨어져 있는지 나타내는 거리. 너무 멀면 단기 되돌림 위험이 커집니다.', detail: '주가가 기준 이동평균선(일봉 20일선·주봉 4·13주선 등)이나 매수밴드 상단 위로 과도하게 벌어지면 차익 매물이 쏟아지기 쉬워, 모모포트에서는 적정권·눌림대기·이격과대로 진입 구간을 구분합니다.' },
       { key: '이격과대', term: '이격과대', cat: '리스크', short: '주가가 단기 급등해 이동평균선·매수밴드보다 너무 멀리 올라간 상태. 추격 매수 주의 구간입니다.', detail: '추세 자체는 강하지만 당장 추격 매수하면 손절 방어선까지의 거리가 너무 넓어져 손익비가 나빠지므로 눌림목을 기다리는 편이 유리합니다.' },
       { key: '브레드스', term: '브레드스 (시장 폭)', cat: '시장', short: '지수뿐 아니라 전체 상장 종목 중 얼마나 많은 종목이 함께 오르고 있는지 재는 시장 내부 체력 지표입니다.', detail: '상승 종목 비율, 20일선 상회 비율, 주봉 정배열 비율, 52주 신고가/신저가 차이로 측정합니다. 지수가 올라도 브레드스가 약하면 소수 대형주 쏠림장입니다.' },
