@@ -1783,83 +1783,6 @@
     }
 
   
-    /* [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 드로어 (기본 접힘 · 데이/나이트 대응) */
-    #mm-read-guide-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 9px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 600;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-    }
-    html.day-mode #mm-read-guide-btn {
-      color: #64748b;
-      background-color: transparent;
-      border: 1px solid transparent;
-    }
-    html.day-mode #mm-read-guide-btn:hover,
-    html.day-mode #mm-read-guide-btn[aria-expanded="true"] {
-      color: #1e293b;
-      background-color: #f1f5f9;
-      border-color: #e2e8f0;
-    }
-    html:not(.day-mode) #mm-read-guide-btn {
-      color: #9ca3af;
-      background-color: transparent;
-      border: 1px solid transparent;
-    }
-    html:not(.day-mode) #mm-read-guide-btn:hover,
-    html:not(.day-mode) #mm-read-guide-btn[aria-expanded="true"] {
-      color: #f3f4f6;
-      background-color: rgba(255, 255, 255, 0.06);
-      border-color: rgba(255, 255, 255, 0.12);
-    }
-    #mm-read-guide-panel {
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 12.5px;
-      line-height: 1.65;
-    }
-    html.day-mode #mm-read-guide-panel {
-      background-color: #f8fafc !important;
-      border: 1px solid #e2e8f0 !important;
-      color: #334155 !important;
-    }
-    html.day-mode #mm-read-guide-panel .mm-rg-title {
-      color: #0f172a !important;
-    }
-    html.day-mode #mm-read-guide-panel .mm-rg-foot {
-      border-top: 1px solid #e2e8f0 !important;
-      color: #64748b !important;
-    }
-    html.day-mode #mm-read-guide-panel .mm-rg-link {
-      color: #2563eb !important;
-    }
-    html.day-mode #mm-read-guide-panel .mm-rg-link:hover {
-      text-decoration: underline;
-    }
-    html:not(.day-mode) #mm-read-guide-panel {
-      background-color: #161b22 !important;
-      border: 1px solid #30363d !important;
-      color: #cbd5e1 !important;
-    }
-    html:not(.day-mode) #mm-read-guide-panel .mm-rg-title {
-      color: #f8fafc !important;
-    }
-    html:not(.day-mode) #mm-read-guide-panel .mm-rg-foot {
-      border-top: 1px solid #262c36 !important;
-      color: #8b949e !important;
-    }
-    html:not(.day-mode) #mm-read-guide-panel .mm-rg-link {
-      color: #60a5fa !important;
-    }
-    html:not(.day-mode) #mm-read-guide-panel .mm-rg-link:hover {
-      text-decoration: underline;
-    }
-
-  
     /* =========================================================================
        [v81.93] 모노크롬 + 3색 절제 팔레트 (브랜드 블루 · 등락 빨강/파랑 · 경고 레드/앰버)
        - 보라·인디고·시안·스카이·오렌지·핑크·장식용 초록 배지를 차분한 무채색으로 통합
@@ -2472,17 +2395,6 @@
         </div>
       </div>
       <span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-mono font-bold text-rose-200 shrink-0">기존 정상 데이터 유지 중</span>
-    </div>
-
-    <!-- [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 닫힘 · 클릭 시 핵심 해석 + 공부노트 바로가기) -->
-    <div id="mm-read-guide-wrap" class="hidden mb-2.5">
-      <div class="flex items-center justify-between gap-2">
-        <button id="mm-read-guide-btn" type="button" onclick="toggleMmReadGuide()" aria-expanded="false" aria-controls="mm-read-guide-panel">
-          <span id="mm-read-guide-btn-label">읽는 법</span>
-          <svg id="mm-read-guide-chev" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-      </div>
-      <div id="mm-read-guide-panel" class="hidden mt-2 space-y-2.5"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -4416,7 +4328,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.94</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.95</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4888,7 +4800,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.94';
+    const MOMOFORT_APP_VERSION = 'v81.95';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -13444,7 +13356,6 @@
       if (memPanel) memPanel.classList.toggle('hidden', cur !== 'MEMORY');
       const tokPanel = document.getElementById('macro-aitoken-panel');
       if (tokPanel) tokPanel.classList.toggle('hidden', cur !== 'AI_TOKEN');
-      try { if (typeof renderMmReadGuide === 'function') renderMmReadGuide(); } catch (e) {}
       if (cur === 'GPU') renderMacroGpuPanel();
       if (cur === 'MEMORY') renderMacroMemoryPanel();
       if (cur === 'AI_TOKEN') {
@@ -21092,246 +21003,6 @@
     }
 
 
-    // =========================================================================
-    // [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 접힘 + 공부노트 바로가기)
-    // =========================================================================
-    window._mmReadGuideOpen = false;
-    window._mmReadGuideLastKey = '';
-
-    const MM_READ_GUIDES = {
-      onset: {
-        items: [
-          { title: '주봉 정배열 시작 (0~6주)', bullets: ['4·13·26·52주 이동평균선이 막 정배열로 전환된 신규 주도주 후보입니다.', '27점 스코어(기술 12 + 수급 15)와 RS 80 이상, 실적·수급 동반 종목을 우선 확인하세요.'] },
-          { title: '매수 밴드 & 진입 원칙', bullets: ['이격과대 추격보다 매수 밴드 안 분할 진입과 계좌 2% 리스크 수량 계산이 유리합니다.'] }
-        ],
-        links: [
-          { id: 'score-grade', label: '27점 스코어·등급' },
-          { id: 'moving-average', label: '주봉 4선 정배열' },
-          { id: 'buy-band', label: '매수 밴드·분할 매수' },
-          { id: 'rs', label: 'RS 상대강도' }
-        ]
-      },
-      progress: {
-        items: [
-          { title: '주봉 추세 유지 구간', bullets: ['정배열을 유지하며 상승 흐름을 이어가는 주도주 목록입니다.', '경계·장기 필터로 단기 눌림과 장기 실적주(FY2)를 나눠 볼 수 있습니다.'] },
-          { title: '주봉 ATR 2단 방어선 (한·미 동일)', bullets: ['장중 하향은 경계 표시만, 정규장 종가가 방어선(-0.5% 버퍼) 아래 2거래일 연속 마감 시 이탈 확정입니다.', '3.5×ATR 급락 백스톱 하향은 2일을 기다리지 않고 즉시 이탈로 판정합니다.'] }
-        ],
-        links: [
-          { id: 'atr', label: 'ATR 2단 방어선' },
-          { id: 'rsi', label: 'RSI·과열 점검' },
-          { id: 'buy-band', label: '익절·분할 전략' }
-        ]
-      },
-      exit: {
-        items: [
-          { title: '추세 이탈 · 재점검 구간', bullets: ['주봉 정배열이 깨졌거나 ATR 방어선 이탈이 확정된 종목입니다.', '보유 종목이 이탈 탭으로 내려오면 이탈 사유(방어선·고점 대비 낙폭·수급)를 확인해 비중 조절을 점검하세요.'] }
-        ],
-        links: [
-          { id: 'atr', label: 'ATR 이탈 확정 구조' },
-          { id: 'moving-average', label: '정배열·역배열' },
-          { id: 'ftd-distribution', label: '고점 이탈 신호' }
-        ]
-      },
-      portfolio: {
-        items: [
-          { title: '리스크 · 비중 편중 점검', bullets: ['총 손절 리스크 6% 이내, 단일 종목 20% 미만, 동일 섹터 40% 이내, 레버리지 합산 30% 미만을 권장합니다.', '보유 종목 데이터는 본인 브라우저와 개인 동기화 PIN에만 분리 저장되며 다른 방문자에게 노출되지 않습니다.'] }
-        ],
-        links: [
-          { id: 'atr', label: '방어선 자동감시' },
-          { id: 'leverage-etf', label: '레버리지 집중 위험' },
-          { id: 'tax-isa', label: '세금·절세 계좌' }
-        ]
-      },
-      orders: {
-        items: [
-          { title: '일괄 장바구니 · 예약 매수', bullets: ['초입 종목을 담아 계좌 리스크(2%) 기준 적정 수량을 자동 계산하고 예약 매수·24h 방어선 감시를 연결합니다.', '시초가 갭상승 추격을 피하고 지정가·밴드 내 분할 진입을 권장합니다.'] }
-        ],
-        links: [
-          { id: 'auction-gap', label: '동시호가·갭 추격 주의' },
-          { id: 'buy-band', label: '매수 밴드·분할 매수' },
-          { id: 'atr', label: '24h 방어선 감시' }
-        ]
-      },
-      journal: {
-        items: [
-          { title: '실전 매매 복기 & 신호 검증', bullets: ['실제 체결 기록의 승률·손익비와 밴드 안 진입 vs 이격과대 추격 성과를 비교해 매매 누수를 찾습니다.', '신호 검증(B/W) 탭에서 모모포트 포착 신호의 사후 수익률을 직접 대조할 수 있습니다.'] }
-        ],
-        links: [
-          { id: 'routine', label: '모모포트 활용 루틴' },
-          { id: 'score-grade', label: '등급 B·W 해부' },
-          { id: 'buy-band', label: '매매 규율 점검' }
-        ]
-      },
-      industry: {
-        items: [
-          { title: '4사분면 섹터 로테이션', bullets: ['우상단(선도)은 현재 시장을 이끄는 강세 업종, 좌상단(개선)은 바닥에서 자금이 유입되는 차기 후보 업종입니다.', '강한 업종을 먼저 고른 뒤 해당 업종의 초입·진행 종목으로 좁히면 돌파 성공률이 높아집니다.'] }
-        ],
-        links: [
-          { id: 'theme-vs-leader', label: '테마 vs 실적 주도주' },
-          { id: 'rs', label: 'RS 상대강도' },
-          { id: 'ai-semi-chain', label: 'AI·반도체 밸류체인' }
-        ]
-      },
-      etf: {
-        items: [
-          { title: '글로벌 자금 흐름 보드', bullets: ['지수·핵심 섹터·채권·원자재 ETF의 1주~6개월 수익률로 기관 자금이 어디로 이동하는지 확인합니다.', '레버리지 ETF는 횡보장에서 음의 복리가 발생하므로 추세 구간에서만 비중을 제한해 활용하세요.'] }
-        ],
-        links: [
-          { id: 'leverage-etf', label: 'ETF·레버리지 복리' },
-          { id: 'theme-vs-leader', label: '자금 흐름 읽기' }
-        ]
-      },
-      feargreed: {
-        items: [
-          { title: '시장 체온 · 공포·탐욕 지수', bullets: ['과열(탐욕) 구간에서는 추격 매수를 줄이고 현금을 확보하며, 공포 구간에서 지표가 반등할 때가 분할 진입 기회입니다.', '미국장 위험선호(VIX·하이일드 OAS)가 안정될 때 한국장 주도주 추세도 함께 살아납니다.'] }
-        ],
-        links: [
-          { id: 'breadth', label: '시장 체온·VIX·OAS' },
-          { id: 'ftd-distribution', label: 'FTD·분배일 읽기' }
-        ]
-      },
-      credit: {
-        items: [
-          { title: '신용잔고 · 고객예탁금', bullets: ['고객예탁금 증가와 신용비율 안정은 건강한 유동성 장세, 신용 급증 후 지수 하락은 반대매매 연쇄 위험 신호입니다.'] }
-        ],
-        links: [
-          { id: 'credit', label: '신용잔고·반대매매' },
-          { id: 'short-selling', label: '공매도·숏커버링' }
-        ]
-      },
-      participation: {
-        items: [
-          { title: '시장 참여도 · 52주 신고가/신저가', bullets: ['지수가 올라도 20일선 상회 비율과 52주 신고가 종목이 줄어들면 소수 종목 쏠림(취약한 상승)으로 해석합니다.', '주봉 정배열 비율이 15% 미만인 침체장에서는 신규 진입 비중을 평소보다 줄이는 것이 안전합니다.'] }
-        ],
-        links: [
-          { id: 'breadth', label: '브레드스·시장 체력' },
-          { id: 'ftd-distribution', label: '바닥 전환·분배일' }
-        ]
-      },
-      derivatives: {
-        items: [
-          { title: '외국인·기관 현물·선물 수급', bullets: ['외국인 선물 순매수와 베이시스 개선이 동반될 때 대형주 중심의 추세 상승이 강하게 이어집니다.', '연속 순매수 TOP10과 주목 종목으로 정배열 전환 직전의 선행 수급을 포착할 수 있습니다.'] }
-        ],
-        links: [
-          { id: 'futures-basis', label: '외국인 선물·베이시스' },
-          { id: 'expiry', label: '만기일·프로그램 매매' },
-          { id: 'volume', label: '거래량·수급 읽기' }
-        ]
-      },
-      export: {
-        items: [
-          { title: '관세청 10일 · 월간 수출 선행 레이더', bullets: ['한국 상장사 실적의 가장 빠른 선행 단서입니다. 3개월 가속도가 플러스(+)로 전환되는 품목이 주도주 후보입니다.', '단기 10일 속보는 조업일수 영향이 크므로 일평균 수출액과 3개월 추세를 함께 확인하세요.'] }
-        ],
-        links: [
-          { id: 'export', label: '수출 데이터 해석' },
-          { id: 'earnings', label: '실적 시즌 연결' },
-          { id: 'ai-semi-chain', label: 'AI·반도체 밸류체인' }
-        ]
-      },
-      calendar: {
-        items: [
-          { title: '거시경제 · 실적 캘린더', bullets: ['FOMC·CPI·고용지표·빅테크 실적 발표 전후에는 변동성이 커집니다. 발표 직전 무리한 추격보다 결과 확인 후 대응이 안전합니다.'] }
-        ],
-        links: [
-          { id: 'earnings', label: '실적·가이던스 읽기' },
-          { id: 'rate-cycle', label: 'FOMC·점도표' },
-          { id: 'expiry', label: '선물·옵션 만기일' }
-        ]
-      },
-      macro_default: {
-        items: [
-          { title: '매크로 4대 축', bullets: ['금리(할인율)·달러(외국인 수급)·물가(연준 정책)·원자재/AI 인프라를 묶어 주식시장 우호도를 판별합니다.', '상단 소메뉴에서 금리·물가·환율·원자재·AI 인프라를 주제별로 빠르게 필터링할 수 있습니다.'] }
-        ],
-        links: [
-          { id: 'rates-dxy', label: '국채금리·장단기 금리차' },
-          { id: 'rate-cycle', label: '금리 사이클(FOMC)' },
-          { id: 'cpi-pce', label: 'CPI·PCE 물가' },
-          { id: 'fx', label: '환율·외국인 수급' }
-        ]
-      },
-      macro_rates: {
-        items: [
-          { title: '미국채 2년/10년/30년 & 수익률곡선', bullets: ['2년물: 연준 기준금리 기대에 가장 민감 · 10년물: 장기 성장·물가 전망 반영', '장단기 금리차(10Y-2Y) 축소·역전은 경기 둔화 경계 신호, 급격한 금리 급등은 성장주 밸류에이션 부담으로 작용합니다.'] }
-        ],
-        links: [
-          { id: 'rates-dxy', label: '국채금리·장단기 금리차' },
-          { id: 'rate-cycle', label: 'FOMC 금리 사이클' },
-          { id: 'stealth-qe-rmp-ai-funding', label: '스텔스 QE·10년물 방어' }
-        ]
-      },
-      macro_ai: {
-        items: [
-          { title: 'AI 인프라 실물 수요 지표 (GPU · 메모리 · 토큰)', bullets: ['OpenRouter 주간 토큰 소비량과 GPU 임대료·DRAM/NAND 가격 추이는 AI 반도체·클라우드 실적의 실물 선행 지표입니다.', '개별 모델별 추이에서는 같은 모델의 날짜 스냅샷 버전을 자동으로 1줄로 합산해 보여줍니다.'] }
-        ],
-        links: [
-          { id: 'ai-semi-chain', label: 'AI·반도체 밸류체인' },
-          { id: 'stealth-qe-rmp-ai-funding', label: 'AI 데이터센터 자금 조달' }
-        ]
-      }
-    };
-
-    function _resolveMmReadGuideKey() {
-      if (state.detailOpen) return null;
-      const t = state.activeTab || 'onset';
-      // [v81.93] 기본 허브 탭(초입·진행·이탈·계좌·주문·매매 복기) 및 블로그에서는 숨기고 내부 분석 메뉴에만 표시
-      const HIDE_GUIDE_TABS = ['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'orders', 'journal', 'blog', 'research'];
-      if (HIDE_GUIDE_TABS.includes(t)) return null;
-      if (t === 'thermometer') return 'feargreed';
-      if (t === 'macro') {
-        const sub = String(state.macroSubTab || 'ALL');
-        if (sub === 'GPU' || sub === 'MEMORY' || sub === 'AI_TOKEN') return 'macro_ai';
-        if (/rate|yield|금리/i.test(sub)) return 'macro_rates';
-        return 'macro_default';
-      }
-      return MM_READ_GUIDES[t] ? t : null;
-    }
-
-    function renderMmReadGuide() {
-      const wrap = document.getElementById('mm-read-guide-wrap');
-      const panel = document.getElementById('mm-read-guide-panel');
-      const btn = document.getElementById('mm-read-guide-btn');
-      const chev = document.getElementById('mm-read-guide-chev');
-      if (!wrap || !panel || !btn) return;
-      const key = _resolveMmReadGuideKey();
-      if (!key) {
-        wrap.classList.add('hidden');
-        return;
-      }
-      wrap.classList.remove('hidden');
-      // 탭/소메뉴가 바뀌면 기본 접힘 상태로 리셋해 첫 화면을 깔끔하게 유지
-      if (window._mmReadGuideLastKey !== key) {
-        window._mmReadGuideLastKey = key;
-        window._mmReadGuideOpen = false;
-      }
-      const g = MM_READ_GUIDES[key];
-      const open = Boolean(window._mmReadGuideOpen);
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (chev) chev.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
-      panel.classList.toggle('hidden', !open);
-      if (!open) return;
-
-      const bodyHtml = (g.items || []).map(sec => `
-        <div class="space-y-1">
-          <div class="mm-rg-title font-bold text-[12.5px]">${escapeHtml(sec.title)}</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-[12px]">
-            ${(sec.bullets || []).map(b => `<li>${escapeHtml(b)}</li>`).join('')}
-          </ul>
-        </div>
-      `).join('');
-      const linksHtml = (g.links && g.links.length) ? `
-        <div class="mm-rg-foot pt-2 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
-          <span>공부노트에서 자세히</span>
-          ${g.links.map(lk => `<button type="button" onclick="openStudyRoute('${lk.id}')" class="mm-rg-link font-semibold inline-flex items-center gap-0.5">${escapeHtml(lk.label)} <span aria-hidden="true">›</span></button>`).join('')}
-        </div>
-      ` : '';
-      panel.innerHTML = bodyHtml + linksHtml;
-    }
-
-    function toggleMmReadGuide() {
-      window._mmReadGuideOpen = !window._mmReadGuideOpen;
-      renderMmReadGuide();
-    }
-
     function renderAll() {
       const isHubActive = HUB_SUB_TABS.includes(state.activeTab);
       const isMarketHubActive = MARKET_SUB_TABS.includes(state.activeTab);
@@ -21343,7 +21014,6 @@
       if (marketSubNav) marketSubNav.classList.toggle('hidden', state.detailOpen || !isMarketHubActive);
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
-      try { if (typeof renderMmReadGuide === 'function') renderMmReadGuide(); } catch (e) {}
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
       const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
