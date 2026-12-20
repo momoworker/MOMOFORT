@@ -397,7 +397,7 @@
     html.day-mode #pwa-install-modal-card { background-color: var(--bg-surface) !important; border-color: #cbd5e1 !important; color: var(--text-primary) !important; }
     html.day-mode #pwa-install-modal-card .pwa-step-box { background-color: var(--bg-canvas) !important; border-color: #e2e8f0 !important; color: #1e293b !important; }
     /* [v73.9] 수급(현물·파생) 탭 데이모드 대응 */
-    /* [v81.92] deriv-sub-btn은 .mm-subtab 공통 규칙으로 통일 */
+    /* [v81.93] deriv-sub-btn은 .mm-subtab 공통 규칙으로 통일 */
     html.day-mode #btn-deriv-rng-all.is-rng-active, html.day-mode #btn-deriv-rng-3h.is-rng-active, html.day-mode #btn-deriv-rng-1h.is-rng-active, html.day-mode #btn-deriv-rng-30m.is-rng-active { background-color: var(--accent-blue) !important; color: #ffffff !important; }
     html.day-mode #view-derivatives .bg-\[\#0d1117\]\/60 { background-color: #f8fafc !important; border-color: var(--border-hairline) !important; }
     /* [v80.99] 매매 복기 카드·배지 가독성 개선 (다크/데이모드) */
@@ -1649,7 +1649,7 @@
       input, select, textarea { font-size: 16px !important; }
     }
   
-    /* [v81.92] 전 메뉴 2차 소메뉴 활성/비활성 색상 완전 통일 (데이·나이트 공통 규격) */
+    /* [v81.93] 전 메뉴 2차 소메뉴 활성/비활성 색상 완전 통일 (데이·나이트 공통 규격) */
     .mm-subtab {
       border: 1px solid transparent !important;
       border-radius: 0.5rem !important;
@@ -1717,7 +1717,7 @@
     }
 
   
-    /* [v81.92] 데이모드 포트폴리오 리스크·비중 편중 경고 배너 및 950 계열 배경 고대비 보정 */
+    /* [v81.93] 데이모드 포트폴리오 리스크·비중 편중 경고 배너 및 950 계열 배경 고대비 보정 */
     html.day-mode .bg-amber-950\/25,
     html.day-mode .bg-amber-950\/30,
     html.day-mode .bg-amber-950\/20 {
@@ -1775,7 +1775,7 @@
     }
 
   
-    /* [v81.92] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 드로어 (기본 접힘 · 데이/나이트 대응) */
+    /* [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 드로어 (기본 접힘 · 데이/나이트 대응) */
     #mm-read-guide-btn {
       display: inline-flex;
       align-items: center;
@@ -1849,6 +1849,119 @@
     }
     html:not(.day-mode) #mm-read-guide-panel .mm-rg-link:hover {
       text-decoration: underline;
+    }
+
+  
+    /* =========================================================================
+       [v81.93] 모노크롬 + 3색 절제 팔레트 (브랜드 블루 · 등락 빨강/파랑 · 경고 레드/앰버)
+       - 보라·인디고·시안·스카이·오렌지·핑크·장식용 초록 배지를 차분한 무채색으로 통합
+       ========================================================================= */
+
+    /* 1) 데이 모드: 장식용 7색 배경/테두리/텍스트 -> 차분한 슬레이트 무채색 */
+    html.day-mode .bg-purple-500\/10, html.day-mode .bg-purple-500\/15, html.day-mode .bg-purple-500\/20,
+    html.day-mode .bg-violet-500\/10, html.day-mode .bg-violet-500\/15, html.day-mode .bg-violet-500\/20,
+    html.day-mode .bg-indigo-500\/10, html.day-mode .bg-indigo-500\/15, html.day-mode .bg-indigo-500\/20,
+    html.day-mode .bg-cyan-500\/10,   html.day-mode .bg-cyan-500\/15,   html.day-mode .bg-cyan-500\/20,
+    html.day-mode .bg-sky-500\/10,    html.day-mode .bg-sky-500\/15,    html.day-mode .bg-sky-500\/20,
+    html.day-mode .bg-orange-500\/10, html.day-mode .bg-orange-500\/15, html.day-mode .bg-orange-500\/20,
+    html.day-mode .bg-emerald-500\/10, html.day-mode .bg-emerald-500\/15, html.day-mode .bg-emerald-500\/20, html.day-mode .bg-emerald-600\/20 {
+      background-color: #f1f5f9 !important;
+      border-color: #e2e8f0 !important;
+      color: #334155 !important;
+    }
+    html.day-mode .bg-indigo-950\/30, html.day-mode .bg-purple-950\/30, html.day-mode .bg-cyan-950\/30 {
+      background-color: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    html.day-mode .text-purple-300, html.day-mode .text-purple-400,
+    html.day-mode .text-violet-300, html.day-mode .text-violet-400,
+    html.day-mode .text-indigo-200, html.day-mode .text-indigo-300, html.day-mode .text-indigo-400,
+    html.day-mode .text-cyan-300,   html.day-mode .text-cyan-400,
+    html.day-mode .text-sky-300,    html.day-mode .text-sky-400,
+    html.day-mode .text-pink-300,   html.day-mode .text-pink-400,
+    html.day-mode .text-orange-300, html.day-mode .text-orange-400 {
+      color: #334155 !important;
+    }
+    html.day-mode .border-purple-500\/35, html.day-mode .border-purple-500\/40,
+    html.day-mode .border-indigo-500\/35, html.day-mode .border-indigo-500\/40,
+    html.day-mode .border-cyan-500\/35,   html.day-mode .border-sky-500\/35,
+    html.day-mode .border-emerald-500\/25, html.day-mode .border-emerald-500\/30, html.day-mode .border-emerald-500\/35, html.day-mode .border-emerald-500\/40, html.day-mode .border-emerald-400\/50 {
+      border-color: #e2e8f0 !important;
+    }
+    html.day-mode .screener-table .text-purple-300,
+    html.day-mode .screener-table .text-pink-300,
+    html.day-mode .screener-table .text-emerald-400 {
+      color: #334155 !important;
+    }
+    /* AI 토큰 KPI 및 테이블 장식용 주황/하늘 숫자 -> 선명한 기본 잉크색 */
+    html.day-mode #aitoken-kpi-grid .text-amber-300,
+    html.day-mode #aitoken-kpi-grid .text-sky-300,
+    html.day-mode #aitoken-kpi-grid .text-emerald-400,
+    html.day-mode #aitoken-kpi-grid .text-indigo-300,
+    html.day-mode #aitoken-models-table .text-amber-300 {
+      color: #0f172a !important;
+    }
+    /* 헤더 '내 관리' 구분 배지 -> 차분한 무채색 */
+    html.day-mode #hub-sub-nav-bar > span {
+      background-color: #f1f5f9 !important;
+      border-color: #e2e8f0 !important;
+      color: #64748b !important;
+    }
+    /* 신규 초입 NEW 배지 -> 브랜드 블루 통일 */
+    html.day-mode span[title="신규 초입 편입 종목"] {
+      background-color: #eff6ff !important;
+      border-color: #bfdbfe !important;
+      color: #2563eb !important;
+    }
+    /* 블로그·공부노트 카테고리 배지 -> 차분한 무채색 */
+    html.day-mode .mm-neutral-pill {
+      background-color: #f1f5f9 !important;
+      border-color: #e2e8f0 !important;
+      color: #475569 !important;
+    }
+
+    /* 2) 나이트 모드: 장식용 7색 배경/테두리/텍스트 -> 차분한 다크 슬레이트 무채색 */
+    html:not(.day-mode) .bg-purple-500\/10, html:not(.day-mode) .bg-purple-500\/15, html:not(.day-mode) .bg-purple-500\/20,
+    html:not(.day-mode) .bg-violet-500\/10, html:not(.day-mode) .bg-violet-500\/15, html:not(.day-mode) .bg-violet-500\/20,
+    html:not(.day-mode) .bg-indigo-500\/10, html:not(.day-mode) .bg-indigo-500\/15, html:not(.day-mode) .bg-indigo-500\/20,
+    html:not(.day-mode) .bg-cyan-500\/10,   html:not(.day-mode) .bg-cyan-500\/15,   html:not(.day-mode) .bg-cyan-500\/20,
+    html:not(.day-mode) .bg-sky-500\/10,    html:not(.day-mode) .bg-sky-500\/15,    html:not(.day-mode) .bg-sky-500\/20,
+    html:not(.day-mode) .bg-orange-500\/10, html:not(.day-mode) .bg-orange-500\/15, html:not(.day-mode) .bg-orange-500\/20,
+    html:not(.day-mode) .bg-emerald-500\/10, html:not(.day-mode) .bg-emerald-500\/15, html:not(.day-mode) .bg-emerald-500\/20, html:not(.day-mode) .bg-emerald-600\/20 {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+      color: #cbd5e1 !important;
+    }
+    html:not(.day-mode) .text-purple-300, html:not(.day-mode) .text-purple-400,
+    html:not(.day-mode) .text-violet-300, html:not(.day-mode) .text-violet-400,
+    html:not(.day-mode) .text-indigo-200, html:not(.day-mode) .text-indigo-300, html:not(.day-mode) .text-indigo-400,
+    html:not(.day-mode) .text-cyan-300,   html:not(.day-mode) .text-cyan-400,
+    html:not(.day-mode) .text-sky-300,    html:not(.day-mode) .text-sky-400,
+    html:not(.day-mode) .text-pink-300,   html:not(.day-mode) .text-pink-400,
+    html:not(.day-mode) .text-orange-300, html:not(.day-mode) .text-orange-400 {
+      color: #cbd5e1 !important;
+    }
+    html:not(.day-mode) #aitoken-kpi-grid .text-amber-300,
+    html:not(.day-mode) #aitoken-kpi-grid .text-sky-300,
+    html:not(.day-mode) #aitoken-kpi-grid .text-emerald-400,
+    html:not(.day-mode) #aitoken-kpi-grid .text-indigo-300,
+    html:not(.day-mode) #aitoken-models-table .text-amber-300 {
+      color: #f8fafc !important;
+    }
+    html:not(.day-mode) #hub-sub-nav-bar > span {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+      color: #9ca3af !important;
+    }
+    html:not(.day-mode) span[title="신규 초입 편입 종목"] {
+      background-color: rgba(59, 130, 246, 0.18) !important;
+      border-color: rgba(59, 130, 246, 0.45) !important;
+      color: #60a5fa !important;
+    }
+    html:not(.day-mode) .mm-neutral-pill {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+      color: #cbd5e1 !important;
     }
 
   </style>
@@ -2143,7 +2256,7 @@
       <span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-mono font-bold text-rose-200 shrink-0">기존 정상 데이터 유지 중</span>
     </div>
 
-    <!-- [v81.92] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 닫힘 · 클릭 시 핵심 해석 + 공부노트 바로가기) -->
+    <!-- [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 닫힘 · 클릭 시 핵심 해석 + 공부노트 바로가기) -->
     <div id="mm-read-guide-wrap" class="hidden mb-2.5">
       <div class="flex items-center justify-between gap-2">
         <button id="mm-read-guide-btn" type="button" onclick="toggleMmReadGuide()" aria-expanded="false" aria-controls="mm-read-guide-panel">
@@ -3595,7 +3708,7 @@
             <div id="rev-stage-edge" class="text-xs font-bold text-gray-300 mt-1.5">—</div>
           </div>
         </div>
-        <!-- [v81.92] 밴드 안 진입 vs 이격과대 추격 성적표 -->
+        <!-- [v81.93] 밴드 안 진입 vs 이격과대 추격 성적표 -->
         <div id="rev-band-vs-chase" class="bg-[#0d1117] border border-gray-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <span class="text-gray-400">밴드 안 진입 vs 이격과대 추격 성적표 집계 중...</span>
         </div>
@@ -4085,7 +4198,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.92</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
+            <span><strong class="text-gray-200">MOMOFORT v81.93</strong> · 변경 이력: 계좌 동일 섹터 중복 경고·비중 편중 배너 · 키움 복기 중복 근본 차단 · 밴드 진입 vs 추격 성적표 · 키움 릴레이 ATR 정책 동기화 · 미국장 초입 TOP 3 브리핑</span>
           </div>
         </div>
 
@@ -4557,9 +4670,9 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.92';
+    const MOMOFORT_APP_VERSION = 'v81.93';
 
-    // [v81.92] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
+    // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
       const s = String(sec || '').trim();
       if (!s || s === '기타' || s === '기타 업종' || s === '미분류' || /기업부/.test(s)) return '';
@@ -4598,7 +4711,7 @@
       }
     }
 
-    // [v81.92] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
+    // [v81.93] 매매 복기 키움 자동이관 중복(유령/불완전 레코드) 정리
     function dedupKiwoomJournalEntries(saveIfChanged = false) {
       try {
         if (!Array.isArray(state.journalEntries) || state.journalEntries.length < 2) return 0;
@@ -15666,7 +15779,7 @@
         const pAvg = progC.length ? (progC.reduce((a, b) => a + b.ret, 0) / progC.length).toFixed(1) : '—';
         stEl.textContent = `초입 ${oAvg}% · 진행 ${pAvg}%`;
       }
-      // [v81.92] 밴드 안 진입 vs 이격과대 추격 성적표 계산
+      // [v81.93] 밴드 안 진입 vs 이격과대 추격 성적표 계산
       const bandChaseEl = document.getElementById('rev-band-vs-chase');
       if (bandChaseEl) {
         const inBand = [];
@@ -19066,7 +19179,7 @@
           (execNo && String(e.execNo || '') === execNo) ||
           (ordNo && String(e.ordNo || '') === ordNo)
         );
-        // [v81.92] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
+        // [v81.93] 체결번호/주문번호 + 거래일 기준 ±5일 동일 종목·수량·매도가(±0.5%) 또는 가격 누락(0원) 중복 근본 차단
         const tdMs = Date.parse(tradeDate + 'T00:00:00Z') || todayMs;
         if (!exist && tdMs > 0) {
           const dupRecent = state.journalEntries.find(e => {
@@ -19328,7 +19441,7 @@
         const startIdx = trend.dates.length - sliceLen;
         const labels = trend.dates.slice(startIdx).map(dt => String(dt).slice(5));
         const rawItems = (st.mode === 'model' ? trend.byModel : trend.byProvider) || [];
-        // [v81.92] 개별 모델 모드에서 같은 모델의 날짜 스냅샷 버전(예: 1214·1017·기본) 자동 합산
+        // [v81.93] 개별 모델 모드에서 같은 모델의 날짜 스냅샷 버전(예: 1214·1017·기본) 자동 합산
         const items = (() => {
           if (st.mode !== 'model') return rawItems;
           const mergedMap = new Map();
@@ -20757,7 +20870,7 @@
 
 
     // =========================================================================
-    // [v81.92] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 접힘 + 공부노트 바로가기)
+    // [v81.93] 전 탭 공통 접이식 '읽는 법 ∨' 가이드 (기본 접힘 + 공부노트 바로가기)
     // =========================================================================
     window._mmReadGuideOpen = false;
     window._mmReadGuideLastKey = '';
@@ -20937,7 +21050,7 @@
     function _resolveMmReadGuideKey() {
       if (state.detailOpen) return null;
       const t = state.activeTab || 'onset';
-      // [v81.92] 기본 허브 탭(초입·진행·이탈·계좌·주문·매매 복기) 및 블로그에서는 숨기고 내부 분석 메뉴에만 표시
+      // [v81.93] 기본 허브 탭(초입·진행·이탈·계좌·주문·매매 복기) 및 블로그에서는 숨기고 내부 분석 메뉴에만 표시
       const HIDE_GUIDE_TABS = ['onset', 'progress', 'warning', 'longterm', 'exit', 'portfolio', 'orders', 'journal', 'blog', 'research'];
       if (HIDE_GUIDE_TABS.includes(t)) return null;
       if (t === 'thermometer') return 'feargreed';
@@ -21242,10 +21355,7 @@
     }
 
     function blogCatBadgeCls(cat) {
-      const norm = String(cat || '').replace(/\s+/g, '');
-      if (norm.includes('시황')) return 'bg-red-500/15 text-red-300 border-red-500/35';
-      if (norm.includes('장중')) return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
-      return 'bg-blue-500/15 text-blue-300 border-blue-500/35';
+      return 'mm-neutral-pill';
     }
 
     function getFilteredBlogPosts() {
