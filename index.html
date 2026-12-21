@@ -4911,7 +4911,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v82.03';
+    const MOMOFORT_APP_VERSION = 'v82.04';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -26879,7 +26879,7 @@
         const wr4Txt = st.n4 >= 3 ? `${st.winRate4w.toFixed(1)}%` : `집계 중 (n=${st.n4})`;
         const wr12Txt = st.n12 >= 3 ? `${st.winRate12w.toFixed(1)}%` : `집계 중 (n=${st.n12})`;
         const expTxt = st.n4 >= 3 ? fmtPct(st.expectancy) : `집계 중 (n=${st.n4})`;
-        const rrTxt = (st.n4 >= 3 && st.rr !== null) ? `${st.rr.toFixed(2)} : 1` : `집계 중 (n=${st.n4})`;
+        const rrTxt = st.n4 >= 3 ? (st.rr !== null ? `${st.rr.toFixed(2)} : 1` : (st.avgWin !== null ? '무손실' : '0 : 1')) : `집계 중 (n=${st.n4})`;
         const medTxt = (st.n4 >= 3 && st.median4w !== null) ? fmtPct(st.median4w) : `집계 중 (n=${st.n4})`;
         const stopTxt = st.n >= 1 ? `고정 ${st.fixedStopRate.toFixed(1)}% · 트레일 ${st.trailStopRate.toFixed(1)}%` : `집계 중 (n=0)`;
         const costTag = applyCost ? `비용 차감 후 (-${costPct}%)` : '비용 차감 전';
@@ -26935,7 +26935,7 @@
       }
 
       // 2) 누적 수익 곡선 (4주 동일 비중 vs 코스피)
-      const curveEvents = targetSummaryEvents.filter(e => _svGetRet(e, '4w', basis, applyCost, costPct) !== null);
+      const curveEvents = targetSummaryEvents.filter(e => _svGetRet(e, '4w', basis, applyCost, costPct) !== null).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.ticker || '').localeCompare(String(b.ticker || '')));
       const alphaEl = document.getElementById('sv-curve-alpha');
       const eqCanvas = document.getElementById('svEquityCurveChart');
       if (eqCanvas && window.Chart) {
