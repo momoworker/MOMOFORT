@@ -2379,6 +2379,9 @@
         <button id="tab-patterns" type="button" onclick="switchTab('patterns')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="5대 차트 패턴(눌림목·쌍바닥·상승채널·박스권돌파·컵앤핸들) 7년 실측 팩트체크 및 오늘 포착 종목">
           차트 패턴<span class="t2-sub-hint">팩트체크</span>
         </button>
+        <button id="tab-compare" type="button" onclick="switchTab('compare')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="최대 5개 종목 수익률 정규화 비교 차트 + RS·점수·방어선 나란히 비교">
+          종목 비교<span class="t2-sub-hint">수익률·RS</span>
+        </button>
         <span class="ml-2 px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 계좌 잔고 · 보유 종목 · 방어선 관리 (개인 영역)">
           계좌
@@ -2531,6 +2534,7 @@
     <!-- 1. SCREENER 1-COLUMN CARD LIST VIEW (초입 / 진행 / 경계 / 장기 / 이탈) -->
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
+      <div id="screener-freshness-strip" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-gray-800/80 text-[11px] text-gray-400"></div>
       <!-- [v80.97] 시장 주봉 정배열 비율(브레드스) 15% 미만 시 시장 폭 주의 배너 (차단 없음) -->
       <section id="breadth-entry-guard-banner" class="hidden rounded-xl bg-[var(--bg-surface)] border border-amber-500/25 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
         <div class="flex items-start gap-2.5 min-w-0">
@@ -3318,6 +3322,11 @@
       <div id="deriv-controls-wrap" class="space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <h2 id="deriv-section-heading" class="text-sm sm:text-base font-bold text-white min-w-0">실시간 수급 한눈에 보기 (억원)</h2>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 whitespace-nowrap">
+            <span>🟡 장중은 잠정(실시간 집계)</span>
+            <span class="opacity-40">·</span>
+            <span>✅ 20시 이후 확정 반영</span>
+          </span>
           <div class="flex items-center gap-2 shrink-0">
             <span id="deriv-countdown" class="text-[11px] sm:text-xs font-mono text-gray-400 whitespace-nowrap">다음 업데이트 : 15초</span>
             <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
@@ -3469,7 +3478,10 @@
             <h2 id="thermo-title-score" class="text-lg font-bold text-white mt-0.5">시장 체온계 · 종합 점수 49.8 / 100</h2>
             <p id="thermo-verdict-label" class="text-xs text-gray-400 mt-0.5">중립 · 막스식 처방 — 균형 유지 (0=차가움 · 100=뜨거움)</p>
           </div>
-          <div id="thermo-big-degree" class="text-3xl font-bold font-mono mm-thermo-neutral">49.8°</div>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+            <div id="thermo-big-degree" class="text-3xl font-bold font-mono mm-thermo-neutral">49.8°</div>
+          </div>
         </div>
         <div id="thermometer-axes-list" class="space-y-3"></div>
       </div>
@@ -3938,7 +3950,10 @@
               <button type="button" id="btn-j-sub-verify" onclick="switchJournalSubView('verify')" class="mm-subtab px-2.5 py-1 text-xs font-semibold transition">신호 검증 (B/W)</button>
             </div>
           </div>
-          <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
+          <div class="flex items-center gap-2">
+            <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
+            <button type="button" onclick="captureCardAsImage('panel-my-journal', 'momofort_journal', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="매매 복기 성적표를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+          </div>
         </div>
 
         <div id="journal-pane-review" class="space-y-4">
@@ -4459,7 +4474,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v82.09</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
+            <span><strong class="text-gray-200">MOMOFORT v82.11</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
           </div>
         </div>
 
@@ -4532,6 +4547,13 @@
     <!-- ===================================================================== -->
     <div id="view-patterns" class="hidden max-w-[1160px] mx-auto space-y-4">
       <div id="patterns-root" class="space-y-4"></div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- [v82.11] 종목 비교 (최대 5종목 수익률 정규화 차트 + 모모포트 핵심지표 비교표) -->
+    <!-- ===================================================================== -->
+    <div id="view-compare" class="hidden max-w-[1160px] mx-auto space-y-4">
+      <div id="compare-root" class="space-y-4"></div>
     </div>
 
     <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
@@ -5880,8 +5902,8 @@
       renderAll();
     }
 
-    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'patterns', 'portfolio', 'orders', 'journal'];
-    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', patterns: '차트패턴', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
+    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'patterns', 'compare', 'portfolio', 'orders', 'journal'];
+    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', patterns: '차트패턴', compare: '종목비교', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
     const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
@@ -5898,7 +5920,7 @@
       switchTab(target);
     }
 
-    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','patterns','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','orders','journal','export','rules','macro','blog','study'];
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','patterns','compare','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','orders','journal','export','rules','macro','blog','study'];
 
     function usesCleanUrlPath() {
       const host = (location && location.hostname) || '';
@@ -21374,7 +21396,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', patterns: '차트 패턴 팩트체크', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', patterns: '차트 패턴 팩트체크', compare: '종목 비교', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -21513,6 +21535,7 @@
       if (_rUs) _rUs.classList.toggle('hidden', !isUsMode);
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       const vPat = document.getElementById('view-patterns'); if (vPat) vPat.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'patterns');
+      const vCmp = document.getElementById('view-compare'); if (vCmp) vCmp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'compare');
       const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
       const vBlog = document.getElementById('view-blog'); if (vBlog) vBlog.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'blog');
 
@@ -21520,6 +21543,7 @@
         renderStockDetailView();
       } else if (isScreenerStage) {
         renderScreenerList();
+        if (typeof updateScreenerFreshnessStrip === 'function') updateScreenerFreshnessStrip();
       } else if (state.activeTab === 'scorecard') {
         renderScorecardTab();
       } else if (state.activeTab === 'calendar') {
@@ -21545,6 +21569,8 @@
         if (state.activeTab === 'portfolio' && typeof onTabEnterKiwoomAutoSync === 'function') onTabEnterKiwoomAutoSync('portfolio');
       } else if (state.activeTab === 'patterns') {
         renderPatternsTab();
+      } else if (state.activeTab === 'compare') {
+        renderCompareTab();
       } else if (state.activeTab === 'export') {
         renderExportTab();
       } else if (state.activeTab === 'macro') {
@@ -25302,7 +25328,10 @@
               <h2 class="text-base sm:text-lg font-extrabold text-gray-100 tracking-tight">차트 패턴 팩트체크</h2>
               <button type="button" onclick="togglePatternGuide()" class="w-5 h-5 rounded-full border border-gray-700 text-[11px] font-bold text-gray-400 hover:text-white hover:border-gray-500 flex items-center justify-center transition" title="측정 방법론 및 주의사항 안내">?</button>
             </div>
-            <div class="text-[11px] text-gray-400 font-mono">${stats && stats.generatedAt ? `실측 갱신 ${stats.generatedAt}` : ''}</div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">✅ 종가 확정 판정</span>
+              <button type="button" onclick="captureCardAsImage('patterns-root', 'momofort_patterns', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="현재 차트 패턴 팩트체크 카드를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+            </div>
           </div>
 
           ${guideBox}
@@ -25349,6 +25378,614 @@
             <div>· 지금 상장된 종목만 담긴 자료라 평균 수익은 실제보다 높게 나와요 — 전체 종목과의 차이만 보세요. · 모양 판정은 종가만 써요 · 매수 추천이 아니에요</div>
           </div>
         </div>`;
+    }
+
+    // =========================================================================
+    // [v82.11] ① 원클릭 카드 이미지 공유(PNG) · ② 생활어 시점 배지 · ③ 종목 비교 차트
+    // =========================================================================
+    let _h2cPromise = null;
+    function _loadHtml2Canvas() {
+      if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
+      if (_h2cPromise) return _h2cPromise;
+      _h2cPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+        s.crossOrigin = 'anonymous';
+        s.onload = () => resolve(window.html2canvas);
+        s.onerror = () => { _h2cPromise = null; reject(new Error('html2canvas 로드 실패')); };
+        document.head.appendChild(s);
+      });
+      return _h2cPromise;
+    }
+
+    function _showQuickToast(msg, isError) {
+      let el = document.getElementById('mm-quick-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'mm-quick-toast';
+        el.className = 'fixed bottom-5 right-5 z-[9999] px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl transition-opacity duration-300';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.backgroundColor = isError ? '#dc2626' : '#2563eb';
+      el.style.color = '#ffffff';
+      el.style.opacity = '1';
+      el.classList.remove('hidden');
+      clearTimeout(window._mmQuickToastTimer);
+      window._mmQuickToastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.classList.add('hidden'), 300);
+      }, 2800);
+    }
+
+    async function captureCardAsImage(elementId, filenamePrefix, btnEl) {
+      const target = document.getElementById(elementId);
+      if (!target) {
+        _showQuickToast('캡처할 영역을 찾지 못했습니다.', true);
+        return;
+      }
+      const prevTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '생성 중...'; }
+      try {
+        const h2c = await _loadHtml2Canvas();
+        const isDay = document.documentElement.classList.contains('day-mode');
+        const bgCol = isDay ? '#f8fafc' : '#0b0f17';
+        const rawCanvas = await h2c(target, {
+          backgroundColor: bgCol,
+          scale: Math.min(2, window.devicePixelRatio || 2),
+          useCORS: true,
+          logging: false,
+          ignoreElements: (el) => el && el.tagName === 'BUTTON' && /이미지 공유|생성 중/.test(el.textContent || '')
+        });
+        // 하단 워터마크 바 합성
+        const pad = 24;
+        const wmH = 38;
+        const out = document.createElement('canvas');
+        out.width = rawCanvas.width + pad * 2;
+        out.height = rawCanvas.height + pad * 2 + wmH;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = bgCol;
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(rawCanvas, pad, pad);
+        ctx.fillStyle = isDay ? '#64748b' : '#94a3b8';
+        ctx.font = '600 20px system-ui, -apple-system, sans-serif';
+        const todayTag = (DATA_META && DATA_META.priceDate) ? DATA_META.priceDate : new Date().toISOString().slice(0, 10);
+        ctx.fillText(`MOMOFORT · momofort.com · 기준일 ${todayTag}`, pad, rawCanvas.height + pad + 26);
+
+        const blob = await new Promise(res => out.toBlob(res, 'image/png'));
+        let copied = false;
+        if (blob && navigator.clipboard && window.ClipboardItem) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            copied = true;
+          } catch (e) {}
+        }
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = `${filenamePrefix || 'momofort'}_${String(todayTag).replace(/[^0-9]/g, '')}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+        _showQuickToast(copied ? '이미지가 클립보드에 복사되고 PNG로 저장되었습니다.' : 'PNG 이미지로 저장되었습니다.');
+      } catch (err) {
+        console.warn('[captureCardAsImage]', err);
+        _showQuickToast('이미지 생성 중 오류가 발생했습니다.', true);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevTxt || '📷 이미지 공유'; }
+      }
+    }
+
+    function updateScreenerFreshnessStrip() {
+      const el = document.getElementById('screener-freshness-strip');
+      if (!el) return;
+      const isUs = state.marketCountry === 'US';
+      const pDate = (DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : ((DATA_HEALTH && DATA_HEALTH.krxDate) ? String(DATA_HEALTH.krxDate) : '');
+      const mmdd = pDate && pDate.length >= 10 ? pDate.slice(5).replace('-', '/') : '';
+      const isLive = Boolean(window._liveQuotesEnabled || (DATA_META && /장중|잠정/.test(String(DATA_META.priceStandard || ''))));
+      let leftMsg = '';
+      if (isUs) {
+        leftMsg = `<span>✅ <strong>${mmdd || '최신'} 미장 정규장 확정 종가</strong> 반영 · 주봉 4선 정배열 기준</span>`;
+      } else if (isLive) {
+        leftMsg = `<span>🟡 <strong>장중 실시간 잠정 시세</strong> 반영 중 · ✅ 15:30 정규장 마감 후 확정 · 수급은 20시 이후 확정</span>`;
+      } else {
+        leftMsg = `<span>✅ <strong>${mmdd || '최신'} KRX 정규장 확정 종가</strong> 반영 · 수급은 20시 이후 최종 확정</span>`;
+      }
+      const rightMsg = `<span class="font-mono text-[10px] opacity-75">주봉 방어선·점수는 확정 종가 기준</span>`;
+      el.innerHTML = `${leftMsg}${rightMsg}`;
+      el.classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // [v82.11] 종목 비교 (최대 5종목 수익률 정규화 차트 + 모모포트 핵심지표 비교표)
+    // -------------------------------------------------------------------------
+    const _CMP_COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#a855f7'];
+    let _cmpItems = [];        // [{ ticker, name, market, stockObj }]
+    let _cmpRangeWeeks = 52;   // 13 (3M), 26 (6M), 52 (1Y), 104 (2Y)
+    let _cmpBenchKey = 'KOSPI'; // 'NONE' | 'KOSPI' | 'KOSDAQ' | 'SP500'
+    let _cmpBenchCache = {};   // key -> { label, candles }
+    let _cmpChartInst = null;
+    let _cmpInitializedCountry = '';
+    let _cmpSearchTimer = null;
+
+    function _cmpNormalizeTicker(tk, isUs) {
+      const s = String(tk || '').trim().toUpperCase();
+      return isUs ? s : s.replace(/^A/i, '').padStart(6, '0');
+    }
+
+    async function _cmpFetchStockObj(ticker, name, market) {
+      const isUs = state.marketCountry === 'US' || market === 'US';
+      const tk = _cmpNormalizeTicker(ticker, isUs);
+      const local = (STOCKS_DATA || []).find(s => _cmpNormalizeTicker(s.ticker, isUs) === tk);
+      if (local && Array.isArray(local.weeklyCandles) && local.weeklyCandles.length >= 5) {
+        return local;
+      }
+      const cacheKey = `${market || (isUs ? 'US' : 'KOSPI')}:${tk}`;
+      if (GLOBAL_STOCK_CACHE[cacheKey] && Array.isArray(GLOBAL_STOCK_CACHE[cacheKey].weeklyCandles)) {
+        return GLOBAL_STOCK_CACHE[cacheKey];
+      }
+      try {
+        const resp = await fetch(`/api/stock?ticker=${encodeURIComponent(tk)}&market=${encodeURIComponent(market || (isUs ? 'US' : 'KOSPI'))}`);
+        if (resp.ok) {
+          const j = await resp.json();
+          if (j && j.ok && j.stock) {
+            GLOBAL_STOCK_CACHE[cacheKey] = j.stock;
+            return j.stock;
+          }
+        }
+      } catch (e) {
+        console.warn('[compare fetch]', tk, e);
+      }
+      return local || null;
+    }
+
+    async function _cmpEnsureBenchmark(benchKey) {
+      if (!benchKey || benchKey === 'NONE') return null;
+      if (_cmpBenchCache[benchKey]) return _cmpBenchCache[benchKey];
+      const map = {
+        KOSPI: { tk: '069500', mkt: 'KOSPI', label: '코스피200 (KODEX)' },
+        KOSDAQ: { tk: '229200', mkt: 'KOSDAQ', label: '코스닥150 (KODEX)' },
+        SP500: { tk: 'SPY', mkt: 'US', label: 'S&P 500 (SPY)' }
+      };
+      const cfg = map[benchKey];
+      if (!cfg) return null;
+      const st = await _cmpFetchStockObj(cfg.tk, cfg.label, cfg.mkt);
+      if (st && Array.isArray(st.weeklyCandles) && st.weeklyCandles.length >= 5) {
+        _cmpBenchCache[benchKey] = { label: cfg.label, candles: st.weeklyCandles };
+        return _cmpBenchCache[benchKey];
+      }
+      return null;
+    }
+
+    async function cmpAddStock(ticker, name, market) {
+      const isUs = state.marketCountry === 'US';
+      const tk = _cmpNormalizeTicker(ticker, isUs);
+      if (!tk) return;
+      if (_cmpItems.some(it => it.ticker === tk)) {
+        _showQuickToast(`${name || tk} 종목이 이미 비교 목록에 있습니다.`);
+        return;
+      }
+      if (_cmpItems.length >= 5) {
+        _showQuickToast('최대 5개 종목까지 동시에 비교할 수 있습니다.', true);
+        return;
+      }
+      const dd = document.getElementById('cmp-search-dropdown');
+      if (dd) dd.classList.add('hidden');
+      const inp = document.getElementById('cmp-search-input');
+      if (inp) inp.value = '';
+
+      _cmpItems.push({ ticker: tk, name: name || tk, market: market || (isUs ? 'US' : 'KOSPI'), stockObj: null, loading: true });
+      renderCompareTab();
+      const obj = await _cmpFetchStockObj(tk, name, market);
+      const slot = _cmpItems.find(it => it.ticker === tk);
+      if (slot) {
+        slot.loading = false;
+        slot.stockObj = obj;
+        if (obj && obj.name) slot.name = obj.name;
+      }
+      if (!obj) {
+        _cmpItems = _cmpItems.filter(it => it.ticker !== tk);
+        _showQuickToast(`${name || tk} 주봉 데이터를 불러오지 못했습니다.`, true);
+      }
+      renderCompareTab();
+    }
+
+    function cmpRemoveStock(ticker) {
+      _cmpItems = _cmpItems.filter(it => it.ticker !== ticker);
+      renderCompareTab();
+    }
+
+    function cmpSetRange(weeks) {
+      _cmpRangeWeeks = Number(weeks) || 52;
+      renderCompareTab();
+    }
+
+    async function cmpSetBenchmark(key) {
+      _cmpBenchKey = key;
+      if (key !== 'NONE') await _cmpEnsureBenchmark(key);
+      renderCompareTab();
+    }
+
+    async function cmpApplyPreset(preset) {
+      const isUs = state.marketCountry === 'US';
+      _cmpItems = [];
+      let picks = [];
+      if (preset === 'ONSET_TOP3') {
+        picks = (STOCKS_DATA || []).filter(s => s.stage === 'onset').slice(0, 3).map(s => ({ t: s.ticker, n: s.name, m: s.exchange || (isUs ? 'US' : 'KOSPI') }));
+        if (!picks.length) picks = (STOCKS_DATA || []).slice(0, 3).map(s => ({ t: s.ticker, n: s.name, m: s.exchange || (isUs ? 'US' : 'KOSPI') }));
+      } else if (preset === 'MY_HOLDINGS') {
+        const holds = (state && Array.isArray(state.holdings)) ? state.holdings.slice(0, 5) : [];
+        if (!holds.length) {
+          _showQuickToast('보유 종목이 등록되어 있지 않습니다.', true);
+          return;
+        }
+        picks = holds.map(h => ({ t: h.ticker, n: h.name, m: h.market || (isUs ? 'US' : 'KOSPI') }));
+      } else if (preset === 'SEMI_KR') {
+        picks = [
+          { t: '005930', n: '삼성전자', m: 'KOSPI' },
+          { t: '000660', n: 'SK하이닉스', m: 'KOSPI' }
+        ];
+      } else if (preset === 'AUTO_KR') {
+        picks = [
+          { t: '005380', n: '현대차', m: 'KOSPI' },
+          { t: '000270', n: '기아', m: 'KOSPI' }
+        ];
+      } else if (preset === 'AI_US') {
+        picks = [
+          { t: 'NVDA', n: 'NVIDIA', m: 'US' },
+          { t: 'AVGO', n: 'Broadcom', m: 'US' },
+          { t: 'TSM', n: 'TSMC', m: 'US' }
+        ];
+      }
+      for (const p of picks) {
+        _cmpItems.push({ ticker: _cmpNormalizeTicker(p.t, isUs), name: p.n, market: p.m, stockObj: null, loading: true });
+      }
+      renderCompareTab();
+      await Promise.all(_cmpItems.map(async (slot) => {
+        const obj = await _cmpFetchStockObj(slot.ticker, slot.name, slot.market);
+        slot.loading = false;
+        slot.stockObj = obj;
+        if (obj && obj.name) slot.name = obj.name;
+      }));
+      _cmpItems = _cmpItems.filter(it => it.stockObj);
+      if (_cmpBenchKey !== 'NONE') await _cmpEnsureBenchmark(_cmpBenchKey);
+      renderCompareTab();
+    }
+
+    async function cmpOnSearchInput(val) {
+      const dd = document.getElementById('cmp-search-dropdown');
+      if (!dd) return;
+      const q = String(val || '').trim();
+      if (!q) { dd.classList.add('hidden'); return; }
+      const qLow = q.toLowerCase();
+      const isUs = state.marketCountry === 'US';
+      const matches = [];
+      const seen = new Set();
+
+      // 1. STOCKS_DATA 우선
+      for (const s of (STOCKS_DATA || [])) {
+        const nm = String(s.name || '');
+        const tk = String(s.ticker || '');
+        if (nm.toLowerCase().includes(qLow) || tk.toLowerCase().includes(qLow)) {
+          const norm = _cmpNormalizeTicker(tk, isUs);
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            matches.push({ t: norm, n: nm, m: s.exchange || (isUs ? 'US' : 'KOSPI'), stage: s.stage || '' });
+          }
+          if (matches.length >= 8) break;
+        }
+      }
+      // 2. KR 전종목 인덱스 보강
+      if (!isUs && matches.length < 8) {
+        if (typeof ensureKrxIndexLoaded === 'function' && (!Array.isArray(KRX_INDEX_LIST) || !KRX_INDEX_LIST.length)) {
+          await ensureKrxIndexLoaded();
+        }
+        for (const it of (KRX_INDEX_LIST || [])) {
+          const nm = String(it.n || it.name || '');
+          const tk = String(it.t || it.ticker || '');
+          if (nm.toLowerCase().includes(qLow) || tk.toLowerCase().includes(qLow)) {
+            const norm = _cmpNormalizeTicker(tk, false);
+            if (!seen.has(norm)) {
+              seen.add(norm);
+              matches.push({ t: norm, n: nm, m: it.m || it.market || 'KOSPI', stage: '' });
+            }
+            if (matches.length >= 10) break;
+          }
+        }
+      }
+      if (!matches.length) {
+        dd.innerHTML = '<div class="px-3 py-2 text-xs text-gray-500">검색 결과가 없습니다.</div>';
+        dd.classList.remove('hidden');
+        return;
+      }
+      dd.innerHTML = matches.map(m => {
+        const sNm = escapeHtml(m.n).replace(/'/g, '&#39;');
+        const stg = m.stage === 'onset' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400">초입</span>'
+          : (m.stage === 'progress' || m.stage === 'longterm' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400">진행</span>'
+          : (m.stage === 'exit' ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-gray-700/60 text-gray-300">이탈</span>' : ''));
+        return `<button type="button" onclick="cmpAddStock('${m.t}', '${sNm}', '${m.m}')" class="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface-hover)] flex items-center justify-between gap-2 text-xs transition">
+          <div class="flex items-center gap-1.5 min-w-0"><span class="font-bold text-gray-100 truncate">${escapeHtml(m.n)}</span><span class="font-mono text-[11px] text-gray-500">${m.t}</span>${stg}</div>
+          <span class="text-[10px] text-gray-500 shrink-0">${m.m}</span>
+        </button>`;
+      }).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function _cmpDrawChart(alignedDates, seriesList, benchSeries) {
+      const canvas = document.getElementById('cmp-line-canvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (_cmpChartInst) {
+        try { _cmpChartInst.destroy(); } catch (e) {}
+        _cmpChartInst = null;
+      }
+      const isDay = document.documentElement.classList.contains('day-mode');
+      const gridCol = isDay ? 'rgba(148,163,184,0.22)' : 'rgba(148,163,184,0.12)';
+      const tickCol = isDay ? '#64748b' : '#94a3b8';
+
+      const datasets = seriesList.map((s, idx) => ({
+        label: s.name,
+        data: s.values,
+        borderColor: _CMP_COLORS[idx % _CMP_COLORS.length],
+        backgroundColor: _CMP_COLORS[idx % _CMP_COLORS.length],
+        borderWidth: 2.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        tension: 0.15,
+        spanGaps: true
+      }));
+      if (benchSeries) {
+        datasets.push({
+          label: benchSeries.label,
+          data: benchSeries.values,
+          borderColor: isDay ? '#64748b' : '#9ca3af',
+          backgroundColor: isDay ? '#64748b' : '#9ca3af',
+          borderWidth: 1.6,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          pointHoverRadius: 3,
+          tension: 0.15,
+          spanGaps: true
+        });
+      }
+
+      _cmpChartInst = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels: alignedDates, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'start',
+              labels: { color: tickCol, boxWidth: 12, boxHeight: 2, font: { size: 11, weight: '600' }, padding: 12 }
+            },
+            tooltip: {
+              backgroundColor: isDay ? 'rgba(15,23,42,0.92)' : 'rgba(15,23,42,0.96)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              padding: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const v = ctx.parsed.y;
+                  if (v == null || isNaN(v)) return `${ctx.dataset.label}: -`;
+                  return `${ctx.dataset.label}: ${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: tickCol, maxTicksLimit: 7, font: { size: 10 } }
+            },
+            y: {
+              grid: { color: gridCol },
+              ticks: {
+                color: tickCol,
+                font: { size: 10 },
+                callback: (v) => `${v >= 0 ? '+' : ''}${v}%`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCompareTab() {
+      const root = document.getElementById('compare-root');
+      if (!root) return;
+      const isUs = state.marketCountry === 'US';
+      const curCountry = isUs ? 'US' : 'KR';
+
+      if (_cmpInitializedCountry !== curCountry) {
+        _cmpInitializedCountry = curCountry;
+        _cmpBenchKey = isUs ? 'SP500' : 'KOSPI';
+        _cmpItems = [];
+        cmpApplyPreset('ONSET_TOP3');
+        return;
+      }
+
+      const pDate = (DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate).slice(5).replace('-', '/') : '';
+
+      // Chips for selected stocks
+      const chipsHtml = _cmpItems.map((it, idx) => {
+        const col = _CMP_COLORS[idx % _CMP_COLORS.length];
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--bg-canvas)] border border-gray-700 text-gray-100">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
+          <span>${escapeHtml(it.name)}</span>
+          <span class="text-[10px] font-mono text-gray-500">${it.ticker}</span>
+          ${it.loading ? '<span class="text-[10px] text-blue-400">로딩...</span>' : ''}
+          <button type="button" onclick="cmpRemoveStock('${it.ticker}')" class="ml-0.5 text-gray-400 hover:text-rose-400 font-bold" aria-label="제거">×</button>
+        </span>`;
+      }).join('');
+
+      const presetsHtml = isUs
+        ? `<button type="button" onclick="cmpApplyPreset('ONSET_TOP3')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">🇺🇸 초입 TOP 3</button>
+           <button type="button" onclick="cmpApplyPreset('AI_US')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">NVDA vs AVGO vs TSM</button>`
+        : `<button type="button" onclick="cmpApplyPreset('ONSET_TOP3')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">오늘 초입 TOP 3</button>
+           <button type="button" onclick="cmpApplyPreset('MY_HOLDINGS')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">내 보유 종목</button>
+           <button type="button" onclick="cmpApplyPreset('SEMI_KR')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">삼성전자 vs SK하이닉스</button>
+           <button type="button" onclick="cmpApplyPreset('AUTO_KR')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">현대차 vs 기아</button>`;
+
+      const rangeBtns = [[13, '3개월'], [26, '6개월'], [52, '1년'], [104, '2년']].map(([w, lbl]) => {
+        const act = _cmpRangeWeeks === w;
+        return `<button type="button" onclick="cmpSetRange(${w})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${act ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}">${lbl}</button>`;
+      }).join('');
+
+      const benchBtns = (isUs
+        ? [['SP500', 'S&P500'], ['NONE', '지수 끄기']]
+        : [['KOSPI', '코스피200'], ['KOSDAQ', '코스닥150'], ['NONE', '지수 끄기']]
+      ).map(([k, lbl]) => {
+        const act = _cmpBenchKey === k;
+        return `<button type="button" onclick="cmpSetBenchmark('${k}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${act ? 'bg-slate-600 text-white' : 'text-gray-400 hover:text-gray-200'}">${lbl}</button>`;
+      }).join('');
+
+      // Align weekly candles across selected stocks
+      const readyItems = _cmpItems.filter(it => it.stockObj && Array.isArray(it.stockObj.weeklyCandles) && it.stockObj.weeklyCandles.length >= 2);
+      const dateSet = new Set();
+      readyItems.forEach(it => {
+        const slice = it.stockObj.weeklyCandles.slice(-_cmpRangeWeeks);
+        slice.forEach(c => { if (c && c.time) dateSet.add(String(c.time)); });
+      });
+      const alignedDates = Array.from(dateSet).sort().slice(-_cmpRangeWeeks);
+
+      const calcNormSeries = (candles) => {
+        const byDate = {};
+        (candles || []).forEach(c => { if (c && c.time && Number(c.close) > 0) byDate[String(c.time)] = Number(c.close); });
+        let base = null;
+        const vals = alignedDates.map(dt => {
+          const v = byDate[dt];
+          if (v == null) return null;
+          if (base == null) base = v;
+          return base > 0 ? Number(((v / base - 1.0) * 100.0).toFixed(2)) : null;
+        });
+        const lastNonNull = [...vals].reverse().find(v => v != null);
+        return { vals, periodRet: lastNonNull != null ? lastNonNull : null };
+      };
+
+      const seriesList = readyItems.map(it => {
+        const res = calcNormSeries(it.stockObj.weeklyCandles);
+        return { item: it, name: it.name, values: res.vals, periodRet: res.periodRet };
+      });
+
+      let benchSeries = null;
+      if (_cmpBenchKey !== 'NONE' && _cmpBenchCache[_cmpBenchKey] && alignedDates.length >= 2) {
+        const bObj = _cmpBenchCache[_cmpBenchKey];
+        const bRes = calcNormSeries(bObj.candles);
+        benchSeries = { label: bObj.label, values: bRes.vals, periodRet: bRes.periodRet };
+      }
+
+      const stageBadge = (st) => {
+        if (!st || !st.stage) return '<span class="text-[10px] text-gray-500">비추적</span>';
+        if (st.stage === 'onset') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400">초입</span>';
+        if (st.stage === 'progress' || st.stage === 'longterm') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400">진행</span>';
+        if (st.stage === 'warning') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400">경계</span>';
+        if (st.stage === 'exit') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-700/60 text-gray-300">이탈</span>';
+        return '';
+      };
+
+      const tableRows = seriesList.map((s, idx) => {
+        const st = s.item.stockObj || {};
+        const col = _CMP_COLORS[idx % _CMP_COLORS.length];
+        const pRet = s.periodRet;
+        const pRetStr = pRet != null ? `${pRet >= 0 ? '+' : ''}${pRet.toFixed(1)}%` : '–';
+        const pRetCls = pRet > 0 ? 'text-rose-400' : (pRet < 0 ? 'text-blue-400' : 'text-gray-300');
+        const chg = Number(st.changePct || 0);
+        const chgCls = chg > 0 ? 'text-rose-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
+        const safeTk = String(s.item.ticker || '').replace(/[^0-9A-Za-z]/g, '');
+        const safeId = String(st.id || '').replace(/[^0-9A-Za-z_-]/g, '');
+        const safeNm = String(s.name || '').replace(/['"\\<>]/g, '');
+        return `
+          <tr onclick="openPatternStock('${safeTk}', '${safeId}', '${safeNm}')" class="hover:bg-[var(--bg-surface-hover)] cursor-pointer transition border-t border-gray-800/70">
+            <td class="py-2.5 px-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
+                <span class="font-bold text-gray-100">${escapeHtml(s.name)}</span>
+                ${stageBadge(st)}
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-right font-mono font-bold ${pRetCls}">${pRetStr}</td>
+            <td class="py-2.5 px-2 text-right font-mono">
+              <div class="font-semibold text-gray-100">${escapeHtml(st.priceText || (st.price ? Number(st.price).toLocaleString() : '–'))}</div>
+              <div class="text-[11px] ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}%</div>
+            </td>
+            <td class="py-2.5 px-2 text-right font-mono text-gray-200">${st.rsPercentile != null ? st.rsPercentile : '–'}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-gray-200">${escapeHtml(st.score || '–')}</td>
+            <td class="py-2.5 px-2 text-right text-[11px] text-gray-300 hidden md:table-cell">${escapeHtml(st.supplyLine || '–')}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-[11px] text-gray-300 hidden sm:table-cell">${escapeHtml(st.trailingStopPrice || '–')}</td>
+          </tr>`;
+      }).join('');
+
+      root.innerHTML = `
+        <div id="compare-capture-area" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-gray-100 tracking-tight">종목 비교 · 수익률 & 모모포트 핵심지표</h2>
+              <div class="text-[11px] text-gray-400 mt-0.5">✅ 시작점 0% 수익률 정규화 · 주봉 확정 종가 기준${pDate ? ` (마지막 점 ${pDate} 반영)` : ''}</div>
+            </div>
+            <button type="button" onclick="captureCardAsImage('compare-capture-area', 'momofort_compare', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="종목 비교 차트와 비교표를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+          </div>
+
+          <!-- 검색 + 프리셋 + 선택 칩 -->
+          <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-gray-800 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 min-w-[200px] max-w-sm">
+                <input id="cmp-search-input" type="text" placeholder="비교할 종목명·코드 검색 (최대 5개)" oninput="cmpOnSearchInput(this.value)" onfocus="if(this.value) cmpOnSearchInput(this.value)" class="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-canvas)] border border-gray-700 focus:border-blue-500 text-xs text-gray-100 outline-none" autocomplete="off" />
+                <div id="cmp-search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-40 rounded-xl bg-[var(--bg-surface)] border border-gray-700 shadow-2xl max-h-64 overflow-y-auto divide-y divide-gray-800/60"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">${presetsHtml}</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 min-h-[28px]">
+              ${chipsHtml || '<span class="text-xs text-gray-500">비교할 종목을 검색하거나 프리셋을 선택하세요.</span>'}
+            </div>
+          </div>
+
+          <!-- 수익률 정규화 차트 카드 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-gray-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="inline-flex items-center rounded-lg border border-gray-800 p-0.5 bg-[var(--bg-canvas)]">${rangeBtns}</div>
+              <div class="inline-flex items-center rounded-lg border border-gray-800 p-0.5 bg-[var(--bg-canvas)]">${benchBtns}</div>
+            </div>
+            <div class="relative w-full h-[300px] sm:h-[340px]">
+              ${alignedDates.length >= 2
+                ? '<canvas id="cmp-line-canvas"></canvas>'
+                : '<div class="h-full flex items-center justify-center text-xs text-gray-400">종목 주봉 데이터를 불러오는 중입니다...</div>'}
+            </div>
+          </div>
+
+          <!-- 모모포트 핵심 지표 나란히 비교표 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-gray-800">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-extrabold text-gray-100">모모포트 핵심 지표 비교</h3>
+              <span class="text-[11px] text-gray-500">종목을 누르면 상세 화면으로 이동합니다</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="text-[11px] text-gray-400 border-b border-gray-800">
+                    <th class="py-2 px-2 text-left font-semibold">종목</th>
+                    <th class="py-2 px-2 text-right font-semibold">기간 수익률</th>
+                    <th class="py-2 px-2 text-right font-semibold">현재가</th>
+                    <th class="py-2 px-2 text-right font-semibold">RS</th>
+                    <th class="py-2 px-2 text-right font-semibold">점수</th>
+                    <th class="py-2 px-2 text-right font-semibold hidden md:table-cell">수급</th>
+                    <th class="py-2 px-2 text-right font-semibold hidden sm:table-cell">주봉 방어선</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRows || '<tr><td colspan="7" class="py-6 text-center text-gray-500">비교할 종목이 없습니다.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+
+      if (alignedDates.length >= 2) {
+        setTimeout(() => _cmpDrawChart(alignedDates, seriesList, benchSeries), 0);
+      }
     }
 
     // [v74.0] 화면 정리·통합 + 왕개미 핵심 4대 기능 모듈
