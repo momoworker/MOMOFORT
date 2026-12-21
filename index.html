@@ -25870,7 +25870,7 @@
         : [['KOSPI', '코스피200'], ['KOSDAQ', '코스닥150'], ['NONE', '지수 끄기']]
       ).map(([k, lbl]) => {
         const act = _cmpBenchKey === k;
-        return `<button type="button" onclick="cmpSetBenchmark('${k}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${act ? 'bg-slate-600 text-white' : 'text-gray-400 hover:text-gray-200'}">${lbl}</button>`;
+        return `<button type="button" onclick="cmpSetBenchmark('${k}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${act ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}">${lbl}</button>`;
       }).join('');
 
       // Align weekly candles across selected stocks
