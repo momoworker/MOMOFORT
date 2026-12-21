@@ -385,7 +385,7 @@
     html.day-mode #btn-kiwoom-sell-submit:hover { background-color: var(--status-danger) !important; }
     html.day-mode .btn-journal-restore { background-color: #eff6ff !important; border-color: #93c5fd !important; color: var(--accent-blue-text) !important; }
     html.day-mode .btn-journal-restore:hover { background-color: #dbeafe !important; }
-    html.day-mode .text-blue-400, html.day-mode .text-blue-300, html.day-mode .text-blue-200 { color: #1b64da !important; }
+    html.day-mode .text-blue-400, html.day-mode .text-blue-300, html.day-mode .text-blue-200 { color: var(--accent-blue-hover) !important; }
     html.day-mode .text-emerald-400, html.day-mode .text-emerald-300 { color: #059669 !important; }
     html.day-mode .text-amber-400, html.day-mode .text-amber-300, html.day-mode .text-yellow-400 { color: #d97706 !important; }
     html.day-mode .text-orange-400 { color: #ea580c !important; }
@@ -2199,14 +2199,36 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* 5. 모바일(<=640px) 주요 컨트롤 최소 터치 영역 44px 보장 */
+    /* 5. [v82.07] 타이포그래피 스케일 · 한글 행간 · 구형 gray 토큰 일원화 · 모바일 가독성/터치 44px */
+    body {
+      line-height: 1.5;
+    }
+    .stock-card-modern {
+      letter-spacing: -0.01em;
+    }
+    html:not(.day-mode) .border-gray-800,
+    html:not(.day-mode) .border-gray-700 {
+      border-color: var(--border-hairline) !important;
+    }
+    html:not(.day-mode) .bg-gray-800 {
+      background-color: var(--bg-subtle) !important;
+    }
     @media (max-width: 640px) {
       #tier1-nav-bar .t1-btn,
       header .t2-btn,
+      .mm-subtab,
       #strategy-preset-bar button,
       [id^="btn-sort-"],
       [id^="btn-view-"] {
         min-height: 44px;
+      }
+      /* 모바일 10px 극소 글자 가독성 상향 (배지 외 본문·라벨 최소 11.5px~12px 보장) */
+      .text-\[10px\] {
+        font-size: 11.5px !important;
+        line-height: 1.45 !important;
+      }
+      .stock-card-modern .text-\[11px\] {
+        font-size: 12px !important;
       }
     }
 
@@ -2701,7 +2723,7 @@
       </div>
 
       <!-- 1-Column Vertical Card Stack ([v80.76] 레이아웃 일치형 스켈레톤) -->
-      <div id="stock-cards-container" class="space-y-3">
+      <div id="stock-cards-container" class="space-y-3" aria-live="polite">
         <div class="space-y-3">
           <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-gray-800 space-y-3">
             <div class="flex items-center justify-between gap-3">
@@ -4434,7 +4456,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v81.97</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
+            <span><strong class="text-gray-200">MOMOFORT v82.08</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
           </div>
         </div>
 
@@ -27646,7 +27668,7 @@ document.addEventListener('keydown', (e) => {
         }
         if (isUs) {
           return {
-            asOf: updatedAt ? (priceDate ? `${priceDate} US 종가 · ${updatedAt}` : updatedAt) : (priceDate || ''),
+            asOf: (updatedAt ? (priceDate ? `${priceDate} US 종가 · ${updatedAt}` : updatedAt) : (priceDate || '')) + ' · 등락색 한국식(상승 빨강·하락 파랑)',
             staleSnapNote: ''
           };
         }
