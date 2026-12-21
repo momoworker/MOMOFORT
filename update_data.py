@@ -764,7 +764,7 @@ def normalize_kr_ticker(raw, warn_ctx: str = "") -> str:
     - ^[0-9A-Z]{6}$ 검증 및 000000 제외; 실패 시 빈 문자열 반환(+warn_ctx 지정 시 [WARN] 출력)
     """
     s = str(raw or "").strip().upper()
-    if s.startswith("A") and len(s) >= 2:
+    if s.startswith("A") and len(s) == 7:
         s = s[1:]
     s = re.sub(r"[^0-9A-Z]", "", s)
     if s.isdigit() and 0 < len(s) < 6:
@@ -2371,7 +2371,7 @@ FRED_SERIES_MAP = {
     "macro-dfii10": ("DFII10", "bp"),
     "macro-t10yie": ("T10YIE", "bp"),
     "macro-dff": ("DFF", "bp"),
-    "macro-baa": ("BAA", "bp"),
+    "macro-baa": ("BAA10Y", "bp"),
     "macro-hy-oas": ("BAMLH0A0HYM2", "bp"),
     "macro-hy-ey": ("BAMLH0A0HYM2EY", "bp"),
 }
@@ -4130,16 +4130,18 @@ def update_macro_indicators(payload: dict):
     elif s_tie is None and s10n is not None and s_dfii is not None:
         fred_cache["macro-t10yie"] = (s10n - s_dfii).dropna()
         print("[Macro 보정] 10년 기대인플레 = 10년 금리 - 10년 실질금리 (역산)")
-    # Baa 회사채 스프레드 = Moody's Baa 수익률 - 미 10년 국채 (지표명·과거 시계열과 일치)
-    _baa, _d10 = _ok("macro-baa"), _ok("macro-dgs10")
-    if _baa is not None and _d10 is not None:
-        # 주봉 기준으로 정렬한 뒤 차감(월간 Baa와 일별 10년물의 관측일 불일치 해소)
-        _b_last = _baa.index[-1]
-        _d10_cut = _d10[_d10.index <= _b_last]
-        _b_daily = _baa.reindex(_d10_cut.index, method="ffill")
-        _spb = _to_weekly_bar((_b_daily - _d10_cut).dropna())
-        if len(_spb) >= 6:
-            fred_cache["macro-baa"] = _spb
+    # [v82.07] Baa 회사채 스프레드: 일간 FRED BAA10Y 직접 사용 (52일 월간 지연 해소), 실패 시 월간 BAA - DGS10 폴백
+    _baa10y = _ok("macro-baa")
+    if _baa10y is None:
+        _baa_m = fetch_fred_series("BAA")
+        _d10 = _ok("macro-dgs10")
+        if _baa_m is not None and not _baa_m.empty and _d10 is not None:
+            _b_last = _baa_m.index[-1]
+            _d10_cut = _d10[_d10.index <= _b_last]
+            _b_daily = _baa_m.reindex(_d10_cut.index, method="ffill")
+            _spb = _to_weekly_bar((_b_daily - _d10_cut).dropna())
+            if len(_spb) >= 6:
+                fred_cache["macro-baa"] = _spb
     if FRED_LAST_ERRORS:
         print("[Macro FRED 실패] " + " | ".join(f"{k}:{v}" for k, v in FRED_LAST_ERRORS.items()))
 
@@ -4159,7 +4161,7 @@ def update_macro_indicators(payload: dict):
     failed_macro_names = []
     stale_macro_names = []
     # 월간 지표(BAA)는 발표 주기가 길어 허용 지연일을 따로 둔다
-    MONTHLY_LAG = {"macro-baa": 50}
+    MONTHLY_LAG = {}  # [v82.07] macro-baa 일간 BAA10Y 전환으로 기본 지연 허용일(10일) 적용
     by_id = {}
     for item in macro_list:
         mid = item.get("id")
@@ -4214,6 +4216,7 @@ def update_macro_indicators(payload: dict):
             "status": f"자동 갱신 ({min(updated, len(macro_list))}/{len(macro_list)} 정상)" + (f" · 지연 {len(stale_macro_names)}건" if stale_macro_names else ""),
             "failedNames": failed_macro_names,
             "staleNames": stale_macro_names,
+            "staleOver7d": [f"{it.get('title') or it.get('id')}({int(it.get('staleDays') or 0)}일)" for it in macro_list if isinstance(it.get("staleDays"), (int, float)) and it.get("staleDays") > 7],
             "signals": [
                 {"category": "물가", "title": sig_infl[0], "desc": sig_infl[1]},
                 {"category": "할인율", "title": f"10년 실질금리 ({dfii_chg}){dfii_note}", "desc": "실질금리 급등 시 성장주 밸류에이션 부담, 안정 시 주도주 유리"},
