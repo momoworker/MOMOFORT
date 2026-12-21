@@ -3110,7 +3110,8 @@
                 <button id="btn-orange-77d" type="button" onclick="setOscRange('77D')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">77거래일</button>
               </div>
               <span class="flex items-center gap-1 text-gray-300"><span class="w-3 h-0.5 bg-gray-300 inline-block"></span> 주가 일봉</span>
-              <span class="flex items-center gap-1 text-rose-400"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 수급 오실레이터</span>
+              <span id="tv-osc-source-legend" class="flex items-center gap-1 text-rose-400"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 수급 오실레이터</span>
+              <span id="tv-osc-source-badge" class="px-1.5 py-0.5 rounded text-[11px] font-mono border border-gray-700 text-gray-400">확인 중</span>
               <span class="flex items-center gap-1 text-gray-500"><span class="w-3 h-0.5 border-b border-dashed border-gray-500 inline-block"></span> 0% 기준선</span>
             </div>
             <div id="tv-osc-crosshair-legend" class="font-mono text-[12px] text-gray-400"></div>
@@ -4114,7 +4115,7 @@
               </div>
               <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-gray-700 font-mono">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-200">
-                  <input type="checkbox" id="sv-chk-cost" onchange="setSvOption('applyCost', this.checked)" class="accent-blue-500">
+                  <input type="checkbox" id="sv-chk-cost" checked onchange="setSvOption('applyCost', this.checked)" class="accent-blue-500">
                   <span>거래비용 차감</span>
                 </label>
                 <input type="number" id="sv-input-cost" value="0.3" step="0.1" min="0" max="5" onchange="setSvOption('costPct', this.value)" class="w-12 px-1 py-0.5 rounded bg-[var(--bg-canvas)] border border-gray-700 text-right text-white font-mono text-xs" title="왕복 수수료·세금·슬리피지(%)">
@@ -4911,7 +4912,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v82.04';
+    const MOMOFORT_APP_VERSION = 'v82.05';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -5052,6 +5053,7 @@
     let NIGHT_WATCH_DATA = null;
     let MY_PORTFOLIO_STATUS = [];
     let DATA_HEALTH = null;
+    let PIPELINE_HEALTH = null;
     let tvFgChart = null;
     let tvNwChart = null;
     let MACRO_META = { refDate: '2026-11-13', genTime: '2026-11-16 20:00', status: '데이터 정상', signals: [] };
@@ -10148,7 +10150,13 @@
       });
 
       let rawOsc = Array.isArray(stock.dailyOsc) ? stock.dailyOsc : [];
-      // 신규 포착 종목 등으로 dailyOsc가 비어 있을 경우, 실측 60일 수급(investorDetail.dailySupply) 또는 주봉에서 즉시 복원
+      // [v82.05] 실측 수급 데이터 vs 추정(주봉 근사) 데이터 명확히 구분
+      let oscDataMode = (rawOsc.length >= 3 && stock.dailyOscSource !== 'estimated' && !rawOsc.every(x => x && x.source === 'estimated'))
+        ? 'actual'
+        : 'none';
+      let supplyRefDate = String(stock.supplyDate || (stock.investorDetail && stock.investorDetail.supplyDate) || '').slice(0, 10);
+
+      // dailyOsc가 비어 있을 경우: 1) 실측 60일 수급(investorDetail.dailySupply) 우선 복원 -> 2) 불가 시 주봉 근사(추정 명시)
       if (rawOsc.length < 3) {
         const ds = (stock.investorDetail && Array.isArray(stock.investorDetail.dailySupply)) ? stock.investorDetail.dailySupply : [];
         if (ds.length >= 3) {
@@ -10165,9 +10173,12 @@
             return {
               time: tStr,
               close: Number(row.close || parsePriceNum(stock.lastClose || stock.price) || 0),
-              osc: Number((ema12 - ema26).toFixed(4))
+              osc: Number((ema12 - ema26).toFixed(4)),
+              source: 'actual'
             };
           });
+          oscDataMode = 'actual';
+          if (!supplyRefDate && rawOsc.length) supplyRefDate = rawOsc[rawOsc.length - 1].time;
         } else if (Array.isArray(stock.weeklyCandles) && stock.weeklyCandles.length >= 5) {
           const curOscVal = parseFloat(String(stock.oscCurrent || '0').replace(/[^0-9.\-]/g, '')) || 0;
           const wc = stock.weeklyCandles;
@@ -10175,8 +10186,9 @@
             const ma4 = Number((c.ma4 ?? c.m4) || c.close || 1);
             const ma13 = Number((c.ma13 ?? c.m13) || c.close || 1);
             const approxOsc = i === wc.length - 1 ? curOscVal : Number((((ma4 / Math.max(1, ma13)) - 1) * 0.25).toFixed(4));
-            return { time: c.time, close: Number(c.close), osc: approxOsc };
+            return { time: c.time, close: Number(c.close), osc: approxOsc, source: 'estimated' };
           });
+          oscDataMode = 'estimated';
         }
       }
 
@@ -10188,13 +10200,43 @@
         const cVal = Number(d.close);
         const oVal = Number(d.osc);
         if (t.length === 10 && Number.isFinite(cVal) && cVal > 0 && Number.isFinite(oVal)) {
-          oscDedupMap.set(t, { time: t, close: cVal, osc: oVal });
+          oscDedupMap.set(t, { time: t, close: cVal, osc: oVal, source: d.source || oscDataMode });
         }
       });
       const dailyOsc = Array.from(oscDedupMap.values()).sort((a, b) => a.time.localeCompare(b.time));
       const oscByTime = {};
       dailyOsc.forEach(d => { oscByTime[d.time] = d; });
       const oscLegendEl = document.getElementById('tv-osc-crosshair-legend');
+      const oscSrcBadgeEl = document.getElementById('tv-osc-source-badge');
+      const oscSrcLegEl = document.getElementById('tv-osc-source-legend');
+
+      // 실측 vs 추정 시각 구분 (실측: 장미색 실선 / 추정: 호박색 점선)
+      const _isEstOsc = (oscDataMode === 'estimated');
+      oscLine.applyOptions({
+        color: _isEstOsc ? '#f59e0b' : '#f43f5e',
+        lineStyle: _isEstOsc ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
+        lineWidth: 2
+      });
+      if (oscSrcLegEl) {
+        oscSrcLegEl.className = _isEstOsc ? 'flex items-center gap-1 text-amber-400' : 'flex items-center gap-1 text-rose-400';
+        oscSrcLegEl.innerHTML = _isEstOsc
+          ? '<span class="w-3 h-0.5 border-b-2 border-dashed border-amber-400 inline-block"></span> 수급 오실레이터 (주봉 근사·추정)'
+          : '<span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 수급 오실레이터 (실측)';
+      }
+      if (oscSrcBadgeEl) {
+        const _lastOscDt = dailyOsc.length ? dailyOsc[dailyOsc.length - 1].time : '';
+        const _refDtTxt = supplyRefDate || _lastOscDt;
+        if (oscDataMode === 'actual') {
+          oscSrcBadgeEl.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono border border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+          oscSrcBadgeEl.textContent = `실측 수급 · 기준일 ${_refDtTxt || '미확인'}`;
+        } else if (oscDataMode === 'estimated') {
+          oscSrcBadgeEl.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono border border-amber-500/45 bg-amber-500/10 text-amber-300';
+          oscSrcBadgeEl.textContent = `추정 (주봉 근사 · 실측 수급 없음${_refDtTxt ? ' · ' + _refDtTxt : ''})`;
+        } else {
+          oscSrcBadgeEl.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono border border-gray-700 text-gray-400';
+          oscSrcBadgeEl.textContent = '실측 수급 데이터 없음';
+        }
+      }
 
       if (dailyOsc.length > 0) {
         priceLine.setData(dailyOsc.map(d => ({ time: d.time, value: d.close })));
@@ -10204,21 +10246,32 @@
         if (lastD) {
           const _oscDisp = `${lastD.osc >= 0 ? '+' : ''}${lastD.osc.toFixed(3)}%`;
           const _detOscCurEl = document.getElementById('det-osc-cur');
-          if (_detOscCurEl) _detOscCurEl.textContent = `${_oscDisp} 현재`;
-          const _vdEl = document.getElementById('det-verdict-line');
-          if (_vdEl && /Osc\s*[+-]?[0-9.]+%/.test(_vdEl.textContent || '')) {
-            _vdEl.textContent = _vdEl.textContent.replace(/Osc\s*[+-]?[0-9.]+%/g, `Osc ${_oscDisp}`);
+          if (_detOscCurEl) {
+            _detOscCurEl.textContent = _isEstOsc ? `${_oscDisp} (추정)` : `${_oscDisp} 실측 (${supplyRefDate || lastD.time})`;
+          }
+          if (!_isEstOsc) {
+            const _vdEl = document.getElementById('det-verdict-line');
+            if (_vdEl && /Osc\s*[+-]?[0-9.]+%/.test(_vdEl.textContent || '')) {
+              _vdEl.textContent = _vdEl.textContent.replace(/Osc\s*[+-]?[0-9.]+%/g, `Osc ${_oscDisp}`);
+            }
           }
         }
+        const _fmtOscLegend = (it) => {
+          const _tag = _isEstOsc
+            ? '<span class="text-amber-300 font-semibold">[추정·주봉근사]</span>'
+            : '<span class="text-emerald-300 font-semibold">[실측]</span>';
+          const _valCol = _isEstOsc ? 'text-amber-300' : (it.osc >= 0 ? 'text-rose-400' : 'text-blue-400');
+          return `${_tag} ${it.time} · 종가 <strong class="text-gray-200">${Number(it.close).toLocaleString()}원</strong> · 수급오실레이터 <strong class="${_valCol}">${it.osc >= 0 ? '+' : ''}${it.osc.toFixed(4)}%</strong>`;
+        };
         if (oscLegendEl && lastD) {
-          oscLegendEl.innerHTML = `${lastD.time} · 종가 <strong class="text-gray-200">${Number(lastD.close).toLocaleString()}원</strong> · 수급오실레이터 <strong class="${lastD.osc >= 0 ? 'text-rose-400' : 'text-blue-400'}">${lastD.osc >= 0 ? '+' : ''}${lastD.osc.toFixed(4)}%</strong>`;
+          oscLegendEl.innerHTML = _fmtOscLegend(lastD);
         }
 
         tvOscChart.subscribeCrosshairMove(param => {
           if (!oscLegendEl) return;
           const item = (param && param.time && oscByTime[param.time]) ? oscByTime[param.time] : lastD;
           if (!item) return;
-          oscLegendEl.innerHTML = `${item.time} · 종가 <strong class="text-gray-200">${Number(item.close).toLocaleString()}원</strong> · 수급오실레이터 <strong class="${item.osc >= 0 ? 'text-rose-400' : 'text-blue-400'}">${item.osc >= 0 ? '+' : ''}${item.osc.toFixed(4)}%</strong>`;
+          oscLegendEl.innerHTML = _fmtOscLegend(item);
         });
 
         setOscRange(state.oscRange || 'ALL');
@@ -14237,7 +14290,17 @@
           }
         }
         if (dhKrx) dhKrx.textContent = `${_dhPriceLbl} ${DATA_HEALTH.krxDate || ''} (${DATA_HEALTH.krxStatus || '정상'})`;
-        if (dhSup) dhSup.textContent = `수급 ${DATA_HEALTH.supplyStatus || '실측'}`;
+        if (dhSup) {
+          const _ah = (PIPELINE_HEALTH && PIPELINE_HEALTH.analyticalHealth) ? PIPELINE_HEALTH.analyticalHealth : null;
+          if (_ah && Number.isFinite(Number(_ah.dailyOscActualRatePct))) {
+            const _oscR = Number(_ah.dailyOscActualRatePct);
+            const _mmCnt = (_ah.dateMismatch && Number(_ah.dateMismatch.supplyMismatchCount)) || 0;
+            const _ahTag = _ah.ok ? `실측 ${_oscR.toFixed(0)}%` : `실측 ${_oscR.toFixed(0)}%·불완전${_mmCnt ? ` (기준일불일치 ${_mmCnt})` : ''}`;
+            dhSup.textContent = `수급 ${_ahTag}`;
+          } else {
+            dhSup.textContent = `수급 ${DATA_HEALTH.supplyStatus || '실측'}`;
+          }
+        }
         if (dhCred) dhCred.textContent = `신용잔고 ${DATA_HEALTH.creditDate || ''} (${DATA_HEALTH.creditStatus || '확인'})`;
         if (dhMac) {
           const tList = Array.isArray(DATA_HEALTH.macroFailedTitles) && DATA_HEALTH.macroFailedTitles.length
@@ -15714,7 +15777,9 @@
         try { renderJournalEmotionStats(); } catch (_) {}
         const _totEvalForWt = merged.reduce((acc, x) => {
           const _s = STOCKS_DATA.find(s => (s.ticker === x.ticker || s.name === x.name) && s.stage !== 'holding');
-          const _p = x.currentPrice || (_s ? parsePriceNum(_s.lastClose || _s.price) : x.avgPrice) || 0;
+          const _tk6 = /^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(String(x.ticker || '')) ? String(x.ticker) : '';
+          const _lq = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(x.ticker || '').trim().toUpperCase()] : (_tk6 ? window._liveQuotesMap[_tk6] : null)) : null;
+          const _p = (_lq && _lq.price) ? Math.round(Number(_lq.price)) : (x.currentPrice || (_s ? parsePriceNum(_s.lastClose || _s.price) : x.avgPrice) || 0);
           return acc + _p * (Number(x.qty) || 1);
         }, 0);
         const _dCfg = getDisciplineConfig();
@@ -24711,6 +24776,7 @@
       if (Array.isArray(d.MAJOR_DISCLOSURES)) MAJOR_DISCLOSURES = d.MAJOR_DISCLOSURES;
       MY_PORTFOLIO_STATUS = d.MY_PORTFOLIO_STATUS || [];
       DATA_HEALTH = d.DATA_HEALTH || null;
+      PIPELINE_HEALTH = d.PIPELINE_HEALTH || null;
       if (d.MACRO_META) MACRO_META = d.MACRO_META;
       if (d.FEAR_GREED_DATA) FEAR_GREED_DATA = d.FEAR_GREED_DATA;
       if (d.SENTIMENT_SUB_INDICATORS) SENTIMENT_SUB_INDICATORS = d.SENTIMENT_SUB_INDICATORS;
@@ -26708,7 +26774,7 @@
     const svUiState = {
       subView: 'review',
       basis: 'B',           // 'B' (익일 시가, 기본) | 'A' (신호일 종가)
-      applyCost: false,     // 거래비용 차감 토글
+      applyCost: true,      // [v82.05] 거래비용 차감 기본 반영 (왕복 0.3%)
       costPct: 0.3,         // 왕복 비용 기본 0.3%
       source: 'live',       // 'live' (실측만, 기본) | 'with_retro' (소급 포함)
       axis: 'grade',        // 'grade' | 'score' | 'cycle' | 'temp' | 'sector'
@@ -26768,8 +26834,32 @@
 
     function _svComputeStats(events, basis, applyCost, costPct) {
       const n = events.length;
+      const r1 = events.map(e => _svGetRet(e, '1w', basis, applyCost, costPct)).filter(v => v !== null);
       const r4 = events.map(e => _svGetRet(e, '4w', basis, applyCost, costPct)).filter(v => v !== null);
       const r12 = events.map(e => _svGetRet(e, '12w', basis, applyCost, costPct)).filter(v => v !== null);
+      const avgRet1w = r1.length ? r1.reduce((a, b) => a + b, 0) / r1.length : null;
+      const winRate1w = r1.length ? (r1.filter(v => v > 0).length / r1.length) * 100 : null;
+      const avgRet4w = r4.length ? r4.reduce((a, b) => a + b, 0) / r4.length : null;
+      const avgRet12w = r12.length ? r12.reduce((a, b) => a + b, 0) / r12.length : null;
+      const mfeKey = basis === 'B' ? 'mfeB' : 'mfeA';
+      const maeKey = basis === 'B' ? 'maeB' : 'maeA';
+      const mfeVals = events.map(e => (e.outcome && Number.isFinite(Number(e.outcome[mfeKey]))) ? Number(e.outcome[mfeKey]) - (applyCost ? costPct : 0) : null).filter(v => v !== null);
+      const maeVals = events.map(e => (e.outcome && Number.isFinite(Number(e.outcome[maeKey]))) ? Number(e.outcome[maeKey]) - (applyCost ? costPct : 0) : null).filter(v => v !== null);
+      const avgMfe = mfeVals.length ? mfeVals.reduce((a, b) => a + b, 0) / mfeVals.length : null;
+      const avgMae = maeVals.length ? maeVals.reduce((a, b) => a + b, 0) / maeVals.length : null;
+      // [v82.05] 시간순 누적 수익 곡선 기준 최대 낙폭(MDD, %p)
+      const _sortedForMdd = events.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      let _mddPeak = 0, _mddCur = 0, _maxDd = 0, _mddCnt = 0;
+      _sortedForMdd.forEach(e => {
+        const rv = _svGetRet(e, '4w', basis, applyCost, costPct);
+        if (rv === null) return;
+        _mddCnt++;
+        _mddCur += rv;
+        if (_mddCur > _mddPeak) _mddPeak = _mddCur;
+        const dd = _mddCur - _mddPeak;
+        if (dd < _maxDd) _maxDd = dd;
+      });
+      const maxDrawdown = _mddCnt >= 2 ? Number(_maxDd.toFixed(2)) : null;
       const baseArr = r4.length ? r4 : events.map(e => {
         const o = e.outcome || {};
         const v = basis === 'B' ? o.currentRetB : o.currentRetA;
@@ -26820,7 +26910,7 @@
       Object.keys(dayMap).forEach(d => { if (dayMap[d] > peakDayCnt) { peakDay = d; peakDayCnt = dayMap[d]; } });
 
       return {
-        n, n4: r4.length, n12: r12.length, winRate4w, winRate12w, avgWin, avgLoss, rr, expectancy, median4w,
+        n, n1: r1.length, n4: r4.length, n12: r12.length, winRate1w, winRate4w, winRate12w, avgRet1w, avgRet4w, avgRet12w, avgMfe, avgMae, mfeCount: mfeVals.length, maxDrawdown, avgWin, avgLoss, rr, expectancy, median4w,
         fixedStopRate: n ? (fixedStopHits / n) * 100 : null,
         trailStopRate: n ? (trailStopHits / n) * 100 : null,
         avgHold, dist, monthlyFreq, peakDay, peakDayCnt,
@@ -26917,7 +27007,22 @@
             <div class="text-xs font-bold text-amber-300 mt-1">${stopTxt}</div>
             <div class="text-[11px] text-gray-400 mt-0.5">12주 구간 일저가 기준</div>
           </div>
+          <div class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">기간별 평균 수익률 (${costTag})</div>
+            <div class="text-xs font-bold text-white mt-1">1주 ${st.n1 >= 3 ? fmtPct(st.avgRet1w) : `집계 중(n=${st.n1})`} · 4주 ${st.n4 >= 3 ? fmtPct(st.avgRet4w) : `집계 중(n=${st.n4})`}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">12주 ${st.n12 >= 3 ? fmtPct(st.avgRet12w) : `집계 중(n=${st.n12})`} · 1주 승률 ${st.n1 >= 3 ? st.winRate1w.toFixed(1) + '%' : '집계 중'}</div>
+          </div>
+          <div class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3">
+            <div class="text-[11px] text-gray-400">평균 MFE / MAE · 최대 낙폭(MDD)</div>
+            <div class="text-xs font-bold text-white mt-1">MFE ${st.avgMfe !== null ? `<span class="text-red-400">${fmtPct(st.avgMfe)}</span>` : '—'} / MAE ${st.avgMae !== null ? `<span class="text-blue-400">${fmtPct(st.avgMae)}</span>` : '—'}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">누적곡선 MDD: ${st.maxDrawdown !== null ? `<span class="text-blue-400">${st.maxDrawdown.toFixed(2)}%p</span>` : '집계 중'}</div>
+          </div>
+          ${st.n4 < 30 ? `<div class="col-span-full px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] text-amber-200">
+            <strong>표본 부족 안내 (4주 확정 n=${st.n4}건 &lt; 30건):</strong> 통계적 유의성이 아직 확보되지 않은 구간입니다. 수치·기대값은 방향성 참고용으로만 활용하세요.
+          </div>` : ''}
         `;
+        const _chkC = document.getElementById('sv-chk-cost');
+        if (_chkC) _chkC.checked = !!applyCost;
       }
 
       const subBar = document.getElementById('sv-summary-subbar');
