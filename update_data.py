@@ -2278,10 +2278,40 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         },
     ]
 
+    # [v82.05] 실측 일별 수급(dailySupply) & 실측 수급 오실레이터 시계열(dailyOsc) 생성
+    _osc_aligned = osc_ser.loc[df_tail.index].tolist()
+    daily_supply_list = []
+    daily_osc_list = []
+    for (_, r_row), ie, fe, ov in zip(df_tail.iterrows(), inst_eok_list, frgn_eok_list, _osc_aligned):
+        _dt_s = str(r_row["date"])
+        _cl_i = int(round(float(r_row["close"])))
+        _ov_f = round(float(ov), 4)
+        daily_supply_list.append({
+            "date": _dt_s,
+            "close": _cl_i,
+            "foreign": int(round(float(r_row["frgn_q"]))),
+            "inst": int(round(float(r_row["inst_q"]))),
+            "foreignAmtEok": fe,
+            "instAmtEok": ie,
+            "foreignPct": round(float(r_row["frgn_hr"]), 2),
+        })
+        daily_osc_list.append({
+            "time": _dt_s,
+            "close": _cl_i,
+            "osc": _ov_f,
+            "forEok": fe,
+            "instEok": ie,
+            "source": "actual",
+        })
+    supply_ref_date = str(df_tail["date"].iloc[-1]) if len(df_tail) else ""
+
     investor_detail_obj = {
         "summaryBadge": badge,
         "actors": actors_list,
         "series60D": series_60d,
+        "dailySupply": daily_supply_list,
+        "supplyDate": supply_ref_date,
+        "source": "actual",
     }
 
     # [v74.0] 최근 10거래일 외인·기관 연속 순매수 일수 및 양매수 배지 계산
@@ -2324,6 +2354,9 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
         "instStreak": _inst_streak,
         "bothBuyStreak": _both_streak,
         "bothBuyToday": _both_today,
+        "supplyDate": supply_ref_date,
+        "dailyOsc": daily_osc_list,
+        "dailyOscSource": "actual" if len(daily_osc_list) >= 3 else "estimated",
         "investorDetail": investor_detail_obj
     }
 
@@ -8072,19 +8105,35 @@ def _enrich_active_and_bridge_quotes(
                     st["opmBadge"] = f_info.get("opm_badge", "")
                     st["opPositive"] = bool(f_info.get("has_data") and f_info.get("yoy_pct") is not None and f_info.get("yoy_pct") >= 0)
             raw_sup_now = str(st.get("supplyLine") or (st.get("investorDetail") or {}).get("summaryBadge") or "")
-            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or (("Osc" not in raw_sup_now) and ("오실레이터" not in raw_sup_now)) or not ((st.get("investorDetail") or {}).get("series60D")) or ("frgnStreak" not in (st.get("investorDetail") or {})):  # [v81.65]
+            _idet_now = st.get("investorDetail") or {}
+            _has_real_osc = isinstance(st.get("dailyOsc"), list) and len(st.get("dailyOsc")) >= 3 and st.get("dailyOscSource") == "actual"
+            _has_real_ds = isinstance(_idet_now.get("dailySupply"), list) and len(_idet_now.get("dailySupply")) >= 3
+            _sup_dt_now = str(st.get("supplyDate") or _idet_now.get("supplyDate") or "")
+            _sup_stale = (not _sup_dt_now) or (_sup_dt_now < DATA_DATE)
+            if (not raw_sup_now) or ("확인 중" in raw_sup_now) or ("유입 포착" in raw_sup_now) or (("Osc" not in raw_sup_now) and ("오실레이터" not in raw_sup_now)) or not _idet_now.get("series60D") or ("frgnStreak" not in _idet_now) or (not _has_real_osc) or (not _has_real_ds) or _sup_stale:  # [v82.05]
                 mcap_eok_s = parse_mcap_eok_text(st.get("marketCap") or st.get("mcapText") or "")
                 s5 = fetch_naver_real_supply_5d(st.get("ticker", ""), float(mcap_eok_s) * 1_0000_0000)
-                st["oscCurrent"] = s5["osc"]
-                st["oscStatus"] = s5["status"]
-                st["supplyLine"] = s5["badge"]
-                st["buyerType"] = s5.get("buyerType", "NONE")
-                st["supplyScore15"] = s5.get("supplyScore15", 0)
-                st["frgnStreak"] = int(s5.get("frgnStreak") or 0)
-                st["instStreak"] = int(s5.get("instStreak") or 0)
-                st["bothBuyStreak"] = int(s5.get("bothBuyStreak") or 0)
-                st["bothBuyToday"] = bool(s5.get("bothBuyToday"))
-                st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
+                if s5.get("has_supply"):
+                    st["oscCurrent"] = s5["osc"]
+                    st["oscStatus"] = s5["status"]
+                    st["supplyLine"] = s5["badge"]
+                    st["buyerType"] = s5.get("buyerType", "NONE")
+                    st["supplyScore15"] = s5.get("supplyScore15", 0)
+                    st["frgnStreak"] = int(s5.get("frgnStreak") or 0)
+                    st["instStreak"] = int(s5.get("instStreak") or 0)
+                    st["bothBuyStreak"] = int(s5.get("bothBuyStreak") or 0)
+                    st["bothBuyToday"] = bool(s5.get("bothBuyToday"))
+                    st["supplyDate"] = s5.get("supplyDate", "")
+                    st["dailyOsc"] = s5.get("dailyOsc") or []
+                    st["dailyOscSource"] = s5.get("dailyOscSource", "actual" if len(st["dailyOsc"]) >= 3 else "estimated")
+                    st["investorDetail"] = s5.get("investorDetail") or ({"summaryBadge": s5["badge"]} if s5["badge"] else None)
+                else:
+                    # 실측 수집 실패 시 실측인 것처럼 덮어쓰지 않고 추정/미수집으로 명시
+                    if not (isinstance(st.get("dailyOsc"), list) and len(st.get("dailyOsc")) >= 3):
+                        st["dailyOsc"] = []
+                        st["dailyOscSource"] = "estimated"
+                    else:
+                        st["dailyOscSource"] = "stale_actual"
         if st.get("stage") in ("onset", "progress"):
             cat = fetch_catalyst_disclosure_30d(st.get("ticker", ""))
             if cat.get("badge"):
@@ -8312,13 +8361,148 @@ def _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats):
             _hc_warns.append(f"초입 후보 평가 실패율 과다 ({_sf_of}/{_sf_ot}, {_onset_fail_pct}%)")
         if _sf_mf >= 3:
             _hc_warns.append(f"매크로 시계열 수집 실패 {_sf_mf}건")
+        # [v82.05] 투자 분석 데이터 완전성(analyticalHealth) 별도 판정
+        _all_stocks_h = payload.get("STOCKS_DATA") or []
+        _active_h = [s for s in _all_stocks_h if s.get("stage") in ("onset", "progress", "longterm", "warning")]
+        _n_tot_h = len(_all_stocks_h)
+        _n_act_h = len(_active_h)
+        _pdate_h = str((payload.get("meta") or {}).get("priceDate") or PRICE_SESSION.get("priceDate") or "")
+
+        def _is_actual_osc(s):
+            _do = s.get("dailyOsc")
+            if not (isinstance(_do, list) and len(_do) >= 3):
+                return False
+            if s.get("dailyOscSource") == "estimated":
+                return False
+            return True
+
+        def _has_daily_supply(s):
+            _ds = (s.get("investorDetail") or {}).get("dailySupply")
+            return isinstance(_ds, list) and len(_ds) >= 3
+
+        _act_osc_cnt = sum(1 for s in _active_h if _is_actual_osc(s))
+        _tot_osc_cnt = sum(1 for s in _all_stocks_h if _is_actual_osc(s))
+        _act_ds_cnt = sum(1 for s in _active_h if _has_daily_supply(s))
+        _tot_ds_cnt = sum(1 for s in _all_stocks_h if _has_daily_supply(s))
+        _act_est_cnt = max(0, _n_act_h - _act_osc_cnt)
+
+        # 종목별 기준일 불일치 (활성 종목 수급 기준일 + 전체 종목 주봉 최신일 기준)
+        _date_mismatch_samples = []
+        _supply_mismatch_cnt = 0
+        _candle_mismatch_cnt = 0
+        _chart_fail_cnt = 0
+        for s in _all_stocks_h:
+            _wc = s.get("weeklyCandles") or []
+            if len(_wc) < 5:
+                _chart_fail_cnt += 1
+            elif _pdate_h:
+                _last_wt = str(_wc[-1].get("time") or "")[:10]
+                # 주봉은 해당 주 월~금 기준이므로 7일 이상 지연 시 불일치로 판정
+                try:
+                    _d_diff = (datetime.strptime(_pdate_h[:10], "%Y-%m-%d") - datetime.strptime(_last_wt, "%Y-%m-%d")).days
+                    if _d_diff > 7:
+                        _candle_mismatch_cnt += 1
+                        if len(_date_mismatch_samples) < 5:
+                            _date_mismatch_samples.append(f"{s.get('name', s.get('ticker'))}(주봉:{_last_wt})")
+                except Exception:
+                    pass
+            if s.get("stage") in ("onset", "progress", "longterm", "warning") and _pdate_h:
+                _sdt = str(s.get("supplyDate") or (s.get("investorDetail") or {}).get("supplyDate") or "")[:10]
+                if not _sdt or _sdt != _pdate_h[:10]:
+                    _supply_mismatch_cnt += 1
+                    if len(_date_mismatch_samples) < 8:
+                        _date_mismatch_samples.append(f"{s.get('name', s.get('ticker'))}(수급:{_sdt or '없음'})")
+
+        # 매크로 지표 결측률
+        _macro_list_h = payload.get("MACRO_YIELDS") or []
+        _macro_tot_h = len(_macro_list_h)
+        _macro_miss_titles = [
+            str(m.get("title") or m.get("id") or "?")
+            for m in _macro_list_h
+            if not m.get("current") or str(m.get("current")).strip() in ("-", "—", "N/A", "null")
+            or not (isinstance(m.get("series") or m.get("history") or m.get("candles"), list) and len(m.get("series") or m.get("history") or m.get("candles")) >= 5)
+        ]
+        _macro_miss_cnt = len(_macro_miss_titles)
+
+        _act_osc_rate = round((_act_osc_cnt / _n_act_h) * 100, 1) if _n_act_h > 0 else 0.0
+        _act_ds_rate = round((_act_ds_cnt / _n_act_h) * 100, 1) if _n_act_h > 0 else 0.0
+        _tot_osc_rate = round((_tot_osc_cnt / _n_tot_h) * 100, 1) if _n_tot_h > 0 else 0.0
+        _tot_ds_rate = round((_tot_ds_cnt / _n_tot_h) * 100, 1) if _n_tot_h > 0 else 0.0
+        _chart_fail_rate = round((_chart_fail_cnt / _n_tot_h) * 100, 2) if _n_tot_h > 0 else 0.0
+        _macro_miss_rate = round((_macro_miss_cnt / _macro_tot_h) * 100, 1) if _macro_tot_h > 0 else 0.0
+        _date_mismatch_rate = round(((_supply_mismatch_cnt + _candle_mismatch_cnt) / max(1, _n_act_h)) * 100, 1)
+
+        _analytical_issues = []
+        if _n_act_h > 0 and _act_osc_rate < 80.0:
+            _analytical_issues.append(f"활성 종목 dailyOsc 실측 충족률 저조 ({_act_osc_cnt}/{_n_act_h}, {_act_osc_rate}%)")
+        if _n_act_h > 0 and _act_ds_rate < 80.0:
+            _analytical_issues.append(f"활성 종목 dailySupply 충족률 저조 ({_act_ds_cnt}/{_n_act_h}, {_act_ds_rate}%)")
+        if _supply_mismatch_cnt > 0:
+            _analytical_issues.append(f"활성 종목 수급 기준일 불일치 {_supply_mismatch_cnt}건 (기준일 {_pdate_h})")
+        if _candle_mismatch_cnt > 0:
+            _analytical_issues.append(f"종목 주봉 기준일 지연 {_candle_mismatch_cnt}건")
+        if _chart_fail_rate > 2.0:
+            _analytical_issues.append(f"차트 시계열 생성 실패율 {_chart_fail_rate}% ({_chart_fail_cnt}/{_n_tot_h})")
+        if _macro_miss_rate > 10.0:
+            _analytical_issues.append(f"매크로 지표 결측률 {_macro_miss_rate}% ({_macro_miss_cnt}/{_macro_tot_h})")
+
+        _collection_ok = (len(_hc_warns) == 0) and (float(scan_metrics.get("successRatePct") or 0) >= 90.0)
+        _analytical_ok = len(_analytical_issues) == 0
+        _analytical_status = "complete" if _analytical_ok else ("degraded" if (_act_osc_rate < 50.0 or _chart_fail_rate > 10.0) else "partial")
+
         payload["PIPELINE_HEALTH"] = {
             "checkedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-            "ok": len(_hc_warns) == 0,
+            "ok": _collection_ok and _analytical_ok,
+            "collectionOk": _collection_ok,
+            "analyticalOk": _analytical_ok,
             "runStatus": _run_status,  # [v81.66]
             "warnings": _hc_warns,
             "scanMetrics": scan_metrics,  # [v81.66]
             "activeSync": _active_sync_stats,  # [v81.66]
+            "collectionStatus": {
+                "ok": _collection_ok,
+                "successRatePct": scan_metrics.get("successRatePct", 0.0),
+                "targetCount": scan_metrics.get("targetCount", 0),
+                "fetchedCount": scan_metrics.get("fetchedCount", 0),
+                "failedCount": scan_metrics.get("failedCount", 0),
+            },
+            "analyticalHealth": {
+                "ok": _analytical_ok,
+                "status": _analytical_status,
+                "activeStockCount": _n_act_h,
+                "totalStockCount": _n_tot_h,
+                "dailyOscActualCount": _act_osc_cnt,
+                "dailyOscActualRatePct": _act_osc_rate,
+                "totalDailyOscActualRatePct": _tot_osc_rate,
+                "dailySupplyCount": _act_ds_cnt,
+                "dailySupplyRatePct": _act_ds_rate,
+                "totalDailySupplyRatePct": _tot_ds_rate,
+                "actualVsEstimated": {
+                    "actualCount": _act_osc_cnt,
+                    "estimatedCount": _act_est_cnt,
+                    "actualPct": _act_osc_rate,
+                    "estimatedPct": round(100.0 - _act_osc_rate, 1) if _n_act_h > 0 else 0.0,
+                },
+                "dateMismatch": {
+                    "priceDate": _pdate_h,
+                    "supplyMismatchCount": _supply_mismatch_cnt,
+                    "candleMismatchCount": _candle_mismatch_cnt,
+                    "mismatchRatePct": _date_mismatch_rate,
+                    "samples": _date_mismatch_samples,
+                },
+                "chartFailure": {
+                    "failedCount": _chart_fail_cnt,
+                    "totalCount": _n_tot_h,
+                    "failureRatePct": _chart_fail_rate,
+                },
+                "macroMissing": {
+                    "missingCount": _macro_miss_cnt,
+                    "totalCount": _macro_tot_h,
+                    "missingRatePct": _macro_miss_rate,
+                    "missingTitles": _macro_miss_titles[:10],
+                },
+                "issues": _analytical_issues,
+            },
         }
         if _hc_warns:
             print(f"[v81.25 HEALTHCHECK WARN] ({_run_status}) {', '.join(_hc_warns)}")
@@ -8812,7 +8996,9 @@ def main():
             "dist52wHighPct": cand["dist_52w"],
             "breakoutImminent": near_52w,
             "weeklyCandles": candles,
-            "dailyOsc": []
+            "dailyOsc": sup5.get("dailyOsc") or [],
+            "dailyOscSource": sup5.get("dailyOscSource", "actual" if len(sup5.get("dailyOsc") or []) >= 3 else "estimated"),
+            "supplyDate": sup5.get("supplyDate", ""),
         }
 
     added_onsets = 0
