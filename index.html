@@ -4911,7 +4911,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.98';
+    const MOMOFORT_APP_VERSION = 'v81.99';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -14944,7 +14944,7 @@
         capturedAt: nowIso,
         ticker: String(ticker || (stock && stock.ticker) || ''),
         totalScore27: (stock && stock.totalScore27) || '',
-        techScore: stock ? Number(stock.score || 0) : null,
+        techScore: (() => { if (!stock) return null; const _s = String(stock.score ?? '').replace(/\/12\b/g, '').trim(); const _n = Number(_s); return (_s !== '' && Number.isFinite(_n)) ? _n : null; })(),
         grade: (stock && stock.rightBadge) || '',
         alignWeeks: stock ? Number(stock.alignWeeks || 0) : null,
         rsPercentile: stock ? Number(stock.rsPercentile || 0) : null,
@@ -19151,6 +19151,14 @@
                 delete pendingStops[tk];
                 pendingStopsChanged = true;
               }
+              const _stExist = (STOCKS_DATA || []).find(s => String(s.ticker || '').padStart(6, '0') === tk || (khNm && s.name === khNm)) || null;
+              if (!exist.entrySnapshot && typeof buildEntrySnapshot === 'function') {
+                exist.entrySnapshot = buildEntrySnapshot(_stExist, tk, exist.avgPrice, exist.stopPrice);
+              } else if (exist.entrySnapshot && exist.entrySnapshot.techScore === null && _stExist) {
+                const _tsRaw = String(_stExist.score ?? '').replace(/\/12\b/g, '').trim();
+                const _tsNum = Number(_tsRaw);
+                if (_tsRaw !== '' && Number.isFinite(_tsNum)) exist.entrySnapshot.techScore = _tsNum;
+              }
               exist.kiwoomSynced = true;
               updatedCnt++;
             } else {
@@ -19192,12 +19200,27 @@
           const beforeLen = state.myHoldings.length;
           const prunedManualNames = [];
           const leftoverManualNames = [];
+          const _cachePrunedEntrySnap = (htk, snap) => {
+            if (!snap) return;
+            try {
+              const _k = 'momofort_pruned_entry_snaps_v1';
+              const _m = JSON.parse(localStorage.getItem(_k) || '{}') || {};
+              _m[htk] = { snap: Object.assign({}, snap), cachedAt: Date.now() };
+              const _cut = Date.now() - 30 * 86400000;
+              Object.keys(_m).forEach(k => { if (!_m[k] || (_m[k].cachedAt || 0) < _cut) delete _m[k]; });
+              localStorage.setItem(_k, JSON.stringify(_m));
+            } catch (e) {}
+          };
           state.myHoldings = state.myHoldings.filter(h => {
             if ((h.market || 'KR') === 'US') return true;
             const htk = String(h.ticker || '').trim().toUpperCase().replace(/^A(?=[0-9A-Z]{6}$)/, '').padStart(6, '0');
             if (kwSet.has(htk)) return true;
-            if (h.kiwoomSynced) return false;
+            if (h.kiwoomSynced) {
+              if (h.entrySnapshot) _cachePrunedEntrySnap(htk, h.entrySnapshot);
+              return false;
+            }
             if (strictMode) {
+              if (h.entrySnapshot) _cachePrunedEntrySnap(htk, h.entrySnapshot);
               prunedManualNames.push(h.name || htk);
               return false;
             }
@@ -19429,7 +19452,13 @@
           String(h.ticker || '').trim().toUpperCase().padStart(6, '0') === tk
         );
         const stillHeld = Boolean(matchedHold && Number(matchedHold.qty) > 0);
-        const inheritedSnap = (matchedHold && matchedHold.entrySnapshot) ? Object.assign({}, matchedHold.entrySnapshot) : null;
+        let inheritedSnap = (matchedHold && matchedHold.entrySnapshot) ? Object.assign({}, matchedHold.entrySnapshot) : null;
+        if (!inheritedSnap) {
+          try {
+            const _pm = JSON.parse(localStorage.getItem('momofort_pruned_entry_snaps_v1') || '{}') || {};
+            if (_pm[tk] && _pm[tk].snap) inheritedSnap = Object.assign({}, _pm[tk].snap);
+          } catch (e) {}
+        }
         const stageLbl = stillHeld
           ? (plAmt >= 0 ? '분할익절' : '분할손절')
           : (plAmt >= 0 ? '익절' : '손절');
@@ -19498,6 +19527,7 @@
           gateBypassReason: pendingMeta.gateBypassReason,
           ordNo: ordNo || undefined,
           execNo: execNo || undefined,
+          ...((typeof _snapshotMarketRegimeV8124 === 'function') ? _snapshotMarketRegimeV8124() : {}),
           entrySnapshot: inheritedSnap || undefined,
           note: noteTxt,
           kiwoomImportKey: key
