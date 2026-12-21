@@ -4911,7 +4911,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v81.99';
+    const MOMOFORT_APP_VERSION = 'v82.00';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -5615,6 +5615,64 @@
         return false;
       }
       return true;
+    }
+
+    // [v82.00] 한·미 공통 신규 진행(NEW) 판정: 백엔드 메타 우선, 없으면 전일(priceDate) 진행 목록 대비 신규 편입 diff
+    let _progressDiffCache = {};
+    function _getProgressNewTickerSet() {
+      const meta = (typeof DATA_META !== 'undefined' && DATA_META) ? DATA_META : null;
+      const metaDt = (meta && meta.priceDate) ? String(meta.priceDate) : '';
+      const mkt = (typeof CURRENT_MARKET !== 'undefined' && CURRENT_MARKET === 'US') ? 'US' : 'KR';
+      if (meta && Array.isArray(meta.newlyAddedProgressTickers)) {
+        return { mode: 'meta', set: new Set(meta.newlyAddedProgressTickers.map(x => String(x || ''))) };
+      }
+      const curList = Array.isArray(STOCKS_DATA)
+        ? STOCKS_DATA.filter(s => s && (s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning')).map(s => String(s.ticker || '')).filter(Boolean)
+        : [];
+      if (!metaDt || curList.length === 0) return { mode: 'none', set: new Set() };
+      const cacheKey = `${mkt}:${metaDt}:${curList.length}`;
+      if (_progressDiffCache[cacheKey]) return _progressDiffCache[cacheKey];
+      let out = { mode: 'fallback', set: new Set() };
+      try {
+        const lsKey = 'momofort_progress_seen_v1';
+        const all = JSON.parse(localStorage.getItem(lsKey) || '{}') || {};
+        const rec = all[mkt] && typeof all[mkt] === 'object' ? all[mkt] : null;
+        if (!rec || !rec.lastDate) {
+          all[mkt] = { lastDate: metaDt, prevTickers: [], curTickers: curList };
+          localStorage.setItem(lsKey, JSON.stringify(all));
+        } else if (rec.lastDate !== metaDt) {
+          const prev = Array.isArray(rec.curTickers) ? rec.curTickers : [];
+          all[mkt] = { lastDate: metaDt, prevTickers: prev, curTickers: curList };
+          localStorage.setItem(lsKey, JSON.stringify(all));
+          const prevSet = new Set(prev);
+          out = { mode: 'diff', set: new Set(curList.filter(tk => !prevSet.has(tk))) };
+        } else {
+          const prev = Array.isArray(rec.prevTickers) ? rec.prevTickers : [];
+          if (prev.length > 0) {
+            const prevSet = new Set(prev);
+            out = { mode: 'diff', set: new Set(curList.filter(tk => !prevSet.has(tk))) };
+          }
+          if (curList.length !== (Array.isArray(rec.curTickers) ? rec.curTickers.length : 0)) {
+            all[mkt] = { lastDate: metaDt, prevTickers: prev, curTickers: curList };
+            localStorage.setItem(lsKey, JSON.stringify(all));
+          }
+        }
+      } catch (e) {}
+      _progressDiffCache[cacheKey] = out;
+      return out;
+    }
+
+    function _isStockNewProgress(stock) {
+      if (!stock || !(stock.stage === 'progress' || stock.stage === 'longterm' || stock.stage === 'warning')) return false;
+      const meta = (typeof DATA_META !== 'undefined' && DATA_META) ? DATA_META : null;
+      const metaDt = (meta && meta.priceDate) ? String(meta.priceDate) : '';
+      if (metaDt && stock.progressDate && String(stock.progressDate) === metaDt) return true;
+      const info = _getProgressNewTickerSet();
+      if (info.mode === 'meta' || info.mode === 'diff') {
+        return info.set.has(String(stock.ticker || ''));
+      }
+      // 최초 방문일(이전일 로컬 스냅샷 없음) 폴백: 초입(0~6주)에서 막 넘어온 7주차 진행 종목 표시
+      return stock.stage === 'progress' && Number(stock.alignWeeks || 0) === 7;
     }
 
     // [v81.86] 시장 전환(KR↔US) 즉시 이전 시장 숫자 영역을 로딩 표시('–')로 초기화
@@ -6701,8 +6759,9 @@
         const alignTag = _isFull52 ? '완전정배열(52주)' : '단기정배열';
         const alignWeeksDisp = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
         const _isNewOnset = _isStockNewOnset(stock);
-        const newOnsetPill = _isNewOnset
-          ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full mm-outline-chip font-bold shrink-0" title="신규 초입 편입 종목">NEW</span>'
+        const _isNewProgress = !_isNewOnset && _isStockNewProgress(stock);
+        const newOnsetPill = (_isNewOnset || _isNewProgress)
+          ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full mm-outline-chip font-bold shrink-0" title="${_isNewOnset ? '신규 초입 편입 종목' : '신규 진행 편입 종목'}">NEW</span>`
           : '';
         const priceSrcTag = stock._isLiveQuote
           ? '<span class="ml-1 px-1 py-0.2 rounded mm-outline-chip text-[11px] font-mono font-bold align-middle">LIVE</span>'
@@ -6860,7 +6919,7 @@
             return `${formatStockPrice(_lo, stock)}~${formatStockPrice(_hi, stock)}`;
           })() : null;
           const _tAlignW = Number(stock.alignWeeks || 0) <= 0 ? '0주차' : `${stock.alignWeeks}주`;
-          const _tNewTag = _isStockNewOnset(stock)
+          const _tNewTag = (_isStockNewOnset(stock) || _isStockNewProgress(stock))
             ? ' <span class="px-1 py-0.2 rounded mm-outline-chip text-[11px] font-mono font-bold align-middle">NEW</span>'
             : '';
           const _tSrcTag = stock._isLiveQuote
