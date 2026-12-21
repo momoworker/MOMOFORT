@@ -8420,7 +8420,7 @@ def _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats):
             str(m.get("title") or m.get("id") or "?")
             for m in _macro_list_h
             if not m.get("current") or str(m.get("current")).strip() in ("-", "—", "N/A", "null")
-            or not (isinstance(m.get("series") or m.get("history") or m.get("candles"), list) and len(m.get("series") or m.get("history") or m.get("candles")) >= 5)
+            or not (isinstance(m.get("weeklySeries") or m.get("series") or m.get("history") or m.get("candles"), list) and len(m.get("weeklySeries") or m.get("series") or m.get("history") or m.get("candles")) >= 5)
         ]
         _macro_miss_cnt = len(_macro_miss_titles)
 
