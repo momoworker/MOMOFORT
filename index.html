@@ -3323,9 +3323,9 @@
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <h2 id="deriv-section-heading" class="text-sm sm:text-base font-bold text-white min-w-0">실시간 수급 한눈에 보기 (억원)</h2>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 whitespace-nowrap">
-            <span>🟡 장중은 잠정(실시간 집계)</span>
+            <span class="inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0 inline-block text-amber-400" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg><span>장중은 잠정(실시간 집계)</span></span>
             <span class="opacity-40">·</span>
-            <span>✅ 20시 이후 확정 반영</span>
+            <span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>20시 이후 확정 반영</span></span>
           </span>
           <div class="flex items-center gap-2 shrink-0">
             <span id="deriv-countdown" class="text-[11px] sm:text-xs font-mono text-gray-400 whitespace-nowrap">다음 업데이트 : 15초</span>
@@ -3479,7 +3479,7 @@
             <p id="thermo-verdict-label" class="text-xs text-gray-400 mt-0.5">중립 · 막스식 처방 — 균형 유지 (0=차가움 · 100=뜨거움)</p>
           </div>
           <div class="flex items-center gap-2.5">
-            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
             <div id="thermo-big-degree" class="text-3xl font-bold font-mono mm-thermo-neutral">49.8°</div>
           </div>
         </div>
@@ -3952,7 +3952,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span id="rev-expectancy-badge" class="text-xs font-mono text-gray-400"></span>
-            <button type="button" onclick="captureCardAsImage('panel-my-journal', 'momofort_journal', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="매매 복기 성적표를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+            <button type="button" onclick="captureCardAsImage('panel-my-journal', 'momofort_journal', this)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="매매 복기 성적표를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
           </div>
         </div>
 
@@ -25329,8 +25329,8 @@
               <button type="button" onclick="togglePatternGuide()" class="w-5 h-5 rounded-full border border-gray-700 text-[11px] font-bold text-gray-400 hover:text-white hover:border-gray-500 flex items-center justify-center transition" title="측정 방법론 및 주의사항 안내">?</button>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">✅ 종가 확정 판정</span>
-              <button type="button" onclick="captureCardAsImage('patterns-root', 'momofort_patterns', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="현재 차트 패턴 팩트체크 카드를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+              <span class="text-[11px] text-gray-400 font-mono hidden sm:inline"><span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>종가 확정 판정</span></span></span>
+              <button type="button" onclick="captureCardAsImage('patterns-root', 'momofort_patterns', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="현재 차트 패턴 팩트체크 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
             </div>
           </div>
 
@@ -25424,7 +25424,7 @@
         _showQuickToast('캡처할 영역을 찾지 못했습니다.', true);
         return;
       }
-      const prevTxt = btnEl ? btnEl.textContent : '';
+      const prevHtml = btnEl ? btnEl.innerHTML : '';
       if (btnEl) { btnEl.disabled = true; btnEl.textContent = '생성 중...'; }
       try {
         const h2c = await _loadHtml2Canvas();
@@ -25473,7 +25473,7 @@
         console.warn('[captureCardAsImage]', err);
         _showQuickToast('이미지 생성 중 오류가 발생했습니다.', true);
       } finally {
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevTxt || '📷 이미지 공유'; }
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = prevHtml || '이미지 공유'; }
       }
     }
 
@@ -25486,11 +25486,11 @@
       const isLive = Boolean(window._liveQuotesEnabled || (DATA_META && /장중|잠정/.test(String(DATA_META.priceStandard || ''))));
       let leftMsg = '';
       if (isUs) {
-        leftMsg = `<span>✅ <strong>${mmdd || '최신'} 미장 정규장 확정 종가</strong> 반영 · 주봉 4선 정배열 기준</span>`;
+        leftMsg = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span><strong>${mmdd || '최신'} 미장 정규장 확정 종가</strong> 반영 · 주봉 4선 정배열 기준</span></span>`;
       } else if (isLive) {
-        leftMsg = `<span>🟡 <strong>장중 실시간 잠정 시세</strong> 반영 중 · ✅ 15:30 정규장 마감 후 확정 · 수급은 20시 이후 확정</span>`;
+        leftMsg = `<span class="inline-flex items-center gap-1.5 flex-wrap"><svg class="w-3 h-3 shrink-0 inline-block text-amber-400" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg><span><strong>장중 실시간 잠정 시세</strong> 반영 중</span><span class="opacity-40">·</span><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>15:30 정규장 마감 후 확정 · 수급은 20시 이후 확정</span></span>`;
       } else {
-        leftMsg = `<span>✅ <strong>${mmdd || '최신'} KRX 정규장 확정 종가</strong> 반영 · 수급은 20시 이후 최종 확정</span>`;
+        leftMsg = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span><strong>${mmdd || '최신'} KRX 정규장 확정 종가</strong> 반영 · 수급은 20시 이후 최종 확정</span></span>`;
       }
       const rightMsg = `<span class="font-mono text-[10px] opacity-75">주봉 방어선·점수는 확정 종가 기준</span>`;
       el.innerHTML = `${leftMsg}${rightMsg}`;
@@ -25834,7 +25834,7 @@
       }).join('');
 
       const presetsHtml = isUs
-        ? `<button type="button" onclick="cmpApplyPreset('ONSET_TOP3')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">🇺🇸 초입 TOP 3</button>
+        ? `<button type="button" onclick="cmpApplyPreset('ONSET_TOP3')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">US 초입 TOP 3</button>
            <button type="button" onclick="cmpApplyPreset('AI_US')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">NVDA vs AVGO vs TSM</button>`
         : `<button type="button" onclick="cmpApplyPreset('ONSET_TOP3')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">오늘 초입 TOP 3</button>
            <button type="button" onclick="cmpApplyPreset('MY_HOLDINGS')" class="mm-subtab px-2.5 py-1 rounded-full text-[11px] font-semibold">내 보유 종목</button>
@@ -25935,9 +25935,9 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-base sm:text-lg font-extrabold text-gray-100 tracking-tight">종목 비교 · 수익률 & 모모포트 핵심지표</h2>
-              <div class="text-[11px] text-gray-400 mt-0.5">✅ 시작점 0% 수익률 정규화 · 주봉 확정 종가 기준${pDate ? ` (마지막 점 ${pDate} 반영)` : ''}</div>
+              <div class="text-[11px] text-gray-400 mt-0.5"><span class="inline-flex items-center gap-1 align-middle"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>시작점 0% 수익률 정규화</span></span> · 주봉 확정 종가 기준${pDate ? ` (마지막 점 ${pDate} 반영)` : ''}</div>
             </div>
-            <button type="button" onclick="captureCardAsImage('compare-capture-area', 'momofort_compare', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="종목 비교 차트와 비교표를 PNG 이미지로 저장·복사">📷 이미지 공유</button>
+            <button type="button" onclick="captureCardAsImage('compare-capture-area', 'momofort_compare', this)" class="px-2.5 py-1 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-surface)] text-[11px] font-semibold text-gray-300 hover:text-white transition flex items-center gap-1" title="종목 비교 차트와 비교표를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
           </div>
 
           <!-- 검색 + 프리셋 + 선택 칩 -->
