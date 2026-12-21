@@ -1874,6 +1874,273 @@ def load_full_krx_universe() -> tuple:
     return uni, cnt
 
 
+
+# =========================================================================
+# [v82.09] 5대 차트 패턴 일별 탐지 엔진 (눌림목·쌍바닥·상승채널·박스권돌파·컵앤핸들)
+# - 기존 핵심 매매/점수/방어선 규칙에는 일절 영향 없음 (독립 팩트체크 모듈)
+# =========================================================================
+PATTERN_META_DEF = {
+    "pullback": {
+        "key": "pullback",
+        "name": "눌림목",
+        "desc": "상승 추세(20·60일선 정배열) 중 단기 고점에서 4~15% 쉬었다가 20일선 부근에서 오늘 반등",
+    },
+    "double_bottom": {
+        "key": "double_bottom",
+        "name": "쌍바닥",
+        "desc": "비슷한 가격대에서 바닥을 두 번 다진 뒤, 두 바닥 사이 고점(넥라인)을 오늘 종가로 넘음",
+    },
+    "rising_channel": {
+        "key": "rising_channel",
+        "name": "상승 채널",
+        "desc": "최근 60거래일 우상향 통로(R² ≥ 0.65) 안에서 하단 지지선 부근에 닿은 뒤 오늘 반등",
+    },
+    "box_breakout": {
+        "key": "box_breakout",
+        "name": "박스권 돌파",
+        "desc": "40거래일 좁은 박스권(변동폭 20% 이내)에서 횡보하다 거래량이 늘며 오늘 상단을 종가 돌파",
+    },
+    "cup_handle": {
+        "key": "cup_handle",
+        "name": "컵앤핸들",
+        "desc": "고점에서 12~35% 빠졌다가 다시 올라오고(컵), 짧게 쉰 뒤(손잡이) 오늘 컵 테두리를 넘음",
+    },
+}
+PATTERN_ORDER_DEF = ["pullback", "double_bottom", "rising_channel", "box_breakout", "cup_handle"]
+_PAT_CH_N = 60
+_PAT_CH_X = np.arange(_PAT_CH_N, dtype=np.float64)
+_PAT_CH_DX = _PAT_CH_X - float(_PAT_CH_X.mean())
+_PAT_CH_SXX = float(np.sum(_PAT_CH_DX * _PAT_CH_DX))
+
+
+def _pat_rolling_mean(arr: np.ndarray, w: int) -> np.ndarray:
+    out = np.full(len(arr), np.nan, dtype=np.float64)
+    if len(arr) < w:
+        return out
+    cs = np.cumsum(np.insert(arr, 0, 0.0))
+    out[w - 1 :] = (cs[w:] - cs[:-w]) / w
+    return out
+
+
+def _detect_chart_patterns_today(df: pd.DataFrame) -> list:
+    """일봉 DataFrame의 마지막 거래일(종가 확정)에서 5대 차트 패턴 판별."""
+    if df is None or len(df) < 125:
+        return []
+    try:
+        C = df["Close"].to_numpy(dtype=np.float64)
+        V = df["Volume"].to_numpy(dtype=np.float64)
+    except Exception:
+        return []
+    t = len(C) - 1
+    c_now = C[t]
+    c_prev = C[t - 1]
+    if c_now <= 0 or c_prev <= 0:
+        return []
+
+    ma20 = _pat_rolling_mean(C, 20)
+    ma60 = _pat_rolling_mean(C, 60)
+    vol20 = _pat_rolling_mean(V, 20)
+    hits = []
+
+    # 1. 눌림목 (pullback)
+    m20 = ma20[t]
+    m60 = ma60[t]
+    m60_prev = ma60[t - 20] if t >= 80 else np.nan
+    if (
+        not np.isnan(m20)
+        and not np.isnan(m60)
+        and not np.isnan(m60_prev)
+        and m20 > m60
+        and m60 > m60_prev * 1.005
+        and c_now > c_prev
+        and m20 * 0.99 <= c_now <= m20 * 1.05
+    ):
+        win_hi = C[t - 35 : t - 2]
+        if len(win_hi) >= 10:
+            hi_rel_idx = int(np.argmax(win_hi))
+            peak_p = float(win_hi[hi_rel_idx])
+            days_since_peak = (t - 2) - (t - 35 + hi_rel_idx)
+            rec_lo = float(np.min(C[t - 5 : t + 1]))
+            dd_pct = (rec_lo / peak_p - 1.0) * 100.0 if peak_p > 0 else 0.0
+            near_ma20 = any(
+                (not np.isnan(ma20[k])) and (ma20[k] * 0.96 <= C[k] <= ma20[k] * 1.03)
+                for k in range(t - 4, t + 1)
+            )
+            if -15.0 <= dd_pct <= -4.0 and near_ma20 and 3 <= days_since_peak <= 30:
+                gap20 = (c_now / m20 - 1.0) * 100.0
+                hits.append({"key": "pullback", "detail": f"고점 대비 {dd_pct:.1f}% · 20일선 {gap20:+.1f}% · 조정 {days_since_peak}일"})
+
+    # 2. 쌍바닥 (double_bottom)
+    if c_now > c_prev and t >= 80:
+        win = C[t - 75 : t]
+        i1 = int(np.argmin(win[:40]))
+        p1 = float(win[i1])
+        s2_start = min(i1 + 12, 62)
+        if s2_start < 72:
+            i2_rel = int(np.argmin(win[s2_start:72]))
+            i2 = s2_start + i2_rel
+            p2 = float(win[i2])
+            if 12 <= (i2 - i1) <= 52 and p1 > 0 and p2 > 0:
+                bot_diff = abs(p2 - p1) / p1 * 100.0
+                mid_seg = win[i1 + 2 : i2 - 1]
+                if bot_diff <= 6.0 and len(mid_seg) >= 5:
+                    neck = float(np.max(mid_seg))
+                    avg_bot = (p1 + p2) * 0.5
+                    bounce_pct = (neck / avg_bot - 1.0) * 100.0
+                    if bounce_pct >= 8.0 and c_now > neck * 1.003 and c_prev <= neck * 1.005:
+                        post_max = float(np.max(win[i2 + 1 :])) if i2 + 1 < len(win) else p2
+                        if post_max <= neck * 1.01:
+                            brk_pct = (c_now / neck - 1.0) * 100.0
+                            hits.append({"key": "double_bottom", "detail": f"두 바닥 차이 {bot_diff:.1f}% · 간격 {i2 - i1}일 · 넥라인 +{brk_pct:.1f}%"})
+
+    # 3. 상승 채널 (rising_channel)
+    if c_now > c_prev and t >= _PAT_CH_N + 5:
+        seg = C[t - _PAT_CH_N + 1 : t + 1]
+        if np.all(seg > 0):
+            y = np.log(seg)
+            ym = float(y.mean())
+            dy = y - ym
+            slope = float(np.sum(_PAT_CH_DX * dy)) / _PAT_CH_SXX
+            total_trend_pct = (math.exp(slope * (_PAT_CH_N - 1)) - 1.0) * 100.0
+            if total_trend_pct >= 8.0:
+                y_hat = ym + slope * _PAT_CH_DX
+                resid = y - y_hat
+                ss_tot = float(np.sum(dy * dy))
+                ss_res = float(np.sum(resid * resid))
+                r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 1e-12 else 0.0
+                if r2 >= 0.65:
+                    sd = float(np.std(resid))
+                    if sd > 1e-5:
+                        z_last3 = resid[-3:] / sd
+                        z_min3 = float(np.min(z_last3))
+                        z_now = float(resid[-1] / sd)
+                        if -2.3 <= z_min3 <= -0.8 and z_now <= 0.3:
+                            pos_pct = max(0, min(100, int(round((z_now + 2.0) / 4.0 * 100))))
+                            hits.append({"key": "rising_channel", "detail": f"60일 추세 +{total_trend_pct:.1f}% · R² {r2:.2f} · 채널 하단 {pos_pct}%"})
+
+    # 4. 박스권 돌파 (box_breakout)
+    v20 = vol20[t - 1] if t >= 21 else np.nan
+    if not np.isnan(v20) and v20 > 0 and t >= 45:
+        box = C[t - 40 : t]
+        box_hi = float(np.max(box))
+        box_lo = float(np.min(box))
+        if box_lo > 0:
+            box_w = (box_hi / box_lo - 1.0) * 100.0
+            if 4.0 <= box_w <= 20.0 and c_now > box_hi * 1.005 and c_prev <= box_hi:
+                vol_ratio = V[t] / v20
+                m20_start = ma20[t - 20] if not np.isnan(ma20[t - 20]) else m20
+                slope20 = abs(m20 / m20_start - 1.0) * 100.0 if (not np.isnan(m20) and m20_start > 0) else 0.0
+                if vol_ratio >= 1.3 and slope20 <= 8.0:
+                    brk_pct = (c_now / box_hi - 1.0) * 100.0
+                    hits.append({"key": "box_breakout", "detail": f"박스폭 {box_w:.1f}% · 돌파 +{brk_pct:.1f}% · 거래량 {vol_ratio:.1f}배"})
+
+    # 5. 컵앤핸들 (cup_handle)
+    if c_now > c_prev and t >= 120:
+        h_zone = C[t - 20 : t - 4]
+        if len(h_zone) >= 5:
+            r_rel = int(np.argmax(h_zone))
+            r_idx = (t - 20) + r_rel
+            handle_days = t - r_idx
+            rim_r = float(C[r_idx])
+            if 5 <= handle_days <= 20 and rim_r > 0:
+                handle_seg = C[r_idx + 1 : t]
+                if len(handle_seg) >= 4:
+                    h_low = float(np.min(handle_seg))
+                    h_hi = float(np.max(handle_seg))
+                    h_dd = (1.0 - h_low / rim_r) * 100.0
+                    if 2.0 <= h_dd <= 15.0 and c_now > rim_r * 1.002 and c_prev <= rim_r * 1.003 and h_hi <= rim_r * 1.01:
+                        l_start = max(0, r_idx - 105)
+                        l_end = r_idx - 20
+                        if l_end > l_start + 5:
+                            l_zone = C[l_start:l_end]
+                            l_rel = int(np.argmax(l_zone))
+                            l_idx = l_start + l_rel
+                            rim_l = float(C[l_idx])
+                            if rim_l > 0 and (0.92 <= rim_r / rim_l <= 1.06):
+                                cup_seg = C[l_idx + 1 : r_idx]
+                                if len(cup_seg) >= 18:
+                                    cup_low = float(np.min(cup_seg))
+                                    cup_depth = (1.0 - cup_low / rim_l) * 100.0
+                                    if 12.0 <= cup_depth <= 35.0 and h_dd <= cup_depth * 0.55:
+                                        hits.append({"key": "cup_handle", "detail": f"컵 깊이 {cup_depth:.1f}% · 손잡이 조정 {h_dd:.1f}% · 손잡이 {handle_days}일"})
+
+    return hits
+
+
+def build_pattern_check_payload(scan_results: list, stocks_data: list, price_date: str, base_dir: str) -> dict:
+    """[v82.09] 5대 차트 패턴 오늘 포착 종목 + 모모포트 시그널 교차 매핑 + pattern_stats.json 병합"""
+    by_tk = {}
+    for st in (stocks_data or []):
+        if isinstance(st, dict) and st.get("ticker"):
+            by_tk[str(st["ticker"]).zfill(6)] = st
+
+    today_map = {k: [] for k in PATTERN_ORDER_DEF}
+    liq_cnt = 0
+    for r in (scan_results or []):
+        if not isinstance(r, dict) or not r.get("valid"):
+            continue
+        if float(r.get("avg_turn_eok") or 0) >= 20.0:
+            liq_cnt += 1
+        pats = r.get("chart_patterns") or []
+        if not pats:
+            continue
+        tk = str(r.get("ticker") or "").zfill(6)
+        st = by_tk.get(tk)
+        close_p = int(r.get("close_p") or 0)
+        prev_c = int(r.get("prev_c") or close_p)
+        chg_pct = round((close_p / prev_c - 1.0) * 100.0, 2) if prev_c > 0 else float(r.get("ret_1d") or 0.0)
+        for p in pats:
+            pk = p.get("key")
+            if pk not in today_map:
+                continue
+            row = {
+                "ticker": tk,
+                "name": str(r.get("name") or tk),
+                "market": str(r.get("market") or "KOSPI"),
+                "sector": str(r.get("sector") or ""),
+                "price": close_p,
+                "changePct": chg_pct,
+                "mcapText": format_mcap_kr(float(r.get("marcap") or 0)),
+                "detail": str(p.get("detail") or ""),
+                "fullAligned52": bool(r.get("full_aligned_52")),
+                "stage": str(st.get("stage") or "") if st else "",
+                "stockId": str(st.get("id") or "") if st else "",
+                "rightBadge": str(st.get("rightBadge") or "") if st else "",
+                "score": str(st.get("score") or "") if st else "",
+                "rsPercentile": st.get("rsPercentile") if st else None,
+                "supplyLine": str(st.get("supplyLine") or "") if st else "",
+                "trailingStopPrice": str(st.get("trailingStopPrice") or "") if st else "",
+            }
+            today_map[pk].append(row)
+
+    # 정렬: 모모포트 추적(초입->진행->정배열) 우선, 그다음 당일 등락률 순
+    stage_prio = {"onset": 0, "progress": 1, "longterm": 2, "warning": 3, "exit": 4, "": 5}
+    for pk in PATTERN_ORDER_DEF:
+        today_map[pk].sort(key=lambda x: (stage_prio.get(x["stage"], 5), 0 if x["fullAligned52"] else 1, -float(x["changePct"] or 0)))
+
+    stats_obj = None
+    stats_path = os.path.join(base_dir, "pattern_stats.json")
+    if os.path.exists(stats_path):
+        try:
+            with open(stats_path, "r", encoding="utf-8") as sf:
+                stats_obj = json.load(sf)
+        except Exception as _pe:
+            print(f"[Pattern Stats Load Warn] {_pe}")
+
+    counts = {pk: len(today_map[pk]) for pk in PATTERN_ORDER_DEF}
+    print(f"[v82.09 PATTERN_CHECK] 기준일 {price_date} | 유동성통과 {liq_cnt}종목 | 포착: {counts}")
+    return {
+        "version": "1.0",
+        "date": str(price_date or ""),
+        "universeCount": liq_cnt,
+        "order": PATTERN_ORDER_DEF,
+        "meta": PATTERN_META_DEF,
+        "counts": counts,
+        "today": today_map,
+        "stats": stats_obj,
+    }
+
+
 def scan_single_stock_worker(item: dict) -> dict:
     """
     [v36 Starfolio 핵심 규칙 + 사용자 실전 필터 + Quant Pro 3대 알파 필터]
@@ -2042,6 +2309,7 @@ def scan_single_stock_worker(item: dict) -> dict:
     had_past_run = int(w.tail(52)["FullAligned52"].sum()) >= 6
     is_exited_leader = (not is_aligned) and had_past_run and (ex["verdict_code"] == "EXIT")
 
+    chart_patterns = _detect_chart_patterns_today(df) if avg_turn_20d_eok >= 20.0 else []  # [v82.09]
     keep_df = is_new_onset or (is_watch_onset and os.environ.get("ENABLE_WATCH_ONSET", "0") == "1") or is_strong_progress or is_strong_longterm or is_strong_warning or is_exited_leader  # [v81.65]
     return {
         "ticker": tk,
@@ -2092,6 +2360,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         "rs_raw": rs_raw,
         "close_p": int(close_p),
         "prev_c": int(round_krx_tick(df["Close"].iloc[-2])) if len(df) >= 2 else int(close_p),
+        "chart_patterns": chart_patterns,
         "w_df": w if keep_df else None
     }
 
@@ -9369,6 +9638,17 @@ def main():
         payload["SIGNAL_VERIFY"] = build_signal_verification_pipeline(active_stocks, payload, PRICE_SESSION["priceDate"], tg_dispatch_log=_tg_call_log)
     except Exception as _sve:
         print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
+
+    # [v82.09] 5대 차트 패턴 팩트체크 페이로드 생성
+    try:
+        payload["PATTERN_CHECK"] = build_pattern_check_payload(
+            scan_results,
+            payload.get("STOCKS_DATA") or active_stocks,
+            PRICE_SESSION["priceDate"],
+            os.path.dirname(os.path.abspath(__file__)),
+        )
+    except Exception as _pce:
+        print(f"[Pattern Check Warn] 차트 패턴 분석 오류(파이프라인 계속 진행): {_pce}")
 
     _hc_warns, _run_status = _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats)
     _save_pipeline_outputs(
