@@ -25077,17 +25077,17 @@
       renderPatternsTab();
     }
 
-    function openPatternStock(ticker, stockId) {
-      if (stockId && Array.isArray(STOCKS_DATA)) {
-        const found = STOCKS_DATA.find(s => s.id === stockId || String(s.ticker || '').padStart(6, '0') === String(ticker || '').padStart(6, '0'));
+    function openPatternStock(ticker, stockId, stockName) {
+      const tk = String(ticker || '').padStart(6, '0');
+      if (Array.isArray(STOCKS_DATA)) {
+        const found = STOCKS_DATA.find(s => (stockId && s.id === stockId) || String(s.ticker || '').padStart(6, '0') === tk);
         if (found) {
           openStockDetailView(found.id);
           return;
         }
       }
-      const tk = String(ticker || '').padStart(6, '0');
-      if (typeof openGlobalSearchWithQuery === 'function') {
-        openGlobalSearchWithQuery(tk);
+      if (typeof selectGlobalSearchItem === 'function') {
+        selectGlobalSearchItem(tk, stockName || tk, 'KR');
         return;
       }
       window.open(`https://finance.naver.com/item/main.naver?code=${encodeURIComponent(tk)}`, '_blank', 'noopener,noreferrer');
@@ -25265,8 +25265,9 @@
           ].filter(Boolean).join(' · ');
           const safeTk = String(r.ticker || '').replace(/[^0-9A-Za-z]/g, '');
           const safeId = String(r.stockId || '').replace(/[^0-9A-Za-z_-]/g, '');
+          const safeNm = String(r.name || '').replace(/['"\\<>]/g, '');
           return `
-            <button type="button" onclick="openPatternStock('${safeTk}', '${safeId}')" class="w-full text-left py-3 px-1 hover:bg-[var(--bg-surface-hover)] rounded-lg transition flex items-center justify-between gap-3">
+            <button type="button" onclick="openPatternStock('${safeTk}', '${safeId}', '${safeNm}')" class="w-full text-left py-3 px-1 hover:bg-[var(--bg-surface-hover)] rounded-lg transition flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-bold text-sm text-gray-100 truncate">${escapeHtml(r.name)}</span>
