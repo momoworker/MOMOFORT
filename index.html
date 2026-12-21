@@ -2376,6 +2376,9 @@
         <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 이탈·재점검 필요 종목">
           이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
+        <button id="tab-patterns" type="button" onclick="switchTab('patterns')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="5대 차트 패턴(눌림목·쌍바닥·상승채널·박스권돌파·컵앤핸들) 7년 실측 팩트체크 및 오늘 포착 종목">
+          차트 패턴<span class="t2-sub-hint">팩트체크</span>
+        </button>
         <span class="ml-2 px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 계좌 잔고 · 보유 종목 · 방어선 관리 (개인 영역)">
           계좌
@@ -4456,7 +4459,7 @@
           <h3 class="text-sm sm:text-base font-bold text-white"><svg class="w-3.5 h-3.5 inline-block align-[-2px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/><path d="M3 12h18"/></svg>데이터 출처 안내</h3>
           <div id="rules-sources-dynamic-list" class="flex flex-wrap gap-2"></div>
           <div class="pt-2 border-t border-gray-800/80 text-[11px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-gray-200">MOMOFORT v82.08</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
+            <span><strong class="text-gray-200">MOMOFORT v82.09</strong> · 변경 이력: 상업용 색상·시각 위계 고도화(구형 hex→CSS 변수 일원화, 탭·필터·B등급 블루 틴트 완화, 시장 체온계 중립 구간 탈주황, 카드 수치 위계·NXT 점 정돈) · 잔여 색상 정리(정보성 파랑·공시 틴트·장바구니 민트 제거, 비중 막대 국면 상태색, 시장 폭 배너 틴트 약화) · 읽는 법 드로어 제거(v81.95) · 색상 체계 7대 규칙 통일(v81.94)</span>
           </div>
         </div>
 
@@ -4523,6 +4526,13 @@
     </div>
 
 
+
+    <!-- ===================================================================== -->
+    <!-- [v82.09] 차트 패턴 팩트체크 (5대 패턴 7년 실측 + 오늘 포착 종목) -->
+    <!-- ===================================================================== -->
+    <div id="view-patterns" class="hidden max-w-[1160px] mx-auto space-y-4">
+      <div id="patterns-root" class="space-y-4"></div>
+    </div>
 
     <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
       <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
@@ -5057,6 +5067,8 @@
     let FLOW_STREAKS = null;
     let MARKET_SUPPLY_TOP = null;
     let SIGNAL_VERIFY = null;
+    let PATTERN_CHECK_DATA = null;
+    let PATTERN_STATS_CACHE = null;
     let SECTOR_FLOW = null;
     let BUYBACK_DATA = [];
     let MAJOR_DISCLOSURES = [];
@@ -5867,8 +5879,8 @@
       renderAll();
     }
 
-    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'portfolio', 'orders', 'journal'];
-    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
+    const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'patterns', 'portfolio', 'orders', 'journal'];
+    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', patterns: '차트패턴', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
     const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
@@ -5885,7 +5897,7 @@
       switchTab(target);
     }
 
-    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','orders','journal','export','rules','macro','blog','study'];
+    const VALID_ROUTE_TABS = ['onset','progress','warning','longterm','exit','patterns','calendar','etf','credit','derivatives','thermometer','feargreed','participation','industry','portfolio','orders','journal','export','rules','macro','blog','study'];
 
     function usesCleanUrlPath() {
       const host = (location && location.hostname) || '';
@@ -21361,7 +21373,7 @@
       const macroSubNav = document.getElementById('macro-sub-nav-bar');
       if (macroSubNav) macroSubNav.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', patterns: '차트 패턴 팩트체크', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
@@ -21406,7 +21418,7 @@
       }
 
       const isUsMode = state.marketCountry === 'US';
-      const KR_ONLY_TABS = ['scorecard', 'export', 'derivatives'];
+      const KR_ONLY_TABS = ['scorecard', 'export', 'derivatives', 'patterns'];
       const mktHubBtn = document.getElementById('tab-market-hub');
       if (mktHubBtn) {
         mktHubBtn.className = (isMarketHubActive && !state.detailOpen)
@@ -21499,6 +21511,7 @@
       if (_rKr) _rKr.classList.toggle('hidden', isUsMode);
       if (_rUs) _rUs.classList.toggle('hidden', !isUsMode);
       document.getElementById('view-macro').classList.toggle('hidden', state.detailOpen || state.activeTab !== 'macro');
+      const vPat = document.getElementById('view-patterns'); if (vPat) vPat.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'patterns');
       const vExp = document.getElementById('view-export'); if (vExp) vExp.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'export');
       const vBlog = document.getElementById('view-blog'); if (vBlog) vBlog.classList.toggle('hidden', state.detailOpen || state.activeTab !== 'blog');
 
@@ -21529,6 +21542,8 @@
       } else if (state.activeTab === 'portfolio' || state.activeTab === 'journal') {
         renderJournalTab();
         if (state.activeTab === 'portfolio' && typeof onTabEnterKiwoomAutoSync === 'function') onTabEnterKiwoomAutoSync('portfolio');
+      } else if (state.activeTab === 'patterns') {
+        renderPatternsTab();
       } else if (state.activeTab === 'export') {
         renderExportTab();
       } else if (state.activeTab === 'macro') {
@@ -24809,6 +24824,7 @@
       if (d.FLOW_STREAKS) FLOW_STREAKS = d.FLOW_STREAKS;
       if (d.MARKET_SUPPLY_TOP) MARKET_SUPPLY_TOP = d.MARKET_SUPPLY_TOP;
         if (d.SIGNAL_VERIFY) SIGNAL_VERIFY = d.SIGNAL_VERIFY;
+        if (d.PATTERN_CHECK) PATTERN_CHECK_DATA = d.PATTERN_CHECK;
       if (d.SECTOR_FLOW) SECTOR_FLOW = d.SECTOR_FLOW;
       if (Array.isArray(d.BUYBACK_DATA)) BUYBACK_DATA = d.BUYBACK_DATA;
       if (Array.isArray(d.MAJOR_DISCLOSURES)) MAJOR_DISCLOSURES = d.MAJOR_DISCLOSURES;
@@ -25011,6 +25027,328 @@
 
 
     // =========================================================================
+    // =========================================================================
+    // [v82.09] 차트 패턴 팩트체크 (5대 패턴 7년 실측 + 오늘 포착 종목)
+    // =========================================================================
+    let _patSelectedKey = 'cup_handle';
+    let _patAlignedOnly = false;
+    let _patShowGuide = false;
+    let _patStatsFetching = false;
+
+    const _PAT_FALLBACK_ORDER = ['pullback', 'double_bottom', 'rising_channel', 'box_breakout', 'cup_handle'];
+    const _PAT_FALLBACK_META = {
+      pullback: { key: 'pullback', name: '눌림목', desc: '상승 추세(20·60일선 정배열) 중 단기 고점에서 4~15% 쉬었다가 20일선 부근에서 오늘 반등' },
+      double_bottom: { key: 'double_bottom', name: '쌍바닥', desc: '비슷한 가격대에서 바닥을 두 번 다진 뒤, 두 바닥 사이 고점(넥라인)을 오늘 종가로 넘음' },
+      rising_channel: { key: 'rising_channel', name: '상승 채널', desc: '최근 60거래일 우상향 통로(R² ≥ 0.65) 안에서 하단 지지선 부근에 닿은 뒤 오늘 반등' },
+      box_breakout: { key: 'box_breakout', name: '박스권 돌파', desc: '40거래일 좁은 박스권(변동폭 20% 이내)에서 횡보하다 거래량이 늘며 오늘 상단을 종가 돌파' },
+      cup_handle: { key: 'cup_handle', name: '컵앤핸들', desc: '고점에서 12~35% 빠졌다가 다시 올라오고(컵), 짧게 쉰 뒤(손잡이) 오늘 컵 테두리를 넘음' }
+    };
+
+    function _getPatternSvg(key) {
+      const s = 'stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+      if (key === 'pullback') {
+        return `<svg viewBox="0 0 48 32" class="w-11 h-8 shrink-0 text-blue-400"><path d="M4 26 L18 10 L27 19 L43 5" ${s}/><path d="M4 28 Q24 22 44 12" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45" fill="none"/></svg>`;
+      }
+      if (key === 'double_bottom') {
+        return `<svg viewBox="0 0 48 32" class="w-11 h-8 shrink-0 text-blue-400"><path d="M4 9 L14 26 L23 15 L32 25 L43 6" ${s}/><line x1="10" y1="15" x2="44" y2="15" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45"/></svg>`;
+      }
+      if (key === 'rising_channel') {
+        return `<svg viewBox="0 0 48 32" class="w-11 h-8 shrink-0 text-blue-400"><line x1="4" y1="18" x2="42" y2="4" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45"/><line x1="6" y1="29" x2="44" y2="15" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45"/><path d="M8 26 L16 14 L24 21 L33 10 L38 16 L44 9" ${s}/></svg>`;
+      }
+      if (key === 'box_breakout') {
+        return `<svg viewBox="0 0 48 32" class="w-11 h-8 shrink-0 text-blue-400"><rect x="6" y="13" width="27" height="13" rx="2" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45" fill="none"/><path d="M7 22 L13 16 L19 23 L26 15 L32 20 L43 6" ${s}/></svg>`;
+      }
+      return `<svg viewBox="0 0 48 32" class="w-11 h-8 shrink-0 text-blue-400"><path d="M4 11 C9 28 24 28 29 11 L35 16 L44 6" ${s}/><line x1="4" y1="11" x2="44" y2="11" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45"/></svg>`;
+    }
+
+    function selectPatternKey(key) {
+      _patSelectedKey = key;
+      renderPatternsTab();
+    }
+
+    function togglePatternAlignedOnly(val) {
+      _patAlignedOnly = Boolean(val);
+      renderPatternsTab();
+    }
+
+    function togglePatternGuide() {
+      _patShowGuide = !_patShowGuide;
+      renderPatternsTab();
+    }
+
+    function openPatternStock(ticker, stockId) {
+      if (stockId && Array.isArray(STOCKS_DATA)) {
+        const found = STOCKS_DATA.find(s => s.id === stockId || String(s.ticker || '').padStart(6, '0') === String(ticker || '').padStart(6, '0'));
+        if (found) {
+          openStockDetailView(found.id);
+          return;
+        }
+      }
+      const tk = String(ticker || '').padStart(6, '0');
+      if (typeof openGlobalSearchWithQuery === 'function') {
+        openGlobalSearchWithQuery(tk);
+        return;
+      }
+      window.open(`https://finance.naver.com/item/main.naver?code=${encodeURIComponent(tk)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    async function ensurePatternStatsLoaded() {
+      if (PATTERN_STATS_CACHE || (PATTERN_CHECK_DATA && PATTERN_CHECK_DATA.stats)) {
+        if (!PATTERN_STATS_CACHE && PATTERN_CHECK_DATA && PATTERN_CHECK_DATA.stats) {
+          PATTERN_STATS_CACHE = PATTERN_CHECK_DATA.stats;
+        }
+        return PATTERN_STATS_CACHE;
+      }
+      if (_patStatsFetching) return null;
+      _patStatsFetching = true;
+      try {
+        const r = await fetch(mfDataUrl('pattern_stats.json?t=' + Math.floor(Date.now() / 300000)), { cache: 'default' });
+        if (r.ok) {
+          PATTERN_STATS_CACHE = await r.json();
+        }
+      } catch (e) {
+        console.warn('[pattern_stats.json]', e);
+      } finally {
+        _patStatsFetching = false;
+      }
+      return PATTERN_STATS_CACHE;
+    }
+
+    function renderPatternsTab() {
+      const root = document.getElementById('patterns-root');
+      if (!root) return;
+
+      const pc = PATTERN_CHECK_DATA || null;
+      const stats = (pc && pc.stats) ? pc.stats : PATTERN_STATS_CACHE;
+      if (!stats && !_patStatsFetching) {
+        ensurePatternStatsLoaded().then(loaded => {
+          if (loaded && state.activeTab === 'patterns') renderPatternsTab();
+        });
+      }
+
+      const order = (pc && Array.isArray(pc.order) && pc.order.length) ? pc.order : _PAT_FALLBACK_ORDER;
+      if (!order.includes(_patSelectedKey)) _patSelectedKey = order[0];
+
+      const metaMap = (pc && pc.meta) ? pc.meta : _PAT_FALLBACK_META;
+      const todayMap = (pc && pc.today) ? pc.today : {};
+      const countsMap = (pc && pc.counts) ? pc.counts : {};
+
+      // 기본 선택 패턴에 오늘 종목이 없고 다른 패턴에 있으면 첫 번째 비어있지 않은 패턴 자동 선택 (최초 1회)
+      if (!window._patAutoPicked && pc && pc.counts) {
+        window._patAutoPicked = true;
+        if (!(countsMap[_patSelectedKey] > 0)) {
+          const firstNonZero = order.find(k => (countsMap[k] || 0) > 0);
+          if (firstNonZero) _patSelectedKey = firstNonZero;
+        }
+      }
+
+      const curMeta = metaMap[_patSelectedKey] || _PAT_FALLBACK_META[_patSelectedKey] || { name: _patSelectedKey, desc: '' };
+      const curPatStat = (stats && stats.patterns && stats.patterns[_patSelectedKey]) ? stats.patterns[_patSelectedKey] : null;
+      const bench = (stats && stats.benchmark) ? stats.benchmark : null;
+      const standalone = curPatStat ? curPatStat.standalone : null;
+      const aligned = curPatStat ? curPatStat.aligned : null;
+
+      const dateLabel = (pc && pc.date) ? pc.date.slice(5).replace('-', '/') + ' 종가 기준' : ((DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate).slice(5).replace('-', '/') + ' 종가 기준' : '종가 기준');
+
+      // 5개 패턴 선택 필
+      const pillsHtml = order.map(k => {
+        const m = metaMap[k] || _PAT_FALLBACK_META[k] || { name: k };
+        const cnt = (countsMap[k] != null) ? countsMap[k] : ((todayMap[k] || []).length);
+        const isAct = k === _patSelectedKey;
+        const cls = isAct
+          ? 'mm-subtab mm-subtab-active px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5'
+          : 'mm-subtab px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5';
+        return `<button type="button" onclick="selectPatternKey('${k}')" class="${cls}"><span>${m.name}</span><span class="font-mono text-[11px] opacity-80">${pc ? cnt : '–'}</span></button>`;
+      }).join('');
+
+      // 7년 실측 비교 바 차트 계산
+      let statsHtml = '';
+      if (standalone && bench) {
+        const vals = [standalone.avgRet, bench.avgRet];
+        if (aligned && aligned.count >= 20) vals.push(aligned.avgRet);
+        const maxAbs = Math.max(1.5, ...vals.map(v => Math.abs(Number(v) || 0)));
+        const barRow = (label, win, avg, barColor, badgeHtml) => {
+          const pctW = Math.max(8, Math.min(100, Math.round((Math.max(0, Number(avg) || 0) / maxAbs) * 100)));
+          const avgSign = Number(avg) >= 0 ? '+' : '';
+          const avgCls = Number(avg) > 0 ? 'text-rose-400' : (Number(avg) < 0 ? 'text-blue-400' : 'text-gray-300');
+          return `
+            <div class="grid grid-cols-[120px_1fr_132px] sm:grid-cols-[155px_1fr_150px] items-center gap-2.5 text-xs">
+              <div class="font-semibold text-gray-200 truncate flex items-center gap-1.5">${label}${badgeHtml || ''}</div>
+              <div class="h-2.5 rounded-full bg-gray-800/80 overflow-hidden">
+                <div class="h-full rounded-full ${barColor} transition-all duration-300" style="width:${pctW}%"></div>
+              </div>
+              <div class="text-right font-mono tabular-nums whitespace-nowrap">
+                <span class="text-gray-400">오른 ${Number(win).toFixed(1)}%</span>
+                <span class="mx-1 text-gray-600">·</span>
+                <span class="font-bold ${avgCls}">${avgSign}${Number(avg).toFixed(2)}%</span>
+              </div>
+            </div>`;
+        };
+
+        const toneColor = standalone.verdictTone === 'positive'
+          ? 'text-emerald-400'
+          : (standalone.verdictTone === 'negative' ? 'text-amber-400' : 'text-gray-200');
+        const diffSign = standalone.diffPctP >= 0 ? '+' : '';
+        const alignedRow = (aligned && aligned.count >= 20)
+          ? barRow(
+              `${curMeta.name} + 정배열`,
+              aligned.winRate,
+              aligned.avgRet,
+              'bg-blue-500',
+              `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">모모</span>`
+            )
+          : '';
+        const alignedNote = (aligned && aligned.count >= 20)
+          ? `<div class="mt-2 pt-2 border-t border-gray-800/80 text-[12px] text-blue-300/95 flex flex-wrap items-center gap-x-2 gap-y-1">
+               <span class="font-bold">모모포트 4선 정배열 결합 시</span>
+               <span class="font-mono">${aligned.count.toLocaleString()}번 · 전체 대비 ${aligned.diffPctP >= 0 ? '+' : ''}${Number(aligned.diffPctP).toFixed(2)}%p · 전체보다 나은 해 ${aligned.betterYears}/${aligned.totalYears}</span>
+             </div>`
+          : '';
+
+        statsHtml = `
+          <div class="mt-4 pt-4 border-t border-gray-800/80">
+            <div class="text-xs font-bold text-gray-300 mb-3">${stats.yearsSpan || 7}년 실측 — 이 모양 다음 날 시가에 사서 ${stats.holdDays || 20}거래일 뒤 종가</div>
+            <div class="space-y-2.5">
+              ${alignedRow}
+              ${barRow(curMeta.name + ' 단독', standalone.winRate, standalone.avgRet, 'bg-slate-400')}
+              ${barRow('전체 종목', bench.winRate, bench.avgRet, 'bg-gray-600')}
+            </div>
+            <div class="mt-4">
+              <div class="text-sm font-bold ${toneColor}">${standalone.verdictTitle}</div>
+              <div class="text-xs text-gray-400 mt-0.5 font-mono">
+                ${stats.yearsSpan || 7}년 ${Number(standalone.count).toLocaleString()}번 · 전체 대비 ${diffSign}${Number(standalone.diffPctP).toFixed(2)}%p · 전체보다 나은 해 ${standalone.betterYears}/${standalone.totalYears}
+              </div>
+              ${alignedNote}
+            </div>
+          </div>`;
+      } else {
+        statsHtml = `<div class="mt-4 pt-4 border-t border-gray-800/80 text-xs text-gray-400">7년 실측 통계를 불러오는 중입니다...</div>`;
+      }
+
+      // 오늘 이 모양인 종목 리스트
+      const rawToday = Array.isArray(todayMap[_patSelectedKey]) ? todayMap[_patSelectedKey] : [];
+      const filteredToday = _patAlignedOnly
+        ? rawToday.filter(r => r.fullAligned52 || ['onset', 'progress', 'longterm'].includes(r.stage))
+        : rawToday;
+
+      const stageBadge = (r) => {
+        if (r.stage === 'onset') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">초입</span>`;
+        if (r.stage === 'progress' || r.stage === 'longterm') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">진행</span>`;
+        if (r.stage === 'warning') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">경계</span>`;
+        if (r.stage === 'exit') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-700/60 text-gray-300 border border-gray-600/50">이탈</span>`;
+        if (r.fullAligned52) return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/20">4선정배열</span>`;
+        return '';
+      };
+
+      let listBodyHtml = '';
+      if (!pc) {
+        listBodyHtml = `
+          <div class="py-8 text-center text-xs text-gray-400 space-y-1.5">
+            <div class="font-semibold text-gray-300">오늘의 차트 패턴 데이터를 아직 생성 전입니다.</div>
+            <div>다음 <strong>국장 워크플로우(Daily Data Update)</strong> 실행이 완료되면 오늘 포착 종목이 자동으로 채워집니다.</div>
+          </div>`;
+      } else if (filteredToday.length === 0) {
+        listBodyHtml = `
+          <div class="py-8 text-center text-xs text-gray-400">
+            ${_patAlignedOnly ? '모모포트 4선 정배열 조건까지 동시에 만족한 종목이 오늘은 없습니다.' : `오늘 ${curMeta.name} 패턴 조건을 만족한 종목이 없습니다.`}
+          </div>`;
+      } else {
+        listBodyHtml = `<div class="divide-y divide-gray-800/80">` + filteredToday.map(r => {
+          const chg = Number(r.changePct || 0);
+          const chgSign = chg > 0 ? '+' : '';
+          const chgCls = chg > 0 ? 'text-rose-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
+          const subMeta = [
+            r.detail,
+            r.rsPercentile != null ? `RS ${r.rsPercentile}` : '',
+            r.trailingStopPrice ? `방어선 ${r.trailingStopPrice}` : ''
+          ].filter(Boolean).join(' · ');
+          const safeTk = String(r.ticker || '').replace(/[^0-9A-Za-z]/g, '');
+          const safeId = String(r.stockId || '').replace(/[^0-9A-Za-z_-]/g, '');
+          return `
+            <button type="button" onclick="openPatternStock('${safeTk}', '${safeId}')" class="w-full text-left py-3 px-1 hover:bg-[var(--bg-surface-hover)] rounded-lg transition flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-gray-100 truncate">${escapeHtml(r.name)}</span>
+                  <span class="text-[11px] font-mono text-gray-500">${safeTk}</span>
+                  ${stageBadge(r)}
+                  ${r.mcapText ? `<span class="text-[11px] text-gray-500 hidden sm:inline">${escapeHtml(r.mcapText)}</span>` : ''}
+                </div>
+                <div class="text-xs text-gray-400 mt-0.5 truncate">${escapeHtml(subMeta)}</div>
+              </div>
+              <div class="shrink-0 text-right font-mono tabular-nums">
+                <div class="text-sm font-bold text-gray-100">${Number(r.price || 0).toLocaleString()}</div>
+                <div class="text-xs font-semibold ${chgCls}">${chgSign}${chg.toFixed(2)}%</div>
+              </div>
+            </button>`;
+        }).join('') + `</div>`;
+      }
+
+      const guideBox = _patShowGuide ? `
+        <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-300 space-y-1.5 leading-relaxed">
+          <div class="font-bold text-gray-100">차트 패턴 팩트체크 읽는 법</div>
+          <div>• <strong>종가 확정 판정 + 익일 시가 매수</strong>: 장중 노이즈와 룩어헤드(미래 데이터 참조)를 배제하기 위해 종가만으로 패턴을 판정하고, 다음 거래일 시가에 매수해 20거래일 뒤 종가에 청산한 결과입니다.</div>
+          <div>• <strong>모모포트 정배열 결합</strong>: 같은 차트 모양이라도 하락 추세의 역배열 반등인지, 주봉 4선 정배열(MA4≥13≥26≥52) 주도주에서 나온 패턴인지에 따라 20거래일 성과가 크게 갈립니다.</div>
+          <div>• <strong>생존편향 주의</strong>: 현재 상장 유지 중인 종목 기준 실측이므로 절대 수익률보다 <strong>전체 종목 벤치마크 대비 차이(%p)</strong>와 <strong>연도별 우위 횟수</strong>를 중심으로 참고하세요.</div>
+        </div>` : '';
+
+      const footerPeriod = stats ? `${stats.period} · ${Number(stats.universeCount || 0).toLocaleString()}종목 · 시총 2천억·거래대금 20억 이상 · 다음 날 시가에 사서 ${stats.holdDays || 20}거래일 뒤 종가 · 비용 ${stats.costPct || 0.24}% 뺌` : '시총 2천억·거래대금 20억 이상 · 다음 날 시가에 사서 20거래일 뒤 종가 · 비용 0.24% 뺌';
+
+      root.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-extrabold text-gray-100 tracking-tight">차트 패턴 팩트체크</h2>
+              <button type="button" onclick="togglePatternGuide()" class="w-5 h-5 rounded-full border border-gray-700 text-[11px] font-bold text-gray-400 hover:text-white hover:border-gray-500 flex items-center justify-center transition" title="측정 방법론 및 주의사항 안내">?</button>
+            </div>
+            <div class="text-[11px] text-gray-400 font-mono">${stats && stats.generatedAt ? `실측 갱신 ${stats.generatedAt}` : ''}</div>
+          </div>
+
+          ${guideBox}
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${pillsHtml}
+          </div>
+
+          <!-- 패턴 설명 + 7년 실측 카드 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-gray-800 shadow-sm">
+            <div class="flex items-start gap-3">
+              ${_getPatternSvg(_patSelectedKey)}
+              <div class="min-w-0">
+                <div class="text-sm sm:text-base font-extrabold text-gray-100">${escapeHtml(curMeta.name)}</div>
+                <div class="text-xs text-gray-400 mt-0.5 leading-relaxed">${escapeHtml(curMeta.desc)}</div>
+              </div>
+            </div>
+            ${statsHtml}
+          </div>
+
+          <!-- 오늘 이 모양인 종목 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-gray-800 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800/80">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-extrabold text-gray-100">오늘 이 모양인 종목</h3>
+                <span class="text-xs font-mono text-gray-400">${filteredToday.length}종목</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="inline-flex items-center rounded-lg border border-gray-800 p-0.5 bg-[var(--bg-canvas)] text-[11px]">
+                  <button type="button" onclick="togglePatternAlignedOnly(false)" class="px-2.5 py-1 rounded-md font-semibold transition ${!_patAlignedOnly ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}">전체</button>
+                  <button type="button" onclick="togglePatternAlignedOnly(true)" class="px-2.5 py-1 rounded-md font-semibold transition ${_patAlignedOnly ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}">모모 정배열만</button>
+                </div>
+                <span class="text-[11px] text-gray-500 font-mono">${dateLabel}</span>
+              </div>
+            </div>
+            <div class="mt-1">
+              ${listBodyHtml}
+            </div>
+          </div>
+
+          <!-- 방법론 및 생존편향 고지 -->
+          <div class="px-1 text-[11px] text-gray-500 leading-relaxed space-y-0.5">
+            <div>· ${footerPeriod}</div>
+            <div>· 지금 상장된 종목만 담긴 자료라 평균 수익은 실제보다 높게 나와요 — 전체 종목과의 차이만 보세요. · 모양 판정은 종가만 써요 · 매수 추천이 아니에요</div>
+          </div>
+        </div>`;
+    }
+
     // [v74.0] 화면 정리·통합 + 왕개미 핵심 4대 기능 모듈
     // =========================================================================
 
