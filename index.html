@@ -4911,7 +4911,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v82.00';
+    const MOMOFORT_APP_VERSION = 'v82.01';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -12507,6 +12507,20 @@
 
     function selectExportItem(id, scrollToChart = false) {
       _expSelectedId = id;
+      try {
+        const erItems = (typeof EXPORT_RADAR !== 'undefined' && EXPORT_RADAR && Array.isArray(EXPORT_RADAR.items)) ? EXPORT_RADAR.items : [];
+        const rawSel = erItems.find(x => x && x.id === id);
+        if (rawSel) {
+          const selEnriched = (typeof _enrichExportItem === 'function') ? _enrichExportItem(rawSel) : rawSel;
+          const selCat = selEnriched.category || '기타';
+          if (_expCatFilter !== 'ALL' && _expCatFilter !== selCat) {
+            _expCatFilter = selCat;
+          }
+          if (_expPhaseFilter !== 'ALL' && selEnriched.phase && _expPhaseFilter !== selEnriched.phase) {
+            _expPhaseFilter = 'ALL';
+          }
+        }
+      } catch (e) {}
       renderExportTab();
       if (scrollToChart) {
         const el = document.getElementById('exp-charts-section');
@@ -12809,7 +12823,10 @@
       const rawBarList = filteredLive.length > 0 ? filteredLive : liveItems;
       const barLimit = _cardsCollapsed ? _defaultCap : 14;
       const barCapped = rawBarList.length > barLimit;
-      const barList = barCapped ? rawBarList.slice(0, barLimit) : rawBarList;
+      const barList = barCapped ? rawBarList.slice(0, barLimit) : rawBarList.slice();
+      if (selItem && selItem.expM !== null && selItem.expM !== undefined && !barList.some(x => x.id === selItem.id)) {
+        barList.push(selItem);
+      }
       const barSubEl = document.getElementById('exp-bar-sub');
       if (barSubEl) {
         barSubEl.textContent = barCapped
