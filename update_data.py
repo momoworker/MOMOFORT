@@ -157,6 +157,8 @@ def reset_source_health():  # [v81.66]
 
 
 def record_source_event(source: str, ok: bool, status_code: int = None, error: str = "", fallback: bool = False, data_date: str = ""):  # [v81.66]
+    if not source:
+        return
     with _SOURCE_HEALTH_LOCK:
         rec = _SOURCE_HEALTH.setdefault(source, {
             "okCount": 0,
@@ -357,10 +359,11 @@ def fetch_yahoo_krx_regular_ohlcv(ticker: str, market: str = "KOSPI") -> dict:
     """Yahoo Finance 공식 KRX 정규장 피드(.KS/.KQ)로 순수 15:30 KRX 정규장 종가 확보 (NXT 배제)"""
     tk = str(ticker).zfill(6)
     suffixes = [".KQ", ".KS"] if "KOSDAQ" in str(market).upper() else [".KS", ".KQ"]
+    last_err = ""
     for sfx in suffixes:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}{sfx}?range=1mo&interval=1d"
         try:
-            raw_b = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=2, base_delay=0.4, source="yahoo_krx", use_pool=True)  # [v81.66]
+            raw_b = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=2, base_delay=0.4, source="", use_pool=True)  # [v82.08] .KS/.KQ 탐색 404 오카운트 방지
             data = json.loads(raw_b.decode("utf-8", errors="ignore"))  # [v81.66]
             res = data.get("chart", {}).get("result", [])
             if not res:
@@ -389,9 +392,12 @@ def fetch_yahoo_krx_regular_ohlcv(ticker: str, market: str = "KOSPI") -> dict:
                     "Volume": int(v)
                 }
             if out:
+                record_source_event("yahoo_krx", ok=True, status_code=200)
                 return out
-        except Exception:
+        except Exception as _ye:
+            last_err = str(_ye)[:80]
             continue
+    record_source_event("yahoo_krx", ok=False, error=last_err or "empty")
     return {}
 
 
@@ -1988,6 +1994,16 @@ def scan_single_stock_worker(item: dict) -> dict:
     is_liquid = (avg_turn_20d_eok >= 30.0) or (item["marcap"] >= 5000_0000_0000 and avg_turn_20d_eok >= 20.0)
 
     # [하이브리드 초입/진행/장기/이탈 판정]
+    mid_align_w = compute_mid_align_weeks(w)
+    is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
+    is_strong_warning = (
+        is_aligned
+        and is_liquid
+        and (align_w > 10 or mid_align_w > 10)
+        and (mdd_abs >= WARNING_MDD_PCT)
+        and (ex["verdict_code"] == "HOLD")
+    )
+    # [v82.08] 동일 일자 재실행 비대칭(초입->경계 핑퐁) 방지: 건강도 경계(MDD>=20% & 중기정배열>10주) 해당 종목은 최초 편입부터 경계로 일관 분류
     is_new_onset = (
         is_aligned
         and is_liquid
@@ -1996,6 +2012,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         and not_overheated
         and ma52_rising
         and (ex["verdict_code"] != "EXIT")  # [v81.80] MDD>=25% 등 EXIT 대상의 초입<->이탈 핑퐁 방지
+        and (not is_strong_warning)
     )
     is_watch_onset = (  # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1)용 7~10주 W 초입 후보
         is_aligned
@@ -2005,15 +2022,7 @@ def scan_single_stock_worker(item: dict) -> dict:
         and not_overheated
         and ma52_rising
         and (ex["verdict_code"] != "EXIT")  # [v81.80] 초입<->이탈 핑퐁 방지
-    )
-    mid_align_w = compute_mid_align_weeks(w)
-    is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
-    is_strong_warning = (
-        is_aligned
-        and is_liquid
-        and (align_w > 10 or mid_align_w > 10)
-        and (mdd_abs >= WARNING_MDD_PCT)
-        and (ex["verdict_code"] == "HOLD")
+        and (not is_strong_warning)
     )
     is_strong_longterm = (
         is_aligned
@@ -6272,6 +6281,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
     kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5) / 5.0, 1)
     kr_lbl, kr_code = fg_label(kr_score)
+    print(f"[공탐지수 KR 분해] 종합 {kr_score} ({kr_lbl}) = ①모멘텀 {kr_s1} + ②외국인 {kr_s2} + ③시장폭 {kr_s3}(상승{up_r:.1f}%·ADR{adr_v:.1f}·순신고가{net_hl:+.1f}%p) + ④환율 {kr_s4} + ⑤변동성 {kr_s5}(VIX {vix_v:.2f}) / 5")
 
     kr_indicators = [
         {"name": "① KOSPI 모멘텀 (20일·125일 추세)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f}) 단기 4주({ks_ma4:,.1f})·중기 25주({ks_ma25:,.1f}) 대비 추세 강도"},
@@ -9420,7 +9430,9 @@ def build_onset_transition_summary(
 
         badge = str(st.get("rightBadge") or "").strip()
         score_txt = str(st.get("totalScore27") or "").strip()
-        if not score_txt and st.get("score") is not None:
+        if score_txt:
+            score_txt = f"{score_txt}(12점+수급15점 합산)"
+        elif st.get("score") is not None:
             score_txt = f"{st.get('score')}/12"
         align_w = st.get("alignWeeks")
         prep_w = st.get("prepWeeks")
@@ -10035,9 +10047,9 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
             try:
                 _sc_fmt = f"종합 {float(s.get('totalScore27')):.1f}/27 (12점 환산 미산출)"
             except Exception:
-                _sc_fmt = "점수 결측(재무·수급 집계 대기)"
+                _sc_fmt = "결측(재무·수급 집계 대기)"
         else:
-            _sc_fmt = "점수 결측(재무·수급 집계 대기)"
+            _sc_fmt = "결측(재무·수급 집계 대기)"
         _rb = str(s.get("rightBadge") or "—").strip()
         lines.append(
             f"{idx}. {s.get('name')}({s.get('ticker')}) [{s.get('industry','')}] "
@@ -10074,9 +10086,10 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
                 float(x.get("rsPercentile") or 0),
             ), reverse=True)
             _u_sec_no = 7 if warns else 6
-            _u_pdate = _ud.get("priceDate") or _ud.get("updatedAt") or "—"
-            _u_temp = _ud.get("thermometerScore")
-            _u_fg = _ud.get("usFearGreedScore")
+            _u_dm = _ud.get("DATA_META") or {}
+            _u_pdate = _u_dm.get("priceDate") or _ud.get("priceDate") or _u_dm.get("updatedAt") or _ud.get("updatedAt") or "미수집(us_data.json 기준일 누락)"
+            _u_temp = _u_dm.get("thermometerScore") if _u_dm.get("thermometerScore") is not None else _ud.get("thermometerScore")
+            _u_fg = _ud.get("usFearGreedScore") if _ud.get("usFearGreedScore") is not None else ((_ud.get("FEAR_GREED_DATA") or {}).get("US") or {}).get("score")
             _u_meta_parts = [f"기준일 {_u_pdate}"]
             if _u_temp is not None:
                 _u_meta_parts.append(f"온도계 {_u_temp}점")
@@ -10087,14 +10100,16 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
                 for _ui, _us in enumerate(_u_onsets[:3], 1):
                     _u_nm = _us.get("name") or _us.get("ticker") or "—"
                     _u_tk = _us.get("ticker") or ""
-                    _u_px = _us.get("lastClose") or _us.get("price") or "—"
-                    _u_chg = _us.get("changeText") or ""
+                    _u_px = _us.get("lastClose") or _us.get("price") or "미집계"
+                    _u_chg = _us.get("changeText") or "미집계"
                     _u_rs = _us.get("rsPercentile")
                     _u_aw = _us.get("alignWeeks")
-                    _u_stop = _us.get("trailingStopPrice") or "—"
+                    _u_stop_raw = str(_us.get("trailingStopPrice") or "").strip()
+                    _u_stop = _u_stop_raw if (_u_stop_raw and _u_stop_raw not in ("-", "—")) else "미집계"
+                    _u_aw_txt = f"{_u_aw}주" if _u_aw is not None else "미집계"
                     lines.append(
                         f"{_ui}. {_u_nm}({_u_tk}) 현재가 {_u_px} ({_u_chg}) | "
-                        f"RS {_u_rs if _u_rs is not None else '—'} | 정배열 {_u_aw if _u_aw is not None else '—'}주 | ATR 방어선 {_u_stop}"
+                        f"RS {_u_rs if _u_rs is not None else '미집계'} | 정배열 {_u_aw_txt} | ATR 방어선 {_u_stop}"
                     )
             else:
                 lines.append("- 현재 미국장 초입 편입 종목 없음")
@@ -10159,7 +10174,7 @@ def save_full_krx_search_index():
         print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 원자적 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
-SIGNAL_FORMULA_VERSION = "v80.62-12pt"
+SIGNAL_FORMULA_VERSION = "v82.08-12pt"
 
 
 def _sv_parse_float(val, default=None):
