@@ -25609,18 +25609,28 @@
 
     async function cmpApplyPreset(preset) {
       const isUs = state.marketCountry === 'US';
-      _cmpItems = [];
       let picks = [];
       if (preset === 'ONSET_TOP3') {
         picks = (STOCKS_DATA || []).filter(s => s.stage === 'onset').slice(0, 3).map(s => ({ t: s.ticker, n: s.name, m: s.exchange || (isUs ? 'US' : 'KOSPI') }));
         if (!picks.length) picks = (STOCKS_DATA || []).slice(0, 3).map(s => ({ t: s.ticker, n: s.name, m: s.exchange || (isUs ? 'US' : 'KOSPI') }));
       } else if (preset === 'MY_HOLDINGS') {
-        const holds = (state && Array.isArray(state.holdings)) ? state.holdings.slice(0, 5) : [];
-        if (!holds.length) {
-          _showQuickToast('보유 종목이 등록되어 있지 않습니다.', true);
+        const rawLocal = (state && Array.isArray(state.myHoldings)) ? state.myHoldings : [];
+        const rawCloud = Array.isArray(MY_PORTFOLIO_STATUS) ? MY_PORTFOLIO_STATUS : [];
+        const combined = rawLocal.length ? rawLocal : rawCloud;
+        const filtered = combined.filter(h => {
+          const m = String(h.market || h.exchange || '').toUpperCase();
+          const isUsH = m === 'US' || /^[A-Za-z]{1,5}(-[A-Za-z])?$/.test(String(h.ticker || '').trim());
+          return isUs ? isUsH : !isUsH;
+        });
+        if (!filtered.length) {
+          _showQuickToast('현재 시장에 등록된 보유 종목이 없습니다.', true);
           return;
         }
-        picks = holds.map(h => ({ t: h.ticker, n: h.name, m: h.market || (isUs ? 'US' : 'KOSPI') }));
+        const holds = filtered.slice(0, 5);
+        if (filtered.length > 5) {
+          _showQuickToast(`보유 ${filtered.length}종목 중 상위 5종목을 불러왔습니다.`);
+        }
+        picks = holds.map(h => ({ t: h.ticker, n: h.name || h.ticker, m: h.market || h.exchange || (isUs ? 'US' : 'KOSPI') }));
       } else if (preset === 'SEMI_KR') {
         picks = [
           { t: '005930', n: '삼성전자', m: 'KOSPI' },
@@ -25638,6 +25648,7 @@
           { t: 'TSM', n: 'TSMC', m: 'US' }
         ];
       }
+      _cmpItems = [];
       for (const p of picks) {
         _cmpItems.push({ ticker: _cmpNormalizeTicker(p.t, isUs), name: p.n, market: p.m, stockObj: null, loading: true });
       }
