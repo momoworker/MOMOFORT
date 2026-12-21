@@ -4911,7 +4911,7 @@
     }
 
     let DATA_META = { priceDate: '2026-11-16', viewCount: 2183, thermometerScore: 49.8 };
-    const MOMOFORT_APP_VERSION = 'v82.01';
+    const MOMOFORT_APP_VERSION = 'v82.02';
 
     // [v81.93] 계좌 동일 섹터 중복 보유 조회 헬퍼 (초입 카드 · 일괄 장바구니 공통)
     function _normalizeSectorKeyV8187(sec) {
@@ -5667,12 +5667,21 @@
       const meta = (typeof DATA_META !== 'undefined' && DATA_META) ? DATA_META : null;
       const metaDt = (meta && meta.priceDate) ? String(meta.priceDate) : '';
       if (metaDt && stock.progressDate && String(stock.progressDate) === metaDt) return true;
+      if (metaDt && stock.onsetDate && String(stock.onsetDate) === metaDt) {
+        const progList = Array.isArray(STOCKS_DATA)
+          ? STOCKS_DATA.filter(s => s && (s.stage === 'progress' || s.stage === 'longterm' || s.stage === 'warning'))
+          : [];
+        const matchedProg = progList.filter(s => String(s.onsetDate || '') === metaDt);
+        // 미국 등 레거시 데이터에서 진행 전 종목이 priceDate로 일괄 스탬프된 경우만 제외
+        if (!(progList.length >= 3 && matchedProg.length === progList.length)) {
+          return true;
+        }
+      }
       const info = _getProgressNewTickerSet();
       if (info.mode === 'meta' || info.mode === 'diff') {
         return info.set.has(String(stock.ticker || ''));
       }
-      // 최초 방문일(이전일 로컬 스냅샷 없음) 폴백: 초입(0~6주)에서 막 넘어온 7주차 진행 종목 표시
-      return stock.stage === 'progress' && Number(stock.alignWeeks || 0) === 7;
+      return false;
     }
 
     // [v81.86] 시장 전환(KR↔US) 즉시 이전 시장 숫자 영역을 로딩 표시('–')로 초기화
