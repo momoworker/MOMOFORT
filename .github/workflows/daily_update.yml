@@ -70,6 +70,14 @@ jobs:
         run: |
           pip install -r requirements.txt
 
+      - name: Backup existing valid data.json before update
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          if [ -f data.json ] && [ -s data.json ]; then
+            cp data.json /tmp/data.json.bak
+            echo "[backup] 기존 정상 data.json 백업 완료 ($(wc -c < /tmp/data.json.bak) bytes)"
+          fi
+
       - name: Run KRX Turbo Parallel Screener & Private Telegram Report
         if: steps.fresh.outputs.skip != 'true'
         env:
@@ -109,7 +117,27 @@ jobs:
           if prev_sz > 0 and cur_sz < prev_sz * 0.5:
               print(f'::error::data.json 크기가 이전 대비 50% 이상 감소({cur_sz} < {prev_sz}*0.5) — 푸시 중단')
               sys.exit(1)
-          print(f'[gate] data.json 크기 검증 통과: {cur_sz:,} bytes (이전 {prev_sz:,} bytes)')
+          # [v82.05] JSON 유효성·핵심 구조·최종 배포 데이터 기준일(priceDate) 검증
+          import json
+          from datetime import datetime, timedelta, timezone
+          try:
+              with open('data.json', 'r', encoding='utf-8') as jf:
+                  dj = json.load(jf)
+          except Exception as je:
+              print(f'::error::data.json JSON 파싱 실패: {je}')
+              sys.exit(1)
+          stocks_d = dj.get('STOCKS_DATA') or []
+          meta_d = dj.get('meta') or dj.get('DATA_META') or {}
+          pdate = str(meta_d.get('priceDate') or '')
+          if len(stocks_d) < 10 or len(pdate) != 10:
+              print(f'::error::data.json 핵심 필드 누락 (STOCKS_DATA={len(stocks_d)}, priceDate={pdate}) — 푸시 중단')
+              sys.exit(1)
+          kst_today = datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+          if pdate > kst_today:
+              print(f'::error::data.json 기준일({pdate})이 오늘({kst_today})보다 미래입니다 — 푸시 중단')
+              sys.exit(1)
+          ph_a = (dj.get('PIPELINE_HEALTH') or {}).get('analyticalHealth') or {}
+          print(f'[gate] data.json 검증 통과: {cur_sz:,} bytes (이전 {prev_sz:,} bytes) | priceDate={pdate} | STOCKS={len(stocks_d)} | dailyOsc실측={ph_a.get("dailyOscActualRatePct", "N/A")}% | analyticalOk={ph_a.get("ok", "N/A")}')
           PY
           for f in data.json krx_index.json update_status.json signal_history.json briefings_top200.json; do
             [ -f "$f" ] && git add "$f"
@@ -130,6 +158,14 @@ jobs:
           done
           echo "::error::데이터 push가 5회 재시도 후에도 거부되었습니다."
           exit 1
+
+      - name: Restore existing valid data.json on failure
+        if: failure() && steps.fresh.outputs.skip != 'true'
+        run: |
+          if [ -f /tmp/data.json.bak ]; then
+            cp /tmp/data.json.bak data.json
+            echo "[restore] 실패 시 기존 정상 data.json 복원 완료"
+          fi
 
       - name: Commit failure status (update_status.json) without masking job failure
         if: failure() && steps.fresh.outputs.skip != 'true'
