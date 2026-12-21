@@ -1603,7 +1603,7 @@ export default {
         if (request.method !== "POST") {
           return jsonResp({ ok: false, error: "POST 요청만 허용됩니다." }, 405);
         }
-        const MAX_ORDER_KRW = Math.max(100000, Number(env && env.KIWOOM_MAX_ORDER_KRW) || 50000000);
+        const MAX_ORDER_KRW = Math.max(100000, Number(env && env.KIWOOM_MAX_ORDER_KRW) || 30000000);
         const MAX_RESERVE_TOTAL_KRW = Math.max(MAX_ORDER_KRW, Number(env && env.KIWOOM_MAX_RESERVE_TOTAL_KRW) || 100000000);
         const MAX_ORDER_QTY = Math.max(1, Math.floor(Number(env && env.KIWOOM_MAX_QTY) || 1000));
         if (url.pathname === "/api/kiwoom/reserve-buy") {
@@ -1696,15 +1696,17 @@ export default {
           if (cleanSell.trdeTp === "00" && cleanSell.price < 1) {
             return jsonResp({ ok: false, error: "지정가 매도 가격은 1원 이상이어야 합니다." }, 400);
           }
-          // [v81.85] 시장가(03) 또는 가격 미입력 매도는 현재가 조회로 추정 금액 상한 검증 (실패 시 거절)
+          // [v82.06] 시장가(03) 매도는 급락장 청산 차단 방지를 위해 현재가 조회 실패 시 수량 상한(MAX_ORDER_QTY)만 적용 후 통과 + 경고 표기
           let effSellPrice = cleanSell.price;
+          let sellAmountCapUnverified = false;
           if (cleanSell.trdeTp === "03" || effSellPrice < 1) {
             effSellPrice = await fetchLivePriceForOrder(cleanSell.ticker, relayUrl, relaySecret);
             if (effSellPrice < 1) {
-              return jsonResp({ ok: false, error: "현재가 조회 실패로 시장가 매도 금액 상한을 검증할 수 없어 거절되었습니다." }, 400);
+              sellAmountCapUnverified = true;
+              console.warn(`[KIWOOM_ORDER] sell quote_unavailable ticker=${cleanSell.ticker} qty=${cleanSell.qty} (금액 상한 미검증 · 수량 상한만 적용)`);
             }
           }
-          const sellAmt = cleanSell.qty * effSellPrice;
+          const sellAmt = effSellPrice > 0 ? (cleanSell.qty * effSellPrice) : 0;
           if (sellAmt > MAX_ORDER_KRW) {
             return jsonResp({ ok: false, error: `매도 주문 추정 금액(${sellAmt.toLocaleString()}원)이 상한(${MAX_ORDER_KRW.toLocaleString()}원)을 초과했습니다.` }, 400);
           }
@@ -1729,7 +1731,11 @@ export default {
           if (!r.ok || !(j && j.ok)) {
             await clearKiwoomOrderDedup(env, sellDedupKey);
           }
-          console.log(`[KIWOOM_ORDER] sell status=${r.status} ok=${Boolean(j && j.ok)} ticker=${cleanSell.ticker} qty=${cleanSell.qty}`);
+          if (sellAmountCapUnverified && j && typeof j === "object") {
+            j.amountCapUnverified = true;
+            j.warning = "금액 상한 미검증 (현재가 조회 실패 — 수량 상한만 적용)";
+          }
+          console.log(`[KIWOOM_ORDER] sell status=${r.status} ok=${Boolean(j && j.ok)} ticker=${cleanSell.ticker} qty=${cleanSell.qty} unverified=${sellAmountCapUnverified}`);
           return jsonResp(j, r.status);
         }
         if (url.pathname === "/api/kiwoom/cancel") {

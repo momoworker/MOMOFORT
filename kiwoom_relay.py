@@ -97,6 +97,16 @@ def load_dotenv(path: str = ".env"):
                 os.environ[k] = v
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or str(raw).strip() == "":
+        return default
+    try:
+        return int(str(raw).strip().replace(",", ""))
+    except ValueError:
+        raise SystemExit(f"[CONFIG ERROR] 환경변수 {name} 값이 정수가 아닙니다: {raw!r}")
+
+
 def cfg():
     mode = os.environ.get("KIWOOM_MODE", "mock").strip().lower()
     base_url = "https://api.kiwoom.com" if mode == "real" else "https://mockapi.kiwoom.com"
@@ -107,13 +117,14 @@ def cfg():
         "secret_key": os.environ.get("KIWOOM_SECRET_KEY", "").strip(),
         "relay_secret": os.environ.get("RELAY_SECRET", "").strip(),
         "dry_run": os.environ.get("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"),
-        "max_order_krw": int(os.environ.get("MAX_ORDER_KRW", "30000000")),
-        "max_daily_krw": int(os.environ.get("MAX_DAILY_KRW", "50000000")),
+        "max_order_krw": _env_int("MAX_ORDER_KRW", 30000000),
+        "max_daily_krw": _env_int("MAX_DAILY_KRW", 50000000),
+        "max_order_qty": max(1, _env_int("MAX_ORDER_QTY", 1000)),
         "allow_anytime_dryrun": os.environ.get("ALLOW_ANYTIME_DRYRUN", "true").strip().lower() not in ("0", "false", "no"),
         "tg_token": os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(),
         "tg_chat": os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
         "host": os.environ.get("RELAY_HOST", "127.0.0.1").strip(),
-        "port": int(os.environ.get("RELAY_PORT", "8787")),
+        "port": _env_int("RELAY_PORT", 8787),
     }
 
 
@@ -143,10 +154,49 @@ def _to_float(val, default: float = 0.0) -> float:
 
 def _clean_ticker(val) -> str:
     s = str(val or "").strip().upper()
-    if s.startswith("A") and len(s) >= 7:
+    if s.startswith("A") and len(s) == 7:
         s = s[1:]
     alnum = re.sub(r"[^0-9A-Z]", "", s)
     return alnum.zfill(6) if alnum else ""
+
+
+def _is_valid_kr_ticker(tk: str) -> bool:
+    """국내 종목코드 검증: 영숫자 6자리 + 숫자 최소 1개 포함 (ABCDEF 등 순수 영문 차단)"""
+    return bool(re.match(r"^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$", str(tk or "")))
+
+
+def _parse_strict_int(val, field_name: str, allow_zero: bool = False) -> tuple:
+    """수량·가격 엄격 파싱: 비숫자 입력 시 예외 대신 (None, 오류메시지) 반환"""
+    if val is None or str(val).strip() == "":
+        return (0, None) if allow_zero else (None, f"{field_name} 값이 비어 있습니다.")
+    try:
+        num = int(round(float(str(val).strip().replace(",", ""))))
+        return (num, None)
+    except (TypeError, ValueError):
+        return (None, f"{field_name} 형식이 올바르지 않습니다: {val!r}")
+
+
+def _fetch_current_price_guard(c: dict, tk: str, token: str = "") -> int:
+    """[v82.06] 시장가 주문 금액 상한 검증용 현재가 조회 (기존 시세 TR ka10004/ka10046 재사용)"""
+    try:
+        tok = token or get_kiwoom_token(c)
+        r_st = _post_kiwoom_api(c, "/api/dostk/mrkcond", "ka10046", {"stk_cd": tk}, tok, throttle_acnt=False)
+        if not _kiwoom_tr_err(r_st):
+            parsed = _parse_strength_ka10046(r_st.get("data") or {})
+            for row in (parsed.get("recent") or []):
+                p = int(row.get("price") or 0)
+                if p > 0:
+                    return p
+        r_ob = _post_kiwoom_api(c, "/api/dostk/mrkcond", "ka10004", {"stk_cd": tk}, tok, throttle_acnt=False)
+        if not _kiwoom_tr_err(r_ob):
+            d = r_ob.get("data") or {}
+            for key in ("sel_fpr_bid", "buy_fpr_bid", "askp1", "bidp1", "cur_prc"):
+                p = abs(_to_int(d.get(key), 0))
+                if p > 0:
+                    return p
+    except Exception as e:
+        print(f"[WARN] 현재가 조회 실패({tk}): {e}", flush=True)
+    return 0
 
 
 def get_order_session(dt: datetime, side: str = "buy") -> dict:
@@ -708,25 +758,43 @@ def process_reserve_orders(c: dict, orders: list) -> dict:
     results = []
     ok_lines = []
     for raw in (orders or [])[:15]:
+        if not isinstance(raw, dict):
+            results.append({"ticker": "", "name": "", "ok": False, "status": 400, "msg": "주문 항목 형식 오류"})
+            continue
         tk = _clean_ticker(raw.get("ticker"))
         nm = str(raw.get("name") or tk).strip()
-        qty = int(raw.get("qty") or 0)
-        price = int(round(float(raw.get("price") or 0)))
+        qty, qty_err = _parse_strict_int(raw.get("qty"), "수량")
+        price, px_err = _parse_strict_int(raw.get("price"), "단가", allow_zero=True)
         trde_tp = str(raw.get("trdeTp") or "00").zfill(2)
-        est_krw = qty * max(price, 0)
-
-        if len(tk) != 6 or qty <= 0 or (trde_tp != "03" and price <= 0):
-            results.append({"ticker": tk, "name": nm, "ok": False, "msg": "종목코드·수량·단가 오류"})
+        if qty_err or px_err:
+            results.append({"ticker": tk, "name": nm, "ok": False, "status": 400, "msg": qty_err or px_err})
             continue
+        if not _is_valid_kr_ticker(tk) or qty <= 0 or (trde_tp != "03" and price <= 0):
+            results.append({"ticker": tk, "name": nm, "ok": False, "status": 400, "msg": "종목코드·수량·단가 오류"})
+            continue
+        if qty > c["max_order_qty"]:
+            results.append({"ticker": tk, "name": nm, "ok": False, "status": 400, "msg": f"주문 수량 상한({c['max_order_qty']:,}주) 초과"})
+            continue
+        eff_price = price
+        if trde_tp == "03" or eff_price <= 0:
+            eff_price = _fetch_current_price_guard(c, tk, token)
+            if eff_price <= 0 and c["dry_run"]:
+                ref_p, _ = _parse_strict_int(raw.get("refPrice") or raw.get("curPrice"), "참고가", allow_zero=True)
+                eff_price = int(ref_p or 0)
+            if eff_price <= 0:
+                results.append({"ticker": tk, "name": nm, "ok": False, "status": 400, "msg": "현재가 조회 실패로 시장가 예약매수 금액 상한을 검증할 수 없어 거절되었습니다."})
+                continue
+        est_krw = qty * eff_price
+
         dup_key = f"{order_type}:{tk}@{price}"
         if dup_key in st["tickers"] and not c["dry_run"]:
             results.append({"ticker": tk, "name": nm, "ok": False, "msg": f"금일 동일 단가({price:,}원) 중복 주문 차단"})
             continue
         if est_krw > c["max_order_krw"]:
-            results.append({"ticker": tk, "name": nm, "ok": False, "msg": f"종목당 상한({c['max_order_krw']:,}원) 초과"})
+            results.append({"ticker": tk, "name": nm, "ok": False, "msg": f"종목당 상한({c['max_order_krw']:,}원) 초과 (추정 {est_krw:,}원)"})
             continue
         if st["totalKrw"] + est_krw > c["max_daily_krw"]:
-            results.append({"ticker": tk, "name": nm, "ok": False, "msg": f"일일 누적 상한({c['max_daily_krw']:,}원) 초과"})
+            results.append({"ticker": tk, "name": nm, "ok": False, "msg": f"일일 누적 상한({c['max_daily_krw']:,}원) 초과 (추정 포함 {st['totalKrw'] + est_krw:,}원)"})
             continue
 
         if c["dry_run"]:
@@ -789,15 +857,19 @@ def process_sell_order(c: dict, order: dict) -> dict:
 
     tk = _clean_ticker(order.get("ticker"))
     nm = str(order.get("name") or tk).strip()
-    qty = int(order.get("qty") or 0)
-    price = int(round(float(order.get("price") or 0)))
+    qty, qty_err = _parse_strict_int(order.get("qty"), "매도 수량")
+    price, px_err = _parse_strict_int(order.get("price"), "매도 단가", allow_zero=True)
+    if qty_err or px_err:
+        return {"ok": False, "status": 400, "error": qty_err or px_err}
     trde_tp = str(order.get("trdeTp") or "00").zfill(2)
     if trde_tp not in ("00", "03", "05"):
         trde_tp = "00"
     exchange = "NXT" if str(order.get("exchange") or "KRX").upper() == "NXT" else "KRX"
 
-    if len(tk) != 6 or qty <= 0 or (trde_tp != "03" and price <= 0):
-        return {"ok": False, "error": "매도 종목코드·수량·단가를 확인해 주세요."}
+    if not _is_valid_kr_ticker(tk) or qty <= 0 or (trde_tp != "03" and price <= 0):
+        return {"ok": False, "status": 400, "error": "매도 종목코드·수량·단가를 확인해 주세요."}
+    if qty > c["max_order_qty"]:
+        return {"ok": False, "status": 400, "error": f"매도 수량({qty:,}주)이 상한({c['max_order_qty']:,}주)을 초과했습니다."}
 
     st = load_today_state(today_key)
     sell_key = f"{order_type}:{tk}@{price}:{qty}"
@@ -806,7 +878,34 @@ def process_sell_order(c: dict, order: dict) -> dict:
     if prev_sell and not c["dry_run"] and (now_ts - float(prev_sell.get("ts") or 0)) < 60:
         return {"ok": False, "error": "60초 이내 동일 수량·단가 중복 매도 요청이 차단되었습니다."}
 
+    token = ""
+    if not c["dry_run"]:
+        try:
+            token = get_kiwoom_token(c)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    # [v82.06] 매도 금액 상한 검증 (시장가 현재가 조회 실패 시 급락 청산 차단 방지를 위해 수량 상한만 적용 후 통과 + 로그)
+    eff_price = price
+    amount_cap_unverified = False
+    if trde_tp == "03" or eff_price <= 0:
+        eff_price = _fetch_current_price_guard(c, tk, token)
+        if eff_price <= 0 and c["dry_run"]:
+            ref_p, _ = _parse_strict_int(order.get("refPrice") or order.get("curPrice"), "참고가", allow_zero=True)
+            eff_price = int(ref_p or 0)
+        if eff_price <= 0:
+            amount_cap_unverified = True
+            print(f"[WARN] 시장가 매도({nm}/{tk} {qty}주) 현재가 조회 실패 — 금액 상한 미검증, 수량 상한({c['max_order_qty']}주)만 적용 후 통과", flush=True)
+
+    est_krw = qty * eff_price if eff_price > 0 else 0
+    if est_krw > 0:
+        if est_krw > c["max_order_krw"]:
+            return {"ok": False, "status": 400, "error": f"매도 종목당 상한({c['max_order_krw']:,}원) 초과 (추정 {est_krw:,}원)"}
+        if st["totalKrw"] + est_krw > c["max_daily_krw"]:
+            return {"ok": False, "status": 400, "error": f"일일 누적 상한({c['max_daily_krw']:,}원) 초과 (추정 포함 {st['totalKrw'] + est_krw:,}원)"}
+
     if c["dry_run"]:
+        unver_note = " · 금액 상한 미검증" if amount_cap_unverified else ""
         return {
             "ok": True,
             "mode": c["mode"],
@@ -817,14 +916,11 @@ def process_sell_order(c: dict, order: dict) -> dict:
             "name": nm,
             "qty": qty,
             "price": price,
+            "estKrw": est_krw,
+            "amountCapUnverified": amount_cap_unverified,
             "ordNo": f"DRY-SELL-{tk}",
-            "msg": f"[DRY-RUN {sess['label']}] {nm}({tk}) {qty:,}주 × {'시장가' if trde_tp == '03' else f'{price:,}원'}",
+            "msg": f"[DRY-RUN {sess['label']}] {nm}({tk}) {qty:,}주 × {'시장가' if trde_tp == '03' else f'{price:,}원'}{unver_note}",
         }
-
-    try:
-        token = get_kiwoom_token(c)
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
 
     payload = {"ticker": tk, "qty": qty, "price": price, "trdeTp": trde_tp, "exchange": exchange}
     res = submit_kt10001(c, payload, token) if order_type == "live" else submit_kt03312(c, payload, token)
@@ -836,11 +932,15 @@ def process_sell_order(c: dict, order: dict) -> dict:
         "name": nm,
         "qty": qty,
         "price": price,
+        "estKrw": est_krw,
+        "amountCapUnverified": amount_cap_unverified,
     })
     if res.get("ok"):
         st.setdefault("sells", {})[sell_key] = {
-            "name": nm, "qty": qty, "price": price, "ordNo": res.get("ordNo", ""), "ts": now_ts, "at": dt.strftime("%H:%M:%S")
+            "name": nm, "qty": qty, "price": price, "estKrw": est_krw, "ordNo": res.get("ordNo", ""), "ts": now_ts, "at": dt.strftime("%H:%M:%S")
         }
+        if est_krw > 0:
+            st["totalKrw"] += est_krw
         save_today_state(st)
         _READ_CACHE.clear()
         px_txt = "시장가" if trde_tp == "03" else f"{price:,}원"
@@ -1935,6 +2035,7 @@ class RelayHandler(BaseHTTPRequestHandler):
                 "todayTotalKrw": st["totalKrw"],
                 "maxOrderKrw": c["max_order_krw"],
                 "maxDailyKrw": c["max_daily_krw"],
+                "maxOrderQty": c["max_order_qty"],
                 "features": ["reserve-buy", "account", "orders", "sell", "cancel", "watch", "ws-realtime", "intel"],
             })
 
