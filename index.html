@@ -94,10 +94,10 @@
       --status-warn: #F59E0B;
       --status-danger: #F04452;
       /* [v81.97] Nav/Control Active Tint, Grade B Tint & Thermometer Tokens */
-      --nav-active-bg: rgba(47, 124, 246, 0.14);
+      --nav-active-bg: rgba(47, 124, 246, 0.08);
       --nav-active-border: rgba(47, 124, 246, 0.35);
       --nav-active-text: #7AB8FF;
-      --grade-b-bg: rgba(47, 124, 246, 0.16);
+      --grade-b-bg: rgba(47, 124, 246, 0.08);
       --grade-b-border: rgba(47, 124, 246, 0.40);
       --grade-b-text: #7AB8FF;
       --thermo-cold: #4C9AFF;
@@ -2137,18 +2137,12 @@
     }
     /* 시장 폭 주의 배너: 주의·대기(호박) 의미 유지, 배경 틴트만 옅게 하고 테두리·글자로 전달 */
     html:not(.day-mode) #breadth-entry-guard-banner {
-      background-color: rgba(245, 158, 11, 0.03) !important;
-      border-color: rgba(245, 158, 11, 0.35) !important;
-    }
-    html:not(.day-mode) #breadth-entry-guard-banner .text-amber-200 {
-      color: var(--status-warn) !important;
+      background-color: var(--bg-surface) !important;
+      border-color: rgba(245, 158, 11, 0.25) !important;
     }
     html.day-mode #breadth-entry-guard-banner {
-      background-color: rgba(217, 119, 6, 0.04) !important;
-      border-color: var(--status-warn) !important;
-    }
-    html.day-mode #breadth-entry-guard-banner .text-amber-200 {
-      color: var(--status-warn) !important;
+      background-color: var(--bg-surface) !important;
+      border-color: rgba(217, 119, 6, 0.30) !important;
     }
 
     /* --- 7. 모바일 375px 검증 보정 (칩·상태 필 줄바꿈 및 가독성 유지) --- */
@@ -2513,21 +2507,21 @@
     <!-- =================================================================== -->
     <div id="view-screener-list" class="space-y-3">
       <!-- [v80.97] 시장 주봉 정배열 비율(브레드스) 15% 미만 시 시장 폭 주의 배너 (차단 없음) -->
-      <section id="breadth-entry-guard-banner" class="hidden rounded-xl bg-amber-950/30 border border-amber-500/45 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
+      <section id="breadth-entry-guard-banner" class="hidden rounded-xl bg-[var(--bg-surface)] border border-amber-500/25 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
         <div class="flex items-start gap-2.5 min-w-0">
           <span class="inline-flex items-center gap-1.5 mm-status-pill mm-status-warn text-[11px] font-extrabold shrink-0 mt-0.5"><span class="status-dot status-dot-warn" aria-hidden="true"></span><span>시장 폭 주의</span></span>
           <div class="min-w-0 space-y-0.5">
-            <div id="breadth-guard-title" class="text-xs sm:text-sm font-bold text-amber-200">시장 주봉 정배열 비율 15% 미만 — 신규 진입 주의</div>
-            <div id="breadth-guard-sub" class="text-[11px] text-gray-300 leading-snug line-clamp-1">중기 정배열 종목이 적은 구간은 헛돌파 위험이 큽니다. 선별 진입에 유의하세요.</div>
+            <div id="breadth-guard-title" class="text-xs sm:text-sm font-bold text-gray-200">시장 주봉 정배열 비율 15% 미만 — 신규 진입 주의</div>
+            <div id="breadth-guard-sub" class="text-[11px] text-gray-400 leading-snug line-clamp-1">중기 정배열 종목이 적은 구간은 헛돌파 위험이 큽니다. 선별 진입에 유의하세요.</div>
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="dismissBreadthGuardToday(); switchTab('participation')" class="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-semibold text-amber-200 shrink-0 transition">시장 진단 확인</button>
-          <button type="button" onclick="dismissBreadthGuardToday()" title="오늘 하루 닫기" aria-label="오늘 하루 닫기" class="min-w-[44px] min-h-[44px] px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-bold text-amber-200/90 hover:text-amber-100 shrink-0 transition inline-flex items-center justify-center">✕</button>
+          <button type="button" onclick="dismissBreadthGuardToday(); switchTab('participation')" class="px-2.5 min-h-[44px] py-1.5 rounded-lg mm-outline-chip mm-outline-btn text-[11px] font-semibold shrink-0 transition">시장 진단 확인</button>
+          <button type="button" onclick="dismissBreadthGuardToday()" title="오늘 하루 닫기" aria-label="오늘 하루 닫기" class="min-w-[44px] min-h-[44px] px-2 py-1.5 rounded-lg mm-outline-chip mm-outline-btn text-xs font-bold shrink-0 transition inline-flex items-center justify-center">✕</button>
         </div>
       </section>
       <!-- [v80.76] P2-3-1 비로그인 신규 방문자 가치 제안 배너 (닫기 상태 localStorage 기억) -->
-      <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[var(--bg-surface)] border border-blue-500/35 p-3 sm:p-3.5 space-y-2" aria-label="모모포트 서비스 안내">
+      <section id="welcome-value-banner" hidden class="hidden rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3 sm:p-3.5 space-y-2" aria-label="모모포트 서비스 안내">
         <div class="flex items-start justify-between gap-3">
           <div class="space-y-1">
             <div class="inline-flex items-center gap-1.5 text-[11px] font-bold">
@@ -2701,7 +2695,7 @@
           <span class="inline-flex items-center gap-1.5 mm-status-good font-semibold"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>
           <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>
           <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>이격과대·눌림대기</span>
-          <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다. <span class="text-gray-300">(밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정)</span></span>
+          <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다. <span class="text-gray-300">(밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정 · 진행 탭 숫자는 진행+장기 합산)</span></span>
         </div>
         <button type="button" onclick="openRulesGuideModal('glossary')" class="px-2 py-0.5 rounded-md mm-outline-chip mm-outline-btn text-[11px] font-semibold transition shrink-0">약어·용어 사전 ?</button>
       </div>
@@ -4242,7 +4236,7 @@
               <button type="button" onclick="jumpRulesSection('rules-sec-sell')" class="px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">2. 매도 4문항</button>
               <button type="button" onclick="jumpRulesSection('rules-sec-buy')" class="px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">3. 매수 프레임</button>
               <button type="button" onclick="jumpRulesSection('rules-sec-score')" class="px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">4. 27점·등급</button>
-              <button type="button" onclick="jumpRulesSection('rules-sec-glossary')" class="px-2.5 py-1 rounded-full bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-bold transition">5. 약어 용어 사전</button>
+              <button type="button" onclick="jumpRulesSection('rules-sec-glossary')" class="px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">5. 약어 용어 사전</button>
               <button type="button" onclick="jumpRulesSection('rules-sec-sources')" class="px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold transition">6. 데이터 출처</button>
             </div>
             <div class="relative flex items-center">
@@ -4412,7 +4406,7 @@
                 <div class="font-bold text-amber-300 text-sm mb-1">주봉 추세 5단계 상태 구분</div>
                 <ul class="space-y-1 text-[13px]">
                   <li>• <strong class="text-blue-400">초입</strong>: 완전정배열 0~6주(첫 주 포함) 확정 진입 구간 (신규 검토)</li>
-                  <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유)</li>
+                  <li>• <strong class="text-emerald-400">진행 / 장기</strong>: 정배열 확산 순항 구간 (실적 동행 보유 · 상단 진행 탭 건수는 진행+장기 합산, 배지 우선순위는 <strong>확산 &gt; B</strong>로 정배열 기간이 B 구간이어도 확산 조건 충족 시 확산 배지를 우선 표시)</li>
                   <li>• <strong class="text-amber-400">경계</strong>: 돌파 후 52주 고점 대비 MDD -20% 내외 조정 (근거 재점검)</li>
                   <li>• <strong class="text-rose-400">이탈</strong>: 주봉 정배열 붕괴 · 52주 고점 대비 MDD -25% 초과 · 정규장 종가 기준 ATR 방어선(최근 20주 종가 고점 − 2.5×ATR, 장중 고점 아님) 대비 <strong>-0.5% 버퍼 2거래일 연속 하향</strong>(장중·1일차는 경계) 또는 <strong>3.5×ATR 급락 백스톱</strong> 즉시 하향 (한국장·미국장 동일)</li>
                   <li>• <strong class="text-gray-200">MDD vs ATR 방어선 구분</strong>: MDD(20% 경계 / 25% 이탈)는 <em>52주 최고가 대비 실제 하락폭</em> 기준이며, ATR 방어선 거리(예: -20%~-35%)는 개별 종목의 주봉 변동성 폭(2.5×ATR)을 반영한 <em>예상 손절 폭</em>으로 별개 기준입니다.</li>
@@ -6699,7 +6693,7 @@
       if (_bulkBtn) {
         const showBulk = (st === 'onset' && state.marketCountry !== 'US' && list.length > 0);
         _bulkBtn.classList.toggle('hidden', !showBulk);
-        if (showBulk) _bulkBtn.innerHTML = '<svg class="m-ico text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>' + `초입 일괄 담기 (${list.length})`;
+        if (showBulk) _bulkBtn.innerHTML = '<svg class="m-ico text-[#8B98AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>' + `초입 일괄 담기 (${list.length})`;
       }
       try { renderScreenerScatter2D(list, st); } catch (e) { console.warn('[scatter2d]', e); }
       const container = document.getElementById('stock-cards-container');
@@ -6789,6 +6783,8 @@
           ? `목표가 ${stock.consensusData.targetPrice}${stock.consensusData.upside ? ' (' + stock.consensusData.upside + ')' : ''}`
           : '';
 
+        const sig = computeTimingSignal(stock);
+        const isOverheated = (sig && sig.level === 'RED') || /이격/.test(String((sig && sig.label) || ''));
         const bp = (stock.stage === 'onset') ? computeOnsetBuyPlan(stock) : null;
         const _progBand = (!bp && stock.stage !== 'exit' && _cP > 0) ? (() => {
           const _wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
@@ -6796,12 +6792,19 @@
           const _m4 = _lw && Number(_lw.ma4 ?? _lw.m4) > 0 ? Number(_lw.ma4 ?? _lw.m4) : _cP * 0.96;
           const _isUsB = Boolean(stock.country === 'US' || stock.currency === 'USD');
           const _r = (v) => _isUsB ? Number(Number(v).toFixed(2)) : roundKrxTick(v);
+          if (isOverheated) {
+            // [v82.06] 이격과대(진행·장기) 종목은 표시 밴드 상단을 종가 미만 눌림 구간으로 산출 (배지·표시 밴드 일치)
+            const _safeFloor = _sP > 0 ? _sP * 1.02 : _cP * 0.90;
+            let _lo = _r(Math.min(_cP * 0.95, Math.max(_safeFloor, Math.min(_m4, _cP * 0.92))));
+            let _hi = _r(Math.min(_cP * 0.975, Math.max(_lo * 1.025, Math.min(_m4 * 1.03, _cP * 0.97))));
+            if (_hi >= _cP) _hi = _r(_cP * 0.975);
+            if (_lo >= _hi) _lo = _r(Math.max(_safeFloor, _hi * 0.97));
+            return { low: _lo, high: _hi };
+          }
           const _lo = _r(Math.min(_cP * 0.98, Math.max(_sP > 0 ? _sP * 1.02 : _cP * 0.92, _m4)));
           const _hi = _r(Math.max(_lo * 1.02, _cP));
           return { low: _lo, high: _hi };
         })() : null;
-        const sig = computeTimingSignal(stock);
-        const isOverheated = /이격/.test(String(sig.label || ''));
         const rankPill = ((st === 'onset' || st === 'progress') && cardIdx === 0)
           ? (stock.rightBadge === 'B' && !isOverheated
             ? '<span class="text-[11px] font-sans px-2 py-0.5 rounded-full mm-outline-chip font-bold shrink-0"><svg class="w-3 h-3 inline-block align-[-1.5px] mr-1 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>최선호 #1</span>'
@@ -6919,12 +6922,21 @@
           const stopPriceTxt = bp ? formatStockPrice(bp.stopP, stock) : fmtStrComma(stock.trailingStopPrice || '—');
           const rawSup = (stock.investorDetail && stock.investorDetail.summaryBadge) || stock.supplyLine || '';
           const cleanSupply = (rawSup && !/확인 중|유입 포착|데이터 없음|^-$|^—$/.test(String(rawSup))) ? String(rawSup).replace(/\u{1F3E6}\s*/gu, '') : '—';
+          const _tOverheated = (sig && sig.level === 'RED') || /이격/.test(String((sig && sig.label) || ''));
           const _tProgBand = (!bp && stock.stage !== 'exit' && _cP > 0) ? (() => {
             const _wc = Array.isArray(stock.weeklyCandles) ? stock.weeklyCandles : [];
             const _lw = _wc.length ? _wc[_wc.length - 1] : null;
             const _m4 = _lw && Number(_lw.ma4 ?? _lw.m4) > 0 ? Number(_lw.ma4 ?? _lw.m4) : _cP * 0.96;
             const _isUsB = Boolean(stock.country === 'US' || stock.currency === 'USD');
             const _r = (v) => _isUsB ? Number(Number(v).toFixed(2)) : roundKrxTick(v);
+            if (_tOverheated) {
+              const _safeFloor = _sP > 0 ? _sP * 1.02 : _cP * 0.90;
+              let _lo = _r(Math.min(_cP * 0.95, Math.max(_safeFloor, Math.min(_m4, _cP * 0.92))));
+              let _hi = _r(Math.min(_cP * 0.975, Math.max(_lo * 1.025, Math.min(_m4 * 1.03, _cP * 0.97))));
+              if (_hi >= _cP) _hi = _r(_cP * 0.975);
+              if (_lo >= _hi) _lo = _r(Math.max(_safeFloor, _hi * 0.97));
+              return `${formatStockPrice(_lo, stock)}~${formatStockPrice(_hi, stock)}`;
+            }
             const _lo = _r(Math.min(_cP * 0.98, Math.max(_sP > 0 ? _sP * 1.02 : _cP * 0.92, _m4)));
             const _hi = _r(Math.max(_lo * 1.02, _cP));
             return `${formatStockPrice(_lo, stock)}~${formatStockPrice(_hi, stock)}`;
@@ -13205,8 +13217,9 @@
           const extraBadgeHtml = m.extraBadge
             ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">${m.extraBadge}</span>`
             : '';
-          const staleBadgeHtml = m.stale
-            ? `<span class="text-[13px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40" title="수집처 응답 지연으로 최신값이 아닙니다"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${m.dataDate || ''} 기준 지연</span>`
+          const _staleDaysNum = Number(m.staleDays || 0);
+          const staleBadgeHtml = (m.stale || _staleDaysNum >= 7)
+            ? `<span class="text-[13px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40" title="수집처 응답 지연으로 최신값이 아닙니다 (${m.dataDate || ''} 기준)"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>${_staleDaysNum >= 7 ? `${Math.floor(_staleDaysNum)}일 지연 · ` : ''}${m.dataDate || ''} 기준</span>`
             : '';
           const MACRO_DESC_FALLBACK = {
             'macro-dgs2': '연준의 기준금리 전망을 가장 민감하게 반영하는 미국 단기 국채금리입니다. 급등 시 긴축 부담이 커지고, 하락 전환 시 금리 인하 기대가 확산됩니다.',
@@ -14408,8 +14421,11 @@
       const ql = q.toLowerCase();
       const inStocks = (STOCKS_DATA || []).find(s => s.ticker.toUpperCase() === q.toUpperCase() || s.name.toLowerCase() === ql);
       if (inStocks) return { ticker: inStocks.ticker, name: inStocks.name };
-      if (typeof KRX_ALL_INDEX !== 'undefined' && Array.isArray(KRX_ALL_INDEX)) {
-        const inIdx = KRX_ALL_INDEX.find(x => x.t === q || String(x.n || '').toLowerCase() === ql);
+      if (typeof ensureKrxIndexLoaded === 'function' && (!Array.isArray(KRX_INDEX_LIST) || !KRX_INDEX_LIST.length)) {
+        try { await ensureKrxIndexLoaded(); } catch (e) {}
+      }
+      if (typeof KRX_INDEX_LIST !== 'undefined' && Array.isArray(KRX_INDEX_LIST)) {
+        const inIdx = KRX_INDEX_LIST.find(x => x.t === q || String(x.n || '').toLowerCase() === ql);
         if (inIdx) return { ticker: inIdx.t, name: inIdx.n };
       }
       try {
@@ -23023,8 +23039,8 @@
         liveLink: { tab: 'feargreed', label: '시장 체온 · 참여도에서 장세 확인하기' },
         getLiveMetrics: () => {
           const thermo = (typeof DATA_META !== 'undefined' && DATA_META) ? _studySafeVal(DATA_META.thermometerScore, '점') : null;
-          const p = (typeof PARTICIPATION_DATA !== 'undefined' && PARTICIPATION_DATA) ? PARTICIPATION_DATA : null;
-          const align = p && p.alignRatio != null ? _studySafeVal(p.alignRatio, '%') : null;
+          const p = (typeof PARTICIPATION !== 'undefined' && PARTICIPATION) ? PARTICIPATION : null;
+          const align = p && p.weeklyAlignedRatio != null ? _studySafeVal(p.weeklyAlignedRatio, '%') : null;
           const warn = _studyGetStageCount('warning');
           return [
             { label: '시장 체온', value: thermo, interp: 'FTD 이후 체온·추세 동반 개선 여부 점검', tab: 'feargreed', linkText: '체온계 보기' },
@@ -24326,7 +24342,7 @@
                   <span>${ann(m.myth)}</span>
                 </div>
                 <div class="flex items-start gap-2 text-gray-200 pt-2 border-t border-gray-800/70">
-                  <span class="px-1.5 py-0.5 rounded bg-blue-600/20 text-[10px] font-bold text-blue-300 shrink-0 mt-0.5">해석</span>
+                  <span class="px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold shrink-0 mt-0.5">해석</span>
                   <span>${ann(m.reality)}</span>
                 </div>
               </div>
@@ -24806,27 +24822,15 @@
           FEAR_GREED_DATA: d.FEAR_GREED_DATA, NIGHT_WATCH_DATA: d.NIGHT_WATCH_DATA,
           STOCKS_DATA: liteStocks
         };
-        localStorage.setItem('momofort_boot_snap_v1', JSON.stringify(snap));
+        // [v82.06] 구 데이터 선표시 방지를 위해 부트 스냅샷 캐시 저장 비활성화
       } catch (e) {}
     }
 
     async function loadDataAndInit() {
       loadSavedLocalState();
-      // [v81.85] 부트 스냅샷 선렌더 가드: 스냅샷 priceDate가 오늘(KST)과 일치할 때만 즉시 렌더 (전날 숫자 핑퐁 노출 차단)
-      try {
-        const rawSnap = localStorage.getItem('momofort_boot_snap_v1');
-        if (rawSnap) {
-          const snap = JSON.parse(rawSnap);
-          const _todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-          const _snapDt = String((snap && snap.meta && snap.meta.priceDate) || '');
-          if (snap && _snapDt === _todayKst && Array.isArray(snap.STOCKS_DATA) && snap.STOCKS_DATA.length) {
-            applyPayloadToGlobals(snap);
-            applySavedThemeAndFont();
-            renderNightWatchStrip();
-            renderAll();
-          }
-        }
-      } catch (e) {}
+      // [v82.06] 부트 스냅샷 선렌더 완전 제거: 구 데이터 잔상 차단 (최신 data.json 로드 전까지 스켈레톤/로딩 자리표시 유지)
+      try { localStorage.removeItem('momofort_boot_snap_v1'); } catch (e) {}
+      try { applySavedThemeAndFont(); } catch (e) {}
       setTimeout(() => {
         const gdCfg = getGDriveConfig();
         const hasKw = (typeof getStoredKiwoomPin === 'function') && !!getStoredKiwoomPin();
@@ -27606,8 +27610,12 @@ document.addEventListener('keydown', (e) => {
       const mm = (typeof MACRO_META !== 'undefined' && MACRO_META) ? MACRO_META : {};
       const isUs = (typeof state !== 'undefined' && state.marketCountry === 'US');
 
-      const priceDate = dh.lastSuccessDate || dh.krxDate || dm.priceDate || '';
-      const updatedAt = dh.lastSuccessAt || dh.updatedAt || '';
+      const priceDate = isUs
+        ? (dm.priceDate || '')
+        : (dh.lastSuccessDate || dh.krxDate || dm.priceDate || '');
+      const updatedAt = isUs
+        ? (dm.updatedAt || '')
+        : (dh.lastSuccessAt || dh.updatedAt || '');
       const sessionInfo = (function () {
         const m = String(updatedAt || '').match(/(\d{4}-\d{2}-\d{2})\s+(\d{2}):(\d{2})/);
         const nowKstMs = Date.now() + 9 * 3600 * 1000;
