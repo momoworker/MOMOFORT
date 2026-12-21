@@ -25338,7 +25338,7 @@
           <div>• <strong>생존편향 주의</strong>: 현재 상장 유지 중인 종목 기준 실측이므로 절대 수익률보다 <strong>전체 종목 벤치마크 대비 차이(%p)</strong>와 <strong>연도별 우위 횟수</strong>를 중심으로 참고하세요.</div>
         </div>` : '';
 
-      const footerPeriod = stats ? `${stats.period} · ${Number(stats.universeCount || 0).toLocaleString()}종목 · 시총 2천억·거래대금 20억 이상 · 다음 날 시가에 사서 ${stats.holdDays || 20}거래일 뒤 종가 · 비용 ${stats.costPct || 0.24}% 뺌` : '시총 2천억·거래대금 20억 이상 · 다음 날 시가에 사서 20거래일 뒤 종가 · 비용 0.24% 뺌';
+      const footerPeriod = stats ? `검증 기준: ${stats.period} (${Number(stats.universeCount || 0).toLocaleString()}종목 · 시총 2,000억·거래대금 20억 이상) · 확정 종가 판정 → 익일 시가 진입 / ${stats.holdDays || 20}거래일 종가 청산 (왕복 비용 ${stats.costPct || 0.24}% 차감)` : '검증 기준: 시총 2,000억·거래대금 20억 이상 · 확정 종가 판정 → 익일 시가 진입 / 20거래일 종가 청산 (왕복 비용 0.24% 차감)';
 
       root.innerHTML = `
         <div class="space-y-3">
@@ -25394,7 +25394,7 @@
           <!-- 방법론 및 생존편향 고지 -->
           <div class="px-1 text-[11px] text-gray-500 leading-relaxed space-y-0.5">
             <div>· ${footerPeriod}</div>
-            <div>· 지금 상장된 종목만 담긴 자료라 평균 수익은 실제보다 높게 나와요 — 전체 종목과의 차이만 보세요. · 모양 판정은 종가만 써요 · 매수 추천이 아니에요</div>
+            <div>· 현재 상장 유지 종목 기준 실측(생존편향 포함)이므로 절대 수익률보다 전체 종목 대비 초과수익(%p)과 연도별 우위 비율을 참고하시기 바랍니다. 본 지표는 매수 권유가 아닌 정량 참고 자료입니다.</div>
           </div>
         </div>`;
     }
