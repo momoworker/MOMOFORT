@@ -1641,6 +1641,141 @@
       border-color: #93c5fd !important;
       color: var(--accent-blue-text) !important;
     }
+    /* [v82.18] 공부노트 v2 직관형 비주얼(5초 결론 · SVG 그래프 · 신호등 표 · 실전 체크) */
+    .study-quicktake-box {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(15, 23, 42, 0.72));
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-left: 4px solid #3b82f6;
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .study-visual-box {
+      background: var(--bg-canvas);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .study-svg-wrap {
+      background: #0f141e;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+    }
+    .study-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .study-svg-text-main { fill: #e2e8f0; }
+    .study-svg-text-sub { fill: #94a3b8; }
+    .study-svg-grid { stroke: rgba(148, 163, 184, 0.16); }
+    .study-signal-table-wrap {
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+    }
+    .study-signal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .study-signal-table th {
+      background: rgba(255, 255, 255, 0.04);
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 11.5px;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+    .study-signal-table td {
+      padding: 10px 12px;
+      color: #e2e8f0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      vertical-align: top;
+    }
+    .study-signal-table tr:last-child td { border-bottom: none; }
+    .study-tone-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .study-tone-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .study-tone-good { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.30); }
+    .study-tone-good .study-tone-dot { background: #10b981; }
+    .study-tone-warn { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.32); }
+    .study-tone-warn .study-tone-dot { background: #f59e0b; }
+    .study-tone-danger { background: rgba(244, 63, 94, 0.14); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.32); }
+    .study-tone-danger .study-tone-dot { background: #f43f5e; }
+    .study-tone-neutral { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .study-tone-neutral .study-tone-dot { background: #94a3b8; }
+    .study-action-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-left: 4px solid #10b981;
+      border-radius: 12px;
+      padding: 15px 18px;
+    }
+    .study-matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 639px) {
+      .study-matrix-grid { grid-template-columns: 1fr; }
+    }
+    .study-matrix-cell {
+      background: #141923;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    html.day-mode .study-quicktake-box {
+      background: linear-gradient(135deg, #eff6ff, #f8fafc) !important;
+      border-color: #93c5fd !important;
+      border-left-color: #2563eb !important;
+    }
+    html.day-mode .study-visual-box {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    html.day-mode .study-svg-wrap {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+    }
+    html.day-mode .study-svg-text-main { fill: #0f172a !important; }
+    html.day-mode .study-svg-text-sub { fill: #475569 !important; }
+    html.day-mode .study-svg-grid { stroke: rgba(15, 23, 42, 0.12) !important; }
+    html.day-mode .study-signal-table-wrap { border-color: #cbd5e1 !important; background: #ffffff !important; }
+    html.day-mode .study-signal-table th { background: #f1f5f9 !important; color: #334155 !important; border-bottom-color: #cbd5e1 !important; }
+    html.day-mode .study-signal-table td { color: #1e293b !important; border-bottom-color: #e2e8f0 !important; }
+    html.day-mode .study-tone-good { background: #ecfdf5 !important; color: #047857 !important; border-color: #a7f3d0 !important; }
+    html.day-mode .study-tone-warn { background: #fffbeb !important; color: #b45309 !important; border-color: #fde68a !important; }
+    html.day-mode .study-tone-danger { background: #fff1f2 !important; color: #be123c !important; border-color: #fecdd3 !important; }
+    html.day-mode .study-tone-neutral { background: #f1f5f9 !important; color: #334155 !important; border-color: #cbd5e1 !important; }
+    html.day-mode .study-action-box {
+      background: #ecfdf5 !important;
+      border-color: #6ee7b7 !important;
+      border-left-color: #059669 !important;
+    }
+    html.day-mode .study-matrix-cell {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+    }
+
     html.day-mode .study-term-btn {
       border-bottom-color: var(--accent-blue) !important;
     }
@@ -4973,11 +5108,20 @@
             <p id="study-reader-subtitle" class="text-[14px] sm:text-[15px] text-gray-400 leading-relaxed"></p>
           </header>
 
+          <!-- [v82.18] 5초 한눈에 결론 -->
+          <div id="study-reader-quicktake" class="hidden study-quicktake-box space-y-1.5"></div>
+
+          <!-- 지금 모모포트 실시간 현황 (신호등 자동 판정) -->
+          <div id="study-reader-live" class="study-live-wrap space-y-3.5"></div>
+
+          <!-- [v82.18] 한눈에 이해하는 그래프 · 도식 -->
+          <div id="study-reader-visual" class="hidden study-visual-box space-y-3"></div>
+
+          <!-- [v82.18] 구간별 신호등 · 비교 표 -->
+          <div id="study-reader-table" class="hidden study-section-box space-y-3"></div>
+
           <!-- 핵심 요약 -->
           <div id="study-reader-summary" class="study-summary-box space-y-3"></div>
-
-          <!-- 지금 모모포트 실시간 현황 -->
-          <div id="study-reader-live" class="study-live-wrap space-y-3.5"></div>
 
           <!-- 인과관계 흐름도 (데스크톱 가로 / 모바일 세로 반응형) -->
           <div id="study-reader-flow" class="study-section-box space-y-3.5"></div>
@@ -4987,6 +5131,9 @@
 
           <!-- 자주 헷갈리는 오해 -->
           <div id="study-reader-myths" class="study-section-box space-y-3.5"></div>
+
+          <!-- [v82.18] 오늘 실전 행동 체크 -->
+          <div id="study-reader-action" class="hidden study-action-box space-y-1.5"></div>
 
           <!-- 이전 / 다음 글 네비게이션 -->
           <div id="study-reader-nav" class="flex flex-wrap items-center justify-between gap-2.5 pt-5 border-t border-gray-800/80 text-xs"></div>
@@ -24141,6 +24288,1218 @@
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     }
 
+
+    // =========================================================================
+    // [v82.18] 공부노트 v2 — 초보자 직관형 전면 개편 (5초 결론 · SVG 그래프 · 신호등 표 · 실전 체크)
+    // =========================================================================
+    function _studyParseNum(val) {
+      if (val === null || val === undefined) return null;
+      const m = String(val).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+      return m ? parseFloat(m[0]) : null;
+    }
+
+    function _studyAutoStatus(m) {
+      if (m && m.status && m.statusText) return { tone: m.status, text: m.statusText };
+      const label = String((m && m.label) || '');
+      const num = _studyParseNum(m && m.value);
+      if (num === null) return null;
+
+      if (/10Y|금리차|스프레드/.test(label) && !/하이일드|OAS|신용/.test(label)) {
+        if (num >= 0.3 && num <= 1.8) return { tone: 'good', text: '정상 (+)' };
+        if (num >= 0 && num < 0.3) return { tone: 'warn', text: '0% 근접 주의' };
+        if (num > 1.8) return { tone: 'warn', text: '격차 과대' };
+        return { tone: 'danger', text: '역전 경계' };
+      }
+      if (/10년물|국채 10년/.test(label)) {
+        if (num < 4.2) return { tone: 'good', text: '안정권' };
+        if (num < 4.7) return { tone: 'warn', text: '다소 높음' };
+        return { tone: 'danger', text: '할인율 부담' };
+      }
+      if (/VIX/.test(label)) {
+        if (num < 20) return { tone: 'good', text: '안정' };
+        if (num < 25) return { tone: 'warn', text: '경계' };
+        return { tone: 'danger', text: '공포 구간' };
+      }
+      if (/하이일드|OAS/.test(label)) {
+        if (num < 3.8) return { tone: 'good', text: '신용 안정' };
+        if (num < 4.8) return { tone: 'warn', text: '주의' };
+        return { tone: 'danger', text: '신용 경계' };
+      }
+      if (/체온|공포·탐욕|공탐/.test(label)) {
+        if (num < 30) return { tone: 'danger', text: '극단 공포' };
+        if (num < 45) return { tone: 'warn', text: '위축 · 공포' };
+        if (num <= 60) return { tone: 'good', text: '중립 · 균형' };
+        if (num <= 75) return { tone: 'warn', text: '탐욕 주의' };
+        return { tone: 'danger', text: '과열 경계' };
+      }
+      if (/원\/달러|환율/.test(label)) {
+        if (num < 1320) return { tone: 'good', text: '안정' };
+        if (num < 1400) return { tone: 'warn', text: '다소 높음' };
+        return { tone: 'danger', text: '고환율 부담' };
+      }
+      if (/DXY|달러인덱스/.test(label)) {
+        if (num < 100) return { tone: 'good', text: '약달러 우호' };
+        if (num < 105) return { tone: 'warn', text: '강보합' };
+        return { tone: 'danger', text: '강달러 압박' };
+      }
+      if (/20일선 상회|정배열 비율/.test(label)) {
+        if (/20일선/.test(label)) {
+          if (num >= 60) return { tone: 'good', text: '체력 양호' };
+          if (num >= 40) return { tone: 'warn', text: '혼조' };
+          return { tone: 'danger', text: '체력 약화' };
+        }
+        if (num >= 15) return { tone: 'good', text: '추세 확산' };
+        if (num >= 7) return { tone: 'warn', text: '선별 장세' };
+        return { tone: 'danger', text: '추세 위축' };
+      }
+      if (/신용잔고/.test(label)) {
+        if (num < 20) return { tone: 'good', text: '여유' };
+        if (num < 25) return { tone: 'warn', text: '다소 높음' };
+        return { tone: 'danger', text: '반대매매 주의' };
+      }
+      return null;
+    }
+
+    function _studyToneBadgeHtml(tone, text) {
+      const cls = tone === 'good' ? 'study-tone-good' : tone === 'warn' ? 'study-tone-warn' : tone === 'danger' ? 'study-tone-danger' : 'study-tone-neutral';
+      return `<span class="study-tone-badge ${cls}"><span class="study-tone-dot"></span>${escapeHtml(text)}</span>`;
+    }
+
+    function renderStudyVisualDiagram(spec, liveMetrics) {
+      if (!spec || !spec.type) return '';
+      const toneHex = { good: '#10b981', warn: '#f59e0b', danger: '#f43f5e', blue: '#3b82f6', neutral: '#64748b' };
+
+      if (spec.type === 'gauge') {
+        const zones = spec.zones || [];
+        const totalW = 600;
+        const barX = 24, barY = 44, barW = 552, barH = 26;
+        let curX = barX;
+        const rects = zones.map(z => {
+          const w = barW * (z.pct || (1 / zones.length));
+          const fill = toneHex[z.tone] || '#64748b';
+          const mid = curX + w / 2;
+          const out = `
+            <rect x="${curX.toFixed(1)}" y="${barY}" width="${Math.max(2, w - 2).toFixed(1)}" height="${barH}" rx="4" fill="${fill}" fill-opacity="0.82"/>
+            <text x="${mid.toFixed(1)}" y="${barY + 17}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">${escapeHtml(z.label)}</text>
+            <text x="${mid.toFixed(1)}" y="${barY + 46}" text-anchor="middle" font-size="10.5" class="study-svg-text-sub">${escapeHtml(z.range || '')}</text>
+          `;
+          curX += w;
+          return out;
+        }).join('');
+
+        let markerHtml = '';
+        if (spec.liveMetricIdx !== undefined && Array.isArray(liveMetrics) && liveMetrics[spec.liveMetricIdx]) {
+          const liveVal = _studyParseNum(liveMetrics[spec.liveMetricIdx].value);
+          if (liveVal !== null && typeof spec.min === 'number' && typeof spec.max === 'number' && spec.max > spec.min) {
+            const ratio = Math.max(0.03, Math.min(0.97, (liveVal - spec.min) / (spec.max - spec.min)));
+            const mx = barX + barW * ratio;
+            markerHtml = `
+              <line x1="${mx.toFixed(1)}" y1="${barY - 12}" x2="${mx.toFixed(1)}" y2="${barY + barH + 4}" stroke="#3b82f6" stroke-width="2.5"/>
+              <polygon points="${(mx - 6).toFixed(1)},${barY - 16} ${(mx + 6).toFixed(1)},${barY - 16} ${mx.toFixed(1)},${barY - 7}" fill="#3b82f6"/>
+              <text x="${mx.toFixed(1)}" y="${barY - 22}" text-anchor="middle" font-size="11" font-weight="700" fill="#60a5fa">현재 ${escapeHtml(String(liveMetrics[spec.liveMetricIdx].value))}</text>
+            `;
+          }
+        }
+
+        return `
+          <div class="study-svg-wrap">
+            <svg viewBox="0 0 ${totalW} 106" role="img" aria-label="${escapeHtml(spec.title || '구간 게이지')}">
+              ${markerHtml}
+              ${rects}
+            </svg>
+          </div>
+          ${spec.caption ? `<p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(spec.caption)}</p>` : ''}
+        `;
+      }
+
+      if (spec.type === 'curve') {
+        const W = 600, H = 190, padL = 48, padR = 24, padT = 26, padB = 34;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const xLabels = spec.xLabels || [];
+        const series = spec.series || [];
+        const allY = series.flatMap(s => s.pts || []);
+        const minY = spec.minY !== undefined ? spec.minY : Math.min(...allY) - 5;
+        const maxY = spec.maxY !== undefined ? spec.maxY : Math.max(...allY) + 5;
+        const spanY = Math.max(1, maxY - minY);
+
+        const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
+          const y = padT + plotH * r;
+          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="study-svg-grid" stroke-dasharray="3 3"/>`;
+        }).join('');
+
+        const xTicks = xLabels.map((lbl, idx) => {
+          const x = padL + (xLabels.length > 1 ? (plotW * idx / (xLabels.length - 1)) : plotW / 2);
+          return `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10.5" class="study-svg-text-sub">${escapeHtml(lbl)}</text>`;
+        }).join('');
+
+        const paths = series.map(s => {
+          const pts = s.pts || [];
+          const col = toneHex[s.tone] || '#3b82f6';
+          const coords = pts.map((v, idx) => {
+            const x = padL + (pts.length > 1 ? (plotW * idx / (pts.length - 1)) : 0);
+            const y = padT + plotH * (1 - (v - minY) / spanY);
+            return [x, y];
+          });
+          const d = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
+          const last = coords[coords.length - 1] || [padL, padT];
+          const dash = s.dashed ? ' stroke-dasharray="6 4"' : '';
+          return `
+            <path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${dash}/>
+            <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="${col}"/>
+          `;
+        }).join('');
+
+        const legend = series.map((s, idx) => {
+          const col = toneHex[s.tone] || '#3b82f6';
+          const lx = padL + idx * 175;
+          return `
+            <rect x="${lx}" y="6" width="12" height="4" rx="2" fill="${col}"/>
+            <text x="${lx + 17}" y="12" font-size="11" font-weight="700" class="study-svg-text-main">${escapeHtml(s.label)}</text>
+          `;
+        }).join('');
+
+        return `
+          <div class="study-svg-wrap">
+            <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(spec.title || '비교 그래프')}">
+              ${legend}
+              ${gridLines}
+              ${paths}
+              ${xTicks}
+            </svg>
+          </div>
+          ${spec.caption ? `<p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(spec.caption)}</p>` : ''}
+        `;
+      }
+
+      if (spec.type === 'bars') {
+        const items = spec.items || [];
+        const W = 600, rowH = 34, topPad = 14;
+        const H = topPad + items.length * rowH + 10;
+        const labelW = 148, barMaxW = 330;
+        const maxVal = spec.maxVal || Math.max(...items.map(i => i.val || 0), 1);
+
+        const rows = items.map((it, idx) => {
+          const y = topPad + idx * rowH;
+          const bw = Math.max(8, (it.val / maxVal) * barMaxW);
+          const col = toneHex[it.tone] || '#3b82f6';
+          return `
+            <text x="${labelW - 10}" y="${y + 17}" text-anchor="end" font-size="11.5" font-weight="600" class="study-svg-text-main">${escapeHtml(it.label)}</text>
+            <rect x="${labelW}" y="${y + 4}" width="${barMaxW}" height="18" rx="5" fill="rgba(148,163,184,0.12)"/>
+            <rect x="${labelW}" y="${y + 4}" width="${bw.toFixed(1)}" height="18" rx="5" fill="${col}" fill-opacity="0.86"/>
+            <text x="${(labelW + bw + 8).toFixed(1)}" y="${y + 17}" font-size="11.5" font-weight="700" class="study-svg-text-main">${escapeHtml(it.valText || String(it.val))}</text>
+          `;
+        }).join('');
+
+        return `
+          <div class="study-svg-wrap">
+            <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(spec.title || '막대 그래프')}">
+              ${rows}
+            </svg>
+          </div>
+          ${spec.caption ? `<p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(spec.caption)}</p>` : ''}
+        `;
+      }
+
+      if (spec.type === 'zones') {
+        const levels = spec.levels || [];
+        const W = 600, rowH = 38, pad = 12;
+        const H = pad * 2 + levels.length * rowH;
+        const rows = levels.map((lv, idx) => {
+          const y = pad + idx * rowH;
+          const col = toneHex[lv.tone] || '#64748b';
+          return `
+            <rect x="16" y="${y}" width="568" height="32" rx="7" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-opacity="0.45" stroke-width="1.2"/>
+            <rect x="16" y="${y}" width="6" height="32" rx="3" fill="${col}"/>
+            <text x="34" y="${y + 20}" font-size="12" font-weight="700" class="study-svg-text-main">${escapeHtml(lv.zone)}</text>
+            <text x="200" y="${y + 20}" font-size="11.5" class="study-svg-text-sub">${escapeHtml(lv.desc)}</text>
+            <text x="572" y="${y + 20}" text-anchor="end" font-size="11.5" font-weight="700" fill="${col}">${escapeHtml(lv.action || '')}</text>
+          `;
+        }).join('');
+
+        return `
+          <div class="study-svg-wrap">
+            <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(spec.title || '구간 구조도')}">
+              ${rows}
+            </svg>
+          </div>
+          ${spec.caption ? `<p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(spec.caption)}</p>` : ''}
+        `;
+      }
+
+      if (spec.type === 'matrix') {
+        const cells = spec.cells || [];
+        return `
+          <div class="study-matrix-grid">
+            ${cells.map(c => `
+              <div class="study-matrix-cell space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13px] font-bold text-white">${escapeHtml(c.title)}</span>
+                  ${_studyToneBadgeHtml(c.tone || 'neutral', c.badge || '')}
+                </div>
+                <p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(c.desc)}</p>
+              </div>
+            `).join('')}
+          </div>
+          ${spec.caption ? `<p class="text-[12px] text-gray-400 leading-relaxed">${escapeHtml(spec.caption)}</p>` : ''}
+        `;
+      }
+      return '';
+    }
+
+    function renderStudySignalTable(tbl, ann) {
+      if (!tbl || !Array.isArray(tbl.rows) || !tbl.rows.length) return '';
+      const headers = tbl.headers || [];
+      return `
+        <div class="text-xs font-bold text-white flex items-center gap-2">
+          <svg class="w-4 h-4 shrink-0 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+          <span>${escapeHtml(tbl.title || '한눈에 보는 기준표')}</span>
+        </div>
+        <div class="study-signal-table-wrap">
+          <table class="study-signal-table">
+            <thead>
+              <tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${tbl.rows.map(r => {
+                const cols = r.cols || [];
+                return `<tr>${cols.map((c, idx) => {
+                  if (idx === 0 && r.tone) {
+                    return `<td>${_studyToneBadgeHtml(r.tone, c)}</td>`;
+                  }
+                  return `<td>${ann(c)}</td>`;
+                }).join('')}</tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    const STUDY_NOTES_V2_UPGRADE = {
+      'routine': {
+        subtitle: '처음 모모포트에 들어왔다면 딱 3분, 이 3단계 순서만 보면 됩니다.',
+        quickTake: '모모포트는 "지금 사도 되는 시장인가(날씨) → 어떤 종목이 추세를 탔나(후보) → 어디서 멈출 것인가(방어선)" 딱 3단계로 봅니다. 종목부터 바로 고르지 마세요.',
+        summary: [
+          '1단계(시장 날씨): 시장 체온과 공포·탐욕 지수로 오늘 공격할 날인지, 현금을 지킬 날인지 먼저 정합니다.',
+          '2단계(종목 추림): 주봉 정배열 "초입" 탭에서 매수 밴드 안에 있는 종목만 좁혀 봅니다.',
+          '3단계(방어선 확인): 매수 버튼을 누르기 전에 주봉 ATR 방어선(-%)을 먼저 보고 손절 금액을 정합니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '모모포트 3분 실전 루틴 순서',
+          levels: [
+            { zone: '1단계 · 시장 날씨', desc: '시장 체온 · 공탐 · 20일선 상회 비율 확인', action: '비중 결정', tone: 'blue' },
+            { zone: '2단계 · 초입 후보', desc: '주봉 정배열 초입 중 매수 밴드 안 종목 선별', action: '자리 확인', tone: 'good' },
+            { zone: '3단계 · 방어선 계산', desc: '주봉 ATR 방어선 거리로 1회 손실 한도 계산', action: '수량 결정', tone: 'warn' },
+            { zone: '4단계 · 장 마감 복기', desc: '장중 흔들림 무시, 15:30 종가 기준으로만 판단', action: '원칙 유지', tone: 'neutral' }
+          ]
+        },
+        signalTable: {
+          title: '초보자용 모모포트 3분 체크표',
+          headers: ['순서', '확인할 화면', '통과 기준', '아니라면?'],
+          rows: [
+            { tone: 'good', cols: ['1. 날씨', '시장 체온 · 공탐', '체온 45~65pt · 20일선 50% 이상', '현금 비중 확대 · 소액만'] },
+            { tone: 'good', cols: ['2. 종목', '초입 탭 · 매수밴드', '매수밴드 안 + B등급 우선', '이미 급등했다면 관망 기록'] },
+            { tone: 'warn', cols: ['3. 방어선', '종목 상세 · ATR', '방어선까지 손실액 감당 가능', '수량을 줄여서 진입'] }
+          ]
+        },
+        actionTip: '오늘 장이 끝나면 [시장 체온 → 초입 탭 → 매수밴드 안 종목] 딱 3화면만 3분 동안 훑는 습관부터 시작하세요.'
+      },
+      'market-cap': {
+        subtitle: '1만 원짜리 주식이 10만 원짜리보다 싼 게 아닙니다. 회사의 진짜 덩치는 시가총액입니다.',
+        quickTake: '주가는 "피자 한 조각 가격"이고, 시가총액은 "피자 한 판 전체 가격"입니다. 조각이 작게 잘려 있다고 피자가 싼 게 아닙니다.',
+        summary: [
+          '시가총액 = 주가 × 전체 주식 수입니다. 주가가 5,000원이어도 주식 수가 1억 주면 5,000억짜리 회사입니다.',
+          '모모포트는 시가총액 2,000억 원 이상만 추립니다. 너무 작은 종목은 세력 한 번에 크게 흔들려 추세 규칙이 잘 안 먹히기 때문입니다.',
+          '같은 호재라도 시총 3,000억 중소형주는 크게 오르지만, 시총 50조 대형주는 무겁게 움직입니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '주가 착시 비교: A사(1만 원) vs B사(10만 원)',
+          maxVal: 10000,
+          items: [
+            { label: 'A사 (주가 1만원 × 1억주)', val: 10000, valText: '시총 1조원 (더 비싼 회사)', tone: 'warn' },
+            { label: 'B사 (주가 10만원 × 200만주)', val: 2000, valText: '시총 2,000억원 (더 작은 회사)', tone: 'good' },
+            { label: '모모포트 최소 기준선', val: 2000, valText: '2,000억원 이상만 스캔', tone: 'blue' }
+          ],
+          caption: '주가 숫자만 보면 A사가 10배 싸 보이지만, 실제로는 A사가 5배 더 큰 회사입니다.'
+        },
+        signalTable: {
+          title: '시가총액 구간별 움직임 특징',
+          headers: ['시총 구간', '특징', '모모포트 기준'],
+          rows: [
+            { tone: 'danger', cols: ['2,000억 미만', '거래 얇고 급등락 심함 · 작전 취약', '자동 제외'] },
+            { tone: 'good', cols: ['2,000억 ~ 2조', '실적·수급 붙으면 추세 탄력 가장 좋음', '핵심 주도주 구간'] },
+            { tone: 'neutral', cols: ['2조 ~ 10조', '기관·외국인 수급 안정적 · 완만한 추세', '중대형 주도주'] },
+            { tone: 'warn', cols: ['10조 이상', '지수·외국인 수급에 크게 좌우됨', '거시 환경과 함께 판단'] }
+          ]
+        },
+        actionTip: '종목을 볼 때 주가 숫자보다 "시총이 몇 천억~몇 조인지"를 먼저 확인하면 싼 착시를 피할 수 있습니다.'
+      },
+      'moving-average': {
+        subtitle: '주가의 흔들림을 걷어내고 "진짜 방향"만 보여주는 선, 그게 이동평균선입니다.',
+        quickTake: '정배열은 "단기·중기·장기 산 사람이 모두 수익 중"이라 팔 사람(본전 매물)이 적은 상태이고, 역배열은 위에 물린 사람이 산더미처럼 쌓인 상태입니다.',
+        summary: [
+          '주봉 4·13·26·52주선은 각각 1개월·3개월·6개월·1년 평균 매수가입니다.',
+          '4주 > 13주 > 26주 > 52주 순서로 나란히 올라가는 "완전정배열"은 시간대별 투자자가 모두 수익이라 추세가 잘 이어집니다.',
+          '모모포트는 일봉의 하루짜리 속임수를 거르기 위해 "주봉 4선 완전정배열"을 뼈대로 씁니다.'
+        ],
+        visual: {
+          type: 'curve',
+          title: '주봉 완전정배열(상승) vs 역배열(하락) 구조',
+          xLabels: ['1월', '2월', '3월', '4월', '5월', '6월'],
+          minY: 30,
+          maxY: 110,
+          series: [
+            { label: '4주선 (1개월 · 맨 위)', pts: [58, 66, 75, 84, 94, 104], tone: 'good' },
+            { label: '13주선 (3개월)', pts: [52, 58, 65, 73, 81, 90], tone: 'blue' },
+            { label: '26주선 (6개월)', pts: [46, 50, 55, 62, 69, 77], tone: 'warn' },
+            { label: '52주선 (1년 · 바닥 지지)', pts: [40, 42, 45, 49, 54, 60], tone: 'neutral', dashed: true }
+          ],
+          caption: '위에서부터 4주 → 13주 → 26주 → 52주 순서로 벌어지며 우상향할 때 가장 강한 추세가 나옵니다.'
+        },
+        signalTable: {
+          title: '정배열 상태별 해석표',
+          headers: ['상태', '선 배열 모습', '투자자 심리', '모모포트 대응'],
+          rows: [
+            { tone: 'good', cols: ['완전정배열 (초입)', '4 > 13 > 26 > 52주 막 완성', '모두 수익 전환 · 매물 소화 끝', '핵심 관심 · 매수밴드 대기'] },
+            { tone: 'blue', cols: ['정배열 확산 (진행)', '선 간격이 넓어지며 상승 지속', '추세 추종 자금 유입', '보유 지속 · 방어선 상향'] },
+            { tone: 'warn', cols: ['이격 과열', '주가가 4주선에서 너무 멀어짐', '단기 차익실현 욕구 증가', '신규 추격 금지 · 눌림 대기'] },
+            { tone: 'danger', cols: ['역배열', '52 > 26 > 13 > 4주', '위에 물린 본전 매물 가득', '신규 진입 제외'] }
+          ]
+        },
+        actionTip: '"많이 떨어져서 싸 보인다"는 역배열 종목보다, 주봉 4선이 위에서 아래로 가지런히 선 정배열 종목만 후보에 올리세요.'
+      },
+      'volume': {
+        subtitle: '가격은 "어디로 갔나"를, 거래량은 "진짜 돈이 들어왔나"를 보여줍니다.',
+        quickTake: '거래량 없는 주가 상승은 "빈 도로에서 혼자 달리는 차"와 같아 금방 멈춥니다. 큰 돈(거래대금)이 붙어야 진짜 추세가 시작됩니다.',
+        summary: [
+          '주가가 오를 때 거래량이 평소보다 늘어나면 "비싸도 사겠다는 힘"이 강하다는 뜻입니다.',
+          '반대로 주가가 조정을 받을 때 거래량이 뚝 줄어들면, 큰손은 안 팔고 소수만 흔들리는 "건강한 숨고르기"일 가능성이 높습니다.',
+          '고점에서 거래량이 터지는데 긴 윗꼬리 음봉이 나오면 세력이 물량을 넘긴 경고 신호입니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '거래량 패턴별 신뢰도 비교',
+          maxVal: 100,
+          items: [
+            { label: '돌파 + 거래량 2배 급증', val: 95, valText: '신뢰도 최상 (진짜 돌파)', tone: 'good' },
+            { label: '눌림목 + 거래량 급감', val: 85, valText: '건강한 조정 (매수 대기)', tone: 'blue' },
+            { label: '돌파 + 거래량 바닥', val: 35, valText: '속임수 주의 (탄력 약함)', tone: 'warn' },
+            { label: '고점 대량거래 장대음봉', val: 15, valText: '분배 경고 (이탈 주의)', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '주가 × 거래량 4가지 조합 한눈에 보기',
+          headers: ['조합', '시장 의미', '대응 방법'],
+          rows: [
+            { tone: 'good', cols: ['상승 + 거래량 증가', '진짜 매수세 유입 · 추세 강화', '주도주 후보로 집중'] },
+            { tone: 'good', cols: ['하락(눌림) + 거래량 감소', '큰손 이탈 없는 건강한 숨고르기', '매수밴드 지지 확인'] },
+            { tone: 'warn', cols: ['상승 + 거래량 감소', '힘 빠진 반등 · 금방 꺾일 위험', '추격 매수 자제'] },
+            { tone: 'danger', cols: ['하락 + 거래량 폭증', '기관·외국인 투매 · 추세 훼손', '방어선 이탈 시 즉시 대응'] }
+          ]
+        },
+        actionTip: '종목이 하루 5% 올랐을 때 "거래대금이 평소보다 붙었는지"부터 먼저 확인하세요.'
+      },
+      'per-pbr': {
+        subtitle: 'PER은 "본전 뽑는 데 걸리는 햇수", ROE는 "내 돈으로 얼마나 잘 버는가"입니다.',
+        quickTake: 'PER이 낮다고 무조건 싼 게 아닙니다. 장사가 망해가는 가게(이익 감소)는 PER 5배여도 비싸고, 매년 2배 크는 회사는 PER 25배여도 쌉니다.',
+        summary: [
+          'PER(주가수익비율): 지금 이익으로 회사 몸값을 몇 년 만에 버는가. 숫자가 낮을수록 싸 보이지만 "내년 이익"이 줄면 함정입니다.',
+          'PBR(주가순자산비율): 회사 청산가치 대비 주가. PBR 1배 미만은 장부가보다 싸지만, 돈을 못 벌면(저ROE) 몇 년째 그대로입니다.',
+          'ROE(자기자본이익률): 주주 돈으로 연 몇 %를 버는지. 보통 ROE 10~15% 이상을 유지하는 회사가 우량주입니다.'
+        ],
+        visual: {
+          type: 'matrix',
+          title: 'PER × ROE 4분면 (싸고 좋은 주식 찾기)',
+          cells: [
+            { title: '저PER + 고ROE (10%↑)', badge: '알짜 저평가', tone: 'good', desc: '돈도 잘 버는데 시장이 아직 덜 알아본 자리. 수급만 붙으면 재평가 폭이 큽니다.' },
+            { title: '고PER + 고ROE (성장주)', badge: '주도주 구간', tone: 'blue', desc: '비싸 보이지만 이익이 빠르게 커서 정당화되는 자리. 추세·실적 유지가 핵심입니다.' },
+            { title: '저PER + 저ROE (5%↓)', badge: '가치 함정', tone: 'warn', desc: '숫자만 싸 보일 뿐 성장 동력이 없어 수년째 주가가 제자리인 경우가 많습니다.' },
+            { title: '고PER + 적자/저ROE', badge: '고평가 위험', tone: 'danger', desc: '기대감만으로 오른 상태. 테마가 식으면 낙폭이 가장 큽니다.' }
+          ]
+        },
+        signalTable: {
+          title: '밸류에이션 지표 초보자 기준선',
+          headers: ['지표', '쉬운 뜻', '일반적 우량 기준', '주의할 함정'],
+          rows: [
+            { tone: 'good', cols: ['PER', '이익 대비 몸값(년)', '업종 평균 이하 + 이익 성장', '일회성 이익으로 착시 저PER'] },
+            { tone: 'neutral', cols: ['PBR', '재산 대비 몸값(배)', 'ROE와 함께 비교 (1배 기준)', '적자 지속 시 저PBR 의미 없음'] },
+            { tone: 'good', cols: ['ROE', '자본 수익률(%)', '10% 이상 꾸준히 유지', '빚을 과하게 늘려 만든 고ROE'] }
+          ]
+        },
+        actionTip: 'PER 숫자 하나만 보지 말고, 반드시 "영업이익이 전년보다 늘고 있는지(실적 배지)"와 짝지어 보세요.'
+      },
+      'dividend': {
+        subtitle: '배당·자사주·유상증자 공시는 주가가 움직이는 숨은 트리거입니다.',
+        quickTake: '배당락 날 주가가 떨어지는 건 망해서가 아니라 배당금만큼 빠진 것이고, 유상증자·CB는 기존 주주 지분을 쪼개는 악재인 경우가 많습니다.',
+        summary: [
+          '배당락일에는 배당 받을 권리가 사라져 주가가 배당률만큼 낮게 시작하는 게 정상입니다.',
+          '자사주 매입·소각은 시중 주식 수를 줄여 주당 가치를 높이는 대표적 호재지만, 매입이 끝나면 수급 공백이 생길 수 있습니다.',
+          '유상증자(운영자금·빚 갚기용)와 전환사채(CB) 발행은 주식 수가 늘어나 기존 주주에게 불리한 경우가 대부분입니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '주요 공시별 주가 우호도 (일반적 경향)',
+          maxVal: 100,
+          items: [
+            { label: '자사주 매입 + 소각', val: 92, valText: '강한 호재 (주식 수 감소)', tone: 'good' },
+            { label: '배당 확대 · 무상증자(단기)', val: 72, valText: '우호 (실적 동반 시)', tone: 'blue' },
+            { label: '시설투자 유상증자', val: 45, valText: '단기 악재 · 중기 검증', tone: 'warn' },
+            { label: '운영자금 유증 · CB/BW', val: 15, valText: '강한 악재 (지분 희석)', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '공시 4대장 한눈에 구분하기',
+          headers: ['공시 유형', '주주 입장에서 뜻', '주의 포인트'],
+          rows: [
+            { tone: 'good', cols: ['자사주 소각', '회사 돈으로 주식을 사서 영구 삭제', '단순 보유보다 "소각" 명시 여부 확인'] },
+            { tone: 'neutral', cols: ['배당락', '배당 받을 권리가 끝난 다음날', '배당률만큼 시초가 하락은 정상'] },
+            { tone: 'warn', cols: ['자사주 매입 종료', '회사가 사주던 매수세 종료', '종료 직후 단기 눌림 주의'] },
+            { tone: 'danger', cols: ['유상증자 · CB', '새 주식을 찍어 돈 빌리기', '채무상환·운영자금 목적이면 회피'] }
+          ]
+        },
+        actionTip: '보유 종목에 "유상증자"나 "전환사채(CB)" 공시가 뜨면 자금 목적(시설투자 vs 빚 갚기)부터 바로 확인하세요.'
+      },
+      'tax-isa': {
+        subtitle: '같은 수익을 내도 계좌만 잘 고르면 세금이 수백만 원 달라집니다.',
+        quickTake: '국내 주식 매매차익은 일반 계좌도 비과세지만, "배당금·국내 상장 해외 ETF"는 일반 계좌에서 15.4%를 뗍니다. ISA·연금저축으로 옮기면 세금을 크게 줄일 수 있습니다.',
+        summary: [
+          '일반 계좌: 국내 개별주식 차익은 비과세(대주주 제외)지만, 배당과 해외지수 ETF(예: S&P500) 수익에는 15.4% 배당소득세가 붙습니다.',
+          'ISA(중개형): 3년 유지 시 순이익 200만 원(서민형 400만 원)까지 비과세, 초과분도 9.9% 분리과세 + 손익통산 혜택이 큽니다.',
+          '연금저축·IRP: 세액공제(연 최대 900만 원 한도) + 과세이연으로 복리 효과가 극대화되지만 만 55세 이후 수령 조건이 있습니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '계좌별 세금 부담 비교 (배당 · 해외ETF 수익 기준)',
+          maxVal: 22,
+          items: [
+            { label: '미국 직투 양도세 (250만 초과)', val: 22, valText: '22% (분리과세)', tone: 'danger' },
+            { label: '일반 계좌 배당 · 해외ETF', val: 15.4, valText: '15.4% (종합과세 합산)', tone: 'warn' },
+            { label: 'ISA 초과분 (비과세 한도 후)', val: 9.9, valText: '9.9% 분리과세 + 손익통산', tone: 'blue' },
+            { label: '연금저축 수령 시 (55세↑)', val: 4.4, valText: '3.3~5.5% 저율 과세', tone: 'good' }
+          ]
+        },
+        signalTable: {
+          title: '내 투자 스타일별 계좌 배치표',
+          headers: ['계좌', '넣으면 유리한 자산', '핵심 장점', '주의점'],
+          rows: [
+            { tone: 'neutral', cols: ['일반 계좌', '국내 개별주식 단기·스윙', '매매차익 비과세 · 입출금 자유', '배당·ETF 15.4% 과세'] },
+            { tone: 'good', cols: ['중개형 ISA', '배당주 · 국내상장 해외ETF', '손익통산 + 비과세 + 9.9%', '최소 3년 유지 필요'] },
+            { tone: 'good', cols: ['연금저축/IRP', '장기 지수 ETF 적립', '세액공제 + 과세이연 복리', '중도 해지 시 세금 추징'] }
+          ]
+        },
+        actionTip: '국내 개별주식은 일반 계좌, 배당주와 해외 ETF는 ISA·연금저축에 나눠 담는 것만으로도 연간 수익률이 달라집니다.'
+      },
+      'auction-gap': {
+        subtitle: '아침 9시 땡 하자마자 +7% 갭상승한 종목을 따라 사면 왜 물릴까요?',
+        quickTake: '시초가 갭상승은 밤사이 뉴스에 흥분한 주문이 한꺼번에 몰린 가격입니다. 9시~9시 20분엔 기존 보유자들이 차익을 던지는 경우가 많아, 바로 따라 사면 고점에 물리기 쉽습니다.',
+        summary: [
+          '동시호가(08:30~09:00)는 주문을 모아 단일 시초가를 정하는 시간이라 허수 주문이 섞이기 쉽습니다.',
+          '+5% 이상 크게 떠서 시작한 갭상승 종목은 시초가가 그날 최고가(음봉)로 끝나는 확률이 높습니다.',
+          '모모포트가 장중 흔들림을 걸러내고 "15:30 정규장 종가"로만 단계를 확정하는 이유도 아침 노이즈를 피하기 위해서입니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '장 시작 갭상승 대응 구간',
+          levels: [
+            { zone: '+5% 이상 급등 갭', desc: '밤사이 호재 선반영 · 차익 매물 출회 위험 큼', action: '시초가 추격 금지', tone: 'danger' },
+            { zone: '+2% ~ +5% 갭', desc: '9:30 이후 시초가 지지 여부 확인 필요', action: '눌림 확인 후 접근', tone: 'warn' },
+            { zone: '0% ~ +2% 소폭 갭', desc: '과열 없이 자연스러운 출발 · 매수밴드 안', action: '분할 진입 가능', tone: 'good' }
+          ]
+        },
+        signalTable: {
+          title: '시간대별 매매 주의표',
+          headers: ['시간대', '특징', '초보자 실전 규칙'],
+          rows: [
+            { tone: 'danger', cols: ['08:30~09:00 동시호가', '허수 주문 많아 예상체결가 급변', '예상가 보고 미리 시장가 금지'] },
+            { tone: 'warn', cols: ['09:00~09:20 장 초반', '변동성 최대 · 속임수 급등락 잦음', '20분 지켜본 뒤 방향 확인'] },
+            { tone: 'good', cols: ['14:30~15:20 장 후반', '당일 진짜 수급·종가 윤곽 확정', '가장 안전한 진입·손절 판단 시간'] }
+          ]
+        },
+        actionTip: '아침에 뉴스 보고 급히 사고 싶다면 9시 20분까지 딱 20분만 참아 보세요. 고점 추격의 절반 이상을 줄일 수 있습니다.'
+      },
+      'cpi-pce': {
+        subtitle: '물가가 예상보다 높게 나오면 왜 주식 시장이 바로 출렁일까요?',
+        quickTake: '물가(CPI·PCE)는 연준의 "금리 버튼"을 누르는 스위치입니다. 물가가 안 잡히면 금리를 못 내리고(또는 올리고), 그러면 주식 시장에 풀릴 돈이 줄어듭니다.',
+        summary: [
+          'CPI(소비자물가)는 매달 중순 발표돼 시장이 가장 민감하게 반응하고, PCE(개인소비지출 물가)는 연준이 실제 금리 결정에 더 중시합니다.',
+          '핵심은 "절대 숫자"보다 "시장 예상치(컨센서스)보다 높았나, 낮았나"와 "근원(Core, 에너지·식품 제외) 물가"가 꺾였는지입니다.',
+          '물가가 연준 목표(2%) 쪽으로 식어가면 금리 인하 기대가 커지며 성장주에 우호적입니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: '미국 근원 물가(Core CPI/PCE) 연준 목표 구간',
+          zones: [
+            { label: '디플레 우려', range: '1.5% 미만', pct: 0.2, tone: 'warn' },
+            { label: '연준 목표 (최적)', range: '2.0% ~ 2.5%', pct: 0.3, tone: 'good' },
+            { label: '끈적한 물가 (경계)', range: '2.5% ~ 3.5%', pct: 0.25, tone: 'warn' },
+            { label: '고물가 (긴축 부담)', range: '3.5% 이상', pct: 0.25, tone: 'danger' }
+          ],
+          caption: '근원 물가가 2%대 초중반으로 내려오면 금리 부담이 줄고, 3%를 넘겨 재상승하면 금리 인상·동결 공포가 커집니다.'
+        },
+        signalTable: {
+          title: '물가 발표일 시장 반응 공식',
+          headers: ['발표 결과', '국채금리 반응', '주식 시장 영향'],
+          rows: [
+            { tone: 'good', cols: ['예상치 하회 (둔화)', '금리 하락', '인하 기대 확대 · 기술주/성장주 강세'] },
+            { tone: 'neutral', cols: ['예상치 부합', '변동 제한', '불확실성 해소 · 종목별 실적 장세'] },
+            { tone: 'danger', cols: ['예상치 상회 (재반등)', '금리 급등', '할인율 부담 · 성장주/고밸류 조정'] }
+          ]
+        },
+        actionTip: 'CPI 발표 밤에는 헤드라인 숫자보다 "근원(Core) 전월비(MoM)가 예상보다 낮았는가" 한 줄만 보시면 됩니다.'
+      },
+      'fx': {
+        subtitle: '원/달러 환율이 급등하면 왜 코스피가 약해질까요?',
+        quickTake: '외국인은 달러로 한국 주식을 삽니다. 환율이 급등(원화 약세)하면 주가가 그대로여도 달러로 환전할 때 손해를 보기 때문에, 외국인이 주식을 팔고 나가기 쉽습니다.',
+        summary: [
+          '수출 기업(반도체·자동차·조선)은 달러를 벌어와 원화로 바꾸니 환율이 높으면 이익은 늘지만, "너무 빨리 오를 때"는 외국인 매도가 먼저 나옵니다.',
+          '환율이 1,350원대에서 천천히 안정되면 수출주에 좋지만, 하루 10~20원씩 급등하면 코스피 수급이 급격히 식습니다.',
+          '반대로 고점에서 환율이 하락(원화 강세) 전환하면 외국인 자금이 한국 장으로 돌아오는 강력한 신호가 됩니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: '원/달러 환율 구간별 외국인 수급 체감',
+          liveMetricIdx: 0,
+          min: 1200,
+          max: 1500,
+          zones: [
+            { label: '외인 유입 우호', range: '~1,320원', pct: 0.35, tone: 'good' },
+            { label: '수출주 유리 · 중립', range: '1,320~1,400원', pct: 0.35, tone: 'warn' },
+            { label: '외인 이탈 경계', range: '1,400원 이상', pct: 0.30, tone: 'danger' }
+          ],
+          caption: '절대 레벨과 함께 "최근 1개월 급등 여부"를 같이 보세요. 급등 후 꺾일 때가 외국인 매수 전환점인 경우가 많습니다.'
+        },
+        signalTable: {
+          title: '환율 움직임별 한국 증시 영향표',
+          headers: ['환율 흐름', '외국인 수급', '유리한 업종 / 대응'],
+          rows: [
+            { tone: 'good', cols: ['하락 안정 (원화 강세)', '외국인 순매수 유입', '코스피 대형주 · 내수/항공 우호'] },
+            { tone: 'warn', cols: ['높은 수준에서 횡보', '종목별 선별 대응', '수출주(반도체·조선·자동차) 실적 수혜'] },
+            { tone: 'danger', cols: ['단기 급등 (원화 급락)', '외국인 대규모 매도', '지수 변동성 확대 · 공격 매수 자제'] }
+          ]
+        },
+        actionTip: '아침 장 시작 전 원/달러 환율이 전일 대비 +10원 이상 뛰었으면, 외국인 매도 가능성을 열어두고 추격 매수를 아끼세요.'
+      },
+      'oil': {
+        subtitle: '유가가 오르는 건 호재일까요, 악재일까요? "이유"가 다릅니다.',
+        quickTake: '경기가 좋아서 기름을 많이 써 오르는 유가는 호재지만, 전쟁·감산으로 공급이 막혀 튀는 유가는 물가를 자극하는 악재입니다.',
+        summary: [
+          '수요 견인 상승: 세계 경기가 활발해져 WTI 60~80달러 선에서 완만히 오르면 조선·에너지·경기민감주에 좋습니다.',
+          '공급 충격 급등: 전쟁·중동 불안으로 유가가 단기간 90~100달러를 향해 치솟으면 물가 재점화 → 금리 상승으로 주식 전체가 눌립니다.',
+          '반대로 경기 침체 공포로 유가가 50달러대 아래로 급락하면 경기 둔화 신호로 해석합니다.'
+        ],
+        visual: {
+          type: 'matrix',
+          title: '유가 변동 4가지 시나리오 한눈에 구분',
+          cells: [
+            { title: '경기 회복 + 완만 상승 (65~80$)', badge: '건강한 상승', tone: 'good', desc: '기업 활동 활발. 정유·조선·산업재에 우호적이고 증시 전반도 견조합니다.' },
+            { title: '공급 안정 + 완만 하락 (60~70$)', badge: '물가 안정', tone: 'blue', desc: '기업 원가 부담 감소 + 물가 진정. 항공·유틸리티·성장주에 호재입니다.' },
+            { title: '전쟁·감산 급등 (90$ 돌파)', badge: '물가 충격', tone: 'danger', desc: '인플레 재점화와 금리 압박. 에너지 외 대부분 업종에 부담이 됩니다.' },
+            { title: '수요 붕괴 급락 (55$ 하회)', badge: '침체 경고', tone: 'warn', desc: '글로벌 경기 둔화 우려 반영. 방어주 위주로 보수적 점검이 필요합니다.' }
+          ]
+        },
+        signalTable: {
+          title: 'WTI 국제유가 구간별 신호등',
+          headers: ['WTI 구간', '시장 해석', '수혜 / 부담 업종'],
+          rows: [
+            { tone: 'good', cols: ['60 ~ 80달러', '물가·경기 균형 (골디락스)', '대부분 업종 안정'] },
+            { tone: 'warn', cols: ['80 ~ 90달러', '인플레 경계 시작', '정유·조선 유리 / 항공·화학 부담'] },
+            { tone: 'danger', cols: ['90달러 이상 급등', '물가·금리 재압박', '성장주 전반 변동성 확대'] }
+          ]
+        },
+        actionTip: '유가가 하루 4% 이상 급등했다면 "경기 호재"인지 "중동·공급 뉴스"인지 먼저 확인하고, 공급 충격이면 10년물 금리 동반 급등 여부를 체크하세요.'
+      },
+      'rates-dxy': {
+        subtitle: '미국 10년물 금리, 10Y-2Y 장단기 금리차, 달러(DXY) — 숫자만 보고 바로 감 잡는 법.',
+        quickTake: '10Y-2Y 스프레드는 적당한 플러스(+0.3~+1.5%p)가 건강하고, 0% 아래(역전)는 긴축 경고입니다. 단, 10년물 금리가 5% 가까이 치솟으며 벌어지는 차이는 주식에 부담입니다.',
+        summary: [
+          '미국 10년물 금리: 전 세계 주식의 "중력(할인율)"입니다. 4% 초중반이면 무난하지만, 4.7~5.0%에 가까워지거나 단기에 급등하면 성장주 주가를 강하게 누릅니다.',
+          '장단기 금리차(10Y−2Y): 정상 시장은 장기(10년)가 단기(2년)보다 높은 플러스(+)입니다. 마이너스(-) 역전은 긴축 부담, 역전 후 2년물이 급락하며 풀릴 때는 경기 침체 경계 신호입니다.',
+          '달러인덱스(DXY): 100 아래로 내려가면 한국 같은 신흥국·외국인 수급에 우호적이고, 105를 향해 치솟으면 외국인 자금이 빠져나가기 쉽습니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: '10Y-2Y 장단기 금리차 신호등 게이지 (현재 위치 자동 표시)',
+          liveMetricIdx: 1,
+          min: -1.0,
+          max: 2.0,
+          zones: [
+            { label: '깊은 역전 (긴축)', range: '-0.3% 이하', pct: 0.24, tone: 'danger' },
+            { label: '얕은 역전 · 0% 근접', range: '-0.3 ~ +0.3%', pct: 0.22, tone: 'warn' },
+            { label: '정상 · 건강 (+)', range: '+0.3 ~ +1.5%', pct: 0.36, tone: 'good' },
+            { label: '과대 확대 (물가/침체)', range: '+1.5% 이상', pct: 0.18, tone: 'warn' }
+          ],
+          caption: '플러스(+)라고 무조건 좋은 게 아닙니다. 10년물이 5%대로 튀면서 벌어지면 악재, 10년물이 안정된 채 +0.3~+1.5%를 유지할 때가 가장 편안합니다.'
+        },
+        signalTable: {
+          title: '10Y-2Y · 10년물 · DXY 한눈에 판독표',
+          headers: ['지표 · 상태', '쉬운 해석', '주식 시장 영향'],
+          rows: [
+            { tone: 'good', cols: ['10Y-2Y: +0.3 ~ +1.5%p', '장기 성장이 단기 금리보다 높은 정상 곡선', '주식 · 은행주에 가장 편안한 환경'] },
+            { tone: 'warn', cols: ['10Y-2Y: -0.3 ~ +0.3%p', '0% 선 근접 · 얕은 역전(긴축 압박 잔존)', '경기 둔화 여부 관찰 · 추격 자제'] },
+            { tone: 'danger', cols: ['10Y-2Y: 역전 후 급확대', '침체 공포로 2년물 급락 또는 물가로 10년물 급등', '실제 변동성·조정이 가장 잦은 구간'] },
+            { tone: 'danger', cols: ['미국 10년물 4.7~5.0%↑', '무위험 채권 이자가 너무 높아짐', '성장주·밸류에이션 할인율 부담 커짐'] },
+            { tone: 'good', cols: ['DXY 100 이하 하락', '글로벌 달러 강세 진정', '한국 증시 외국인 수급 유입 우호'] }
+          ]
+        },
+        actionTip: '매크로 탭에서 ① 10Y-2Y가 0% 아래로 꺾이는지, ② 10년물이 5%를 돌파하는지 딱 두 가지만 같이 보시면 흐름이 한눈에 잡힙니다.'
+      },
+      'rate-cycle': {
+        subtitle: '"금리 인하 = 무조건 주가 상승"이 아닙니다. 왜 내리는지가 전부입니다.',
+        quickTake: '물가가 잡혀서 여유 있게 내리는 "예방적 인하"는 대세 상승장이지만, 경기가 부러져서 급하게 내리는 "침체형 인하"는 주가가 먼저 빠집니다.',
+        summary: [
+          '보험성(예방적) 인하: 고용이 탄탄하고 하이일드 스프레드(OAS)가 3%대로 안정된 상태에서 천천히 내릴 때 → 주식에 큰 호재.',
+          '침체형(응급) 인하: 실업률이 튀고 하이일드 OAS가 5% 이상 치솟아 급하게 0.5%p씩 내릴 때 → 기업 이익 감소 우려로 주가 하락.',
+          'FOMC 점도표는 연준 위원들이 생각하는 "앞으로 금리 경로"라, 당일 결정보다 내년 인하 횟수 변화가 시장을 더 크게 흔듭니다.'
+        ],
+        visual: {
+          type: 'matrix',
+          title: '금리 인하 2가지 얼굴 (이것만 구분하면 끝)',
+          cells: [
+            { title: '예방적 인하 (연착륙)', badge: '강한 호재', tone: 'good', desc: '물가 둔화 + 고용 견조 + 하이일드 OAS 4% 미만 안정. 1995년처럼 증시 랠리가 잘 나옵니다.' },
+            { title: '침체형 인하 (경착륙)', badge: '하락 경계', tone: 'danger', desc: '고용 급랭 + 하이일드 OAS 5% 돌파 급등. 2001·2008년처럼 인하 시작 후 주가가 더 밀렸습니다.' },
+            { title: '금리 동결 (고점 유지)', badge: '실적 장세', tone: 'blue', desc: '금리 추가 인상 걱정이 사라진 상태. 실적 좋은 주도주 위주로 차별화 상승합니다.' },
+            { title: '금리 인상 재개', badge: '긴축 부담', tone: 'warn', desc: '물가 재점화 신호. 고밸류 성장주 비중을 줄이고 방어선을 짧게 잡아야 합니다.' }
+          ]
+        },
+        signalTable: {
+          title: 'FOMC 날 확인할 3가지 체크리스트',
+          headers: ['체크 항목', '우호적 신호', '경계 신호'],
+          rows: [
+            { tone: 'good', cols: ['인하 배경', '물가 둔화 · 경기 연착륙', '고용 급락 · 금융 불안'] },
+            { tone: 'good', cols: ['하이일드 OAS', '4% 미만 안정 유지', '5% 이상 빠르게 급등'] },
+            { tone: 'warn', cols: ['점도표 변화', '기존 예상과 같거나 완화', '내년 인하 횟수 대폭 축소'] }
+          ]
+        },
+        actionTip: '금리 인하 뉴스가 나오면 환호하기 전에 매크로 탭에서 "하이일드 OAS가 4% 아래로 조용한지"부터 확인하세요.'
+      },
+      'stealth-qe-rmp-ai-funding': {
+        subtitle: '연준이 공식 양적완화(QE)를 안 해도, 10년물 금리 상단을 눌러주면 AI 투자가 숨을 쉽니다.',
+        quickTake: 'AI 데이터센터는 수십조 원을 빌려 짓는 거대 인프라 사업입니다. 미국 10년물 금리와 회사채 스프레드가 안정돼야 빅테크·오라클 같은 기업들이 싼 이자로 돈을 빌려 AI 투자를 이어갑니다.',
+        summary: [
+          '스텔스 QE · RMP(지급준비금 관리 매입)는 공식 QE라는 이름 대신 단기 국채 매입·재무부 발행 조절 등으로 시장 유동성 막힘을 풀어주는 조치입니다.',
+          'AI 데이터센터 기업이 회사채를 발행할 때 이자는 "미국 10년물 국채금리 + 신용스프레드"로 정해집니다.',
+          '따라서 10년물 금리가 5% 아래에서 안정되고 회사채 스프레드가 조용할수록 AI 인프라 투자와 관련 반도체·전력주에 우호적입니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: 'AI 인프라 자금 조달 금리 구조 (회사채 금리 = 국채 + 스프레드)',
+          maxVal: 8,
+          items: [
+            { label: '미국 10년물 (기준 금리)', val: 4.5, valText: '약 4.5~5.0% (상단 방어 핵심)', tone: 'blue' },
+            { label: '투자등급(Baa) 스프레드', val: 1.5, valText: '+1.0~1.8%p (안정 시 저비용)', tone: 'good' },
+            { label: '하이일드(OAS) 스프레드', val: 3.6, valText: '+3.5%p 내외 (5%↑ 시 위축)', tone: 'warn' }
+          ],
+          caption: '10년물 상단이 막히고 신용스프레드가 안정적일 때, 대규모 AI 데이터센터 채권 발행과 설비투자(CapEx)가 순조롭게 돌아갑니다.'
+        },
+        signalTable: {
+          title: 'AI 자금 환경 건강 체크표',
+          headers: ['지표', 'AI 투자 우호', '자금 부담 경계'],
+          rows: [
+            { tone: 'good', cols: ['미국 10년물 금리', '4.5% 이하 안정', '5.0% 돌파 및 급등'] },
+            { tone: 'good', cols: ['회사채 스프레드 (Baa/OAS)', '낮게 유지 (OAS 4% 미만)', '스프레드 급확대 (OAS 5%↑)'] },
+            { tone: 'blue', cols: ['연준 유동성(RMP/TGA)', '지급준비금 여유 · 국채 수급 안정', '단기자금시장 경색 · 발행 부담'] }
+          ]
+        },
+        actionTip: 'AI·반도체·전력주를 크게 들고 있다면, 실적 뉴스와 함께 매크로 탭의 "10년물 금리"와 "하이일드 OAS"가 조용한지 꼭 같이 보세요.'
+      },
+      'breadth': {
+        subtitle: '지수만 보면 속습니다. 시장 체온과 브레드스는 "종목들이 진짜로 같이 오르나"를 보여줍니다.',
+        quickTake: '삼성전자·하이닉스 2개만 올라서 코스피가 빨간불이어도, 나머지 800종목이 빠지면 속이 빈 장세입니다. 브레드스(20일선 상회·정배열 비율)가 시장의 진짜 체력입니다.',
+        summary: [
+          '시장 체온(0~100pt): 밸류에이션·신용·심리·모멘텀·투기 열기 5축을 합친 종합 온도계입니다. 45~65pt가 가장 안정적입니다.',
+          '20일선 상회 비율: 단기 추세가 살아있는 종목 비중입니다. 60% 이상이면 체력 양호, 30% 아래면 하락장/과매도 구간입니다.',
+          'VIX(공포지수) 20 미만 · 하이일드 OAS 4% 미만이면 시스템 위기 없는 정상 장세입니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: '모모포트 시장 체온 구간표 (현재 위치 자동 표시)',
+          liveMetricIdx: 0,
+          min: 0,
+          max: 100,
+          zones: [
+            { label: '극단 침체 · 기회 탐색', range: '0 ~ 30pt', pct: 0.30, tone: 'danger' },
+            { label: '위축 · 선별 대응', range: '30 ~ 45pt', pct: 0.15, tone: 'warn' },
+            { label: '균형 · 주도주 최적', range: '45 ~ 65pt', pct: 0.20, tone: 'good' },
+            { label: '과열 경계 · 분할 익절', range: '65 ~ 100pt', pct: 0.35, tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '시장 내부 체력 4대 지표 신호등',
+          headers: ['지표', '건강 (안정)', '주의 (선별)', '경계 (방어)'],
+          rows: [
+            { tone: 'good', cols: ['20일선 상회 비율', '60% 이상', '40 ~ 60%', '40% 미만'] },
+            { tone: 'good', cols: ['주봉 정배열 비율', '15% 이상', '7 ~ 15%', '7% 미만'] },
+            { tone: 'good', cols: ['VIX (변동성)', '20 미만', '20 ~ 25', '25 이상'] },
+            { tone: 'good', cols: ['하이일드 OAS', '3.8% 미만', '3.8 ~ 4.8%', '4.8% 이상'] }
+          ]
+        },
+        actionTip: '지수가 올라도 20일선 상회 비율이 계속 내려가면 "소수 종목만 오르는 장"이므로, 신규 진입 종목 수를 절반으로 줄이세요.'
+      },
+      'ftd-distribution': {
+        subtitle: '하락장이 끝나는 신호(FTD)와 상승장이 꺾이는 신호(분배일)를 숫자로 셉니다.',
+        quickTake: 'FTD는 하락장 바닥에서 "큰손이 거래량을 싣고 본격적으로 사기 시작한 날"이고, 분배일은 상승장 고점에서 "큰손이 몰래 물량을 떠넘긴 날"입니다.',
+        summary: [
+          'FTD(추세전환일): 바닥 반등 시작 후 4~10거래일 사이에 지수가 거래량을 늘리며 +1.5% 내외 강하게 오르는 날로, 새 상승장의 출발 신호입니다.',
+          '분배일(Distribution Day): 지수가 -0.2% 이상 하락하는데 거래량이 전날보다 늘어난 날입니다. 기관이 팔고 나간 흔적입니다.',
+          '최근 25거래일 안에 분배일이 5~6회 이상 쌓이면 상승장 피로가 극에 달했다는 경고로, 현금 비중을 늘릴 시점입니다.'
+        ],
+        visual: {
+          type: 'curve',
+          title: '하락장 바닥 FTD(추세전환) vs 단순 반등 흐름',
+          xLabels: ['저점 1일', '2일', '3일', '4일(FTD)', '6일', '8일'],
+          minY: 70,
+          maxY: 115,
+          series: [
+            { label: 'FTD 성공 (거래량 실린 돌파)', pts: [78, 82, 81, 91, 98, 108], tone: 'good' },
+            { label: '거래량 없는 데드캣 반등', pts: [78, 83, 82, 84, 79, 73], tone: 'danger', dashed: true }
+          ],
+          caption: '바닥 첫날 바로 뛰어들기보다 4일차 이후 거래량이 실린 강한 반등(FTD)을 확인하고 들어가면 속임수를 크게 줄입니다.'
+        },
+        signalTable: {
+          title: '분배일 누적 횟수별 대응표 (최근 25거래일)',
+          headers: ['분배일 수', '시장 상태', '포트폴리오 대응'],
+          rows: [
+            { tone: 'good', cols: ['0 ~ 2회', '건강한 상승 추세', '주도주 정상 보유 · 신규 진입 가능'] },
+            { tone: 'warn', cols: ['3 ~ 4회', '기관 차익실현 시작', '추격 매수 중단 · 방어선 타이트하게'] },
+            { tone: 'danger', cols: ['5회 이상', '고점 이탈 경고', '약한 종목 정리 · 현금 비중 확대'] }
+          ]
+        },
+        actionTip: '고점에서 거래량이 터지며 지수가 밀리는 날이 최근 한 달 새 4~5번 보이면, 신규 매수보다 보유주 방어선부터 점검하세요.'
+      },
+      'futures-basis': {
+        subtitle: '코스피가 이유 없이 급등락할 때, 뒤에서는 외국인 선물이 흔들고 있습니다.',
+        quickTake: '선물은 "미래 가격 예약권"이고 베이시스는 "선물 가격 − 현물(코스피200) 가격"입니다. 외국인이 선물을 대량 매도해 베이시스가 마이너스로 꺾이면, 프로그램 매도가 쏟아져 지수가 밀립니다.',
+        summary: [
+          '베이시스(+) 콘탱고: 선물이 현물보다 비싼 정상 상태. 프로그램 차익 매수가 들어오기 쉬워 지수를 받쳐줍니다.',
+          '베이시스(-) 백워데이션: 선물이 현물보다 싸진 상태. 비싼 현물을 팔고 싼 선물을 사는 프로그램 매도가 쏟아져 대형주가 밀립니다.',
+          '외국인 선물 누적 순매수 방향이 며칠 연속 한쪽으로 쏠리면 코스피 단기 추세가 그쪽으로 기울어집니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '선물 베이시스와 프로그램 매매 방향',
+          levels: [
+            { zone: '베이시스 강세 (+)', desc: '외국인 선물 매수 → 선물 고평가 → 현물 자동 매수', action: '코스피 상승 우호', tone: 'good' },
+            { zone: '베이시스 중립 (0 부근)', desc: '차익거래 유인 적음 → 개별 종목 장세', action: '종목 수급 집중', tone: 'neutral' },
+            { zone: '베이시스 약세 (-)', desc: '외국인 선물 매도 → 선물 저평가 → 현물 자동 매도', action: '대형주 하락 압박', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '외국인 선물 × 현물 수급 4가지 조합',
+          headers: ['현물 / 선물', '의미', '시장 체감'],
+          rows: [
+            { tone: 'good', cols: ['현물 매수 + 선물 매수', '강한 쌍끌이 상승 베팅', '코스피 강한 상승 추세'] },
+            { tone: 'warn', cols: ['현물 매수 + 선물 매도', '헤지(보험) 성격 · 상단 제한', '오르다 눌리는 박스권'] },
+            { tone: 'warn', cols: ['현물 매도 + 선물 매수', '단기 숏커버(되사기) 반등', '반등 후 연속성 확인 필요'] },
+            { tone: 'danger', cols: ['현물 매도 + 선물 매도', '본격 이탈 · 프로그램 매도 동반', '지수 급락 주의 · 현금 방어'] }
+          ]
+        },
+        actionTip: '코스피가 장중 이유 없이 밀릴 때 "외국인 선물 순매도"가 크게 찍혀 있다면, 개별 기업 악재가 아니라 지수 수급 눌림일 가능성이 높습니다.'
+      },
+      'credit': {
+        subtitle: '신용잔고는 "빚내서 산 주식"입니다. 너무 많이 쌓이면 작은 하락에도 투매가 터집니다.',
+        quickTake: '신용잔고가 사상 최고권에 쌓이면, 주가가 조금만 빠져도 증권사가 강제로 팔아버리는 "반대매매"가 연쇄적으로 터져 하락폭을 키웁니다.',
+        summary: [
+          '신용융자 잔고: 개인 투자자가 증권사에 돈을 빌려 산 주식 규모입니다. 예탁금(대기 자금) 대비 너무 커지면 시장이 취약해집니다.',
+          '종목별 신용비율이 5~10% 이상 높으면, 호재에도 위에서 빚 갚는 물량이 나오고 악재에는 반대매매로 급락합니다.',
+          '반대로 큰 하락 뒤 신용잔고가 확 줄어든(청산된) 구간은 바닥이 가까워졌다는 좋은 신호가 됩니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: '국내 증시 신용융자 잔고 부담 구간 (조원)',
+          liveMetricIdx: 0,
+          min: 14,
+          max: 28,
+          zones: [
+            { label: '가벼운 수급 (여유)', range: '18조 미만', pct: 0.30, tone: 'good' },
+            { label: '보통 · 정상', range: '18 ~ 22조', pct: 0.30, tone: 'blue' },
+            { label: '부담 증가', range: '22 ~ 25조', pct: 0.20, tone: 'warn' },
+            { label: '반대매매 경계', range: '25조 이상', pct: 0.20, tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '신용잔고 × 예탁금 조합 해석표',
+          headers: ['상태', '시장 내부 의미', '대응'],
+          rows: [
+            { tone: 'good', cols: ['예탁금 증가 + 신용 안정', '현금 실탄이 넉넉한 건강한 장', '주도주 추세 매매 유리'] },
+            { tone: 'warn', cols: ['예탁금 정체 + 신용 급증', '빚으로만 밀어 올리는 과열 장', '고점 추격 금지 · 방어선 준수'] },
+            { tone: 'danger', cols: ['하락장 + 신용 고점', '반대매매 연쇄 투매 위험', '바닥 확인 전 섣부른 물타기 금지'] }
+          ]
+        },
+        actionTip: '신용잔고가 25조 원 이상 높을 때는 급락장에서 하루 이틀 더 밀리는 오버슈팅이 잦으니 분할 매수를 천천히 하세요.'
+      },
+      'short-selling': {
+        subtitle: '공매도는 "빌려서 먼저 팔고, 싸지면 사서 갚는" 구조입니다.',
+        quickTake: '공매도가 많이 쌓인 종목이 하락하면 압박이 커지지만, 반대로 좋은 실적이 나와 주가가 뚫리면 공매도 세력이 손절하며 주식을 급히 되사는 "숏커버링" 급등이 나옵니다.',
+        summary: [
+          '공매도 잔고 비율이 높다는 건 "이 회사가 비싸거나 실적이 꺾일 것"이라고 베팅한 자금이 많다는 뜻입니다.',
+          '실적이 실제로 나쁘면 공매도가 하락을 가속하지만, 예상을 깨는 어닝 서프라이즈가 나오면 공매도가 거꾸로 강력한 매수세(숏커버링)로 변합니다.',
+          '단순 공매도 잔고 숫자보다 "주봉 정배열 돌파 + 외국인 순매수 전환"이 같이 붙는지 봐야 숏스퀴즈를 잡을 수 있습니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '공매도 잔고 높은 종목의 두 갈래 길',
+          levels: [
+            { zone: '저항선 돌파 + 실적 서프라이즈', desc: '공매도 손절 매수(숏커버링) 유입', action: '급등 탄력 발생', tone: 'good' },
+            { zone: '박스권 횡보', desc: '공매도·매수세 힘겨루기 지속', action: '방향 나올 때까지 관망', tone: 'warn' },
+            { zone: '지지선 이탈 + 실적 부진', desc: '공매도 추가 유입 + 투매 가속', action: '접근 금지', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '공매도 관련 지표 읽기',
+          headers: ['현상', '해석', '실전 팁'],
+          rows: [
+            { tone: 'good', cols: ['공매도 잔고 감소 + 주가 상승', '숏커버링(되사기) 진행 중', '추세 전환 초기 신호로 체크'] },
+            { tone: 'warn', cols: ['공매도 잔고 급증 + 고점 횡보', '고평가 베팅 증가 · 변동성 예고', '방어선 이탈 여부 면밀히 감시'] },
+            { tone: 'danger', cols: ['공매도 과열 종목 지정', '단기 급락으로 1거래일 공매도 제한', '반등 후 재하락 많아 단기 추격 주의'] }
+          ]
+        },
+        actionTip: '공매도가 많다는 이유만으로 무조건 피하거나 무조건 노리지 말고, "주봉 정배열 위에서 공매도 잔고가 줄고 있는지"만 확인하세요.'
+      },
+      'expiry': {
+        subtitle: '매달 두 번째 목요일(옵션) · 3·6·9·12월 두 번째 목요일(네 마녀의 날)은 장 막판이 출렁입니다.',
+        quickTake: '만기일 오후 3시 20분 동시호가에 주가가 갑자기 튀거나 빠지는 건 기업에 무슨 일이 생겨서가 아니라, 선물·옵션 만기 청산 물량이 한꺼번에 쏟아져서입니다.',
+        summary: [
+          '선물·옵션은 만기일이 되면 포지션을 청산하거나 다음 달로 넘겨야(롤오버) 해서 거래량이 평소보다 크게 늡니다.',
+          '특히 3·6·9·12월 두 번째 목요일(선물·옵션 동시 만기)은 장 막판 10분 동시호가에서 1~2%씩 출렁이는 일이 흔합니다.',
+          '만기일 특유의 기계적 수급 왜곡은 다음 거래일 아침에 원위치되는 경우가 많아, 만기일 종가 변동에 과민반응할 필요가 없습니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '만기일 유형별 변동성 체감 크기',
+          maxVal: 100,
+          items: [
+            { label: '평소 거래일', val: 30, valText: '일반 변동성', tone: 'neutral' },
+            { label: '매월 옵션 만기 (둘째 목)', val: 60, valText: '장 막판 변동 주의', tone: 'warn' },
+            { label: '동시 만기 (3·6·9·12월)', val: 95, valText: '네 마녀의 날 · 대량 수급', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '만기일 초보자 대응 가이드',
+          headers: ['구간', '일어나는 일', '현명한 대응'],
+          rows: [
+            { tone: 'warn', cols: ['만기일 14:30~15:30', '프로그램 청산·롤오버 물량 집중', '시장가 추격 매수·공포 투매 자제'] },
+            { tone: 'good', cols: ['만기 다음날 오전', '일시적 수급 왜곡 되돌림', '진짜 추세 확인 후 정상 매매'] }
+          ]
+        },
+        actionTip: '3·6·9·12월 둘째 목요일 장 막판에 보유주가 이유 없이 흔들리면, 당일 투매하지 말고 다음날 오전 흐름까지 확인하세요.'
+      },
+      'earnings': {
+        subtitle: '실적은 "잘 나왔다"보다 "시장 기대보다 더 잘 나왔나, 앞으로도 잘 나올까"가 주가를 결정합니다.',
+        quickTake: '영업이익이 +50% 늘었는데도 주가가 빠진다면, 시장이 이미 +70%를 기대하고 있었기 때문입니다. 숫자 자체보다 컨센서스(기대치) 대비 서프라이즈가 핵심입니다.',
+        summary: [
+          '영업이익 YoY(전년 동기 대비): 계절 영향을 빼고 진짜 성장했는지 보는 가장 기본 지표입니다.',
+          'OPM(영업이익률): 매출 100원 팔아 얼마 남기는지. 매출과 함께 이익률까지 올라가면 주가가 가장 강하게 반응합니다.',
+          '가이던스(다음 분기 전망): 과거 실적보다 "다음 분기도 좋다"는 회사의 전망이 주가 방향을 결정합니다.'
+        ],
+        visual: {
+          type: 'matrix',
+          title: '실적 발표 후 주가 반응 4분면',
+          cells: [
+            { title: '실적 상회 + 가이던스 상향', badge: '최강 호재', tone: 'good', desc: '진짜 주도주 탄생 구간. 기관·외국인 목표가 상향과 추세 상승이 이어집니다.' },
+            { title: '실적 상회 + 가이던스 하향', badge: '재료 소멸', tone: 'warn', desc: '"이번이 고점이었다"는 해석으로 호실적에도 오히려 급락하는 대표 패턴입니다.' },
+            { title: '실적 부진 + 가이던스 상향', badge: '바닥 반전', tone: 'blue', desc: '"악재는 끝났다"는 안도로 저점에서 반등이 나오는 경우가 많습니다.' },
+            { title: '실적 하회 + 가이던스 하향', badge: '어닝 쇼크', tone: 'danger', desc: '추세 훼손 및 목표가 줄하향. 방어선 이탈 시 미련 없이 정리해야 합니다.' }
+          ]
+        },
+        signalTable: {
+          title: '모모포트 실적 배지 읽는 법',
+          headers: ['실적 배지', '의미', '체크 포인트'],
+          rows: [
+            { tone: 'good', cols: ['영익 흑자전환 / +50%↑', '이익 턴어라운드 또는 고성장', '매출도 함께 늘고 있는지 확인'] },
+            { tone: 'blue', cols: ['영익 +10~50%', '안정적 우상향 실적', 'OPM(이익률) 개선 여부 확인'] },
+            { tone: 'danger', cols: ['영익 감소 / 적자', '실적 둔화 · 기대감 의존', '정배열이어도 비중 보수적으로'] }
+          ]
+        },
+        actionTip: '실적 발표 직전 날에 올인 베팅하지 마세요. 발표 후 시장이 좋게 받아들이며 추세를 유지하는 걸 보고 들어가도 늦지 않습니다.'
+      },
+      'export': {
+        subtitle: '한국 수출 데이터(매월 1·11·21일)는 분기 실적 발표 전에 매출을 미리 엿보는 힌트입니다.',
+        quickTake: '한국 주식시장은 수출 비중이 압도적입니다. 관세청 10일·20일 잠정 수출 통계에서 반도체·변압기·화장품 수출이 급증하면, 몇 주 뒤 나올 분기 실적 서프라이즈를 미리 예고합니다.',
+        summary: [
+          '매월 1일(월간 확정), 11일(1~10일 잠정), 21일(1~20일 잠정)에 관세청 수출 데이터가 나옵니다.',
+          '반드시 "조업일수(일평균 수출액)"를 함께 봐야 합니다. 연휴가 끼어 영업일이 적으면 총액이 줄어 보이는 착시가 생깁니다.',
+          '수출이 잘 나와도 단가(마진)가 떨어지면 영업이익은 덜 늘 수 있으므로, 업종 주가 추세와 함께 교차 확인합니다.'
+        ],
+        visual: {
+          type: 'bars',
+          title: '수출 데이터 → 주가 반영 시차 (선행성)',
+          maxVal: 100,
+          items: [
+            { label: '1~10일 / 1~20일 잠정 수출', val: 95, valText: '가장 빠른 선행 힌트 (매월 11·21일)', tone: 'good' },
+            { label: '월간 확정 수출 (매월 1일)', val: 80, valText: '업종별 추세 확정', tone: 'blue' },
+            { label: '분기 실적 발표 (1~2달 뒤)', val: 50, valText: '이미 주가에 상당 부분 선반영', tone: 'warn' }
+          ]
+        },
+        signalTable: {
+          title: '수출 레이더 읽을 때 3가지 규칙',
+          headers: ['체크 항목', '좋은 신호', '착시 주의'],
+          rows: [
+            { tone: 'good', cols: ['일평균 수출 YoY', '전년 대비 2개월 이상 연속 증가', '명절 연휴로 총액만 급감/급증한 착시'] },
+            { tone: 'blue', cols: ['품목별 편중', '반도체 외 화장품·전력·조선 동반 강세', '특정 1품목만 오르고 나머지 부진'] },
+            { tone: 'warn', cols: ['주가 위치', '정배열 초입에서 수출 호조 확인', '이미 2배 오른 뒤 수출 뉴스에 추격'] }
+          ]
+        },
+        actionTip: '매월 11일·21일 오전 9시 관세청 잠정 수출 발표에서 "일평균 수출액"과 내 보유 업종(반도체·화장품·전력 등)의 증감률을 체크하세요.'
+      },
+      'ai-semi-chain': {
+        subtitle: 'AI 붐이 터질 때 돈이 어떤 순서로 어느 기업에 흐르는지 한눈에 정리합니다.',
+        quickTake: 'AI 투자는 "엔비디아 GPU → HBM 메모리(하이닉스·삼성) → 패키징·소부장 → 데이터센터 전력기기(변압기·전선)" 순서로 돈이 흘러갑니다.',
+        summary: [
+          '1단계(두뇌): 엔비디아·브로드컴이 AI 칩을 설계하고 TSMC가 찍어냅니다.',
+          '2단계(메모리·소부장): GPU 옆에 붙는 HBM(SK하이닉스·삼성전자)과 이를 만드는 장비·소재(한미반도체·기판·전공정 소부장)가 수혜를 받습니다.',
+          '3단계(인프라): 데이터센터가 전기를 엄청나게 쓰면서 변압기·전력기기·액침냉각·CXL로 온기가 확산됩니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: 'AI 밸류체인 자금 확산 4단계 지도',
+          levels: [
+            { zone: '1. 빅테크 · GPU 설계', desc: 'MS · 메타 · 구글 설비투자(CapEx) → 엔비디아 · 브로드컴', action: '방향성 출발점', tone: 'blue' },
+            { zone: '2. 파운드리 · HBM', desc: 'TSMC · SK하이닉스 · 삼성전자 (고대역폭 메모리)', action: '핵심 대형주', tone: 'good' },
+            { zone: '3. 반도체 소부장', desc: '본더 장비 · 기판 · 테스트 · 전공정 소재 부품', action: '고탄력 주도주', tone: 'good' },
+            { zone: '4. 전력 · 냉각 인프라', desc: '변압기 · 전선 · 발전 · 데이터센터 냉각', action: '2차 확산 수혜', tone: 'warn' }
+          ]
+        },
+        signalTable: {
+          title: 'AI 밸류체인 구간별 핵심 체크 지표',
+          headers: ['단계', '대표 분야', '무엇을 봐야 하나?'],
+          rows: [
+            { tone: 'blue', cols: ['빅테크 CapEx', '클라우드 AI 투자액', '분기 실적에서 AI 설비투자 가이던스 상향 여부'] },
+            { tone: 'good', cols: ['메모리 · HBM', 'DRAM · HBM 판가', '모모포트 매크로 탭 메모리 가격 추세'] },
+            { tone: 'good', cols: ['소부장 · 전력', '장비·변압기 수출', '한국 10일 수출 데이터 + 주봉 정배열 여부'] }
+          ]
+        },
+        actionTip: 'AI 테마 뉴스가 나올 때 "빅테크 투자(CapEx)가 늘었는지"와 "메모리 가격·수출이 실제로 따라오는지"를 같이 보면 진짜 수혜주만 남습니다.'
+      },
+      'leverage-etf': {
+        subtitle: '2배 레버리지 ETF는 지수가 제자리로 돌아와도 내 계좌는 마이너스가 됩니다.',
+        quickTake: '100만 원이 -10% 빠졌다가 +10% 오르면 99만 원이지만, 2배 레버리지는 -20% 빠졌다가 +20% 올라 96만 원이 됩니다. 횡보장에서 오래 들고 있으면 "음의 복리"로 계좌가 서서히 녹습니다.',
+        summary: [
+          '레버리지 ETF는 "하루 등락률의 2배"를 추종합니다. 상승장이 일직선으로 이어질 땐 2배 이상 수익이 나지만, 오르내리는 횡보장에서는 원금이 깎입니다.',
+          '특히 30% 이상 크게 물리면 본전까지 +43%가 아니라 2배 레버리지 특성상 훨씬 더 긴 상승이 필요합니다.',
+          '그래서 레버리지 ETF는 "장기 존버"용이 아니라, 추세가 확실한 구간에서 단기·스윙으로 쓰고 방어선(손절선)을 더 엄격히 지켜야 합니다.'
+        ],
+        visual: {
+          type: 'curve',
+          title: '횡보장(-10% ↔ +11.1% 반복)에서 일반 vs 2배 레버리지 원금 변화',
+          xLabels: ['시작', '1회차', '2회차', '3회차', '4회차', '5회차'],
+          minY: 75,
+          maxY: 105,
+          series: [
+            { label: '기초 지수 (제자리 100 유지)', pts: [100, 100, 100, 100, 100, 100], tone: 'blue' },
+            { label: '2배 레버리지 ETF (원금 서서히 녹음)', pts: [100, 97.8, 95.6, 93.5, 91.4, 89.4], tone: 'danger' }
+          ],
+          caption: '기초 지수가 5번 흔들린 뒤 정확히 본전(100)으로 돌아와도, 2배 레버리지는 약 -10.6% 손실이 누적됩니다.'
+        },
+        signalTable: {
+          title: '레버리지 ETF 사용 가능 vs 위험 구간',
+          headers: ['시장 상태', '레버리지 효과', '권장 행동'],
+          rows: [
+            { tone: 'good', cols: ['확실한 상승 추세 (정배열)', '양의 복리 · 2배 이상 탄력', '소액 스윙 · 분할 익절'] },
+            { tone: 'warn', cols: ['등락 반복 횡보장', '음의 복리로 원금 지속 감소', '보유 기간 최소화'] },
+            { tone: 'danger', cols: ['하락장 · 물타기', '낙폭 2배 + 회복 난이도 급증', '물타기 금지 · 추세 복귀 확인 후 대응'] }
+          ]
+        },
+        actionTip: '레버리지 ETF가 -15~20% 이상 밀려 있다면 "싸졌다"며 물타기하지 말고, 기초 지수가 20일선 위로 확실히 돌아선 뒤에만 대응하세요.'
+      },
+      'score-grade': {
+        subtitle: '모모포트 27점 점수와 B/W 등급, 4단계(초입·진행·경계·이탈)를 한 번에 이해합니다.',
+        quickTake: '모모포트는 "차트 추세(기술 12점) + 돈의 흐름(수급 15점) = 총 27점"으로 종목을 채점하고, 지금 사도 되는 자리(B)와 지켜볼 자리(W)를 자동으로 나눠줍니다.',
+        summary: [
+          '기술 12점(주봉 정배열·이격·신고가 근접·MTT 등) + 수급 15점(외국인·기관 연속 순매수·오실레이터 등) = 총 27점 만점입니다.',
+          'B등급(매수 검토): 초입 조건과 수급·추세 기준을 깔끔하게 통과한 우선 후보 / W등급(관찰): 조건은 맞지만 일부 확인이 더 필요한 후보입니다.',
+          '4단계 흐름: 초입(막 정배열 완성) → 진행(추세 확산) → 경계(고점 대비 MDD 20%↑ 주의) → 이탈(MDD 25%↑ 또는 정배열 붕괴).'
+        ],
+        visual: {
+          type: 'bars',
+          title: '모모포트 27점 만점 구성 비중',
+          maxVal: 27,
+          items: [
+            { label: '수급 점수 (외인·기관·오실레이터)', val: 15, valText: '15점 (55.6% · 돈의 흐름)', tone: 'blue' },
+            { label: '기술 점수 (정배열·RS·MTT·신고가)', val: 12, valText: '12점 (44.4% · 추세 구조)', tone: 'good' },
+            { label: '고득점 우수 구간 참고', val: 18, valText: '18점↑ 상위 주도주권', tone: 'warn' }
+          ]
+        },
+        signalTable: {
+          title: '모모포트 4단계 추세 & 등급 판독표',
+          headers: ['단계 / 등급', '무슨 상태인가?', '내가 할 일'],
+          rows: [
+            { tone: 'good', cols: ['초입 (B등급)', '주봉 4선 정배열 막 완성 + 수급 양호', '매수밴드 안이면 분할 진입 검토'] },
+            { tone: 'blue', cols: ['진행 (확산)', '정배열 9주 이상 추세 순항 중', '기존 보유자 유지 · 방어선 상향'] },
+            { tone: 'warn', cols: ['경계', '고점 대비 낙폭 20%↑ 또는 단기 흔들림', '신규 매수 중단 · 방어선 주시'] },
+            { tone: 'danger', cols: ['이탈 (EXIT)', '정배열 붕괴 또는 MDD 25%↑', '보유 시 원칙대로 정리 검토'] }
+          ]
+        },
+        actionTip: '점수가 높다고 무조건 매수하지 말고, 반드시 "초입(B등급) + 매수밴드 안 + 방어선 여유 확인" 3박자가 맞을 때만 진입하세요.'
+      },
+      'rs': {
+        subtitle: 'RS(상대강도) 90점은 "전 종목 100개 중 상위 10등 안에 드는 강함"이라는 뜻입니다.',
+        quickTake: '약한 시장에서 덜 빠지고, 오르는 시장에서 남들보다 더 세게 오르는 종목이 진짜 주도주입니다. RS는 그 "상대적 힘"을 1~99점 백분위로 보여줍니다.',
+        summary: [
+          'RS 90은 모모포트 전체 종목 중 최근 수익률 순위가 상위 10% 안에 든다는 뜻입니다(절대 수익률 %가 아닙니다).',
+          '초보자는 "안 오른 종목(RS 30)"이 싸 보여서 사기 쉽지만, 실제로 큰 시세는 이미 돈이 몰려있는 RS 80~95 구간에서 나옵니다.',
+          '단, RS가 98~99인데 이미 단기 급등해 이격이 너무 벌어진 종목은 눌림목(매수밴드)을 기다려야 합니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: 'RS(상대강도) 백분위 구간별 성격',
+          min: 0,
+          max: 100,
+          zones: [
+            { label: '소외주 (제외)', range: 'RS 0 ~ 59', pct: 0.40, tone: 'danger' },
+            { label: '보통 · 회복 초기', range: 'RS 60 ~ 79', pct: 0.25, tone: 'warn' },
+            { label: '핵심 주도주 구간', range: 'RS 80 ~ 99', pct: 0.35, tone: 'good' }
+          ],
+          caption: '진짜 대장주는 시장이 흔들릴 때도 RS 80 이상을 버텨냅니다.'
+        },
+        signalTable: {
+          title: 'RS 구간별 종목 성격표',
+          headers: ['RS 점수', '상위 순위', '특징 및 활용법'],
+          rows: [
+            { tone: 'good', cols: ['RS 85 ~ 99', '상위 15% 이내', '시장 주도주 · 대장주 후보 (매수밴드 체크)'] },
+            { tone: 'blue', cols: ['RS 70 ~ 84', '상위 30% 이내', '추세 형성 중 · 실적·수급 붙으면 도약 가능'] },
+            { tone: 'danger', cols: ['RS 60 미만', '하위권 소외', '시장보다 약한 종목 · 신규 매수 비추천'] }
+          ]
+        },
+        actionTip: '같은 업종에 2개 종목이 고민된다면, 덜 오른 2등주보다 RS 점수가 더 높은 1등주를 고르는 편이 수익률과 방어력 모두 유리합니다.'
+      },
+      'theme-vs-leader': {
+        subtitle: '하루짜리 뉴스 급등주(테마)와 몇 달 가는 진짜 주도주를 가르는 3가지 기준입니다.',
+        quickTake: '테마주는 "소문으로 하루 이틀 급등했다가 거래량 빠지며 원위치"되고, 실적 주도주는 "영업이익 + 외국인·기관 수급 + 주봉 정배열"이 3박자로 붙어 몇 달을 갑니다.',
+        summary: [
+          '테마 순환매: 적자·소형주가 많고, 개인 매수 위주로 윗꼬리를 달며 1~3일 만에 끝나는 경우가 많습니다.',
+          '실적 주도주: 영업이익이 실제로 늘고 있고(흑자전환·고성장), 외국인·기관이 며칠~몇 주간 꾸준히 사들이며 주봉 정배열을 만듭니다.',
+          '테마로 출발했더라도 실제 수주·실적 숫자가 찍히고 기관 수급이 붙으면 진짜 주도주로 승격됩니다.'
+        ],
+        visual: {
+          type: 'matrix',
+          title: '테마주 vs 실적 주도주 4가지 결정적 차이',
+          cells: [
+            { title: '수급 주체', badge: '핵심 기준', tone: 'blue', desc: '주도주는 외국인·기관이 5일 이상 꾸준히 매수합니다. 테마주는 개인 단타 비중이 압도적입니다.' },
+            { title: '실적 뒷받침', badge: '생존력', tone: 'good', desc: '주도주는 영업이익 YoY 증가·컨센서스 상향이 있습니다. 테마주는 적자이거나 실적과 무관합니다.' },
+            { title: '차트 형태', badge: '지속성', tone: 'good', desc: '주도주는 주봉 4선 정배열을 타고 계단식 상승. 테마주는 역배열에서 하루 +20% 뾰족하게 튑니다.' },
+            { title: '조정 시 모습', badge: '방어력', tone: 'warn', desc: '주도주는 거래량이 줄며 방어선을 지킵니다. 테마주는 재료가 식으면 시초가 아래로 급락합니다.' }
+          ]
+        },
+        signalTable: {
+          title: '매수 전 10초 자가 점검표 (테마 vs 주도주)',
+          headers: ['질문', '주도주 (OK)', '테마주 (주의)'],
+          rows: [
+            { tone: 'good', cols: ['주봉 정배열인가?', '4·13·26·52주 완전정배열', '장기 하락 중 하루 급등'] },
+            { tone: 'good', cols: ['누가 사고 있나?', '외국인 · 기관 동반 순매수', '개인 순매수 · 외인 매도'] },
+            { tone: 'good', cols: ['실적이 붙었나?', '영업이익 흑자 · YoY 성장', '적자 지속 · "기대감" 뉴스뿐'] }
+          ]
+        },
+        actionTip: '급등 뉴스가 뜬 종목을 모모포트에서 검색해 보세요. "이탈/역배열 + 적자"라면 테마 단타일 뿐이니 과감히 넘기세요.'
+      },
+      'rsi': {
+        subtitle: 'RSI는 "지금 너무 숨차게 달려왔는지(과열)"를 재는 체력 게이지입니다.',
+        quickTake: 'RSI 70 이상이라고 당장 폭락하진 않지만, "이미 많이 달린 상태"라 지금 새로 뛰어들면 단기 숨고르기(눌림)에 물리기 쉽습니다.',
+        summary: [
+          'RSI(0~100): 최근 14일 동안 오른 힘과 내린 힘의 비율입니다. 50 위면 상승 우위, 50 아래면 하락 우위입니다.',
+          'RSI 70 이상(과매수): 강한 주도주는 70~80에서 더 가기도 하므로 보유자는 굳이 먼저 팔 필요 없지만, "신규 추격 매수"는 위험합니다.',
+          'RSI 30 이하(과매도): 단기 반등이 나올 수 있지만, 역배열 하락장에서는 30 아래에서 더 빠지기도 하므로 정배열 종목의 눌림에서만 참고합니다.'
+        ],
+        visual: {
+          type: 'gauge',
+          title: 'RSI(14) 구간별 초보자 행동 기준',
+          min: 0,
+          max: 100,
+          zones: [
+            { label: '과매도 (낙폭과대)', range: '0 ~ 30', pct: 0.30, tone: 'blue' },
+            { label: '중립 · 건전 상승', range: '30 ~ 70', pct: 0.40, tone: 'good' },
+            { label: '과열 (신규 추격 주의)', range: '70 ~ 100', pct: 0.30, tone: 'danger' }
+          ],
+          caption: '정배열 종목이 상승하다 RSI 50~60 부근으로 살짝 식을 때가 가장 손익비 좋은 진입 자리입니다.'
+        },
+        signalTable: {
+          title: 'RSI 구간별 보유자 vs 신규 진입자 대응',
+          headers: ['RSI 구간', '이미 들고 있다면', '새로 사려 한다면'],
+          rows: [
+            { tone: 'danger', cols: ['70 이상 (과열)', '방어선 올리며 추세 유지 (일부 분할익절)', '추격 매수 금지 · 눌림 대기'] },
+            { tone: 'good', cols: ['50 ~ 68 (탄력)', '정상 보유', '매수밴드 안이면 분할 진입 적기'] },
+            { tone: 'warn', cols: ['30 이하 (과매도)', '방어선 붕괴 여부 우선 확인', '정배열 훼손 시 저가 매수 금지'] }
+          ]
+        },
+        actionTip: 'RSI 70을 넘긴 종목이 좋아 보이면 "관망 기록"에 적어두고 3~5일 숨고르기를 기다려 보세요.'
+      },
+      'buy-band': {
+        subtitle: '좋은 종목도 "비싼 자리"에서 사면 손절당합니다. 매수 밴드는 손익비가 맞는 가격대입니다.',
+        quickTake: '매수 밴드는 "여기서 사야 방어선(손절선)까지 거리가 짧아 손실은 작고, 올라갈 때 수익은 크게 먹는 자리"를 미리 계산해 둔 구간입니다.',
+        summary: [
+          '밴드 안(진입 적기): 현재가가 기준 이평선·눌림 구간 안에 들어와 추격 부담이 적은 자리입니다.',
+          '밴드 위(과열·추격 주의): 이미 밴드 상단을 훌쩍 넘어선 상태입니다. 여기서 사면 방어선까지 거리가 너무 멀어져 손실 폭이 커집니다.',
+          '분할 매수 & 분할 익절: 한 번에 몰빵하지 말고 2~3회 나눠 들어가고, +15~20% 이상 수익 시 일부 익절로 심리적 여유를 확보하세요.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '가격 위치별 진입 판단 구조 (매수 밴드 vs 방어선)',
+          levels: [
+            { zone: '밴드 상단 초과 (과열)', desc: '이미 급등 · 방어선까지 손실 폭 과대', action: '추격 금지 · 관망', tone: 'danger' },
+            { zone: '매수 밴드 안 (최적)', desc: '손익비 우수 · 눌림 지지 확인 구간', action: '2~3회 분할 진입', tone: 'good' },
+            { zone: '밴드 하단 ~ 방어선 위', desc: '지지력 테스트 구간 · 거래량 감소 확인', action: '소액 관찰 · 지지 체크', tone: 'warn' },
+            { zone: '주봉 ATR 방어선 이탈', desc: '추세 훼손 신호 · 2거래일 종가 확인', action: '원칙 손절 · 정리', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '매수 밴드 상태별 실전 대응표',
+          headers: ['현재 위치', '손익비', '권장 행동'],
+          rows: [
+            { tone: 'good', cols: ['밴드 안', '우수 (손절 짧고 수익 큼)', '방어선 기준 수량 계산 후 분할 진입'] },
+            { tone: 'warn', cols: ['밴드 위 (+5%↑)', '불리 (조정 시 바로 -10%)', '절대 추격 금지 · 다음 눌림 대기'] },
+            { tone: 'danger', cols: ['방어선 하회', '추세 이탈', '물타기 금지 · 보유 시 정리'] }
+          ]
+        },
+        actionTip: '모모포트 초입 탭에서 "밴드 안" 배지가 붙은 종목만 먼저 추려 보면 고점 추격 실수를 80% 이상 막을 수 있습니다.'
+      },
+      'atr': {
+        subtitle: '주봉 ATR 방어선은 "정상적인 흔들림엔 안 털리고, 진짜 꺾일 때만 빠져나오는" 자동 손절선입니다.',
+        quickTake: '종목마다 하루 움직이는 폭(변동성)이 다릅니다. 일괄 -5% 손절을 쓰면 변동성 큰 주도주에서 계속 털리지만, 주봉 ATR 방어선은 각 종목의 평소 보폭에 맞춰 안전거리를 자동 계산합니다.',
+        summary: [
+          '1차 방어선(주봉 ATR14 기반): 종목의 최근 14주 평균 변동폭을 반영한 추세 지지선입니다. 종가가 방어선보다 0.5% 이상 아래로 "2거래일 연속" 마감하면 이탈 확정입니다.',
+          '2차 하드스톱(3.5×ATR): 갑작스러운 악재로 급락할 때 계좌를 지키는 최후의 비상 브레이크입니다.',
+          '포지션 사이징 공식: 매수 전 "(매수가 − 방어선) × 수량"이 내 계좌의 1~2%를 넘지 않게 수량을 정하면 어떤 손절도 버틸 수 있습니다.'
+        ],
+        visual: {
+          type: 'zones',
+          title: '모모포트 2단 ATR 방어선 작동 구조',
+          levels: [
+            { zone: '현재가 (방어선 위)', desc: '정상 추세 유지 · 장중 일시 흔들림은 무시', action: '추세 보유', tone: 'good' },
+            { zone: '1차 방어선 −0.5% (1일차)', desc: '종가 이탈 1일차 · 속임수(휩쏘) 여부 확인', action: '이탈 경계', tone: 'warn' },
+            { zone: '1차 방어선 2거래일 연속 이탈', desc: '추세 훼손 확정 · 미련 없이 비중 축소/정리', action: '원칙 청산', tone: 'danger' },
+            { zone: '2차 하드스톱 (3.5×ATR)', desc: '돌발 악재 급락 방어선 · 즉시 비상 대응', action: '즉시 손절', tone: 'danger' }
+          ]
+        },
+        signalTable: {
+          title: '방어선 여유 거리(%)별 관리 기준',
+          headers: ['방어선 여유', '상태', '대응 방법'],
+          rows: [
+            { tone: 'good', cols: ['+15% 이상 여유', '안정적 추세 순항', '일일 등락에 흔들리지 말고 보유'] },
+            { tone: 'warn', cols: ['+5% ~ +12% 근접', '지지력 테스트 구간', '종가 기준 방어선 이탈 여부 체크'] },
+            { tone: 'danger', cols: ['0% 이하 (이탈)', '방어선 하회 상태', '물타기 금지 · 2일 연속 종가 이탈 시 정리'] }
+          ]
+        },
+        actionTip: '주식을 사기 전에 "방어선까지 떨어지면 정확히 몇 만 원 잃는지"를 계산해 두세요. 감당할 수 있는 금액만큼만 수량을 줄이면 절대 패닉에 빠지지 않습니다.'
+      }
+    };
+
+    // 기존 STUDY_NOTES_DATA 30편에 v2 직관 콘텐츠 일괄 병합
+    (function applyStudyNotesV2Upgrade() {
+      if (!Array.isArray(STUDY_NOTES_DATA)) return;
+      STUDY_NOTES_DATA.forEach(note => {
+        const up = STUDY_NOTES_V2_UPGRADE[note.id];
+        if (!up) return;
+        if (up.subtitle) note.subtitle = up.subtitle;
+        if (up.quickTake) note.quickTake = up.quickTake;
+        if (up.summary) note.summary = up.summary;
+        if (up.visual) note.visual = up.visual;
+        if (up.signalTable) note.signalTable = up.signalTable;
+        if (up.actionTip) note.actionTip = up.actionTip;
+      });
+    })();
+
+
     function setBlogSubTab(sub, silent) {
       closeStudyGlossaryPopover();
       _blogSubTab = (sub === 'study') ? 'study' : 'posts';
@@ -24423,6 +25782,10 @@
       const catEl = document.getElementById('study-reader-cat');
       const titleEl = document.getElementById('study-reader-title');
       const subEl = document.getElementById('study-reader-subtitle');
+      const quickEl = document.getElementById('study-reader-quicktake');
+      const visEl = document.getElementById('study-reader-visual');
+      const tblEl = document.getElementById('study-reader-table');
+      const actEl = document.getElementById('study-reader-action');
       const sumEl = document.getElementById('study-reader-summary');
       const liveEl = document.getElementById('study-reader-live');
       const flowEl = document.getElementById('study-reader-flow');
@@ -24440,10 +25803,26 @@
       if (titleEl) titleEl.textContent = note.title;
       if (subEl) subEl.textContent = note.subtitle;
 
+      if (quickEl) {
+        if (note.quickTake) {
+          quickEl.classList.remove('hidden');
+          quickEl.innerHTML = `
+            <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-blue-400">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>5초 한눈에 결론</span>
+            </div>
+            <p class="text-[14.5px] sm:text-[15.5px] font-semibold text-white leading-[1.68]">${ann(note.quickTake)}</p>
+          `;
+        } else {
+          quickEl.classList.add('hidden');
+          quickEl.innerHTML = '';
+        }
+      }
+
       if (sumEl) {
         sumEl.innerHTML = `
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold tracking-wide text-blue-400">핵심 요약</span>
+            <span class="text-[11px] font-bold tracking-wide text-blue-400">핵심 요약 (3줄 정리)</span>
           </div>
           <div class="space-y-2.5 text-[14.5px] sm:text-[15px] text-gray-100 leading-[1.72]">
             ${(note.summary || []).map((s, idx) => `<p class="flex items-start gap-2.5"><span class="font-mono text-xs font-bold text-blue-400 mt-1 shrink-0">0${idx + 1}</span><span>${ann(s)}</span></p>`).join('')}
@@ -24451,9 +25830,11 @@
         `;
       }
 
+      let liveMetricsCache = [];
       if (liveEl) {
         let metrics = [];
         try { metrics = typeof note.getLiveMetrics === 'function' ? note.getLiveMetrics() : []; } catch (_) {}
+        liveMetricsCache = metrics;
         const jumpBtn = note.liveLink
           ? `<button type="button" onclick="switchTab('${note.liveLink.tab}')" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/35 text-xs font-semibold text-blue-300 transition inline-flex items-center gap-1">${escapeHtml(note.liveLink.label)} <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`
           : '';
@@ -24472,13 +25853,18 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             ${metrics.map(m => {
               const displayVal = _studyIsValidVal(m.value) ? m.value : '—';
+              const autoSt = _studyIsValidVal(m.value) ? _studyAutoStatus(m) : null;
+              const badgeHtml = autoSt ? _studyToneBadgeHtml(autoSt.tone, autoSt.text) : '';
               const linkHtml = m.tab
                 ? `<button type="button" onclick="switchTab('${m.tab}')" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 inline-flex items-center gap-0.5 mt-1 w-fit">${escapeHtml(m.linkText || '화면 보기')} <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`
                 : '';
               return `
                 <div class="study-live-tile">
-                  <div class="space-y-1">
-                    <div class="text-[11px] font-medium text-gray-400">${escapeHtml(m.label)}</div>
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <div class="text-[11px] font-medium text-gray-400">${escapeHtml(m.label)}</div>
+                      ${badgeHtml}
+                    </div>
                     <div class="text-lg font-extrabold font-mono tabular-nums text-white tracking-tight">${escapeHtml(displayVal)}</div>
                     <p class="text-[11.5px] text-gray-400 leading-snug">${escapeHtml(m.interp || '')}</p>
                   </div>
@@ -24488,6 +25874,48 @@
             }).join('')}
           </div>
         `;
+      }
+
+      if (visEl) {
+        if (note.visual) {
+          visEl.classList.remove('hidden');
+          visEl.innerHTML = `
+            <div class="text-xs font-bold text-white flex items-center gap-2">
+              <svg class="w-4 h-4 shrink-0 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              <span>${escapeHtml(note.visual.title || '한눈에 이해하는 그래프')}</span>
+            </div>
+            ${renderStudyVisualDiagram(note.visual, liveMetricsCache)}
+          `;
+        } else {
+          visEl.classList.add('hidden');
+          visEl.innerHTML = '';
+        }
+      }
+
+      if (tblEl) {
+        if (note.signalTable) {
+          tblEl.classList.remove('hidden');
+          tblEl.innerHTML = renderStudySignalTable(note.signalTable, ann);
+        } else {
+          tblEl.classList.add('hidden');
+          tblEl.innerHTML = '';
+        }
+      }
+
+      if (actEl) {
+        if (note.actionTip) {
+          actEl.classList.remove('hidden');
+          actEl.innerHTML = `
+            <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-emerald-400">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>오늘 실전 체크</span>
+            </div>
+            <p class="text-[13.5px] sm:text-[14.5px] font-medium text-gray-100 leading-[1.68]">${ann(note.actionTip)}</p>
+          `;
+        } else {
+          actEl.classList.add('hidden');
+          actEl.innerHTML = '';
+        }
       }
 
       if (flowEl) {
