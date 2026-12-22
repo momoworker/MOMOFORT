@@ -92,12 +92,50 @@ jobs:
         if: steps.dup_guard.outputs.skip != 'true'
         run: python3 -m unittest test_momofort_daily.py -v
 
-      - name: Generate daily brief charts with pre-publish gate
+      - name: Wait for GitHub Pages deploy settle (workflow_run only)
+        if: steps.dup_guard.outputs.skip != 'true' && github.event_name == 'workflow_run'
+        run: |
+          echo "[wait] Daily Data Update 완료 직후 GitHub Pages 배포·CDN 반영 대기 (60s)..."
+          sleep 60
+
+      - name: Generate daily brief charts with pre-publish gate (retry on exit 2/3)
         if: steps.dup_guard.outputs.skip != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets['TELEGRAM_BOT_TOKEN'] }}
           TELEGRAM_CHAT_ID: ${{ secrets['TELEGRAM_CHAT_ID'] }}
-        run: python3 momofort_daily.py
+        run: |
+          MAX_ATTEMPTS=4
+          RETRY_SLEEP=60
+          rc=0
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "[brief] 시도 ${attempt}/${MAX_ATTEMPTS}"
+            set +e
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              # 중간 재시도에서는 텔레그램 중복 알림 방지
+              TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" python3 momofort_daily.py
+            else
+              python3 momofort_daily.py
+            fi
+            rc=$?
+            set -e
+
+            if [ "$rc" -eq 0 ]; then
+              echo "[brief] 성공 (시도 ${attempt}/${MAX_ATTEMPTS})"
+              exit 0
+            fi
+
+            if [ "$rc" -eq 2 ] || [ "$rc" -eq 3 ]; then
+              if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+                echo "[brief] exit=${rc} (종가 미확정 또는 수집 중 updatedAt 변경) — ${RETRY_SLEEP}s 후 재시도"
+                sleep "$RETRY_SLEEP"
+                continue
+              fi
+            fi
+
+            echo "[brief] 중단 (exit=${rc}, 시도 ${attempt}/${MAX_ATTEMPTS})"
+            exit "$rc"
+          done
+          exit "$rc"
 
       - name: Upload verified outputs to Google Drive
         if: steps.dup_guard.outputs.skip != 'true'
