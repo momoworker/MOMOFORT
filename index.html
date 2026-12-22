@@ -2623,6 +2623,199 @@
       background: #f1f5f9;
     }
 
+  
+    /* =========================================================================
+       [v82.21] Study Tab P0: Replay Lab · Quiz + Anchor · Position Sizing Calc
+       - Neutral navy/gray 90%, Blue=select/B-grade, Green/Amber/Red status only
+       ========================================================================= */
+    .study-replay-card {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    html.day-mode .study-replay-card {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+    .study-replay-tab {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .study-replay-tab.is-active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    html.day-mode .study-replay-tab {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #475569 !important;
+    }
+    html.day-mode .study-replay-tab.is-active {
+      background: #2563eb !important;
+      border-color: #2563eb !important;
+      color: #ffffff !important;
+    }
+    .study-replay-metric {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    html.day-mode .study-replay-metric {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+    }
+    .study-replay-act-btn {
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: all 0.15s ease;
+      cursor: pointer;
+      min-height: 40px;
+    }
+    .study-replay-act-btn:hover:not(:disabled) {
+      border-color: #2F7CF6;
+      background: rgba(47, 124, 246, 0.12);
+      color: #ffffff;
+    }
+    html.day-mode .study-replay-act-btn {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    html.day-mode .study-replay-act-btn:hover:not(:disabled) {
+      border-color: #2563eb !important;
+      background: #eff6ff !important;
+      color: #1d4ed8 !important;
+    }
+    .study-replay-act-btn.is-picked {
+      background: #2563eb !important;
+      border-color: #2563eb !important;
+      color: #ffffff !important;
+    }
+    .study-sec-anchor {
+      scroll-margin-top: 88px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .study-sec-anchor.is-flash {
+      border-color: #2F7CF6 !important;
+      box-shadow: 0 0 0 2px rgba(47, 124, 246, 0.35) !important;
+    }
+    .study-quiz-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    html.day-mode .study-quiz-box {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    .study-quiz-opt {
+      width: 100%;
+      text-align: left;
+      padding: 10px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 13px;
+      line-height: 1.5;
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .study-quiz-opt:hover {
+      border-color: #2F7CF6;
+    }
+    .study-quiz-opt.is-correct {
+      border-color: #22C55E !important;
+      background: rgba(34, 197, 94, 0.12) !important;
+      color: #86efac !important;
+    }
+    .study-quiz-opt.is-wrong {
+      border-color: #F04452 !important;
+      background: rgba(240, 68, 82, 0.12) !important;
+      color: #fca5a5 !important;
+    }
+    html.day-mode .study-quiz-opt {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    html.day-mode .study-quiz-opt:hover {
+      border-color: #2563eb !important;
+      background: #eff6ff !important;
+    }
+    html.day-mode .study-quiz-opt.is-correct {
+      background: #f0fdf4 !important;
+      border-color: #22c55e !important;
+      color: #166534 !important;
+    }
+    html.day-mode .study-quiz-opt.is-wrong {
+      background: #fef2f2 !important;
+      border-color: #ef4444 !important;
+      color: #991b1b !important;
+    }
+    .study-quiz-badge {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    html.day-mode .study-quiz-badge {
+      background: #f0fdf4 !important;
+      color: #15803d !important;
+      border-color: #bbf7d0 !important;
+    }
+    .study-calc-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    html.day-mode .study-calc-box {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+    .study-calc-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    html.day-mode .study-calc-input {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    .study-calc-out {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    html.day-mode .study-calc-out {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+    }
+
   </style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
@@ -5275,7 +5468,7 @@
           <button id="blog-sub-btn-study" type="button" role="tab" aria-selected="false" onclick="setBlogSubTab('study')" class="mm-subtab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <span>공부노트</span>
-            <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">23</span>
+            <span id="study-sub-count" class="px-1.5 py-0.2 rounded-full bg-gray-800 text-[10px] font-mono text-gray-300">32</span>
           </button>
         </div>
         <span id="blog-sub-hint" class="text-[11px] text-gray-500 hidden sm:inline">시황 노트와 투자 기초 공부노트를 한곳에서 볼 수 있습니다.</span>
@@ -5330,6 +5523,9 @@
 
         <!-- 추천 읽는 순서 안내 -->
         <div id="study-recommended-path" class="study-path-strip space-y-2.5"></div>
+
+        <!-- [v82.21] P0-1 실전 사례 리플레이 (성공 1 + 실패 1 쌍, 신호 기록 실데이터 연동) -->
+        <div id="study-replay-lab" class="study-replay-card space-y-3.5"></div>
 
         <!-- 카테고리 + 난이도 + 검색 -->
         <div class="flex flex-col gap-2.5 pt-3 border-t border-gray-800/80">
@@ -5393,6 +5589,12 @@
 
           <!-- [v82.18] 오늘 실전 행동 체크 -->
           <div id="study-reader-action" class="hidden study-action-box space-y-1.5"></div>
+
+          <!-- [v82.21] P0-3 포지션 사이징 계산기 (31번 노트 전용) -->
+          <div id="study-reader-calc" class="hidden study-calc-box space-y-4"></div>
+
+          <!-- [v82.21] P0-2 노트 끝 3문항 퀴즈 + 오답 소제목 앵커 -->
+          <div id="study-reader-quiz" class="hidden study-quiz-box space-y-4"></div>
 
           <!-- 이전 / 다음 글 네비게이션 -->
           <div id="study-reader-nav" class="flex flex-wrap items-center justify-between gap-2.5 pt-5 border-t border-gray-800/80 text-xs"></div>
@@ -24543,8 +24745,1009 @@
             reality: '20주 종가 고점이 낮아지거나 주봉 ATR14가 커져도, 정배열이 유지되고 종가가 직전 방어선 위라면 방어선은 내려가지 않고 직전 값 이상으로 유지됩니다(래칫). 정배열이 깨지거나 종가가 직전 방어선을 밑돌 때만 그 주의 20주 종가 고점 − 2.5 × ATR14로 재계산됩니다. 2차 백스톱(3.5×ATR)도 같은 방식으로 누적한 뒤 1차 방어선을 넘지 않도록 min으로 클램프합니다.'
           }
         ]
+      },
+      {
+        id: 'position-sizing',
+        order: 31,
+        cat: 'strategy',
+        level: '기본',
+        readMin: 4,
+        title: '포지션 사이징과 기대값 — 방어선 거리로 적정 비중 역산하기',
+        subtitle: '매수밴드와 방어선을 알았다면 다음 질문은 "얼마를 살까"입니다. 허용 손실에서 비중을 역산하는 공식과 승률 49%의 기대값 구조를 정리합니다.',
+        tags: ['포지션 사이징', '비중', '방어선', '기대값', '손익비', '자금관리', 'ATR'],
+        whereInApp: '종목 상세 화면의 "방어선까지 거리(%)"를 확인한 뒤 아래 계산기에 넣으면, 방어선이 깨졌을 때 계좌 전체 손실을 정해진 한도 안에 묶는 최대 비중을 바로 구할 수 있습니다.',
+        quickTake: '종목당 얼마를 살지는 "얼마를 벌까"가 아니라 "틀렸을 때 내 계좌의 몇 %까지 잃어도 괜찮은가"에서 거꾸로 계산합니다. 비중 = 허용 손실(%) ÷ 방어선 거리(%).',
+        hasSizingCalc: true,
+        summary: [
+          '같은 1,000만 원 계좌라도 방어선 거리가 8%인 종목과 24%인 종목에 똑같은 비중을 넣으면 실제 위험 크기가 3배 차이 납니다.',
+          '계좌 허용 손실(예: 1.5%)을 방어선 거리(%)로 나누면 적정 최대 비중이 자동으로 나옵니다. 변동성이 큰 종목일수록 비중이 자연스럽게 줄어듭니다.',
+          '모모포트 백테스트(승률 49%, 평균 +7.3%, 중앙값 -0.3%)처럼 절반 가까이 틀려도, 손실은 방어선에서 짧게 끊고 수익은 추세 끝까지 끌고 가면 전체 기대값은 플러스가 됩니다.'
+        ],
+        liveLink: { tab: 'onset', label: '초입 종목 방어선 거리 보기' },
+        getLiveMetrics: () => {
+          const onset = _studyGetStageCount('onset');
+          return [
+            { label: '백테스트 평균 수익', value: '+7.3%', interp: '소수 추세 지속 종목이 평균을 견인', tab: 'onset', linkText: '초입 후보 보기' },
+            { label: '백테스트 중앙값 · 승률', value: '-0.3% · 49%', interp: '절반은 본전·소손절, 손익비로 버티는 구조', tab: 'onset', linkText: '방어선 기준 보기' },
+            { label: '현재 초입 후보', value: _studySafeVal(onset, '종목'), interp: '종목별 방어선 거리에 맞춰 비중 차등 배분', tab: 'onset', linkText: '후보 목록 열기' }
+          ];
+        },
+        visual: {
+          type: 'bars',
+          title: '허용 손실 1.5% 고정 시 방어선 거리별 적정 최대 비중',
+          subtitle: '방어선 거리가 멀수록(변동성이 클수록) 비중을 줄여 계좌 타격을 동일하게 유지합니다.',
+          items: [
+            { label: '방어선 -7.5%', val: 20, max: 30, tone: 'good', note: '최대 비중 20% (손실 한도 1.5%)' },
+            { label: '방어선 -10%', val: 15, max: 30, tone: 'good', note: '최대 비중 15% (손실 한도 1.5%)' },
+            { label: '방어선 -15%', val: 10, max: 30, tone: 'warn', note: '최대 비중 10% (손실 한도 1.5%)' },
+            { label: '방어선 -25%', val: 6, max: 30, tone: 'danger', note: '최대 비중 6% (손실 한도 1.5%)' }
+          ]
+        },
+        signalTable: {
+          title: '허용 손실 1.5% 기준 방어선 거리별 비중 조견표',
+          headers: ['방어선까지 거리', '권장 최대 비중', '1,000만 원 계좌 매수액', '방어선 이탈 시 계좌 손실'],
+          rows: [
+            { cells: ['7.5% 이내 (타이트)', '20.0%', '200만 원', '-15만 원 (-1.5%)'], tone: 'good' },
+            { cells: ['10.0% (보통)', '15.0%', '150만 원', '-15만 원 (-1.5%)'], tone: 'good' },
+            { cells: ['15.0% (변동성 큼)', '10.0%', '100만 원', '-15만 원 (-1.5%)'], tone: 'warn' },
+            { cells: ['25.0% (급등·고변동)', '6.0%', '60만 원', '-15만 원 (-1.5%)'], tone: 'danger' }
+          ]
+        },
+        actionTip: '새 종목을 살 때마다 주문창을 열기 전에 아래 계산기에 방어선 거리(%)를 먼저 입력해 보세요. 같은 비중을 기계적으로 넣는 습관만 고쳐도 계좌 흔들림이 크게 줄어듭니다.',
+        flowTitle: '방어선 거리에서 매수 수량까지 역산하는 4단계',
+        flowNodes: [
+          { title: '1. 계좌 허용 손실 결정', desc: '한 번 틀렸을 때 총 투자금의 1~2%만 잃기로 고정' },
+          { title: '2. 방어선 거리 확인', desc: '현재가 대비 2.5×ATR 방어선까지 몇 % 남았는지 확인' },
+          { title: '3. 비중 역산', desc: '허용 손실(%) ÷ 방어선 거리(%) = 최대 비중(%)' },
+          { title: '4. 분할 진입 적용', desc: '계산된 비중 안에서 매수밴드 2~3회 분할 매수' }
+        ],
+        sections: [
+          {
+            heading: '1. 왜 종목마다 같은 금액을 사면 위험한가',
+            bullets: [
+              '방어선까지 거리가 8%인 안정형 종목과 25%인 고변동성 종목에 똑같이 200만 원씩 넣으면, 둘 다 방어선이 깨졌을 때 손실은 각각 16만 원과 50만 원으로 3배 넘게 벌어집니다.',
+              '포지션 사이징은 종목의 변동성(ATR 방어선 거리)에 맞춰 비중을 조절해, 어떤 종목이 틀려도 내 계좌가 받는 타격을 똑같은 크기로 평준화하는 안전장치입니다.',
+              '핵심 공식은 단순합니다. 최대 비중(%) = 계좌 허용 손실(%) ÷ 방어선 거리(%). 예를 들어 계좌의 1.5%만 위험에 노출하기로 정했고 방어선 거리가 15%라면, 1.5 ÷ 15 = 10%가 최대 비중입니다.'
+            ]
+          },
+          {
+            heading: '2. 승률 49%여도 기대값이 플러스인 이유',
+            bullets: [
+              '모모포트 백테스트 수치는 승률 49%, 중앙값 -0.3%, 평균 +7.3%입니다. 초보자는 "절반 넘게 못 이기는데 괜찮나?"라고 걱정하기 쉽습니다.',
+              '추세 추종 전략의 본질은 승률을 80%로 올리는 것이 아니라, 틀린 절반은 방어선에서 작게 정리하고 맞은 종목 중 크게 뻗는 추세를 길게 보유해 평균 수익을 키우는 비대칭 손익비 구조입니다.',
+              '단, 이 기대값은 모든 종목에 일관된 리스크 비중을 지킬 때만 작동합니다. 손절한 종목은 30% 몰빵하고 크게 오른 종목은 5%만 담았다면, 전략이 플러스여도 내 계좌는 마이너스가 됩니다.'
+            ]
+          },
+          {
+            heading: '3. 실전 적용 시 반드시 지킬 2가지 상한',
+            bullets: [
+              '방어선 거리가 3%처럼 유난히 좁을 때 공식대로 계산하면 비중이 50%까지 치솟을 수 있습니다. 갭 하락이나 예상 밖 공시 위험을 막기 위해 단일 종목 최대 비중 상한(예: 15~20%)을 함께 두는 편이 안전합니다.',
+              '이 계산기는 매매 규칙이나 방어선 공식을 바꾸는 장치가 아니라, 모모포트의 기존 2.5×ATR 방어선을 계좌 크기에 맞게 안전하게 사용하는 실전 도구입니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '확신이 강한 종목에는 비중을 40~50%씩 크게 실어야 빨리 번다.',
+            reality: '확신이 강할수록 틀렸을 때 복구가 어려운 치명타가 됩니다. 방어선 거리 기반 비중 상한을 지켜야 연속 손절 구간에서도 다음 주도주를 잡을 현금이 남습니다.'
+          },
+          {
+            myth: '승률이 50% 미만이면 좋은 전략이 아니다.',
+            reality: '승률 49%라도 손실 폭을 통제하고 추세 수익을 길게 가져가면 기대값은 플러스가 됩니다. 반대로 승률 80%라도 한 번의 물타기·무손절이 -40%를 만들면 계좌는 망가집니다.'
+          }
+        ]
+      },
+      {
+        id: 'backtest-reading',
+        order: 32,
+        cat: 'strategy',
+        level: '기본',
+        readMin: 4,
+        title: '백테스트와 성적표 읽는 법 — 평균 +7.3%와 중앙값 -0.3%의 진짜 의미',
+        subtitle: '검증 대시보드 숫자를 잘못 읽으면 과신하거나 금방 포기하게 됩니다. 생존편향, 과최적화, 평균 vs 중앙값, 표본 수(n) 읽는 법을 정리합니다.',
+        tags: ['백테스트', '성적표', '평균', '중앙값', '생존편향', '과최적화', '표본수'],
+        whereInApp: '검증 대시보드와 신호 기록 화면에서 표본 수(n), 승률, 평균·중앙값 수익률을 함께 볼 때 이 글의 4가지 체크 기준으로 해석해 보세요.',
+        quickTake: '모모포트 백테스트의 "평균 +7.3%, 중앙값 -0.3%"는 "종목마다 꾸준히 +7%씩 오른다"는 뜻이 아닙니다. 절반은 본전 근처에서 끝나고, 소수 추세 지속 종목이 전체 평균을 끌어올리는 구조라는 뜻입니다.',
+        summary: [
+          '평균(+7.3%)과 중앙값(-0.3%)의 차이는 추세 추종 특유의 비대칭 수익 분포를 보여줍니다. 2~3번 본전·소손절이 나와도 전략이 고장 난 것이 아닙니다.',
+          '과거 성과 숫자를 볼 때는 반드시 생존편향(상장폐지·제외 종목 누락 여부), 과최적화(과거 차트에만 억지로 맞춘 조건), 거래비용(수수료·세금·슬리피지) 반영 여부를 확인해야 합니다.',
+          '표본 수(n)가 적은 구간(예: n=10~20)의 적중률은 우연에 크게 흔들리므로, 단기 성적표로 규칙을 성급히 바꾸거나 미래 수익을 보장된 것으로 받아들이면 안 됩니다.'
+        ],
+        liveLink: { tab: 'onset', label: '현재 초입·신호 현황 보기' },
+        getLiveMetrics: () => {
+          const sv = (typeof SIGNAL_VERIFY !== 'undefined' && SIGNAL_VERIFY) ? SIGNAL_VERIFY : null;
+          const liveN = sv && Array.isArray(sv.liveEvents) ? sv.liveEvents.length : null;
+          const retroN = sv && Array.isArray(sv.retroEvents) ? sv.retroEvents.length : null;
+          return [
+            { label: '백테스트 평균 vs 중앙값', value: '+7.3% / -0.3%', interp: '소수 큰 추세가 평균을 견인하는 비대칭 구조', tab: 'onset', linkText: '초입 후보 보기' },
+            { label: '실시간 누적 신호 (live)', value: _studySafeVal(liveN, '건'), interp: '표본이 충분히 쌓일 때까지 보수적으로 해석', tab: 'onset', linkText: '신호 현황 보기' },
+            { label: '소급 재현 표본 (retro)', value: _studySafeVal(retroN, '건'), interp: '기술적 정배열만 재현 · 실적·수급 미반영 주의', tab: 'onset', linkText: '후보 목록 보기' }
+          ];
+        },
+        visual: {
+          type: 'zones',
+          title: '평균(+7.3%)과 중앙값(-0.3%)이 갈라지는 추세 추종 분포',
+          subtitle: '대부분의 거래는 방어선 근처 소손절·본전에 몰리고, 우측 소수의 긴 추세가 평균을 플러스로 끌어올립니다.',
+          zones: [
+            { label: '방어선 소손절', range: '-15% ~ -3%', desc: '틀린 진입은 2.5×ATR에서 손실 제한', tone: 'danger' },
+            { label: '중앙값 부근 (본전권)', range: '-3% ~ +5%', desc: '체감상 가장 자주 마주치는 구간 (중앙값 -0.3%)', tone: 'warn' },
+            { label: '추세 지속 대박 구간', range: '+20% ~ +60%+', desc: '소수 주도주가 전체 평균(+7.3%)을 견인', tone: 'good' }
+          ]
+        },
+        signalTable: {
+          title: '백테스트·검증 성적표 읽을 때 4대 함정 체크표',
+          headers: ['점검 항목', '흔한 오독', '올바른 해석 기준'],
+          rows: [
+            { cells: ['평균 vs 중앙값', '평균 +7.3%니 매번 +7% 번다', '중앙값 -0.3%가 보통 체감 · 소수 대박을 놓치지 않아야 함'], tone: 'good' },
+            { cells: ['표본 수 (n)', 'n=13 승률 70%니 확실하다', '표본이 작으면 우연 비중이 큼 · 최소 수십~수백 건 추세 확인'], tone: 'warn' },
+            { cells: ['생존편향', '지금 상장된 종목만 돌려도 된다', '상장폐지·관리종목이 빠지면 과거 수익률이 실제보다 부풀려짐'], tone: 'danger' },
+            { cells: ['과최적화', '파라미터를 촘촘히 깎을수록 좋다', '과거 데이터에만 맞춘 규칙은 실전 장세가 바뀌면 무너짐'], tone: 'danger' }
+          ]
+        },
+        actionTip: '성적표에서 가장 먼저 볼 숫자는 "최고 수익률"이 아니라 "표본 수(n)"와 "중앙값"입니다. 과거 백테스트는 규칙의 구조를 이해하는 참고 자료이지 미래 수익을 보장하는 약속이 아닙니다.',
+        flowTitle: '검증 성적표를 오독하지 않는 4단계 점검',
+        flowNodes: [
+          { title: '1. 표본 수(n) 확인', desc: '단기 소수 표본인지, 통계적으로 의미 있는 크기인지 점검' },
+          { title: '2. 평균과 중앙값 대조', desc: '평균만 보지 말고 중앙값과 승률로 실제 체감 변동 파악' },
+          { title: '3. 비용·편향 점검', desc: '수수료·거래세·슬리피지 및 생존편향 한계 인지' },
+          { title: '4. 규칙 일관성 유지', desc: '소수 연패로 규칙을 뜯어고치지 않고 자금관리 준수' }
+        ],
+        sections: [
+          {
+            heading: '1. "평균 +7.3%, 중앙값 -0.3%"를 초보자가 읽는 법',
+            bullets: [
+              '10명이 모였는데 9명은 0원이고 1명이 1억 원을 벌면, 평균은 1,000만 원이지만 한가운데 값(중앙값)은 0원입니다. 모모포트 백테스트의 평균 +7.3%, 중앙값 -0.3%, 승률 49%가 바로 이런 구조입니다.',
+              '즉 실전에서 초입 종목을 10번 사면 그중 5번 안팎은 본전 근처나 방어선 소손절로 끝나고, 2~3번의 강한 추세 종목이 +20~50% 이상 뻗어 전체 평균을 플러스로 끌어올립니다.',
+              '이 구조를 모르면 처음 3종목이 연속으로 -3%, -5%, +1%로 끝났을 때 "이 전략 안 먹히네" 하고 방어선 규칙을 버리게 됩니다. 중앙값 -0.3%를 미리 알고 있어야 흔들리지 않습니다.'
+            ]
+          },
+          {
+            heading: '2. 생존편향과 과최적화 — 화려한 백테스트가 실전에서 무너지는 이유',
+            bullets: [
+              '생존편향(Survivorship Bias): 지금 살아남은 상장 종목만으로 과거를 돌리면 중간에 상장폐지되거나 급락해 탈락한 종목의 손실이 빠져 과거 성과가 실제보다 과장됩니다.',
+              '과최적화(Overfitting): 과거 차트에서 수익이 가장 잘 나오도록 지표 숫자를 소수점까지 억지로 끼워 맞추면, 과거 성적표는 화려해지지만 시장 성격이 조금만 바뀌어도 실전에서는 급격히 무너집니다.',
+              '모모포트가 주봉 4·13·26·52주 정배열과 2.5×ATR 방어선처럼 단순하고 투명한 규칙을 고수하고 임의로 숫자를 뜯어고치지 않는 이유도 과최적화를 피하기 위해서입니다.'
+            ]
+          },
+          {
+            heading: '3. 표본 수(n)와 과거 성과 해석의 한계',
+            bullets: [
+              '동전을 10번 던져 앞면이 7번 나와도 동전이 조작된 것은 아닙니다. 주식 신호도 표본 수 n이 10~20건에 불과할 때는 상승장·하락장 장세 운이 크게 작용합니다.',
+              '따라서 검증 대시보드에 표본이 적은 구간이 보이면 숨기지 않고 "n이 작아 해석 주의"로 읽어야 하며, 백테스트나 과거 신호 기록 어느 것도 미래의 수익을 보장하지 않는다는 전제를 항상 유지해야 합니다.'
+            ]
+          }
+        ],
+        myths: [
+          {
+            myth: '백테스트 평균이 +7.3%니까 초입 종목을 사면 대충 +7%씩 오른다.',
+            reality: '중앙값은 -0.3%입니다. 개별 종목마다 +7%씩 고르게 오르는 것이 아니라, 손실을 짧게 끊고 소수 추세 지속 종목을 끝까지 보유해야 평균에 가까워집니다.'
+          },
+          {
+            myth: '최근 10건 적중률이 80%면 무조건 통하는 공식이다.',
+            reality: '표본 수 10건은 단기 장세 편향이 크게 섞입니다. 상승장·횡보장·하락장을 모두 거친 충분한 표본과 방어선 휩쏘 비율까지 함께 확인해야 합니다.'
+          }
+        ]
       }
     ];
+
+
+    // =========================================================================
+    // [v82.21] Study Tab P0 Engine: Replay Lab · 10-Note Quiz · Sizing Calc
+    // =========================================================================
+    const STUDY_QUIZ_STORAGE_KEY = 'momofort_study_quiz_v1';
+
+    const STUDY_QUIZ_DATA = {
+      'routine': [
+        {
+          q: '모모포트에서 종목을 고르기 전에 가장 먼저 확인해야 할 1단계는 무엇인가요?',
+          opts: ['상승률 1위 종목 차트', '홈 상단 시장 체온과 공포·탐욕·브레드스', '오늘 거래량 급증 테마주'],
+          ans: 1,
+          secIdx: 0,
+          explain: '시장 날씨(시장 체온·브레드스)가 얼어붙은 날에는 좋은 종목도 함께 밀리기 쉬우므로 항상 시장 환경부터 확인합니다.'
+        },
+        {
+          q: '종목 카드에 "B등급 · 이격과대"가 함께 떠 있을 때 가장 적절한 해석은?',
+          opts: ['B등급이므로 시초가 시장가로 바로 매수한다', '추세는 좋지만 단기 급등 상태라 추격 매수를 피하고 매수밴드 눌림을 기다린다', '이미 추세가 끝난 이탈 종목이다'],
+          ans: 1,
+          secIdx: 2,
+          explain: 'B등급은 초입 추세 조건 충족을 뜻하지만, 이격과대는 방어선까지 거리가 멀어 손익비가 나빠진 상태이므로 눌림 대기가 원칙입니다.'
+        },
+        {
+          q: '모모포트 초입 탭에 종목이 올라오려면 기본적으로 어떤 기준을 충족해야 하나요?',
+          opts: ['최근 3일 연속 상한가', '주봉 4·13·26·52주 완전정배열과 시가총액 2,000억 원 이상 등 기본 필터', 'PER 5배 이하 저평가'],
+          ans: 1,
+          secIdx: 1,
+          explain: '모모포트는 시총 2,000억 원 이상 유동성 종목 중 주봉 완전정배열 초입과 기술·수급 점수를 통과한 후보를 선별합니다.'
+        }
+      ],
+      'market-cap': [
+        {
+          q: 'A기업 주가가 5,000원이고 B기업 주가가 50,000원이라면, A기업이 더 싸고 작은 회사일까요?',
+          opts: ['맞다. 1주 가격이 낮을수록 작은 회사다', '알 수 없다. 주가 × 상장주식수인 시가총액으로 비교해야 한다', '5,000원짜리가 무조건 상승 여력이 크다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '1주 가격은 피자 한 조각 가격일 뿐입니다. 전체 회사 몸값은 주가에 상장주식수를 곱한 시가총액으로 비교해야 합니다.'
+        },
+        {
+          q: '모모포트가 신규 후보 선별 시 시가총액 2,000억 원 이상을 기본 기준으로 두는 이유는?',
+          opts: ['소형주는 세금이 더 비싸서', '유동성과 기관 수급이 뒷받침되고 호가 공백·급변동 위험을 줄이기 위해', '코스피 종목만 보기 위해'],
+          ans: 1,
+          secIdx: 1,
+          explain: '시총과 거래대금이 너무 작은 종목은 적은 물량에도 가격이 크게 흔들려 방어선 대응이 어렵습니다.'
+        },
+        {
+          q: '차트 모양이 비슷한 두 종목 중 실전 매매 안정성이 더 높은 쪽은?',
+          opts: ['일일 거래대금이 수천억 원이고 호가창이 촘촘한 종목', '거래대금이 몇억 원뿐이고 호가 사이가 듬성듬성 빈 종목', '주가 숫자가 1,000원 미만인 동전주'],
+          ans: 0,
+          secIdx: 1,
+          explain: '거래대금이 충분하고 호가창이 두꺼울수록 원하는 가격에 분할 매수·방어선 청산을 실행하기 수월합니다.'
+        }
+      ],
+      'moving-average': [
+        {
+          q: '모모포트가 중기 추세 판단의 핵심으로 보는 "주봉 완전정배열" 순서는?',
+          opts: ['52주선 > 26주선 > 13주선 > 4주선', '4주선 > 13주선 > 26주선 > 52주선', '5일선 > 20일선만 확인'],
+          ans: 1,
+          secIdx: 0,
+          explain: '짧은 기간 이동평균선(4주)이 가장 위에 있고 13·26·52주선이 차례로 아래에 정렬될 때 건강한 상승 추세로 봅니다.'
+        },
+        {
+          q: '주봉 정배열 지표의 태생적인 한계로 맞는 설명은?',
+          opts: ['항상 바닥 최저점에서 가장 먼저 신호가 뜬다', '지나간 가격의 평균이라 바닥보다 늦게 뜨는 후행성이 있다', '하락장에서는 절대 신호가 나오지 않는다'],
+          ans: 1,
+          secIdx: 1,
+          explain: '이동평균선은 후행 지표이므로 최저점을 맞히는 도구가 아니라, 추세가 확인된 뒤 몸통 구간을 안전하게 따라가는 도구입니다.'
+        },
+        {
+          q: '종목 카드에 "정배열 2주차 · B등급"이라고 표시돼 있다면 의미는?',
+          opts: ['이미 1년 넘게 올라 끝물이다', '주봉 완전정배열 0~6주 초입 구간 안에 막 들어온 매수 검토 대상이다', '역배열 하락 추세다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '모모포트 B등급은 주봉 완전정배열 0~6주차(첫 주 포함)이면서 준비기간·비과열·52주선 조건을 충족한 초입 후보입니다.'
+        }
+      ],
+      'volume': [
+        {
+          q: '주가가 크게 오른 고점권에서 평소보다 압도적인 거래량이 터지며 긴 음봉이 나왔다면?',
+          opts: ['추가 급등의 확실한 신호다', '큰손 차익 실현·물량 출회 가능성을 경계해야 하는 신호다', '거래량이 많으니 무조건 매수한다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '고점권 대량 거래 음봉은 보유 물량이 대거 시장에 쏟아졌다는 흔적이므로 추격 매수를 피하고 방어선을 점검해야 합니다.'
+        },
+        {
+          q: '상승 추세 중 주가가 잠시 쉬어가는 눌림목 구간에서 이상적인 거래량 흐름은?',
+          opts: ['거래량이 점점 줄어들며 매도 압력이 마르는 모습', '매일 사상 최대 거래량이 터지며 급락하는 모습', '거래 정지가 되는 모습'],
+          ans: 0,
+          secIdx: 1,
+          explain: '눌림 구간에서 거래량이 줄고 변동폭이 좁아지는(VCP) 흐름은 팔 사람이 줄어들며 에너지를 모으는 건강한 휴식 신호입니다.'
+        },
+        {
+          q: '모모포트 종목 화면에서 "RS 98"이 의미하는 바는 무엇인가요?',
+          opts: ['최근 98일 연속 상승했다', '전체 시장 종목 중 주가 상대강도가 상위 2% 수준으로 매우 강하다', '목표 수익률이 98%다'],
+          ans: 1,
+          secIdx: 1,
+          explain: 'RS는 시장 전체 종목 대비 주가 수익률 백분위(1~99)로, 98은 상위 2% 이내의 강한 주도력을 뜻합니다.'
+        }
+      ],
+      'per-pbr': [
+        {
+          q: 'PER이 5배로 매우 낮아 보이는 종목을 볼 때 가장 먼저 경계해야 할 함정은?',
+          opts: ['PER이 낮으면 무조건 저평가이므로 바로 산다', '일회성 이익이나 향후 실적 급감(가치 함정) 때문에 낮아 보이는지 확인해야 한다', 'PER은 배당금과 같은 숫자다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '작년 이익이 일시적 피크였거나 올해 실적이 꺾이는 업종은 과거 PER이 낮아 보여도 주가가 계속 하락할 수 있습니다.'
+        },
+        {
+          q: '장부상 순자산 대비 주가가 싼 저PBR(0.6배) 기업이 오랫동안 저평가에 머무는 주된 이유는?',
+          opts: ['ROE(자기자본이익률)가 낮아 자본으로 돈을 잘 못 벌고 있기 때문', '상장주식수가 너무 적기 때문', 'PBR 1배 미만은 거래가 제한되기 때문'],
+          ans: 0,
+          secIdx: 1,
+          explain: '자산이 많아도 그 자산으로 이익을 내지 못하면(저ROE) 시장은 할인 가격을 유지합니다. PBR과 ROE를 반드시 함께 봐야 합니다.'
+        },
+        {
+          q: '적자 기업(순이익이 마이너스)에 대해 PER 지표를 해석할 때 맞는 말은?',
+          opts: ['PER이 낮을수록 더 좋다', '분모인 순이익이 음수라 PER 수치 자체가 무의미하므로 매출·영업이익 전환 추이를 봐야 한다', '적자 기업은 항상 PBR 10배다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '적자 기업은 PER로 밸류에이션을 매길 수 없으므로 매출 성장률, 영업이익률(OPM) 개선과 흑자 전환 여부를 확인합니다.'
+        }
+      ],
+      'dividend': [
+        {
+          q: '배당락일 아침 주가가 전일 종가보다 배당금만큼 낮게 출발했다면 어떻게 이해해야 하나요?',
+          opts: ['기업에 큰 악재가 터졌다', '배당 받을 권리가 지나 이론적으로 배당금만큼 가격 조정이 반영된 자연스러운 현상이다', '강제 상장폐지 신호다'],
+          ans: 1,
+          secIdx: 0,
+          explain: '배당락은 보너스(배당금)를 받을 권리가 사라진 날이므로 그 금액만큼 주가가 낮아져 시작하는 것이 정상입니다.'
+        },
+        {
+          q: '종목 카드에 "유상증자" 또는 "CB(전환사채)" 주의 공시가 떴을 때 가장 주의해야 할 이유는?',
+          opts: ['새 주식이 늘어나 기존 주식 가치가 희석되고 향후 매도 물량(오버행)이 될 수 있어서', '무조건 상한가를 가는 호재라서', '배당금이 두 배로 늘어나서'],
+          ans: 0,
+          secIdx: 1,
+          explain: '운영자금·채무상환 목적의 유상증자나 잦은 CB 발행은 주식 수 증가와 전환 매물 부담으로 상승 추세를 꺾기 쉽습니다.'
+        },
+        {
+          q: '대형주의 자사주 매입 기간이 종료될 때 수급 관점에서 체크할 점은?',
+          opts: ['매일 주가를 받쳐주던 회사 매수 버팀목이 일시 사라져 변동성이 커질 수 있다', '자사주 매입이 끝나면 주가는 절대 안 내린다', '자사주 매입은 유상증자와 같다'],
+          ans: 0,
+          secIdx: 2,
+          explain: '자사주 매입 기간 동안 하방을 받쳐주던 일일 매수세가 종료되면 단기 수급 공백이 생길 수 있어 종료일과 소각 여부를 확인합니다.'
+        }
+      ],
+      'tax-isa': [
+        {
+          q: '국내 주식을 자주 단타 매매할수록 수익률이 깎이는 숨은 비용은?',
+          opts: ['매도할 때마다 붙는 증권거래세와 매매 수수료가 복리로 누적된다', '보유 기간이 길수록 거래세가 매일 붙는다', '국내 주식은 매매 비용이 0원이다'],
+          ans: 0,
+          secIdx: 0,
+          explain: '작아 보이는 거래세와 수수료도 회전율이 높아지면 연간 수익률을 크게 갉아먹습니다.'
+        },
+        {
+          q: '미국 주식 양도소득세 계산 시 연간 기본 공제와 손익통산 원칙으로 맞는 것은?',
+          opts: ['수익 난 종목만 따로 과세하고 손실은 빼주지 않는다', '한 해 동안 실현한 미국 주식 이익과 손실을 합산(손익통산)한 뒤 연 250만 원을 공제한다', '보유만 하고 팔지 않아도 매년 세금을 낸다'],
+          ans: 1,
+          secIdx: 1,
+          explain: '미국 주식은 매도해 확정된 연간 순이익(이익−손실)에서 250만 원을 뺀 초과분에 과세합니다.'
+        },
+        {
+          q: '중개형 ISA 계좌를 국내 주식·ETF 투자에 활용할 때의 가장 큰 장점은?',
+          opts: ['손실이 나면 국가가 원금을 보상해 준다', '계좌 내 배당·이자·ETF 매매차익을 손익통산하고 비과세 한도 초과분만 9.9% 분리과세한다', '미국 개별 주식을 직접 살 수 있다'],
+          ans: 1,
+          secIdx: 2,
+          explain: 'ISA는 절세 혜택(비과세 한도 + 9.9% 분리과세)과 손익통산으로 장기 복리 효율을 높여줍니다.'
+        }
+      ],
+      'auction-gap': [
+        {
+          q: '장 시작 전(08:30~09:00) 동시호가 예상 체결가가 +10%로 뜰 때 주의할 점은?',
+          opts: ['08:59 체결 직전에 허수 주문이 취소되며 예상가가 급변할 수 있어 시장가 추격을 피한다', '08:35 예상가 그대로 100% 체결된다', '예상가가 높을수록 무조건 안전한 종목이다'],
+          ans: 0,
+          secIdx: 0,
+          explain: '동시호가 마감 직전까지 주문 취소·정정이 가능하므로 허수 호가에 속아 시초가 시장가로 추격하면 고점에 물리기 쉽습니다.'
+        },
+        {
+          q: '호재 뉴스로 시초가가 전일 종가 대비 크게 갭상승 출발했을 때 더 안전한 대응은?',
+          opts: ['장 시작 1초 만에 전액 시장가 매수한다', '장 초반 15~30분 차익 매물 소화와 매수밴드·방어선 거리를 확인한다', '갭상승 종목은 절대 떨어지지 않는다'],
+          ans: 1,
+          secIdx: 1,
+          explain: '시초가 갭상승 직후에는 단기 차익 매물이 쏟아져 긴 음봉을 만드는 경우가 많으므로 안착 여부와 이격을 먼저 확인합니다.'
+        },
+        {
+          q: '시간외 단일가에서 소량 거래로 급등한 종목을 다음 날 시초가에 바로 따라 사면 위험한 이유는?',
+          opts: ['시간외는 거래량이 얇아 적은 금액으로도 가격이 쉽게 튀고 정규장에서 되돌림이 잦기 때문', '시간외 가격은 정규장에 전혀 반영되지 않기 때문', '시간외 거래는 세금이 50%이기 때문'],
+          ans: 0,
+          secIdx: 1,
+          explain: '시간외 단일가는 유동성이 얇아 왜곡이 크므로 정규장 거래대금과 매수밴드 위치를 확인하는 것이 원칙입니다.'
+        }
+      ],
+      'cpi-pce': [
+        {
+          q: '미국 연준(Fed)이 금리 결정의 장기 물가 목표(연 2%) 기준으로 삼는 대표 지표는?',
+          opts: ['코스피 지수', 'PCE (개인소비지출 물가지수)', '원/달러 환율'],
+          ans: 1,
+          secIdx: 0,
+          explain: '시장은 먼저 발표되는 CPI에 1차 반응하지만, 연준이 공식 통화정책 목표로 삼는 지표는 PCE입니다.'
+        },
+        {
+          q: '물가 지표 발표를 볼 때 전년 대비(YoY) 숫자 하나보다 함께 봐야 할 핵심 포인트는?',
+          opts: ['식품·에너지를 뺀 근원(Core) 수치와 전월 대비(MoM) 흐름, 그리고 시장 예상치(컨센서스) 대비 차이', '발표 요일', '전년도 주가 수익률'],
+          ans: 0,
+          secIdx: 1,
+          explain: '주가는 물가의 절대 숫자보다 시장 예상치(컨센서스) 대비 서프라이즈 여부와 근원 물가의 전월비 추세에 더 크게 반응합니다.'
+        },
+        {
+          q: '예상보다 높은 CPI가 발표됐을 때 주식시장(특히 성장주)이 흔들리는 일반적인 경로는?',
+          opts: ['물가 상승 → 금리 인하 지연·국채금리 상승 → 성장주 밸류에이션 부담', '물가 상승 → 국채금리 0% 하락 → 성장주 급등', '물가와 금리는 서로 관계가 없다'],
+          ans: 0,
+          secIdx: 1,
+          explain: '물가가 쉽게 안 내려오면 금리 인하 기대가 후퇴하고 국채금리가 올라 주식시장 할인율 부담이 커집니다.'
+        }
+      ],
+      'fx': [
+        {
+          q: '원/달러 환율이 단기간에 가파르게 급등(원화 약세)할 때 한국 증시 수급에 자주 나타나는 현상은?',
+          opts: ['외국인 투자자가 환차손을 우려해 한국 주식을 매도(이탈)하는 압력이 커진다', '외국인이 환율과 무관하게 무조건 순매수한다', '수입 기업의 원가 부담이 사라진다'],
+          ans: 0,
+          secIdx: 0,
+          explain: '환율이 급등하면 외국인 입장에서는 달러 환산 수익이 줄어들어 단기 매도 압력이 커지는 경향이 있습니다.'
+        },
+        {
+          q: '환율이 높을 때 수출 기업 실적이 무조건 좋아진다고 단정하면 안 되는 이유는?',
+          opts: ['원자재 수입 비중, 글로벌 수요 둔화, 환헤지 비율, 달러 강세 원인(경기 침체 우려 등)을 함께 봐야 해서', '수출 기업은 달러를 쓰지 않아서', '환율이 오르면 수출이 법으로 금지돼서'],
+          ans: 1,
+          secIdx: 1,
+          explain: '환율 상승이 경기 침체·위험회피에서 비롯됐다면 수출 물량 자체가 줄어 환율 수혜를 상쇄할 수 있습니다.'
+        },
+        {
+          q: '모모포트 매크로 화면에서 달러인덱스(DXY)가 급등할 때 함께 점검하면 좋은 조합은?',
+          opts: ['원/달러 환율 추이와 코스피 외국인 수급 방향', '국내 아파트 매매가만 확인', '오늘 날씨 예보'],
+          ans: 0,
+          secIdx: 0,
+          explain: 'DXY 급등은 글로벌 달러 강세를 뜻하므로 원/달러 환율과 외국인 수급 변화를 교차 확인해야 합니다.'
+        }
+      ]
+    };
+
+    function _studyGetQuizStore() {
+      try {
+        const raw = localStorage.getItem(STUDY_QUIZ_STORAGE_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object') ? obj : {};
+      } catch (_) { return {}; }
+    }
+
+    function _studySaveQuizResult(noteId, qIdx, optIdx, isCorrect, total) {
+      const store = _studyGetQuizStore();
+      if (!store[noteId]) store[noteId] = { answers: {}, score: 0, total: total };
+      store[noteId].answers[qIdx] = { picked: optIdx, ok: isCorrect };
+      const qs = STUDY_QUIZ_DATA[noteId] || [];
+      let sc = 0;
+      qs.forEach((item, i) => {
+        if (store[noteId].answers[i] && store[noteId].answers[i].ok) sc++;
+      });
+      store[noteId].score = sc;
+      store[noteId].total = qs.length;
+      try { localStorage.setItem(STUDY_QUIZ_STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+      return store[noteId];
+    }
+
+    function _studyGetQuizBadgeHtml(noteId) {
+      const qs = STUDY_QUIZ_DATA[noteId];
+      if (!qs || !qs.length) return '';
+      const store = _studyGetQuizStore();
+      const rec = store[noteId];
+      if (!rec || !rec.answers || !Object.keys(rec.answers).length) return '';
+      const sc = Number(rec.score || 0);
+      const tot = Number(rec.total || qs.length);
+      const cls = sc === tot ? 'study-quiz-badge' : 'mm-outline-chip text-gray-300';
+      return `<span class="${cls} px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold inline-flex items-center gap-0.5">퀴즈 ${sc}/${tot}</span>`;
+    }
+
+    function jumpToStudySection(secIdx) {
+      const el = document.getElementById('study-sec-' + secIdx);
+      if (!el) return;
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { el.scrollIntoView(); }
+      el.classList.add('is-flash');
+      setTimeout(() => el.classList.remove('is-flash'), 1600);
+    }
+
+    function answerStudyQuiz(noteId, qIdx, optIdx) {
+      const qs = STUDY_QUIZ_DATA[noteId];
+      if (!qs || !qs[qIdx]) return;
+      const isCorrect = (optIdx === qs[qIdx].ans);
+      _studySaveQuizResult(noteId, qIdx, optIdx, isCorrect, qs.length);
+      const note = STUDY_NOTES_DATA.find(n => n.id === noteId);
+      if (note) renderStudyQuiz(note);
+      if (typeof renderStudyNotesList === 'function') renderStudyNotesList();
+    }
+
+    function resetStudyQuiz(noteId) {
+      const store = _studyGetQuizStore();
+      delete store[noteId];
+      try { localStorage.setItem(STUDY_QUIZ_STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+      const note = STUDY_NOTES_DATA.find(n => n.id === noteId);
+      if (note) renderStudyQuiz(note);
+      if (typeof renderStudyNotesList === 'function') renderStudyNotesList();
+    }
+
+    function renderStudyQuiz(note) {
+      const box = document.getElementById('study-reader-quiz');
+      if (!box) return;
+      const qs = note ? STUDY_QUIZ_DATA[note.id] : null;
+      if (!qs || !qs.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const store = _studyGetQuizStore();
+      const rec = store[note.id] || { answers: {}, score: 0, total: qs.length };
+      const answeredCount = Object.keys(rec.answers || {}).length;
+      const secs = Array.isArray(note.sections) ? note.sections : [];
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            <h3 class="text-sm font-bold text-white">핵심 확인 3문항 퀴즈</h3>
+            <span class="px-2 py-0.5 rounded-md bg-gray-800/80 text-[11px] font-mono text-gray-300">${answeredCount ? `맞힘 ${rec.score}/${qs.length}` : `0/${qs.length}`}</span>
+          </div>
+          ${answeredCount ? `<button type="button" onclick="resetStudyQuiz('${note.id}')" class="text-[11px] text-gray-400 hover:text-white underline">다시 풀기</button>` : `<span class="text-[11px] text-gray-400">틀리면 해당 본문 소제목으로 바로 이동할 수 있습니다.</span>`}
+        </div>
+        <div class="space-y-4">
+          ${qs.map((item, qIdx) => {
+            const ansRec = rec.answers ? rec.answers[qIdx] : null;
+            const secObj = secs[item.secIdx];
+            const secTitle = secObj ? secObj.heading.replace(/^(?:\d+\.\s*|\d+단계\s*[:·]\s*)/, '') : '관련 본문';
+            let fbHtml = '';
+            if (ansRec) {
+              if (ansRec.ok) {
+                fbHtml = `<div class="mt-2 p-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs text-emerald-300 leading-relaxed"><strong>정답입니다.</strong> ${escapeHtml(item.explain)}</div>`;
+              } else {
+                fbHtml = `
+                  <div class="mt-2 p-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 leading-relaxed space-y-2">
+                    <div><strong>다시 확인해 보세요.</strong> ${escapeHtml(item.explain)}</div>
+                    <button type="button" onclick="jumpToStudySection(${item.secIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition">
+                      <span>"${escapeHtml(secTitle)}" 소제목으로 돌아가기</span>
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+                    </button>
+                  </div>`;
+              }
+            }
+            return `
+              <div class="space-y-2 pt-3 border-t border-gray-800/70 first:border-t-0 first:pt-0">
+                <div class="text-[13.5px] font-semibold text-white leading-snug"><span class="font-mono text-blue-400 mr-1.5">Q${qIdx + 1}.</span>${escapeHtml(item.q)}</div>
+                <div class="space-y-1.5">
+                  ${item.opts.map((opt, oIdx) => {
+                    let stCls = '';
+                    if (ansRec) {
+                      if (ansRec.picked === oIdx && ansRec.ok) stCls = 'is-correct';
+                      else if (ansRec.picked === oIdx && !ansRec.ok) stCls = 'is-wrong';
+                      else if (!ansRec.ok && oIdx === item.ans) stCls = 'is-correct';
+                    }
+                    return `<button type="button" onclick="answerStudyQuiz('${note.id}', ${qIdx}, ${oIdx})" class="study-quiz-opt ${stCls}"><span class="font-mono text-[11px] opacity-60 mr-2">${oIdx + 1})</span>${escapeHtml(opt)}</button>`;
+                  }).join('')}
+                </div>
+                ${fbHtml}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // [v82.21] P0-3: Position Sizing Calculator (Note #31)
+    // -------------------------------------------------------------------------
+    function updateStudySizingCalc() {
+      const riskEl = document.getElementById('study-calc-risk');
+      const stopEl = document.getElementById('study-calc-stop');
+      const capEl = document.getElementById('study-calc-cap');
+      const outEl = document.getElementById('study-calc-result');
+      if (!riskEl || !stopEl || !outEl) return;
+
+      const riskPct = Math.max(0.1, Math.min(10, parseFloat(riskEl.value) || 1.5));
+      const stopPct = Math.max(1, Math.min(50, parseFloat(stopEl.value) || 12));
+      const capMan = Math.max(0, parseFloat(capEl ? capEl.value : '1000') || 0);
+
+      const rawWeight = (riskPct / stopPct) * 100;
+      const weight = Math.min(100, rawWeight);
+      const buyMan = capMan > 0 ? Math.round(capMan * (weight / 100)) : 0;
+      const lossMan = capMan > 0 ? (capMan * (Math.min(riskPct, (weight * stopPct) / 100) / 100)).toFixed(1) : '0';
+
+      let toneCls = 'text-emerald-400 border-emerald-500/35 bg-emerald-500/10';
+      let toneTxt = '적정 분산 범위';
+      if (weight > 25) {
+        toneCls = 'text-rose-400 border-rose-500/35 bg-rose-500/10';
+        toneTxt = '단일 종목 집중 과다 (20% 이하 상한 권장)';
+      } else if (weight > 15) {
+        toneCls = 'text-amber-400 border-amber-500/35 bg-amber-500/10';
+        toneTxt = '중간 집중 (분할 진입 권장)';
+      }
+
+      outEl.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="study-calc-out">
+            <div class="text-[11px] text-gray-400">계산된 최대 비중</div>
+            <div class="text-xl font-extrabold font-mono tabular-nums text-white mt-0.5">${weight.toFixed(1)}%</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">${riskPct.toFixed(1)}% ÷ ${stopPct.toFixed(1)}%</div>
+          </div>
+          <div class="study-calc-out">
+            <div class="text-[11px] text-gray-400">권장 최대 매수 금액</div>
+            <div class="text-xl font-extrabold font-mono tabular-nums text-white mt-0.5">${capMan > 0 ? buyMan.toLocaleString('ko-KR') + '만 원' : '—'}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">총 투자금 ${capMan.toLocaleString('ko-KR')}만 원 기준</div>
+          </div>
+          <div class="study-calc-out">
+            <div class="text-[11px] text-gray-400">방어선 이탈 시 예상 손실</div>
+            <div class="text-xl font-extrabold font-mono tabular-nums text-rose-400 mt-0.5">-${lossMan}만 원</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">계좌 대비 -${riskPct.toFixed(1)}% 한도</div>
+          </div>
+        </div>
+        <div class="mt-2.5 px-3 py-2 rounded-lg border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${toneCls}">
+          <span>${toneTxt}</span>
+          <span class="font-mono text-[11px] opacity-85">2~3회 분할 진입 권장 (1차 ${(weight * 0.5).toFixed(1)}%)</span>
+        </div>
+      `;
+    }
+
+    function renderStudySizingCalc(note) {
+      const box = document.getElementById('study-reader-calc');
+      if (!box) return;
+      if (!note || !note.hasSizingCalc) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            <h3 class="text-sm font-bold text-white">방어선 거리 기반 포지션 사이징 계산기</h3>
+          </div>
+          <span class="text-[11px] text-gray-400">규칙 변경 없음 · 기존 2.5×ATR 방어선 활용</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="block space-y-1">
+            <span class="text-xs font-semibold text-gray-300">계좌 허용 손실 (%)</span>
+            <input id="study-calc-risk" type="number" step="0.1" min="0.2" max="5" value="1.5" oninput="updateStudySizingCalc()" class="study-calc-input" />
+            <span class="text-[11px] text-gray-500">초보자 권장: 1.0% ~ 2.0%</span>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-semibold text-gray-300">종목 방어선까지 거리 (%)</span>
+            <input id="study-calc-stop" type="number" step="0.5" min="2" max="45" value="12" oninput="updateStudySizingCalc()" class="study-calc-input" />
+            <span class="text-[11px] text-gray-500">종목 상세 방어선 거리 입력</span>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-xs font-semibold text-gray-300">총 투자금 (만원 · 선택)</span>
+            <input id="study-calc-cap" type="number" step="100" min="0" value="1000" oninput="updateStudySizingCalc()" class="study-calc-input" />
+            <span class="text-[11px] text-gray-500">매수 금액·손실액 자동 환산</span>
+          </label>
+        </div>
+        <div id="study-calc-result"></div>
+      `;
+      updateStudySizingCalc();
+    }
+
+    // -------------------------------------------------------------------------
+    // [v82.21] P0-1: Real-Data Case Replay (Success 1 + Failure 1 Pair)
+    //          Reads directly from SIGNAL_VERIFY.retroEvents + STOCKS_DATA weeklyCandles
+    // -------------------------------------------------------------------------
+    const _studyReplayState = {
+      open: false,
+      caseIdx: 0, // 0 = success, 1 = failure
+      step: 0,
+      picked: null,
+      revealed: false,
+      casesCache: null
+    };
+
+    function _studyBuildReplayCases() {
+      const sv = (typeof SIGNAL_VERIFY !== 'undefined' && SIGNAL_VERIFY) ? SIGNAL_VERIFY : null;
+      const stocks = (typeof STOCKS_DATA !== 'undefined' && Array.isArray(STOCKS_DATA)) ? STOCKS_DATA : [];
+      if (!sv || !Array.isArray(sv.retroEvents) || !stocks.length) return [];
+
+      const byTk = {};
+      stocks.forEach(s => { if (s && s.ticker) byTk[s.ticker] = s; });
+
+      const buildCase = (ev, kind) => {
+        if (!ev) return null;
+        const st = byTk[ev.ticker];
+        if (!st || !Array.isArray(st.weeklyCandles)) return null;
+        const sigDate = String(ev.date || '').slice(0, 10);
+        const allW = st.weeklyCandles.filter(c => c && (c.time || c.date));
+        const sigIdx = allW.findIndex(c => String(c.time || c.date).slice(0, 10) >= sigDate);
+        if (sigIdx < 0) return null;
+        const ctxStart = Math.max(0, sigIdx - 6);
+        const after = allW.slice(sigIdx);
+        if (after.length < 5) return null;
+        const preCandles = allW.slice(ctxStart, sigIdx);
+        // Sample up to 8 weekly steps from signal week onward
+        const stepCandles = after.slice(0, Math.min(8, after.length));
+        const entryPrice = Number(ev.closePrice || stepCandles[0].close || 0);
+        const bl = Number(ev.buyBandLow || 0);
+        const bh = Number(ev.buyBandHigh || 0);
+        const bandLow = Math.min(bl, bh) || entryPrice * 0.95;
+        const bandHigh = Math.max(bl, bh) || entryPrice * 1.02;
+        const initStop = Number(ev.atrStopPrice || stepCandles[0].tstop || 0);
+        const lastClose = Number(stepCandles[stepCandles.length - 1].close || entryPrice);
+        const totalRet = entryPrice > 0 ? ((lastClose - entryPrice) / entryPrice) * 100 : 0;
+
+        return {
+          kind: kind,
+          ticker: ev.ticker,
+          name: ev.name || st.name || ev.ticker,
+          signalDate: sigDate,
+          grade: ev.grade || 'B',
+          rs: ev.rsPercentile,
+          entryPrice: entryPrice,
+          bandLow: bandLow,
+          bandHigh: bandHigh,
+          initStop: initStop,
+          preCandles: preCandles,
+          steps: stepCandles,
+          totalRet: totalRet,
+          lesson: kind === 'success'
+            ? '방어선을 깨지 않는 한 중간 흔들림에 흔들리지 않고 추세를 보유했을 때 큰 수익 구간을 얻을 수 있습니다.'
+            : '초입 B등급도 얼마든지 실패할 수 있습니다. 방어선 이탈 시 미련 없이 손실을 끊어야 -30~40%대 치명타를 막습니다.'
+        };
+      };
+
+      // Prefer verified flagship pair (077500 유니퀘스트 + 319660 피에스케이), fallback dynamically from real retroEvents
+      let winEv = sv.retroEvents.find(e => e && e.ticker === '077500');
+      let loseEv = sv.retroEvents.find(e => e && e.ticker === '319660');
+
+      const scored = sv.retroEvents.map(ev => {
+        const c = buildCase(ev, 'tmp');
+        if (!c) return null;
+        const breached = c.steps.slice(1).some(w => Number(w.close || 0) < Number(w.tstop || c.initStop) * 0.995);
+        return { ev, ret: c.totalRet, breached };
+      }).filter(Boolean);
+
+      if (!winEv || !buildCase(winEv, 'success')) {
+        const wins = scored.filter(x => !x.breached && x.ret > 5).sort((a, b) => b.ret - a.ret);
+        winEv = wins.length ? wins[0].ev : (scored.sort((a, b) => b.ret - a.ret)[0] || {}).ev;
+      }
+      if (!loseEv || !buildCase(loseEv, 'fail')) {
+        const fails = scored.filter(x => x.breached && x.ret < -10).sort((a, b) => a.ret - b.ret);
+        loseEv = fails.length ? fails[0].ev : (scored.sort((a, b) => a.ret - b.ret)[0] || {}).ev;
+      }
+
+      const out = [];
+      const wCase = buildCase(winEv, 'success');
+      const lCase = buildCase(loseEv, 'fail');
+      if (wCase) out.push(wCase);
+      if (lCase) out.push(lCase);
+      return out;
+    }
+
+    function _studyRenderReplaySvg(caseObj, visibleStepCount) {
+      const candles = caseObj.preCandles.concat(caseObj.steps.slice(0, visibleStepCount));
+      const totalSlots = caseObj.preCandles.length + caseObj.steps.length;
+      const W = 560, H = 200, padL = 12, padR = 54, padT = 16, padB = 24;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      let minP = Infinity, maxP = -Infinity;
+      candles.forEach(c => {
+        const lo = Math.min(Number(c.low || c.close || 0), Number(c.tstop || Infinity));
+        const hi = Number(c.high || c.close || 0);
+        if (lo > 0 && lo < minP) minP = lo;
+        if (hi > maxP) maxP = hi;
+      });
+      if (!isFinite(minP) || !isFinite(maxP) || maxP <= minP) { minP = 0; maxP = 100; }
+      const padVal = (maxP - minP) * 0.10;
+      minP -= padVal; maxP += padVal;
+
+      const xAt = (i) => padL + ((i + 0.5) / totalSlots) * plotW;
+      const yAt = (p) => padT + ((maxP - p) / (maxP - minP)) * plotH;
+      const barW = Math.max(6, Math.min(18, (plotW / totalSlots) * 0.56));
+
+      // Future hidden zone
+      const revealX = padL + (candles.length / totalSlots) * plotW;
+      const hiddenRect = candles.length < totalSlots
+        ? `<rect x="${revealX.toFixed(1)}" y="${padT}" width="${(W - padR - revealX).toFixed(1)}" height="${plotH}" fill="rgba(148,163,184,0.06)" stroke="rgba(148,163,184,0.18)" stroke-dasharray="3 3" rx="4"/>
+           <text x="${((revealX + (W - padR)) / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" fill="#7B889D" font-size="10.5" font-weight="600">다음 주 결과 숨김</text>`
+        : '';
+
+      // Signal week vertical marker
+      const sigX = xAt(caseObj.preCandles.length);
+      const sigLine = `<line x1="${sigX.toFixed(1)}" y1="${padT}" x2="${sigX.toFixed(1)}" y2="${H - padB}" stroke="#2F7CF6" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+        <text x="${sigX.toFixed(1)}" y="${padT - 4}" text-anchor="middle" fill="#7AB8FF" font-size="9.5" font-weight="700">초입 B</text>`;
+
+      // Defense line (tstop) polyline
+      const stopPts = [];
+      candles.forEach((c, i) => {
+        const ts = Number(c.tstop || (i >= caseObj.preCandles.length ? caseObj.initStop : 0));
+        if (ts > 0 && i >= caseObj.preCandles.length) {
+          stopPts.push(`${xAt(i).toFixed(1)},${yAt(ts).toFixed(1)}`);
+        }
+      });
+      const stopLine = stopPts.length > 1
+        ? `<polyline points="${stopPts.join(' ')}" fill="none" stroke="#F04452" stroke-width="1.6" stroke-dasharray="4 3"/>`
+        : (stopPts.length === 1 ? `<line x1="${sigX.toFixed(1)}" y1="${stopPts[0].split(',')[1]}" x2="${(revealX).toFixed(1)}" y2="${stopPts[0].split(',')[1]}" stroke="#F04452" stroke-width="1.6" stroke-dasharray="4 3"/>` : '');
+
+      // Candlesticks
+      const bars = candles.map((c, i) => {
+        const o = Number(c.open || c.close), cl = Number(c.close), hi = Number(c.high || cl), lo = Number(c.low || cl);
+        const up = cl >= o;
+        const col = up ? '#F04452' : '#4C9AFF';
+        const x = xAt(i);
+        const yTop = yAt(Math.max(o, cl)), yBot = yAt(Math.min(o, cl));
+        const bh = Math.max(2, yBot - yTop);
+        return `
+          <line x1="${x.toFixed(1)}" y1="${yAt(hi).toFixed(1)}" x2="${x.toFixed(1)}" y2="${yAt(lo).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>
+          <rect x="${(x - barW / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="1.5"/>
+        `;
+      }).join('');
+
+      // Y-axis right price ticks
+      const lastC = candles[candles.length - 1];
+      const lastPrice = Number(lastC.close || 0);
+      const lastStop = Number(lastC.tstop || caseObj.initStop || 0);
+      const fmtP = (v) => Math.round(v).toLocaleString('ko-KR');
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block" role="img" aria-label="${escapeHtml(caseObj.name)} 주봉 리플레이 차트">
+          ${hiddenRect}
+          ${sigLine}
+          ${stopLine}
+          ${bars}
+          <text x="${W - 4}" y="${yAt(lastPrice).toFixed(1)}" text-anchor="end" fill="#E6EDF7" font-size="10" font-family="monospace" font-weight="700">${fmtP(lastPrice)}</text>
+          ${lastStop > 0 ? `<text x="${W - 4}" y="${Math.min(H - padB, Math.max(padT + 10, yAt(lastStop))).toFixed(1)}" text-anchor="end" fill="#F04452" font-size="9.5" font-family="monospace">방어 ${fmtP(lastStop)}</text>` : ''}
+          <text x="${padL}" y="${H - 6}" fill="#7B889D" font-size="9.5" font-family="monospace">${escapeHtml(String(candles[0].time || '').slice(5, 10))}</text>
+          <text x="${Math.min(W - padR, revealX).toFixed(1)}" y="${H - 6}" text-anchor="end" fill="#8B98AD" font-size="9.5" font-family="monospace">${escapeHtml(String(lastC.time || '').slice(0, 10))}</text>
+        </svg>
+      `;
+    }
+
+    function toggleStudyReplayLab() {
+      _studyReplayState.open = !_studyReplayState.open;
+      renderStudyReplayLab();
+    }
+
+    function selectStudyReplayCase(idx) {
+      _studyReplayState.caseIdx = idx;
+      _studyReplayState.step = 0;
+      _studyReplayState.picked = null;
+      _studyReplayState.revealed = false;
+      _studyReplayState.open = true;
+      renderStudyReplayLab();
+    }
+
+    function pickStudyReplayAction(action) {
+      _studyReplayState.picked = action;
+      _studyReplayState.revealed = true;
+      renderStudyReplayLab();
+    }
+
+    function nextStudyReplayStep() {
+      const cases = _studyReplayState.casesCache || [];
+      const cur = cases[_studyReplayState.caseIdx];
+      if (!cur) return;
+      if (_studyReplayState.step < cur.steps.length - 1) {
+        _studyReplayState.step++;
+        _studyReplayState.picked = null;
+        _studyReplayState.revealed = false;
+      }
+      renderStudyReplayLab();
+    }
+
+    function resetStudyReplayStep() {
+      _studyReplayState.step = 0;
+      _studyReplayState.picked = null;
+      _studyReplayState.revealed = false;
+      renderStudyReplayLab();
+    }
+
+    function renderStudyReplayLab() {
+      const box = document.getElementById('study-replay-lab');
+      if (!box) return;
+      const cases = _studyBuildReplayCases();
+      _studyReplayState.casesCache = cases;
+      if (!cases.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+
+      if (!_studyReplayState.open) {
+        const c0 = cases[0], c1 = cases[1];
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold">실전 훈련</span>
+                <h3 class="text-sm font-bold text-white">과거 초입 실전 리플레이 (성공 1 + 실패 1)</h3>
+              </div>
+              <p class="text-xs text-gray-400">다음 주 주봉을 가린 채 매수밴드·방어선만 보고 직접 판단(산다·기다린다·판다)해 보세요.${c0 && c1 ? ` (${escapeHtml(c0.name)} · ${escapeHtml(c1.name)} 실데이터)` : ''}</p>
+            </div>
+            <button type="button" onclick="toggleStudyReplayLab()" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shrink-0">리플레이 시작하기</button>
+          </div>
+        `;
+        return;
+      }
+
+      const cur = cases[_studyReplayState.caseIdx] || cases[0];
+      const stepIdx = Math.min(_studyReplayState.step, cur.steps.length - 1);
+      const isLast = stepIdx >= cur.steps.length - 1;
+      const w = cur.steps[stepIdx];
+      const nextW = !isLast ? cur.steps[stepIdx + 1] : null;
+      const closeP = Number(w.close || cur.entryPrice);
+      const stopP = Number(w.tstop || cur.initStop || 0);
+      const stopDist = stopP > 0 ? ((closeP - stopP) / stopP) * 100 : 0;
+      const retFromEntry = cur.entryPrice > 0 ? ((closeP - cur.entryPrice) / cur.entryPrice) * 100 : 0;
+      const isBreached = stopP > 0 && closeP < stopP * 0.995;
+
+      let bandLabel = '적정권 (밴드 안)', bandTone = 'text-emerald-400';
+      if (isBreached) { bandLabel = '방어선 하향 이탈'; bandTone = 'text-rose-400'; }
+      else if (closeP > cur.bandHigh * 1.03) { bandLabel = '이격과대 (추격 주의)'; bandTone = 'text-amber-400'; }
+      else if (closeP < cur.bandLow) { bandLabel = '밴드 하단 이탈 (주의)'; bandTone = 'text-amber-400'; }
+
+      const gradeBadge = isBreached
+        ? `<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/35 text-[11px] font-bold">이탈</span>`
+        : `<span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold">등급 ${escapeHtml(cur.grade)}</span>`;
+
+      // Reveal next week candle if user has picked an action
+      const visibleCount = (_studyReplayState.revealed && nextW) ? (stepIdx + 2) : (stepIdx + 1);
+
+      let feedbackHtml = '';
+      if (_studyReplayState.revealed) {
+        const picked = _studyReplayState.picked;
+        const nextRet = nextW ? (((Number(nextW.close) - closeP) / closeP) * 100) : 0;
+        const nextStop = nextW ? Number(nextW.tstop || stopP) : stopP;
+        const nextBreach = nextW && nextStop > 0 && Number(nextW.close) < nextStop * 0.995;
+        let coaching = '';
+        if (isBreached) {
+          coaching = picked === 'sell'
+            ? '원칙에 맞는 판단입니다. 방어선이 깨졌을 때 감정을 빼고 정리하는 것이 큰 손실을 막는 핵심입니다.'
+            : '주의가 필요한 구간입니다. 방어선 아래에서 버티거나 추가 매수하면 손실이 눈덩이처럼 커질 수 있습니다.';
+        } else if (closeP > cur.bandHigh * 1.03) {
+          coaching = picked === 'wait'
+            ? '차분한 판단입니다. 이격이 벌어진 구간에서는 추격보다 보유 관망 또는 눌림 대기가 손익비에 유리합니다.'
+            : (picked === 'buy' ? '이격과대 구간 추격은 방어선까지 거리가 멀어져 손절 폭이 커집니다.' : '방어선 위 추세 유지 구간에서는 섣부른 전량 매도보다 분할 대응이나 방어선 추적이 유리합니다.');
+        } else {
+          coaching = picked === 'buy' || picked === 'wait'
+            ? '합리적인 판단입니다. 매수밴드·방어선 여유가 확인된 구간에서는 정해진 비중으로 분할 진입하거나 추세를 보유합니다.'
+            : '방어선 대비 여유가 남아 있는 추세 초입에서는 기준 이탈 전까지 흔들림을 견디는 연습이 필요합니다.';
+        }
+
+        feedbackHtml = `
+          <div class="p-3 rounded-xl border border-gray-700/80 bg-[var(--bg-surface)] space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-white">선택: ${picked === 'buy' ? '산다' : (picked === 'wait' ? '기다린다' : '판다')}</span>
+              ${nextW ? `<span class="font-mono font-bold ${nextRet >= 0 ? 'text-rose-400' : 'text-blue-400'}">다음 주(${escapeHtml(String(nextW.time || '').slice(5, 10))}) 종가 ${Math.round(nextW.close).toLocaleString('ko-KR')}원 (${nextRet >= 0 ? '+' : ''}${nextRet.toFixed(1)}%)${nextBreach ? ' · 방어선 이탈' : ''}</span>` : ''}
+            </div>
+            <p class="text-gray-300 leading-relaxed">${escapeHtml(coaching)}</p>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              ${!isLast ? `<button type="button" onclick="nextStudyReplayStep()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">다음 주로 넘기기 (${stepIdx + 2}/${cur.steps.length}) →</button>` : `<button type="button" onclick="resetStudyReplayStep()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold transition">처음부터 다시</button>`}
+            </div>
+          </div>
+        `;
+      }
+
+      const lessonHtml = (isLast || (_studyReplayState.revealed && stepIdx >= cur.steps.length - 2))
+        ? `<div class="p-3 rounded-xl border ${cur.kind === 'success' ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/35 bg-amber-500/10 text-amber-300'} text-xs leading-relaxed"><strong>이 사례에서 배울 것:</strong> ${escapeHtml(cur.lesson)}</div>`
+        : '';
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold">실전 리플레이</span>
+            <h3 class="text-sm font-bold text-white">과거 초입 주봉 한 주씩 판단 훈련</h3>
+          </div>
+          <button type="button" onclick="toggleStudyReplayLab()" class="text-xs text-gray-400 hover:text-white">접기</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${cases.map((c, idx) => `
+              <button type="button" onclick="selectStudyReplayCase(${idx})" class="study-replay-tab ${_studyReplayState.caseIdx === idx ? 'is-active' : ''}">
+                ${c.kind === 'success' ? '성공 사례' : '실패 사례'}: ${escapeHtml(c.name)} (${c.totalRet >= 0 ? '+' : ''}${c.totalRet.toFixed(1)}%)
+              </button>
+            `).join('')}
+          </div>
+          <span class="text-[11px] font-mono text-gray-400">${stepIdx + 1} / ${cur.steps.length}주차 · 기준 ${escapeHtml(String(w.time || '').slice(0, 10))}</span>
+        </div>
+
+        <p class="text-[11px] text-gray-400">※ 신호 기록 소급 재현 실데이터(${escapeHtml(cur.signalDate)} 초입 · 당시 실적·수급 미반영, 실제 종목·날짜·주봉 수치)</p>
+
+        <div class="rounded-xl border border-gray-800 bg-[var(--bg-surface)] p-2.5 overflow-hidden">
+          ${_studyRenderReplaySvg(cur, visibleCount)}
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="study-replay-metric">
+            <div class="text-[10.5px] text-gray-400">현재 화면 상태</div>
+            <div class="mt-1 flex items-center gap-1.5">${gradeBadge}<span class="text-[11px] font-mono text-gray-400">${cur.rs ? 'RS ' + cur.rs : ''}</span></div>
+          </div>
+          <div class="study-replay-metric">
+            <div class="text-[10.5px] text-gray-400">매수밴드 판정</div>
+            <div class="mt-1 text-xs font-bold ${bandTone}">${bandLabel}</div>
+          </div>
+          <div class="study-replay-metric">
+            <div class="text-[10.5px] text-gray-400">방어선까지 거리</div>
+            <div class="mt-1 text-xs font-mono font-bold tabular-nums ${stopDist >= 0 ? 'text-gray-200' : 'text-rose-400'}">${stopDist >= 0 ? '+' : ''}${stopDist.toFixed(1)}% (${Math.round(stopP).toLocaleString('ko-KR')}원)</div>
+          </div>
+          <div class="study-replay-metric">
+            <div class="text-[10.5px] text-gray-400">초입 대비 수익률</div>
+            <div class="mt-1 text-xs font-mono font-bold tabular-nums ${retFromEntry >= 0 ? 'text-rose-400' : 'text-blue-400'}">${retFromEntry >= 0 ? '+' : ''}${retFromEntry.toFixed(1)}%</div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-gray-300">이 주봉 시점에서 당신의 판단은?</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="pickStudyReplayAction('buy')" class="study-replay-act-btn ${_studyReplayState.picked === 'buy' ? 'is-picked' : ''}">산다 (분할)</button>
+            <button type="button" onclick="pickStudyReplayAction('wait')" class="study-replay-act-btn ${_studyReplayState.picked === 'wait' ? 'is-picked' : ''}">기다린다 (관망)</button>
+            <button type="button" onclick="pickStudyReplayAction('sell')" class="study-replay-act-btn ${_studyReplayState.picked === 'sell' ? 'is-picked' : ''}">판다 (정리)</button>
+          </div>
+        </div>
+
+        ${feedbackHtml}
+        ${lessonHtml}
+      `;
+    }
 
     function openStudyRoute(noteId) {
       _blogSubTab = 'study';
@@ -25948,6 +27151,7 @@
     }
 
     function renderStudyNotesList() {
+      if (typeof renderStudyReplayLab === 'function') renderStudyReplayLab();
       const box = document.getElementById('study-cards-container');
       if (!box) return;
       const list = getFilteredStudyNotes();
@@ -25971,6 +27175,7 @@
         const readBadge = isRead
           ? `<span class="study-read-badge px-1.5 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-0.5"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>읽음</span>`
           : '';
+        const quizBadge = (typeof _studyGetQuizBadgeHtml === 'function') ? _studyGetQuizBadgeHtml(n.id) : '';
         return `
           <div role="button" tabindex="0" onclick="openStudyNote('${n.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStudyNote('${n.id}');}" class="study-card p-5 cursor-pointer group flex flex-col justify-between gap-4">
             <div class="space-y-2.5">
@@ -25980,6 +27185,7 @@
                   <span class="study-badge-cat px-2 py-0.5 rounded-md font-semibold">${escapeHtml(studyCatLabel(n.cat))}</span>
                   ${_studyLevelBadgeHtml(n.level)}
                   ${readBadge}
+                  ${quizBadge}
                 </div>
                 <span class="font-mono text-gray-500 shrink-0">${n.readMin}분</span>
               </div>
@@ -26204,7 +27410,7 @@
 
       if (secEl) {
         secEl.innerHTML = (note.sections || []).map((sec, idx) => `
-          <div class="study-section-box space-y-3">
+          <div id="study-sec-${idx}" class="study-section-box study-sec-anchor space-y-3">
             <h3 class="text-[15.5px] sm:text-[16px] font-bold text-white leading-snug flex items-center gap-2">
               <span class="study-flow-num">${String(idx + 1).padStart(2, '0')}</span>
               <span>${escapeHtml(sec.heading.replace(/^(?:\d+\.\s*|\d+단계\s*[:·]\s*)/, ''))}</span>
@@ -26237,6 +27443,13 @@
             `).join('')}
           </div>
         `;
+      }
+
+      if (typeof renderStudySizingCalc === 'function') {
+        renderStudySizingCalc(note);
+      }
+      if (typeof renderStudyQuiz === 'function') {
+        renderStudyQuiz(note);
       }
 
       if (navEl) {
