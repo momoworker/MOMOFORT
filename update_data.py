@@ -10520,11 +10520,12 @@ def _sv_detect_flags(st: dict, ohlc_rows: list = None):
     return {"managed": managed, "caution": caution, "halted": halted, "delisted": delisted}
 
 
-def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
-    """코스피 일별 종가 맵 {YYYY-MM-DD: close} 조회 (벤치마크 누적 곡선용)"""
+def _sv_fetch_index_close_map(symbol: str = "KOSPI", days: int = 240) -> dict:
+    """코스피/코스닥 일별 종가 맵 {YYYY-MM-DD: close} 조회 (벤치마크 초과수익·누적 곡선용)"""
     out = {}
     try:
-        url = f"https://fchart.stock.naver.com/sise.nhn?symbol=KOSPI&timeframe=day&count={days}&requestType=0"
+        sym = "KOSDAQ" if str(symbol or "").upper() == "KOSDAQ" else "KOSPI"
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={sym}&timeframe=day&count={days}&requestType=0"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             xml = resp.read().decode("euc-kr", errors="ignore")
@@ -10538,11 +10539,17 @@ def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
     return out
 
 
+def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
+    """코스피 일별 종가 맵 {YYYY-MM-DD: close} 조회 (하위 호환 래퍼)"""
+    return _sv_fetch_index_close_map("KOSPI", days=days)
+
+
 def evaluate_signal_event_outcome(
     event: dict,
     ohlc_rows: list,
     active_dates_in_grade: set = None,
     kospi_close_map: dict = None,
+    kosdaq_close_map: dict = None,
 ) -> dict:
     """
     [v80.61] 단일 신호 이벤트 사후 성과 실측 계산 (순수 함수 — 수동 대조·단위 테스트 가능)
@@ -10555,10 +10562,11 @@ def evaluate_signal_event_outcome(
     atr_stop = float(_sv_parse_float(event.get("atrStopPrice"), 0.0) or 0.0)
     flags = event.get("stockFlags") if isinstance(event.get("stockFlags"), dict) else {}
 
-    ordered = sorted(
+    ordered_full = sorted(
         [r for r in (ohlc_rows or []) if isinstance(r, dict) and str(r.get("d") or "") > sig_date and float(r.get("c") or 0) > 0],
         key=lambda x: str(x["d"]),
-    )[:60]
+    )
+    ordered = ordered_full[:60]
 
     # 기준 B 진입가: 신호 확정 다음 거래일 시가
     entry_b = None
@@ -10660,21 +10668,59 @@ def evaluate_signal_event_outcome(
         exit_reason = "진행 중"
         in_progress = True
 
-    # 코스피 지수 동일 기간 4주 수익률 (벤치마크 비교)
-    kospi_4w = None
-    if kospi_close_map and ordered:
-        k_dates = sorted(kospi_close_map.keys())
-        base_k = kospi_close_map.get(sig_date)
+    # 코스피/코스닥 지수 동일 기간 4주 수익률 (소속 시장 벤치마크 비교)
+    def _calc_idx_ret(idx_map):
+        if not idx_map or not ordered:
+            return None
+        k_dates = sorted(idx_map.keys())
+        base_k = idx_map.get(sig_date)
         if base_k is None:
             prev_ks = [d for d in k_dates if d <= sig_date]
-            base_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
+            base_k = idx_map[prev_ks[-1]] if prev_ks else None
         target_d = ordered[19]["d"] if elapsed >= 20 else ordered[-1]["d"]
-        end_k = kospi_close_map.get(target_d)
+        end_k = idx_map.get(target_d)
         if end_k is None:
             prev_ks = [d for d in k_dates if d <= target_d]
-            end_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
+            end_k = idx_map[prev_ks[-1]] if prev_ks else None
         if base_k and end_k and base_k > 0:
-            kospi_4w = round(((end_k / base_k) - 1.0) * 100.0, 2)
+            return round(((end_k / base_k) - 1.0) * 100.0, 2)
+        return None
+
+    kospi_4w = _calc_idx_ret(kospi_close_map)
+    kosdaq_4w = _calc_idx_ret(kosdaq_close_map)
+    exch_u = str(event.get("exchange") or "KOSPI").upper()
+    bench_type = "KOSDAQ" if "KOSDAQ" in exch_u else "KOSPI"
+    bench_4w = kosdaq_4w if (bench_type == "KOSDAQ" and kosdaq_4w is not None) else kospi_4w
+
+    # [v82.11 P0 #2] ATR 방어선(B안) 이탈 청산 시 D+5 / D+20 종가 자동 기록 및 휩쏘/유효방어 분류
+    stop_review = None
+    if fixed_stop_hit and fixed_stop_days is not None and atr_stop > 0:
+        stop_idx = fixed_stop_days - 1
+        if 0 <= stop_idx < len(ordered_full):
+            exit_cl = round(float(ordered_full[stop_idx]["c"]), 2)
+            c_d5 = round(float(ordered_full[stop_idx + 5]["c"]), 2) if (stop_idx + 5) < len(ordered_full) else None
+            c_d20 = round(float(ordered_full[stop_idx + 20]["c"]), 2) if (stop_idx + 20) < len(ordered_full) else None
+            r_d5 = _pct(c_d5, atr_stop) if c_d5 is not None else None
+            r_d20 = _pct(c_d20, atr_stop) if c_d20 is not None else None
+            ref_close = c_d20 if c_d20 is not None else c_d5
+            ref_horizon = "D+20" if c_d20 is not None else ("D+5" if c_d5 is not None else None)
+            if ref_close is None:
+                verdict = "추적 중"
+            elif ref_close > atr_stop:
+                verdict = "휩쏘"
+            else:
+                verdict = "유효한 방어"
+            stop_review = {
+                "exitDate": fixed_stop_date,
+                "stopPrice": round(atr_stop, 2),
+                "exitClose": exit_cl,
+                "closeD5": c_d5,
+                "closeD20": c_d20,
+                "retD5Pct": r_d5,
+                "retD20Pct": r_d20,
+                "refHorizon": ref_horizon,
+                "verdict": verdict,
+            }
 
     return {
         "entryA": round(entry_a, 2) if entry_a > 0 else None,
@@ -10702,10 +10748,14 @@ def evaluate_signal_event_outcome(
         "holdDays": hold_days,
         "exitReason": exit_reason,
         "kospi4w": kospi_4w,
+        "kosdaq4w": kosdaq_4w,
+        "benchType": bench_type,
+        "bench4w": bench_4w,
+        "stopReview": stop_review,
     }
 
 
-def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_events: int = 40) -> list:
+def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_events: int = 40, kosdaq_close_map: dict = None) -> list:
     """
     [v80.61] 초기 구간 소급 시뮬레이션 (지시문 5장)
     - 실측(liveEvents)과 절대 혼합하지 않는 별도 배열(sourceType='retro')
@@ -10765,6 +10815,8 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
             min_l = min(float(b.get("low") or b["close"]) for b in post_w)
             fixed_hit = False
             fixed_days = None
+            fixed_wi = None
+            fixed_date = None
             trail_hit = False
             trail_days = None
             stop_ratio = max(0.05, min(0.28, 1.0 - (atr_stop / close_p)))
@@ -10776,6 +10828,8 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                 if not fixed_hit and lo <= atr_stop:
                     fixed_hit = True
                     fixed_days = (wi + 1) * 5
+                    fixed_wi = wi
+                    fixed_date = str(wb.get("time") or "")
                 if not trail_hit and lo <= trail_s:
                     trail_hit = True
                     trail_days = (wi + 1) * 5
@@ -10784,22 +10838,51 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                     trail_s = max(trail_s, peak_c * (1.0 - stop_ratio))
             hold_days = fixed_days if fixed_hit else (60 if n_w >= 12 else n_w * 5)
             exit_reason = "손절선 도달" if fixed_hit else ("12주 만기" if n_w >= 12 else "진행 중")
-            # 코스피 4주 수익률
-            kospi_4w = None
-            if kospi_close_map:
-                kd = sorted(kospi_close_map.keys())
+            # 소급 주봉 기준 손절 후 D+5(1주 후)·D+20(4주 후) 종가 자동 복기
+            retro_stop_rev = None
+            if fixed_hit and fixed_wi is not None and atr_stop > 0:
+                post_w_ext = wc[i + 1 :]
+                exit_cl_r = round(float(post_w_ext[fixed_wi]["close"]), 2)
+                c_d5_r = round(float(post_w_ext[fixed_wi + 1]["close"]), 2) if (fixed_wi + 1) < len(post_w_ext) else None
+                c_d20_r = round(float(post_w_ext[fixed_wi + 4]["close"]), 2) if (fixed_wi + 4) < len(post_w_ext) else None
+                ref_c_r = c_d20_r if c_d20_r is not None else c_d5_r
+                ref_h_r = "D+20" if c_d20_r is not None else ("D+5" if c_d5_r is not None else None)
+                verdict_r = "추적 중" if ref_c_r is None else ("휩쏘" if ref_c_r > atr_stop else "유효한 방어")
+                retro_stop_rev = {
+                    "exitDate": fixed_date,
+                    "stopPrice": round(atr_stop, 2),
+                    "exitClose": exit_cl_r,
+                    "closeD5": c_d5_r,
+                    "closeD20": c_d20_r,
+                    "retD5Pct": _wpct(c_d5_r, atr_stop),
+                    "retD20Pct": _wpct(c_d20_r, atr_stop),
+                    "refHorizon": ref_h_r,
+                    "verdict": verdict_r,
+                }
+            # 코스피/코스닥 4주 수익률
+            def _calc_retro_idx(idx_map):
+                if not idx_map:
+                    return None
+                kd = sorted(idx_map.keys())
                 p0_list = [d for d in kd if d <= sig_dt]
                 t_dt = str(post_w[min(3, n_w - 1)].get("time") or "")
                 p1_list = [d for d in kd if d <= t_dt]
                 if p0_list and p1_list:
-                    k0, k1 = kospi_close_map[p0_list[-1]], kospi_close_map[p1_list[-1]]
+                    k0, k1 = idx_map[p0_list[-1]], idx_map[p1_list[-1]]
                     if k0 > 0:
-                        kospi_4w = round(((k1 / k0) - 1.0) * 100.0, 2)
+                        return round(((k1 / k0) - 1.0) * 100.0, 2)
+                return None
+            kospi_4w = _calc_retro_idx(kospi_close_map)
+            kosdaq_4w = _calc_retro_idx(kosdaq_close_map)
+            exch_r = str(st.get("exchange") or "KOSPI").upper()
+            bench_type_r = "KOSDAQ" if "KOSDAQ" in exch_r else "KOSPI"
+            bench_4w_r = kosdaq_4w if (bench_type_r == "KOSDAQ" and kosdaq_4w is not None) else kospi_4w
             retro.append({
                 "eventKey": ek,
                 "date": sig_dt,
                 "ticker": tk,
                 "name": nm,
+                "exchange": bench_type_r,
                 "grade": "B",
                 "score": None,
                 "rsPercentile": st.get("rsPercentile"),
@@ -10841,11 +10924,16 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                     "maeB": _wpct(min_l, entry_b),
                     "fixedStopHit": fixed_hit,
                     "fixedStopDays": fixed_days,
+                    "fixedStopDate": fixed_date,
                     "trailingStopHit": trail_hit,
                     "trailingStopDays": trail_days,
                     "holdDays": hold_days,
                     "exitReason": exit_reason,
                     "kospi4w": kospi_4w,
+                    "kosdaq4w": kosdaq_4w,
+                    "benchType": bench_type_r,
+                    "bench4w": bench_4w_r,
+                    "stopReview": retro_stop_rev,
                 },
             })
             break  # 종목당 최근 1회 전환점
@@ -11057,8 +11145,9 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         ev["repeatCount"] = tk_seen_cnt[t_s]
         ev["sameDayEventCount"] = day_ev_cnt.get(str(ev.get("date") or ""), 1)
 
-    # 코스피 벤치마크 종가 맵
-    kospi_map = _sv_fetch_kospi_close_map(240)
+    # 코스피/코스닥 벤치마크 종가 맵
+    kospi_map = _sv_fetch_index_close_map("KOSPI", 240)
+    kosdaq_map = _sv_fetch_index_close_map("KOSDAQ", 240)
 
     # 사후 가격 패널 조회 (신호 이벤트 종목만, 상장폐지·거래정지 제외하지 않음)
     active_by_tk = {str(s.get("ticker") or "").zfill(6): s for s in (active_stocks or [])}
@@ -11103,10 +11192,11 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             rows,
             active_dates_in_grade=grade_dates_by_tk.get((tk, gr)),
             kospi_close_map=kospi_map,
+            kosdaq_close_map=kosdaq_map,
         )
 
     # 초기 구간 소급 시뮬레이션 (실측과 완전 분리)
-    retro_events = _sv_build_retro_events(active_stocks, kospi_map, max_events=40)
+    retro_events = _sv_build_retro_events(active_stocks, kospi_map, max_events=40, kosdaq_close_map=kosdaq_map)
 
     # 연도별 아카이브 정책 (5,000건 절단 제거: 2년 초과 dailyLog만 연도별 파일로 아카이브)
     cur_year = now_kst.year
@@ -11143,6 +11233,20 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         "persistenceMode": "payload_embed_and_json",
         "archivePolicy": "events_permanent_daily_2yr_untruncated_yearly_archive",
         "defaultCostPct": 0.3,
+        "scoringPolicy": {
+            "version": "v1.0",
+            "lockedDate": "2026-12-22",
+            "successDef": "4주(20거래일) 종가 기준 순수익률 > 0% (왕복 거래비용 차감 후)",
+            "horizon": "1주(5거래일) · 4주(20거래일, 주 채점 기준) · 12주(60거래일) 종가",
+            "entryBasis": "기준 B(신호 확정 익일 시가, 기본) / 기준 A(신호일 종가)",
+            "costRule": "왕복 거래비용 0.30% 차감 기본 (화면에서 0~5% 조정 가능)",
+            "benchmarkRule": "종목 소속 시장 지수(KOSPI/KOSDAQ) 동일 기간 수익률 대비 초과수익(%p)",
+            "stopReviewRule": "ATR 방어선(B안 Close20 − 2.5×ATR) 이탈 청산 후 D+5·D+20 종가 자동 기록 — D+20(미도달 시 D+5) 종가가 방어선 상회 시 '휩쏘', 이하 유지 시 '유효한 방어'",
+            "smallSampleThreshold": 30,
+            "changelog": [
+                {"date": "2026-12-22", "version": "v1.0", "note": "B/W 성적표 채점 기준·코스피/코스닥 초과수익·ATR 손절 D+5/D+20 휩쏘 판정 기준 최초 고정"}
+            ],
+        },
         "retroDisclaimer": "소급 계산(기술적 주봉 정배열 전환만 재현, 당시 실적·수급 미반영) — 실제 신호와 다를 수 있음",
         "liveEvents": live_events,
         "retroEvents": retro_events,
