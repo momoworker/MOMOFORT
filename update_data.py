@@ -157,8 +157,6 @@ def reset_source_health():  # [v81.66]
 
 
 def record_source_event(source: str, ok: bool, status_code: int = None, error: str = "", fallback: bool = False, data_date: str = ""):  # [v81.66]
-    if not source:
-        return
     with _SOURCE_HEALTH_LOCK:
         rec = _SOURCE_HEALTH.setdefault(source, {
             "okCount": 0,
@@ -359,11 +357,10 @@ def fetch_yahoo_krx_regular_ohlcv(ticker: str, market: str = "KOSPI") -> dict:
     """Yahoo Finance 공식 KRX 정규장 피드(.KS/.KQ)로 순수 15:30 KRX 정규장 종가 확보 (NXT 배제)"""
     tk = str(ticker).zfill(6)
     suffixes = [".KQ", ".KS"] if "KOSDAQ" in str(market).upper() else [".KS", ".KQ"]
-    last_err = ""
     for sfx in suffixes:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}{sfx}?range=1mo&interval=1d"
         try:
-            raw_b = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=2, base_delay=0.4, source="", use_pool=True)  # [v82.08] .KS/.KQ 탐색 404 오카운트 방지
+            raw_b = _http_get_bytes_with_retry(url, headers=HEADERS, timeout=7, max_retries=2, base_delay=0.4, source="yahoo_krx", use_pool=True)  # [v81.66]
             data = json.loads(raw_b.decode("utf-8", errors="ignore"))  # [v81.66]
             res = data.get("chart", {}).get("result", [])
             if not res:
@@ -392,12 +389,9 @@ def fetch_yahoo_krx_regular_ohlcv(ticker: str, market: str = "KOSPI") -> dict:
                     "Volume": int(v)
                 }
             if out:
-                record_source_event("yahoo_krx", ok=True, status_code=200)
                 return out
-        except Exception as _ye:
-            last_err = str(_ye)[:80]
+        except Exception:
             continue
-    record_source_event("yahoo_krx", ok=False, error=last_err or "empty")
     return {}
 
 
@@ -1874,275 +1868,6 @@ def load_full_krx_universe() -> tuple:
     return uni, cnt
 
 
-
-# =========================================================================
-# [v82.09] 5대 차트 패턴 일별 탐지 엔진 (눌림목·쌍바닥·상승채널·박스권돌파·컵앤핸들)
-# - 기존 핵심 매매/점수/방어선 규칙에는 일절 영향 없음 (독립 팩트체크 모듈)
-# =========================================================================
-PATTERN_META_DEF = {
-    "pullback": {
-        "key": "pullback",
-        "name": "눌림목",
-        "desc": "상승 추세(20·60일선 정배열) 중 단기 고점에서 4~15% 쉬었다가 20일선 부근에서 오늘 반등",
-    },
-    "double_bottom": {
-        "key": "double_bottom",
-        "name": "쌍바닥",
-        "desc": "비슷한 가격대에서 바닥을 두 번 다진 뒤, 두 바닥 사이 고점(넥라인)을 오늘 종가로 넘음",
-    },
-    "rising_channel": {
-        "key": "rising_channel",
-        "name": "상승 채널",
-        "desc": "최근 60거래일 우상향 통로(R² ≥ 0.65) 안에서 하단 지지선 부근에 닿은 뒤 오늘 반등",
-    },
-    "box_breakout": {
-        "key": "box_breakout",
-        "name": "박스권 돌파",
-        "desc": "40거래일 좁은 박스권(변동폭 20% 이내)에서 횡보하다 거래량이 늘며 오늘 상단을 종가 돌파",
-    },
-    "cup_handle": {
-        "key": "cup_handle",
-        "name": "컵앤핸들",
-        "desc": "고점에서 12~35% 빠졌다가 다시 올라오고(컵), 짧게 쉰 뒤(손잡이) 오늘 컵 테두리를 넘음",
-    },
-}
-PATTERN_ORDER_DEF = ["pullback", "double_bottom", "rising_channel", "box_breakout", "cup_handle"]
-_PAT_CH_N = 60
-_PAT_CH_X = np.arange(_PAT_CH_N, dtype=np.float64)
-_PAT_CH_DX = _PAT_CH_X - float(_PAT_CH_X.mean())
-_PAT_CH_SXX = float(np.sum(_PAT_CH_DX * _PAT_CH_DX))
-
-
-def _pat_rolling_mean(arr: np.ndarray, w: int) -> np.ndarray:
-    out = np.full(len(arr), np.nan, dtype=np.float64)
-    if len(arr) < w:
-        return out
-    cs = np.cumsum(np.insert(arr, 0, 0.0))
-    out[w - 1 :] = (cs[w:] - cs[:-w]) / w
-    return out
-
-
-def _detect_chart_patterns_today(df: pd.DataFrame) -> list:
-    """일봉 DataFrame의 마지막 거래일(종가 확정)에서 5대 차트 패턴 판별."""
-    if df is None or len(df) < 125:
-        return []
-    try:
-        C = df["Close"].to_numpy(dtype=np.float64)
-        V = df["Volume"].to_numpy(dtype=np.float64)
-    except Exception:
-        return []
-    t = len(C) - 1
-    c_now = C[t]
-    c_prev = C[t - 1]
-    if c_now <= 0 or c_prev <= 0:
-        return []
-
-    ma20 = _pat_rolling_mean(C, 20)
-    ma60 = _pat_rolling_mean(C, 60)
-    vol20 = _pat_rolling_mean(V, 20)
-    hits = []
-
-    # 1. 눌림목 (pullback)
-    m20 = ma20[t]
-    m60 = ma60[t]
-    m60_prev = ma60[t - 20] if t >= 80 else np.nan
-    if (
-        not np.isnan(m20)
-        and not np.isnan(m60)
-        and not np.isnan(m60_prev)
-        and m20 > m60
-        and m60 > m60_prev * 1.005
-        and c_now > c_prev
-        and m20 * 0.99 <= c_now <= m20 * 1.05
-    ):
-        win_hi = C[t - 35 : t - 2]
-        if len(win_hi) >= 10:
-            hi_rel_idx = int(np.argmax(win_hi))
-            peak_p = float(win_hi[hi_rel_idx])
-            days_since_peak = (t - 2) - (t - 35 + hi_rel_idx)
-            rec_lo = float(np.min(C[t - 5 : t + 1]))
-            dd_pct = (rec_lo / peak_p - 1.0) * 100.0 if peak_p > 0 else 0.0
-            near_ma20 = any(
-                (not np.isnan(ma20[k])) and (ma20[k] * 0.96 <= C[k] <= ma20[k] * 1.03)
-                for k in range(t - 4, t + 1)
-            )
-            if -15.0 <= dd_pct <= -4.0 and near_ma20 and 3 <= days_since_peak <= 30:
-                gap20 = (c_now / m20 - 1.0) * 100.0
-                hits.append({"key": "pullback", "detail": f"고점 대비 {dd_pct:.1f}% · 20일선 {gap20:+.1f}% · 조정 {days_since_peak}일"})
-
-    # 2. 쌍바닥 (double_bottom)
-    if c_now > c_prev and t >= 80:
-        win = C[t - 75 : t]
-        i1 = int(np.argmin(win[:40]))
-        p1 = float(win[i1])
-        s2_start = min(i1 + 12, 62)
-        if s2_start < 72:
-            i2_rel = int(np.argmin(win[s2_start:72]))
-            i2 = s2_start + i2_rel
-            p2 = float(win[i2])
-            if 12 <= (i2 - i1) <= 52 and p1 > 0 and p2 > 0:
-                bot_diff = abs(p2 - p1) / p1 * 100.0
-                mid_seg = win[i1 + 2 : i2 - 1]
-                if bot_diff <= 6.0 and len(mid_seg) >= 5:
-                    neck = float(np.max(mid_seg))
-                    avg_bot = (p1 + p2) * 0.5
-                    bounce_pct = (neck / avg_bot - 1.0) * 100.0
-                    if bounce_pct >= 8.0 and c_now > neck * 1.003 and c_prev <= neck * 1.005:
-                        post_max = float(np.max(win[i2 + 1 :])) if i2 + 1 < len(win) else p2
-                        if post_max <= neck * 1.01:
-                            brk_pct = (c_now / neck - 1.0) * 100.0
-                            hits.append({"key": "double_bottom", "detail": f"두 바닥 차이 {bot_diff:.1f}% · 간격 {i2 - i1}일 · 넥라인 +{brk_pct:.1f}%"})
-
-    # 3. 상승 채널 (rising_channel)
-    if c_now > c_prev and t >= _PAT_CH_N + 5:
-        seg = C[t - _PAT_CH_N + 1 : t + 1]
-        if np.all(seg > 0):
-            y = np.log(seg)
-            ym = float(y.mean())
-            dy = y - ym
-            slope = float(np.sum(_PAT_CH_DX * dy)) / _PAT_CH_SXX
-            total_trend_pct = (math.exp(slope * (_PAT_CH_N - 1)) - 1.0) * 100.0
-            if total_trend_pct >= 8.0:
-                y_hat = ym + slope * _PAT_CH_DX
-                resid = y - y_hat
-                ss_tot = float(np.sum(dy * dy))
-                ss_res = float(np.sum(resid * resid))
-                r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 1e-12 else 0.0
-                if r2 >= 0.65:
-                    sd = float(np.std(resid))
-                    if sd > 1e-5:
-                        z_last3 = resid[-3:] / sd
-                        z_min3 = float(np.min(z_last3))
-                        z_now = float(resid[-1] / sd)
-                        if -2.3 <= z_min3 <= -0.8 and z_now <= 0.3:
-                            pos_pct = max(0, min(100, int(round((z_now + 2.0) / 4.0 * 100))))
-                            hits.append({"key": "rising_channel", "detail": f"60일 추세 +{total_trend_pct:.1f}% · R² {r2:.2f} · 채널 하단 {pos_pct}%"})
-
-    # 4. 박스권 돌파 (box_breakout)
-    v20 = vol20[t - 1] if t >= 21 else np.nan
-    if not np.isnan(v20) and v20 > 0 and t >= 45:
-        box = C[t - 40 : t]
-        box_hi = float(np.max(box))
-        box_lo = float(np.min(box))
-        if box_lo > 0:
-            box_w = (box_hi / box_lo - 1.0) * 100.0
-            if 4.0 <= box_w <= 20.0 and c_now > box_hi * 1.005 and c_prev <= box_hi:
-                vol_ratio = V[t] / v20
-                m20_start = ma20[t - 20] if not np.isnan(ma20[t - 20]) else m20
-                slope20 = abs(m20 / m20_start - 1.0) * 100.0 if (not np.isnan(m20) and m20_start > 0) else 0.0
-                if vol_ratio >= 1.3 and slope20 <= 8.0:
-                    brk_pct = (c_now / box_hi - 1.0) * 100.0
-                    hits.append({"key": "box_breakout", "detail": f"박스폭 {box_w:.1f}% · 돌파 +{brk_pct:.1f}% · 거래량 {vol_ratio:.1f}배"})
-
-    # 5. 컵앤핸들 (cup_handle)
-    if c_now > c_prev and t >= 120:
-        h_zone = C[t - 20 : t - 4]
-        if len(h_zone) >= 5:
-            r_rel = int(np.argmax(h_zone))
-            r_idx = (t - 20) + r_rel
-            handle_days = t - r_idx
-            rim_r = float(C[r_idx])
-            if 5 <= handle_days <= 20 and rim_r > 0:
-                handle_seg = C[r_idx + 1 : t]
-                if len(handle_seg) >= 4:
-                    h_low = float(np.min(handle_seg))
-                    h_hi = float(np.max(handle_seg))
-                    h_dd = (1.0 - h_low / rim_r) * 100.0
-                    if 2.0 <= h_dd <= 15.0 and c_now > rim_r * 1.002 and c_prev <= rim_r * 1.003 and h_hi <= rim_r * 1.01:
-                        l_start = max(0, r_idx - 105)
-                        l_end = r_idx - 20
-                        if l_end > l_start + 5:
-                            l_zone = C[l_start:l_end]
-                            l_rel = int(np.argmax(l_zone))
-                            l_idx = l_start + l_rel
-                            rim_l = float(C[l_idx])
-                            if rim_l > 0 and (0.92 <= rim_r / rim_l <= 1.06):
-                                cup_seg = C[l_idx + 1 : r_idx]
-                                if len(cup_seg) >= 18:
-                                    cup_low = float(np.min(cup_seg))
-                                    cup_depth = (1.0 - cup_low / rim_l) * 100.0
-                                    if 12.0 <= cup_depth <= 35.0 and h_dd <= cup_depth * 0.55:
-                                        hits.append({"key": "cup_handle", "detail": f"컵 깊이 {cup_depth:.1f}% · 손잡이 조정 {h_dd:.1f}% · 손잡이 {handle_days}일"})
-
-    return hits
-
-
-def build_pattern_check_payload(scan_results: list, stocks_data: list, price_date: str, base_dir: str) -> dict:
-    """[v82.09] 5대 차트 패턴 오늘 포착 종목 + 모모포트 시그널 교차 매핑 + pattern_stats.json 병합"""
-    by_tk = {}
-    for st in (stocks_data or []):
-        if isinstance(st, dict) and st.get("ticker"):
-            by_tk[str(st["ticker"]).zfill(6)] = st
-
-    today_map = {k: [] for k in PATTERN_ORDER_DEF}
-    liq_cnt = 0
-    for r in (scan_results or []):
-        if not isinstance(r, dict) or not r.get("valid"):
-            continue
-        if float(r.get("avg_turn_eok") or 0) >= 20.0:
-            liq_cnt += 1
-        pats = r.get("chart_patterns") or []
-        if not pats:
-            continue
-        tk = str(r.get("ticker") or "").zfill(6)
-        st = by_tk.get(tk)
-        close_p = int(r.get("close_p") or 0)
-        prev_c = int(r.get("prev_c") or close_p)
-        chg_pct = round((close_p / prev_c - 1.0) * 100.0, 2) if prev_c > 0 else float(r.get("ret_1d") or 0.0)
-        for p in pats:
-            pk = p.get("key")
-            if pk not in today_map:
-                continue
-            row = {
-                "ticker": tk,
-                "name": str(r.get("name") or tk),
-                "market": str(r.get("market") or "KOSPI"),
-                "sector": str(r.get("sector") or ""),
-                "price": close_p,
-                "changePct": chg_pct,
-                "mcapText": format_mcap_kr(float(r.get("marcap") or 0)),
-                "detail": str(p.get("detail") or ""),
-                "fullAligned52": bool(r.get("full_aligned_52")),
-                "stage": str(st.get("stage") or "") if st else "",
-                "stockId": str(st.get("id") or "") if st else "",
-                "rightBadge": str(st.get("rightBadge") or "") if st else "",
-                "score": str(st.get("score") or "") if st else "",
-                "rsPercentile": st.get("rsPercentile") if st else None,
-                "supplyLine": str(st.get("supplyLine") or "") if st else "",
-                "trailingStopPrice": str(st.get("trailingStopPrice") or "") if st else "",
-            }
-            today_map[pk].append(row)
-
-    # 정렬: 모모포트 추적(초입->진행->정배열) 우선, 그다음 당일 등락률 순
-    stage_prio = {"onset": 0, "progress": 1, "longterm": 2, "warning": 3, "exit": 4, "": 5}
-    for pk in PATTERN_ORDER_DEF:
-        today_map[pk].sort(key=lambda x: (stage_prio.get(x["stage"], 5), 0 if x["fullAligned52"] else 1, -float(x["changePct"] or 0)))
-
-    stats_obj = None
-    stats_path = os.path.join(base_dir, "pattern_stats.json")
-    if os.path.exists(stats_path):
-        try:
-            with open(stats_path, "r", encoding="utf-8") as sf:
-                stats_obj = json.load(sf)
-        except Exception as _pe:
-            print(f"[Pattern Stats Load Warn] {_pe}")
-    if stats_obj is None:
-        stats_obj = json.loads('{"version":"1.0","generatedAt":"2026-12-22 07:47 KST","period":"2020-04~2026-11","yearsSpan":7,"universeCount":818,"minMcapEok":2000,"minTurnEok":20,"holdDays":20,"costPct":0.24,"benchmark":{"samples":151630,"winRate":46.2,"avgRet":1.14,"medRet":-1.08},"patterns":{"pullback":{"key":"pullback","name":"눌림목","desc":"상승 추세(20·60일선 정배열) 중 단기 고점에서 4~15% 쉬었다가 20일선 부근에서 오늘 반등","standalone":{"count":10830,"winRate":46.3,"avgRet":1.5,"medRet":-1.08,"diffPctP":0.36,"betterYears":4,"totalYears":7,"verdictTitle":"전체 종목과 거의 같았어요 — 해마다 엇갈렸어요","verdictTone":"neutral"},"aligned":{"count":5347,"winRate":46.8,"avgRet":1.98,"medRet":-0.98,"diffPctP":0.84,"betterYears":5,"totalYears":7,"verdictTitle":"전체 종목보다 소폭 나았어요 (+0.84%p)","verdictTone":"positive"}},"double_bottom":{"key":"double_bottom","name":"쌍바닥","desc":"비슷한 가격대에서 바닥을 두 번 다진 뒤, 두 바닥 사이 고점(넥라인)을 오늘 종가로 넘음","standalone":{"count":1726,"winRate":44.4,"avgRet":1.51,"medRet":-1.74,"diffPctP":0.37,"betterYears":4,"totalYears":7,"verdictTitle":"전체 종목과 거의 같았어요 — 해마다 엇갈렸어요","verdictTone":"neutral"},"aligned":{"count":277,"winRate":52.0,"avgRet":5.63,"medRet":0.27,"diffPctP":4.49,"betterYears":6,"totalYears":7,"verdictTitle":"전체 종목보다 뚜렷하게 앞섰어요 (+4.49%p)","verdictTone":"positive"}},"rising_channel":{"key":"rising_channel","name":"상승 채널","desc":"최근 60거래일 우상향 통로(R² ≥ 0.65) 안에서 하단 지지선 부근에 닿은 뒤 오늘 반등","standalone":{"count":7408,"winRate":45.3,"avgRet":1.09,"medRet":-1.56,"diffPctP":-0.05,"betterYears":2,"totalYears":7,"verdictTitle":"전체 종목과 거의 같았어요 — 해마다 엇갈렸어요","verdictTone":"neutral"},"aligned":{"count":4293,"winRate":44.7,"avgRet":1.15,"medRet":-1.77,"diffPctP":0.01,"betterYears":4,"totalYears":7,"verdictTitle":"전체 종목과 거의 같았어요 — 해마다 엇갈렸어요","verdictTone":"neutral"}},"box_breakout":{"key":"box_breakout","name":"박스권 돌파","desc":"40거래일 좁은 박스권(변동폭 20% 이내)에서 횡보하다 거래량이 늘며 오늘 상단을 종가 돌파","standalone":{"count":5734,"winRate":43.4,"avgRet":0.92,"medRet":-1.72,"diffPctP":-0.22,"betterYears":2,"totalYears":7,"verdictTitle":"전체 종목과 거의 같았어요 — 해마다 엇갈렸어요","verdictTone":"neutral"},"aligned":{"count":1323,"winRate":47.8,"avgRet":2.46,"medRet":-0.51,"diffPctP":1.32,"betterYears":4,"totalYears":7,"verdictTitle":"전체 종목보다 소폭 나았어요 (+1.32%p)","verdictTone":"positive"}},"cup_handle":{"key":"cup_handle","name":"컵앤핸들","desc":"고점에서 12~35% 빠졌다가 다시 올라오고(컵), 짧게 쉰 뒤(손잡이) 오늘 컵 테두리를 넘음","standalone":{"count":3353,"winRate":48.5,"avgRet":2.11,"medRet":-0.54,"diffPctP":0.97,"betterYears":5,"totalYears":7,"verdictTitle":"전체 종목보다 소폭 나았어요 (+0.97%p)","verdictTone":"positive"},"aligned":{"count":1234,"winRate":50.9,"avgRet":3.59,"medRet":0.33,"diffPctP":2.45,"betterYears":5,"totalYears":7,"verdictTitle":"전체 종목보다 뚜렷하게 앞섰어요 (+2.45%p)","verdictTone":"positive"}}}}')
-
-    counts = {pk: len(today_map[pk]) for pk in PATTERN_ORDER_DEF}
-    print(f"[v82.09 PATTERN_CHECK] 기준일 {price_date} | 유동성통과 {liq_cnt}종목 | 포착: {counts}")
-    return {
-        "version": "1.0",
-        "date": str(price_date or ""),
-        "universeCount": liq_cnt,
-        "order": PATTERN_ORDER_DEF,
-        "meta": PATTERN_META_DEF,
-        "counts": counts,
-        "today": today_map,
-        "stats": stats_obj,
-    }
-
-
 def scan_single_stock_worker(item: dict) -> dict:
     """
     [v36 Starfolio 핵심 규칙 + 사용자 실전 필터 + Quant Pro 3대 알파 필터]
@@ -2263,16 +1988,6 @@ def scan_single_stock_worker(item: dict) -> dict:
     is_liquid = (avg_turn_20d_eok >= 30.0) or (item["marcap"] >= 5000_0000_0000 and avg_turn_20d_eok >= 20.0)
 
     # [하이브리드 초입/진행/장기/이탈 판정]
-    mid_align_w = compute_mid_align_weeks(w)
-    is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
-    is_strong_warning = (
-        is_aligned
-        and is_liquid
-        and (align_w > 10 or mid_align_w > 10)
-        and (mdd_abs >= WARNING_MDD_PCT)
-        and (ex["verdict_code"] == "HOLD")
-    )
-    # [v82.08] 동일 일자 재실행 비대칭(초입->경계 핑퐁) 방지: 건강도 경계(MDD>=20% & 중기정배열>10주) 해당 종목은 최초 편입부터 경계로 일관 분류
     is_new_onset = (
         is_aligned
         and is_liquid
@@ -2281,7 +1996,6 @@ def scan_single_stock_worker(item: dict) -> dict:
         and not_overheated
         and ma52_rising
         and (ex["verdict_code"] != "EXIT")  # [v81.80] MDD>=25% 등 EXIT 대상의 초입<->이탈 핑퐁 방지
-        and (not is_strong_warning)
     )
     is_watch_onset = (  # [v81.65] 선택 옵션(ENABLE_WATCH_ONSET=1)용 7~10주 W 초입 후보
         is_aligned
@@ -2291,7 +2005,15 @@ def scan_single_stock_worker(item: dict) -> dict:
         and not_overheated
         and ma52_rising
         and (ex["verdict_code"] != "EXIT")  # [v81.80] 초입<->이탈 핑퐁 방지
-        and (not is_strong_warning)
+    )
+    mid_align_w = compute_mid_align_weeks(w)
+    is_lt_rule = (mid_align_w >= LONGTERM_MIN_WEEKS) if LONGTERM_USE_MID3 else (align_w >= LONGTERM_MIN_WEEKS)
+    is_strong_warning = (
+        is_aligned
+        and is_liquid
+        and (align_w > 10 or mid_align_w > 10)
+        and (mdd_abs >= WARNING_MDD_PCT)
+        and (ex["verdict_code"] == "HOLD")
     )
     is_strong_longterm = (
         is_aligned
@@ -2311,7 +2033,6 @@ def scan_single_stock_worker(item: dict) -> dict:
     had_past_run = int(w.tail(52)["FullAligned52"].sum()) >= 6
     is_exited_leader = (not is_aligned) and had_past_run and (ex["verdict_code"] == "EXIT")
 
-    chart_patterns = _detect_chart_patterns_today(df) if avg_turn_20d_eok >= 20.0 else []  # [v82.09]
     keep_df = is_new_onset or (is_watch_onset and os.environ.get("ENABLE_WATCH_ONSET", "0") == "1") or is_strong_progress or is_strong_longterm or is_strong_warning or is_exited_leader  # [v81.65]
     return {
         "ticker": tk,
@@ -2362,7 +2083,6 @@ def scan_single_stock_worker(item: dict) -> dict:
         "rs_raw": rs_raw,
         "close_p": int(close_p),
         "prev_c": int(round_krx_tick(df["Close"].iloc[-2])) if len(df) >= 2 else int(close_p),
-        "chart_patterns": chart_patterns,
         "w_df": w if keep_df else None
     }
 
@@ -6552,7 +6272,6 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
     kr_score = round((kr_s1 + kr_s2 + kr_s3 + kr_s4 + kr_s5) / 5.0, 1)
     kr_lbl, kr_code = fg_label(kr_score)
-    print(f"[공탐지수 KR 분해] 종합 {kr_score} ({kr_lbl}) = ①모멘텀 {kr_s1} + ②외국인 {kr_s2} + ③시장폭 {kr_s3}(상승{up_r:.1f}%·ADR{adr_v:.1f}·순신고가{net_hl:+.1f}%p) + ④환율 {kr_s4} + ⑤변동성 {kr_s5}(VIX {vix_v:.2f}) / 5")
 
     kr_indicators = [
         {"name": "① KOSPI 모멘텀 (20일·125일 추세)", "score": kr_s1, "status": sc_tag(kr_s1), "desc": f"코스피({ks_cur:,.1f}) 단기 4주({ks_ma4:,.1f})·중기 25주({ks_ma25:,.1f}) 대비 추세 강도"},
@@ -9641,17 +9360,6 @@ def main():
     except Exception as _sve:
         print(f"[Signal Verify Warn] 파이프라인 오류: {_sve}")
 
-    # [v82.09] 5대 차트 패턴 팩트체크 페이로드 생성
-    try:
-        payload["PATTERN_CHECK"] = build_pattern_check_payload(
-            scan_results,
-            payload.get("STOCKS_DATA") or active_stocks,
-            PRICE_SESSION["priceDate"],
-            os.path.dirname(os.path.abspath(__file__)),
-        )
-    except Exception as _pce:
-        print(f"[Pattern Check Warn] 차트 패턴 분석 오류(파이프라인 계속 진행): {_pce}")
-
     _hc_warns, _run_status = _run_pipeline_healthcheck(payload, scan_metrics, _active_sync_stats)
     _save_pipeline_outputs(
         data_file, payload, active_stocks, stage_counts, scan_metrics, scan_results,
@@ -9712,9 +9420,7 @@ def build_onset_transition_summary(
 
         badge = str(st.get("rightBadge") or "").strip()
         score_txt = str(st.get("totalScore27") or "").strip()
-        if score_txt:
-            score_txt = f"{score_txt}(12점+수급15점 합산)"
-        elif st.get("score") is not None:
+        if not score_txt and st.get("score") is not None:
             score_txt = f"{st.get('score')}/12"
         align_w = st.get("alignWeeks")
         prep_w = st.get("prepWeeks")
@@ -10329,9 +10035,9 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
             try:
                 _sc_fmt = f"종합 {float(s.get('totalScore27')):.1f}/27 (12점 환산 미산출)"
             except Exception:
-                _sc_fmt = "결측(재무·수급 집계 대기)"
+                _sc_fmt = "점수 결측(재무·수급 집계 대기)"
         else:
-            _sc_fmt = "결측(재무·수급 집계 대기)"
+            _sc_fmt = "점수 결측(재무·수급 집계 대기)"
         _rb = str(s.get("rightBadge") or "—").strip()
         lines.append(
             f"{idx}. {s.get('name')}({s.get('ticker')}) [{s.get('industry','')}] "
@@ -10368,10 +10074,9 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
                 float(x.get("rsPercentile") or 0),
             ), reverse=True)
             _u_sec_no = 7 if warns else 6
-            _u_dm = _ud.get("DATA_META") or {}
-            _u_pdate = _u_dm.get("priceDate") or _ud.get("priceDate") or _u_dm.get("updatedAt") or _ud.get("updatedAt") or "미수집(us_data.json 기준일 누락)"
-            _u_temp = _u_dm.get("thermometerScore") if _u_dm.get("thermometerScore") is not None else _ud.get("thermometerScore")
-            _u_fg = _ud.get("usFearGreedScore") if _ud.get("usFearGreedScore") is not None else ((_ud.get("FEAR_GREED_DATA") or {}).get("US") or {}).get("score")
+            _u_pdate = _ud.get("priceDate") or _ud.get("updatedAt") or "—"
+            _u_temp = _ud.get("thermometerScore")
+            _u_fg = _ud.get("usFearGreedScore")
             _u_meta_parts = [f"기준일 {_u_pdate}"]
             if _u_temp is not None:
                 _u_meta_parts.append(f"온도계 {_u_temp}점")
@@ -10382,16 +10087,14 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
                 for _ui, _us in enumerate(_u_onsets[:3], 1):
                     _u_nm = _us.get("name") or _us.get("ticker") or "—"
                     _u_tk = _us.get("ticker") or ""
-                    _u_px = _us.get("lastClose") or _us.get("price") or "미집계"
-                    _u_chg = _us.get("changeText") or "미집계"
+                    _u_px = _us.get("lastClose") or _us.get("price") or "—"
+                    _u_chg = _us.get("changeText") or ""
                     _u_rs = _us.get("rsPercentile")
                     _u_aw = _us.get("alignWeeks")
-                    _u_stop_raw = str(_us.get("trailingStopPrice") or "").strip()
-                    _u_stop = _u_stop_raw if (_u_stop_raw and _u_stop_raw not in ("-", "—")) else "미집계"
-                    _u_aw_txt = f"{_u_aw}주" if _u_aw is not None else "미집계"
+                    _u_stop = _us.get("trailingStopPrice") or "—"
                     lines.append(
                         f"{_ui}. {_u_nm}({_u_tk}) 현재가 {_u_px} ({_u_chg}) | "
-                        f"RS {_u_rs if _u_rs is not None else '미집계'} | 정배열 {_u_aw_txt} | ATR 방어선 {_u_stop}"
+                        f"RS {_u_rs if _u_rs is not None else '—'} | 정배열 {_u_aw if _u_aw is not None else '—'}주 | ATR 방어선 {_u_stop}"
                     )
             else:
                 lines.append("- 현재 미국장 초입 편입 종목 없음")
@@ -10456,7 +10159,7 @@ def save_full_krx_search_index():
         print(f"[KRX Index] 전 종목 검색 인덱스 krx_index.json 원자적 저장 완료 ({len(items)}종목, {kb:.1f} KB)")
 
 
-SIGNAL_FORMULA_VERSION = "v82.08-12pt"
+SIGNAL_FORMULA_VERSION = "v80.62-12pt"
 
 
 def _sv_parse_float(val, default=None):
@@ -10520,12 +10223,11 @@ def _sv_detect_flags(st: dict, ohlc_rows: list = None):
     return {"managed": managed, "caution": caution, "halted": halted, "delisted": delisted}
 
 
-def _sv_fetch_index_close_map(symbol: str = "KOSPI", days: int = 240) -> dict:
-    """코스피/코스닥 일별 종가 맵 {YYYY-MM-DD: close} 조회 (벤치마크 초과수익·누적 곡선용)"""
+def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
+    """코스피 일별 종가 맵 {YYYY-MM-DD: close} 조회 (벤치마크 누적 곡선용)"""
     out = {}
     try:
-        sym = "KOSDAQ" if str(symbol or "").upper() == "KOSDAQ" else "KOSPI"
-        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={sym}&timeframe=day&count={days}&requestType=0"
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol=KOSPI&timeframe=day&count={days}&requestType=0"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             xml = resp.read().decode("euc-kr", errors="ignore")
@@ -10539,17 +10241,11 @@ def _sv_fetch_index_close_map(symbol: str = "KOSPI", days: int = 240) -> dict:
     return out
 
 
-def _sv_fetch_kospi_close_map(days: int = 240) -> dict:
-    """코스피 일별 종가 맵 {YYYY-MM-DD: close} 조회 (하위 호환 래퍼)"""
-    return _sv_fetch_index_close_map("KOSPI", days=days)
-
-
 def evaluate_signal_event_outcome(
     event: dict,
     ohlc_rows: list,
     active_dates_in_grade: set = None,
     kospi_close_map: dict = None,
-    kosdaq_close_map: dict = None,
 ) -> dict:
     """
     [v80.61] 단일 신호 이벤트 사후 성과 실측 계산 (순수 함수 — 수동 대조·단위 테스트 가능)
@@ -10562,11 +10258,10 @@ def evaluate_signal_event_outcome(
     atr_stop = float(_sv_parse_float(event.get("atrStopPrice"), 0.0) or 0.0)
     flags = event.get("stockFlags") if isinstance(event.get("stockFlags"), dict) else {}
 
-    ordered_full = sorted(
+    ordered = sorted(
         [r for r in (ohlc_rows or []) if isinstance(r, dict) and str(r.get("d") or "") > sig_date and float(r.get("c") or 0) > 0],
         key=lambda x: str(x["d"]),
-    )
-    ordered = ordered_full[:60]
+    )[:60]
 
     # 기준 B 진입가: 신호 확정 다음 거래일 시가
     entry_b = None
@@ -10668,59 +10363,21 @@ def evaluate_signal_event_outcome(
         exit_reason = "진행 중"
         in_progress = True
 
-    # 코스피/코스닥 지수 동일 기간 4주 수익률 (소속 시장 벤치마크 비교)
-    def _calc_idx_ret(idx_map):
-        if not idx_map or not ordered:
-            return None
-        k_dates = sorted(idx_map.keys())
-        base_k = idx_map.get(sig_date)
+    # 코스피 지수 동일 기간 4주 수익률 (벤치마크 비교)
+    kospi_4w = None
+    if kospi_close_map and ordered:
+        k_dates = sorted(kospi_close_map.keys())
+        base_k = kospi_close_map.get(sig_date)
         if base_k is None:
             prev_ks = [d for d in k_dates if d <= sig_date]
-            base_k = idx_map[prev_ks[-1]] if prev_ks else None
+            base_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
         target_d = ordered[19]["d"] if elapsed >= 20 else ordered[-1]["d"]
-        end_k = idx_map.get(target_d)
+        end_k = kospi_close_map.get(target_d)
         if end_k is None:
             prev_ks = [d for d in k_dates if d <= target_d]
-            end_k = idx_map[prev_ks[-1]] if prev_ks else None
+            end_k = kospi_close_map[prev_ks[-1]] if prev_ks else None
         if base_k and end_k and base_k > 0:
-            return round(((end_k / base_k) - 1.0) * 100.0, 2)
-        return None
-
-    kospi_4w = _calc_idx_ret(kospi_close_map)
-    kosdaq_4w = _calc_idx_ret(kosdaq_close_map)
-    exch_u = str(event.get("exchange") or "KOSPI").upper()
-    bench_type = "KOSDAQ" if "KOSDAQ" in exch_u else "KOSPI"
-    bench_4w = kosdaq_4w if (bench_type == "KOSDAQ" and kosdaq_4w is not None) else kospi_4w
-
-    # [v82.11 P0 #2] ATR 방어선(B안) 이탈 청산 시 D+5 / D+20 종가 자동 기록 및 휩쏘/유효방어 분류
-    stop_review = None
-    if fixed_stop_hit and fixed_stop_days is not None and atr_stop > 0:
-        stop_idx = fixed_stop_days - 1
-        if 0 <= stop_idx < len(ordered_full):
-            exit_cl = round(float(ordered_full[stop_idx]["c"]), 2)
-            c_d5 = round(float(ordered_full[stop_idx + 5]["c"]), 2) if (stop_idx + 5) < len(ordered_full) else None
-            c_d20 = round(float(ordered_full[stop_idx + 20]["c"]), 2) if (stop_idx + 20) < len(ordered_full) else None
-            r_d5 = _pct(c_d5, atr_stop) if c_d5 is not None else None
-            r_d20 = _pct(c_d20, atr_stop) if c_d20 is not None else None
-            ref_close = c_d20 if c_d20 is not None else c_d5
-            ref_horizon = "D+20" if c_d20 is not None else ("D+5" if c_d5 is not None else None)
-            if ref_close is None:
-                verdict = "추적 중"
-            elif ref_close > atr_stop:
-                verdict = "휩쏘"
-            else:
-                verdict = "유효한 방어"
-            stop_review = {
-                "exitDate": fixed_stop_date,
-                "stopPrice": round(atr_stop, 2),
-                "exitClose": exit_cl,
-                "closeD5": c_d5,
-                "closeD20": c_d20,
-                "retD5Pct": r_d5,
-                "retD20Pct": r_d20,
-                "refHorizon": ref_horizon,
-                "verdict": verdict,
-            }
+            kospi_4w = round(((end_k / base_k) - 1.0) * 100.0, 2)
 
     return {
         "entryA": round(entry_a, 2) if entry_a > 0 else None,
@@ -10748,14 +10405,10 @@ def evaluate_signal_event_outcome(
         "holdDays": hold_days,
         "exitReason": exit_reason,
         "kospi4w": kospi_4w,
-        "kosdaq4w": kosdaq_4w,
-        "benchType": bench_type,
-        "bench4w": bench_4w,
-        "stopReview": stop_review,
     }
 
 
-def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_events: int = 40, kosdaq_close_map: dict = None) -> list:
+def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_events: int = 40) -> list:
     """
     [v80.61] 초기 구간 소급 시뮬레이션 (지시문 5장)
     - 실측(liveEvents)과 절대 혼합하지 않는 별도 배열(sourceType='retro')
@@ -10815,8 +10468,6 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
             min_l = min(float(b.get("low") or b["close"]) for b in post_w)
             fixed_hit = False
             fixed_days = None
-            fixed_wi = None
-            fixed_date = None
             trail_hit = False
             trail_days = None
             stop_ratio = max(0.05, min(0.28, 1.0 - (atr_stop / close_p)))
@@ -10828,8 +10479,6 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                 if not fixed_hit and lo <= atr_stop:
                     fixed_hit = True
                     fixed_days = (wi + 1) * 5
-                    fixed_wi = wi
-                    fixed_date = str(wb.get("time") or "")
                 if not trail_hit and lo <= trail_s:
                     trail_hit = True
                     trail_days = (wi + 1) * 5
@@ -10838,51 +10487,22 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                     trail_s = max(trail_s, peak_c * (1.0 - stop_ratio))
             hold_days = fixed_days if fixed_hit else (60 if n_w >= 12 else n_w * 5)
             exit_reason = "손절선 도달" if fixed_hit else ("12주 만기" if n_w >= 12 else "진행 중")
-            # 소급 주봉 기준 손절 후 D+5(1주 후)·D+20(4주 후) 종가 자동 복기
-            retro_stop_rev = None
-            if fixed_hit and fixed_wi is not None and atr_stop > 0:
-                post_w_ext = wc[i + 1 :]
-                exit_cl_r = round(float(post_w_ext[fixed_wi]["close"]), 2)
-                c_d5_r = round(float(post_w_ext[fixed_wi + 1]["close"]), 2) if (fixed_wi + 1) < len(post_w_ext) else None
-                c_d20_r = round(float(post_w_ext[fixed_wi + 4]["close"]), 2) if (fixed_wi + 4) < len(post_w_ext) else None
-                ref_c_r = c_d20_r if c_d20_r is not None else c_d5_r
-                ref_h_r = "D+20" if c_d20_r is not None else ("D+5" if c_d5_r is not None else None)
-                verdict_r = "추적 중" if ref_c_r is None else ("휩쏘" if ref_c_r > atr_stop else "유효한 방어")
-                retro_stop_rev = {
-                    "exitDate": fixed_date,
-                    "stopPrice": round(atr_stop, 2),
-                    "exitClose": exit_cl_r,
-                    "closeD5": c_d5_r,
-                    "closeD20": c_d20_r,
-                    "retD5Pct": _wpct(c_d5_r, atr_stop),
-                    "retD20Pct": _wpct(c_d20_r, atr_stop),
-                    "refHorizon": ref_h_r,
-                    "verdict": verdict_r,
-                }
-            # 코스피/코스닥 4주 수익률
-            def _calc_retro_idx(idx_map):
-                if not idx_map:
-                    return None
-                kd = sorted(idx_map.keys())
+            # 코스피 4주 수익률
+            kospi_4w = None
+            if kospi_close_map:
+                kd = sorted(kospi_close_map.keys())
                 p0_list = [d for d in kd if d <= sig_dt]
                 t_dt = str(post_w[min(3, n_w - 1)].get("time") or "")
                 p1_list = [d for d in kd if d <= t_dt]
                 if p0_list and p1_list:
-                    k0, k1 = idx_map[p0_list[-1]], idx_map[p1_list[-1]]
+                    k0, k1 = kospi_close_map[p0_list[-1]], kospi_close_map[p1_list[-1]]
                     if k0 > 0:
-                        return round(((k1 / k0) - 1.0) * 100.0, 2)
-                return None
-            kospi_4w = _calc_retro_idx(kospi_close_map)
-            kosdaq_4w = _calc_retro_idx(kosdaq_close_map)
-            exch_r = str(st.get("exchange") or "KOSPI").upper()
-            bench_type_r = "KOSDAQ" if "KOSDAQ" in exch_r else "KOSPI"
-            bench_4w_r = kosdaq_4w if (bench_type_r == "KOSDAQ" and kosdaq_4w is not None) else kospi_4w
+                        kospi_4w = round(((k1 / k0) - 1.0) * 100.0, 2)
             retro.append({
                 "eventKey": ek,
                 "date": sig_dt,
                 "ticker": tk,
                 "name": nm,
-                "exchange": bench_type_r,
                 "grade": "B",
                 "score": None,
                 "rsPercentile": st.get("rsPercentile"),
@@ -10924,16 +10544,11 @@ def _sv_build_retro_events(active_stocks: list, kospi_close_map: dict, max_event
                     "maeB": _wpct(min_l, entry_b),
                     "fixedStopHit": fixed_hit,
                     "fixedStopDays": fixed_days,
-                    "fixedStopDate": fixed_date,
                     "trailingStopHit": trail_hit,
                     "trailingStopDays": trail_days,
                     "holdDays": hold_days,
                     "exitReason": exit_reason,
                     "kospi4w": kospi_4w,
-                    "kosdaq4w": kosdaq_4w,
-                    "benchType": bench_type_r,
-                    "bench4w": bench_4w_r,
-                    "stopReview": retro_stop_rev,
                 },
             })
             break  # 종목당 최근 1회 전환점
@@ -11145,9 +10760,8 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         ev["repeatCount"] = tk_seen_cnt[t_s]
         ev["sameDayEventCount"] = day_ev_cnt.get(str(ev.get("date") or ""), 1)
 
-    # 코스피/코스닥 벤치마크 종가 맵
-    kospi_map = _sv_fetch_index_close_map("KOSPI", 240)
-    kosdaq_map = _sv_fetch_index_close_map("KOSDAQ", 240)
+    # 코스피 벤치마크 종가 맵
+    kospi_map = _sv_fetch_kospi_close_map(240)
 
     # 사후 가격 패널 조회 (신호 이벤트 종목만, 상장폐지·거래정지 제외하지 않음)
     active_by_tk = {str(s.get("ticker") or "").zfill(6): s for s in (active_stocks or [])}
@@ -11192,11 +10806,10 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
             rows,
             active_dates_in_grade=grade_dates_by_tk.get((tk, gr)),
             kospi_close_map=kospi_map,
-            kosdaq_close_map=kosdaq_map,
         )
 
     # 초기 구간 소급 시뮬레이션 (실측과 완전 분리)
-    retro_events = _sv_build_retro_events(active_stocks, kospi_map, max_events=40, kosdaq_close_map=kosdaq_map)
+    retro_events = _sv_build_retro_events(active_stocks, kospi_map, max_events=40)
 
     # 연도별 아카이브 정책 (5,000건 절단 제거: 2년 초과 dailyLog만 연도별 파일로 아카이브)
     cur_year = now_kst.year
@@ -11233,20 +10846,6 @@ def build_signal_verification_pipeline(active_stocks: list, payload: dict, price
         "persistenceMode": "payload_embed_and_json",
         "archivePolicy": "events_permanent_daily_2yr_untruncated_yearly_archive",
         "defaultCostPct": 0.3,
-        "scoringPolicy": {
-            "version": "v1.0",
-            "lockedDate": "2026-12-22",
-            "successDef": "4주(20거래일) 종가 기준 순수익률 > 0% (왕복 거래비용 차감 후)",
-            "horizon": "1주(5거래일) · 4주(20거래일, 주 채점 기준) · 12주(60거래일) 종가",
-            "entryBasis": "기준 B(신호 확정 익일 시가, 기본) / 기준 A(신호일 종가)",
-            "costRule": "왕복 거래비용 0.30% 차감 기본 (화면에서 0~5% 조정 가능)",
-            "benchmarkRule": "종목 소속 시장 지수(KOSPI/KOSDAQ) 동일 기간 수익률 대비 초과수익(%p)",
-            "stopReviewRule": "ATR 방어선(B안 Close20 − 2.5×ATR) 이탈 청산 후 D+5·D+20 종가 자동 기록 — D+20(미도달 시 D+5) 종가가 방어선 상회 시 '휩쏘', 이하 유지 시 '유효한 방어'",
-            "smallSampleThreshold": 30,
-            "changelog": [
-                {"date": "2026-12-22", "version": "v1.0", "note": "B/W 성적표 채점 기준·코스피/코스닥 초과수익·ATR 손절 D+5/D+20 휩쏘 판정 기준 최초 고정"}
-            ],
-        },
         "retroDisclaimer": "소급 계산(기술적 주봉 정배열 전환만 재현, 당시 실적·수급 미반영) — 실제 신호와 다를 수 있음",
         "liveEvents": live_events,
         "retroEvents": retro_events,
