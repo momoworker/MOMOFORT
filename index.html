@@ -4950,7 +4950,6 @@
               <span class="text-gray-500 mr-0.5">난이도</span>
               <div id="study-level-filters" class="flex flex-wrap items-center gap-1"></div>
             </div>
-            <span class="text-gray-500">본문 안 점선 밑줄 용어를 누르면 바로 설명이 뜹니다.</span>
           </div>
         </div>
 
@@ -24445,7 +24444,6 @@
         sumEl.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-bold tracking-wide text-blue-400">핵심 요약</span>
-            <span class="text-[11px] text-gray-500">점선 밑줄 용어를 눌러 뜻 확인</span>
           </div>
           <div class="space-y-2.5 text-[14.5px] sm:text-[15px] text-gray-100 leading-[1.72]">
             ${(note.summary || []).map((s, idx) => `<p class="flex items-start gap-2.5"><span class="font-mono text-xs font-bold text-blue-400 mt-1 shrink-0">0${idx + 1}</span><span>${ann(s)}</span></p>`).join('')}
