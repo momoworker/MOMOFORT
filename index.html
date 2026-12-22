@@ -2367,6 +2367,240 @@
       }
     }
 
+  
+    /* =========================================================================
+       [v82.19] MOMOFORT Unified Premium UI & Tab Consistency System
+       - 1단 탭(언더라인) vs 2단 탭(세그먼트 필) vs 소탭(.mm-subtab) 위계 완전 통일
+       - 다크모드 · 데이모드 서피스·그림자·표·전환 애니메이션 일괄 정교화
+       ========================================================================= */
+    @keyframes mmTabFadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 0) 헤더 글래스모피즘 정교화 */
+    header {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* 1) 1단 메인 네비게이션 — 다크·데이모드 공통 프리미엄 언더라인 탭 바 */
+    #tier1-nav-bar {
+      gap: 4px !important;
+      padding-top: 2px;
+      padding-bottom: 0 !important;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    html.day-mode #tier1-nav-bar {
+      border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+    }
+    #tier1-nav-bar .nav-group-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      padding: 2px 7px 2px 2px;
+      margin-right: 2px;
+      border-right: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    html.day-mode #tier1-nav-bar .nav-group-lbl {
+      color: #94a3b8 !important;
+      border-right-color: rgba(15, 23, 42, 0.12) !important;
+    }
+    #tier1-nav-bar .t1-btn,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn,
+    html.day-mode #tier1-nav-bar .t1-btn {
+      position: relative;
+      border-radius: 8px 8px 0 0 !important;
+      background: transparent !important;
+      background-color: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 8px 12px 9px !important;
+      font-size: 13px !important;
+      font-weight: 600 !important;
+      letter-spacing: -0.02em;
+      color: #8b98ad !important;
+      transition: color 0.16s ease, background-color 0.16s ease !important;
+    }
+    html.day-mode #tier1-nav-bar .t1-btn {
+      color: #64748b !important;
+    }
+    #tier1-nav-bar .t1-btn:hover,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn:hover {
+      color: #f1f5f9 !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+    }
+    html.day-mode #tier1-nav-bar .t1-btn:hover {
+      color: #0f172a !important;
+      background: rgba(15, 23, 42, 0.04) !important;
+    }
+    #tier1-nav-bar .t1-btn.bg-blue-600,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.bg-blue-600,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.text-white.bg-blue-600 {
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      background: linear-gradient(180deg, rgba(47, 124, 246, 0.10), rgba(47, 124, 246, 0.02)) !important;
+      box-shadow: none !important;
+    }
+    html.day-mode #tier1-nav-bar .t1-btn.bg-blue-600,
+    html.day-mode #tier1-nav-bar .t1-btn.text-white.bg-blue-600 {
+      color: #1d4ed8 !important;
+      font-weight: 700 !important;
+      background: linear-gradient(180deg, rgba(37, 99, 235, 0.07), rgba(37, 99, 235, 0.01)) !important;
+      box-shadow: none !important;
+    }
+    #tier1-nav-bar .t1-btn.bg-blue-600::after,
+    html:not(.day-mode) #tier1-nav-bar .t1-btn.bg-blue-600::after,
+    html.day-mode #tier1-nav-bar .t1-btn.bg-blue-600::after {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: -1px;
+      height: 2.5px;
+      border-radius: 3px 3px 0 0;
+      background: #3b82f6 !important;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.45) !important;
+    }
+    html.day-mode #tier1-nav-bar .t1-btn.bg-blue-600::after {
+      background: #2563eb !important;
+      box-shadow: none !important;
+    }
+
+    /* 2) 2단 하위 탭 바 — 세련된 세그먼트 필 규격 완전 통일 */
+    #hub-sub-nav-bar,
+    #market-sub-nav-bar,
+    #macro-sub-nav-bar {
+      border-top: none !important;
+      margin-top: 6px !important;
+      padding-top: 2px !important;
+      padding-bottom: 4px !important;
+      gap: 6px !important;
+    }
+    header .t2-btn,
+    html:not(.day-mode) header .t2-btn {
+      padding: 5px 11px !important;
+      border-radius: 8px !important;
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: -0.015em;
+      color: #94a3b8 !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+      transition: all 0.15s ease !important;
+    }
+    header .t2-btn:hover,
+    html:not(.day-mode) header .t2-btn:hover {
+      color: #f1f5f9 !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    header .t2-btn.bg-blue-600,
+    header .t2-btn.mm-subtab-active,
+    html:not(.day-mode) header .t2-btn.bg-blue-600,
+    html:not(.day-mode) header .t2-btn.mm-subtab-active {
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      background: rgba(47, 124, 246, 0.18) !important;
+      border: 1px solid rgba(59, 130, 246, 0.48) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 6px rgba(37, 99, 235, 0.20) !important;
+    }
+    html.day-mode header .t2-btn {
+      color: #475569 !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+    }
+    html.day-mode header .t2-btn:hover {
+      color: #0f172a !important;
+      background: rgba(15, 23, 42, 0.05) !important;
+      border-color: rgba(15, 23, 42, 0.08) !important;
+    }
+    html.day-mode header .t2-btn.bg-blue-600,
+    html.day-mode header .t2-btn.mm-subtab-active {
+      color: #1d4ed8 !important;
+      font-weight: 700 !important;
+      background: #eff6ff !important;
+      border: 1px solid #93c5fd !important;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.10) !important;
+    }
+    .t2-sub-hint {
+      font-size: 10.5px !important;
+      font-weight: 500 !important;
+      opacity: 0.68 !important;
+      margin-left: 4px !important;
+    }
+
+    /* 3) 본문 내부 소탭(.mm-subtab) 통일 */
+    .mm-subtab {
+      border-radius: 8px !important;
+      font-weight: 600 !important;
+      letter-spacing: -0.015em;
+      transition: all 0.15s ease !important;
+    }
+    html:not(.day-mode) .mm-subtab.mm-subtab-active {
+      background: rgba(47, 124, 246, 0.20) !important;
+      border-color: rgba(59, 130, 246, 0.50) !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+    }
+    html.day-mode .mm-subtab.mm-subtab-active {
+      background: #eff6ff !important;
+      border-color: #93c5fd !important;
+      color: #1d4ed8 !important;
+      font-weight: 700 !important;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
+    }
+
+    /* 4) 본문 뷰 전환 부드러운 페이드-인 & 카드·표 고급화 */
+    main > section:not(.hidden),
+    main > div[id^="view-"]:not(.hidden),
+    #study-reader-section:not(.hidden) {
+      animation: mmTabFadeIn 0.16s ease-out;
+    }
+    .stock-card-modern,
+    .study-panel,
+    .study-section-box,
+    .study-live-wrap,
+    .study-visual-box {
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    html:not(.day-mode) .stock-card-modern {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px rgba(0, 0, 0, 0.22);
+    }
+    html:not(.day-mode) .stock-card-modern:hover {
+      border-color: rgba(59, 130, 246, 0.42) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(15, 23, 42, 0.45);
+    }
+    html.day-mode .stock-card-modern,
+    html.day-mode .study-panel {
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.03) !important;
+    }
+    html.day-mode .stock-card-modern:hover {
+      border-color: #93c5fd !important;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    }
+
+    /* 5) 전 탭 테이블 가독성·정렬 고급화 */
+    main table {
+      font-variant-numeric: tabular-nums;
+    }
+    html:not(.day-mode) main table thead th {
+      background: rgba(255, 255, 255, 0.025);
+      color: #94a3b8;
+    }
+    html:not(.day-mode) main table tbody tr:hover {
+      background: rgba(59, 130, 246, 0.055);
+    }
+    html.day-mode main table thead th {
+      background: #f8fafc;
+      color: #475569;
+    }
+    html.day-mode main table tbody tr:hover {
+      background: #f1f5f9;
+    }
+
   </style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
@@ -2497,11 +2731,14 @@
         <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
           일정 · 실적
         </button>
-        <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 text-gray-400 hover:text-white hover:bg-[var(--bg-surface-hover)]">블로그 · 공부</button>
+        <span class="nav-group-lbl ml-2" aria-hidden="true">기록</span>
+        <button id="tab-blog" type="button" onclick="switchTab('blog')" class="t1-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+          블로그 · 공부
+        </button>
       </nav>
 
       <!-- [v80.76] 주도주·매매 통합 하위 탭 바 (공개 탐색: 초입·진행·이탈 | 개인 영역: 보유 감시·매매 복기) -->
-      <nav id="hub-sub-nav-bar" class="mt-0.5 pt-0.5 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
+      <nav id="hub-sub-nav-bar" class="mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="주도주 및 매매 하위 탭">
         <button id="tab-onset" type="button" onclick="switchTab('onset')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 시작(0~6주(첫 주 포함)) 신규 주도주 후보">
           초입<span class="t2-sub-hint">정배열 시작</span>
         </button>
@@ -2529,21 +2766,21 @@
         </button>
       </nav>
 
-      <!-- [v74.0] 시장 진단 통합 3축 하위 탭 바 (체온·공탐·신호등 첫 화면 통합) -->
-      <nav id="market-sub-nav-bar" class="hidden mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
-        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
-          체온 · 공탐 · 신호등 <span class="text-[11px] opacity-65 ml-0.5">종합</span>
+      <!-- [v74.0][v82.19] 시장 진단 통합 3축 하위 탭 바 (전 2단 탭 규격 통일) -->
+      <nav id="market-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="시장 진단 3축 하위 탭">
+        <button id="tab-feargreed" type="button" onclick="switchTab('feargreed')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          체온 · 공탐 · 신호등<span class="t2-sub-hint">종합</span>
         </button>
-        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
-          시장 잔고 <span class="text-[11px] opacity-65 ml-0.5">레버리지</span>
+        <button id="tab-credit" type="button" onclick="switchTab('credit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          시장 잔고<span class="t2-sub-hint">레버리지</span>
         </button>
-        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t2-btn shrink-0 px-3 py-1 rounded-md text-[13px] font-medium transition">
-          참여도 · 신고가 <span class="text-[11px] opacity-65 ml-0.5">주도주 폭</span>
+        <button id="tab-participation" type="button" onclick="switchTab('participation')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition">
+          참여도 · 신고가<span class="t2-sub-hint">주도주 폭</span>
         </button>
       </nav>
 
       <!-- 매크로 하위 탭 바 (매크로 탭 활성화 시만 표시 · 섹션별 필터링) -->
-      <nav id="macro-sub-nav-bar" class="hidden mt-1 pt-1 border-t border-gray-800/70 flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="매크로 하위 탭"></nav>
+      <nav id="macro-sub-nav-bar" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="매크로 하위 탭"></nav>
     </div>
   </header>
 
