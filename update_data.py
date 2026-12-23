@@ -2620,12 +2620,18 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
     investor_detail_obj["bothBuyStreak"] = _both_streak
     investor_detail_obj["bothBuyToday"] = _both_today
 
-    status = "과열(추격 주의)" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
+    _osc_hist77 = [float(x) for x in osc_ser.dropna().tail(77).tolist()]
+    if len(_osc_hist77) >= 10:
+        osc_pct77 = int(max(1, min(99, round(sum(1 for x in _osc_hist77 if x <= latest_osc) / len(_osc_hist77) * 100))))
+    else:
+        osc_pct77 = int(max(5, min(99, round(50 + latest_osc * 1000))))
+    status = "과열(추격 주의)" if (osc_pct77 >= 90 and latest_osc > 0) else ("유입" if latest_osc > 0 else "유출")
     return {
         "ok": latest_osc > 0,
         "has_supply": True,
         "osc": f"{latest_osc:+.3f}%",
         "osc_num": round(latest_osc, 4),
+        "osc_percentile": osc_pct77,
         "status": status,
         "badge": badge,
         "buyerType": btype,
@@ -4886,8 +4892,15 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
             osc_num = float(str(osc_str).replace("%", "").replace("+", "").strip())
         except Exception:
             continue
-        pct = int(max(5, min(99, round(50 + osc_num * 1000))))
-        status = "과열(추격 주의)" if osc_num >= 0.025 else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
+        _d_osc = st.get("dailyOsc") or []
+        _d_vals = [float(x.get("osc")) for x in _d_osc[-77:] if isinstance(x, dict) and x.get("osc") is not None]
+        if len(_d_vals) >= 10:
+            pct = int(max(1, min(99, round(sum(1 for v in _d_vals if v <= osc_num) / len(_d_vals) * 100))))
+        elif st.get("oscPercentile") is not None:
+            pct = int(max(1, min(99, int(st.get("oscPercentile")))))
+        else:
+            pct = int(max(5, min(99, round(50 + osc_num * 1000))))
+        status = "과열(추격 주의)" if (pct >= 90 and osc_num > 0) else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
         osc_rows.append({
             "code": str(st.get("ticker", "")).zfill(6),
             "name": st.get("name", ""),
