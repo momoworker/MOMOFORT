@@ -2834,7 +2834,7 @@ export default {
         const tail52 = highs.slice(-52);
         const high52 = tail52.length ? Math.max(...tail52) : lastCloseNum;
         const dist52wHighPct = high52 > 0 ? Number((((lastCloseNum / high52) - 1) * 100).toFixed(1)) : 0;
-        const stopNum = lastBar.trailingStop || (isUs ? Number((lastCloseNum * 0.92).toFixed(2)) : Math.round(lastCloseNum * 0.92));
+        const stopNum = Number(lastBar.trailingStop || 0) > 0 ? Number(lastBar.trailingStop) : 0; // [v82.22 P2] 0.92 대체값 제거 — 산출 불가 시 0
         const fmtPx = (v) => isUs
           ? ("$" + Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
           : (Math.round(Number(v || 0)).toLocaleString("ko-KR") + "원");
@@ -3232,14 +3232,14 @@ export default {
           marketCap: marketCapStr,
           mcapText: marketCapStr,
           dist52wHighPct,
-          trailingStopPrice: fmtPx(stopNum),
+          trailingStopPrice: stopNum > 0 ? fmtPx(stopNum) : "산출 불가",
           buyBand: { tier1: fmtPx(lastCloseNum), tier2: fmtPx(lastBar.ma4 || lastCloseNum) },
           weeklyCandles: weeklyCandles.slice(-115),
           earningsDetail,
           consensusData,
           investorDetail,
           supplyLine: investorDetail ? investorDetail.summaryBadge : "",
-          aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 실시간 간이 점수 ${_liveTotal}/12, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${fmtPx(stopNum)}입니다.`,
+          aiSummary: `${stockName}(${tk}) 실시간 조회 결과입니다. 현재 주봉 ${alignedLabel}, 실시간 간이 점수 ${_liveTotal}/12, 52주 고점 대비 ${dist52wHighPct >= 0 ? "+" : ""}${dist52wHighPct}%, 주봉 ATR 방어선은 ${stopNum > 0 ? fmtPx(stopNum) : "산출 불가"}입니다.`,
         };
 
         const cacheHdr = (earningsDetail && (isUs || investorDetail)) ? "public, max-age=180" : "no-store";
