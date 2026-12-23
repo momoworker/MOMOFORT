@@ -3224,6 +3224,42 @@
             </div>
           </div>
         </div>
+        <!-- [v81.90] 시장 체온 보조 심리 지표 3개 (표시 전용 · 분류/점수/등급/비중 계산 미반영 · 미국장 전환 시 숨김) -->
+        <div id="mp-sentiment-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1 border-t border-gray-800/80 font-mono">
+          <div class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl px-2.5 py-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 text-[10px] text-gray-400">
+              <span class="truncate">신용융자 잔고</span>
+              <span id="mp-sent-credit-date" class="shrink-0 text-[9.5px] text-gray-500">—</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 mt-0.5 min-w-0">
+              <span id="mp-sent-credit-val" class="text-sm font-extrabold text-white truncate">—</span>
+              <span id="mp-sent-credit-delta" class="text-[10px] font-semibold text-gray-400 shrink-0">전월 대비 —</span>
+            </div>
+            <div class="text-[10px] text-gray-500 truncate mt-0.5 font-sans">빚내서 주식 사는 돈</div>
+          </div>
+          <div class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl px-2.5 py-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 text-[10px] text-gray-400">
+              <span class="truncate">투자자예탁금</span>
+              <span id="mp-sent-deposit-date" class="shrink-0 text-[9.5px] text-gray-500">—</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 mt-0.5 min-w-0">
+              <span id="mp-sent-deposit-val" class="text-sm font-extrabold text-white truncate">—</span>
+              <span id="mp-sent-deposit-delta" class="text-[10px] font-semibold text-gray-400 shrink-0">1년 평소 대비 —</span>
+            </div>
+            <div class="text-[10px] text-gray-500 truncate mt-0.5 font-sans">계좌에 넣어 둔 돈</div>
+          </div>
+          <div class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl px-2.5 py-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 text-[10px] text-gray-400">
+              <span class="truncate">레버리지/인버스 비율</span>
+              <span id="mp-sent-lev-date" class="shrink-0 text-[9.5px] text-gray-500">—</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 mt-0.5 min-w-0">
+              <span id="mp-sent-lev-val" class="text-sm font-extrabold text-white truncate">—</span>
+              <span id="mp-sent-lev-delta" class="text-[10px] font-semibold text-gray-400 shrink-0">20일 평균 대비 —</span>
+            </div>
+            <div class="text-[10px] text-gray-500 truncate mt-0.5 font-sans">레버리지 쪽으로 쏠린 정도</div>
+          </div>
+        </div>
       </div>
 
       <!-- [v81.53] 홈 첫 화면 공부노트 진입 안내 카드 -->
@@ -6526,6 +6562,7 @@
         });
         const _eb = document.getElementById('exp-bar-stock'); if (_eb) _eb.style.width = '0%';
         const _bb = document.getElementById('breadth-entry-guard-banner'); if (_bb) _bb.classList.add('hidden');
+        const _ss = document.getElementById('mp-sentiment-strip'); if (_ss) _ss.classList.add('hidden');
         const _rp = document.getElementById('exp-regime-pill'); if (_rp) _rp.textContent = '미국장 로딩중';
         try {
           const resp = await fetch(mfDataUrl('us_data.json?t=' + Date.now()), { cache: 'no-store' });
@@ -14996,6 +15033,122 @@
       }
       const mpFg = document.getElementById('mp-fg-sub');
       if (mpFg) mpFg.textContent = `공탐 韓 ${krFg.toFixed(1)} · 美 ${usFg.toFixed(1)}`;
+
+      // [v81.90] 시장 체온 보조 심리 지표 3개 렌더링 (표시 전용 · 점수/등급/참고비중 미반영 · 미국장 숨김)
+      try {
+        const stripEl = document.getElementById('mp-sentiment-strip');
+        if (stripEl) {
+          if (state.marketCountry === 'US') {
+            stripEl.classList.add('hidden');
+          } else {
+            stripEl.classList.remove('hidden');
+            const _fmtShortDt = (raw) => {
+              const m = String(raw || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+              return m ? `${m[2]}-${m[3]} 기준` : '—';
+            };
+            const _parsePctNum = (raw) => {
+              if (raw === null || raw === undefined || raw === '') return null;
+              const n = Number(String(raw).replace(/[^0-9.+-]/g, ''));
+              return Number.isFinite(n) ? n : null;
+            };
+            const _isIntradaySnap = () => {
+              const subLev = (SENTIMENT_SUB_INDICATORS && SENTIMENT_SUB_INDICATORS.levInverse)
+                || (FEAR_GREED_DATA && FEAR_GREED_DATA.subIndicators && FEAR_GREED_DATA.subIndicators.levInverse)
+                || null;
+              if (subLev && subLev.isIntraday === true) return true;
+              if (DATA_META && DATA_META.priceSession && DATA_META.priceSession !== 'CLOSED') return true;
+              if (DATA_HEALTH && DATA_HEALTH.updatedAt && DATA_HEALTH.krxDate) {
+                const um = String(DATA_HEALTH.updatedAt).match(/(\d{4}-\d{2}-\d{2})\s+(\d{2}):(\d{2})/);
+                if (um && DATA_HEALTH.krxDate === um[1]) {
+                  const hm = parseInt(um[2], 10) * 100 + parseInt(um[3], 10);
+                  if (hm >= 900 && hm < 1535) return true;
+                }
+              }
+              return false;
+            };
+            const cd = (typeof CREDIT_DATA === 'object' && CREDIT_DATA) ? CREDIT_DATA : {};
+
+            // 1) 신용융자 잔고 (출처: CREDIT_DATA.totalTrillion / chg1m — KOFIA 신용공여잔고 API)
+            const cValEl = document.getElementById('mp-sent-credit-val');
+            const cDelEl = document.getElementById('mp-sent-credit-delta');
+            const cDtEl = document.getElementById('mp-sent-credit-date');
+            const cValStr = String(cd.totalTrillion || '').trim();
+            if (cValEl) cValEl.textContent = cValStr || '—';
+            const cPct = _parsePctNum(cd.chg1m);
+            if (cDelEl) {
+              if (cPct !== null) {
+                cDelEl.textContent = `전월 ${cPct >= 0 ? '+' : ''}${cPct.toFixed(1)}%`;
+                const cCls = cPct >= 10 ? 'text-red-400' : (cPct >= 5 ? 'text-amber-400' : (cPct <= -5 ? 'text-emerald-400' : 'text-gray-400'));
+                cDelEl.className = `text-[10px] font-semibold shrink-0 ${cCls}`;
+              } else {
+                cDelEl.textContent = '전월 대비 —';
+                cDelEl.className = 'text-[10px] font-semibold shrink-0 text-gray-500';
+              }
+            }
+            if (cDtEl) cDtEl.textContent = _fmtShortDt(cd.date);
+
+            // 2) 투자자예탁금 (출처: CREDIT_DATA.depositTrillion / depositChg1yAvg — KOFIA getSecuritiesMarketTotalCapitalInfo 1년치 평균 필요)
+            const dValEl = document.getElementById('mp-sent-deposit-val');
+            const dDelEl = document.getElementById('mp-sent-deposit-delta');
+            const dDtEl = document.getElementById('mp-sent-deposit-date');
+            const dValStr = String(cd.depositTrillion || '').trim();
+            if (dValEl) dValEl.textContent = dValStr || '—';
+            const dPct = _parsePctNum(cd.depositChg1yAvg);
+            if (dDelEl) {
+              if (dPct !== null) {
+                dDelEl.textContent = `1년 평균 ${dPct >= 0 ? '+' : ''}${dPct.toFixed(1)}%`;
+                const dCls = dPct >= 10 ? 'text-emerald-400' : (dPct <= -10 ? 'text-amber-400' : 'text-gray-400');
+                dDelEl.className = `text-[10px] font-semibold shrink-0 ${dCls}`;
+              } else {
+                dDelEl.textContent = '1년 평소 대비 —';
+                dDelEl.className = 'text-[10px] font-semibold shrink-0 text-gray-500';
+              }
+            }
+            if (dDtEl) dDtEl.textContent = _fmtShortDt(cd.depositDate || cd.date);
+
+            // 3) 레버리지 대 인버스 거래대금 비율 (출처: SENTIMENT_SUB_INDICATORS.levInverse — KODEX 레버리지/코스닥150레버리지/인버스2X 최근 20거래일 거래대금 필요)
+            const subObj = (typeof SENTIMENT_SUB_INDICATORS === 'object' && SENTIMENT_SUB_INDICATORS)
+              || (FEAR_GREED_DATA && FEAR_GREED_DATA.subIndicators)
+              || {};
+            const lev = (subObj && subObj.levInverse) ? subObj.levInverse : {};
+            const lValEl = document.getElementById('mp-sent-lev-val');
+            const lDelEl = document.getElementById('mp-sent-lev-delta');
+            const lDtEl = document.getElementById('mp-sent-lev-date');
+            let levRatio = null;
+            if (lev && lev.available) {
+              if (Number.isFinite(Number(lev.ratio)) && Number(lev.ratio) > 0) {
+                levRatio = Number(lev.ratio);
+              } else if (Number(lev.invTvEok) > 0 && Number.isFinite(Number(lev.levTvEok))) {
+                levRatio = Number(lev.levTvEok) / Number(lev.invTvEok);
+              }
+            }
+            if (lValEl) lValEl.textContent = (levRatio !== null && Number.isFinite(levRatio)) ? `${levRatio.toFixed(1)}배` : '—';
+            const lPct = _parsePctNum(lev.ratioVs20dPct);
+            if (lDelEl) {
+              if (lPct !== null) {
+                lDelEl.textContent = `20일 평균 ${lPct >= 0 ? '+' : ''}${lPct.toFixed(1)}%`;
+                const lCls = (levRatio !== null && levRatio >= 4.0) || lPct >= 30
+                  ? 'text-red-400'
+                  : ((levRatio !== null && levRatio >= 2.5) || lPct >= 15
+                    ? 'text-amber-400'
+                    : ((levRatio !== null && levRatio <= 1.0) ? 'text-emerald-400' : 'text-gray-400'));
+                lDelEl.className = `text-[10px] font-semibold shrink-0 ${lCls}`;
+              } else {
+                lDelEl.textContent = '20일 평균 대비 —';
+                lDelEl.className = 'text-[10px] font-semibold shrink-0 text-gray-500';
+              }
+            }
+            if (lDtEl) {
+              const lDtTxt = _fmtShortDt(lev.date || subObj.updatedAt || (DATA_META && DATA_META.priceDate));
+              if (_isIntradaySnap() && lDtTxt !== '—') {
+                lDtEl.innerHTML = `${lDtTxt} <span class="text-amber-400 font-semibold">· 장중 스냅샷</span>`;
+              } else {
+                lDtEl.textContent = lDtTxt;
+              }
+            }
+          }
+        }
+      } catch (_) {}
 
       // 참고 비중 & 참고 상한: 구간이 실제로 바뀐 날에만 전일 대비 변동 표시
       try {
