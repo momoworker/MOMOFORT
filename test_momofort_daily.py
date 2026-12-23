@@ -37,7 +37,7 @@ class TestMomofortDailyV10(unittest.TestCase):
     def _sample_momo_20261216(self, portfolio=None):
         """2026-12-16 홈피 stage 구조 회귀 픽스처:
         - 초입(onset) 9 = B 7 + W 1(삼성E&A 7주) + 확산 1(펌텍코리아)
-        - 진행 합산 3 = 순수 진행 1(롯데렌탈) + 경계 2(케이씨텍, 한국화장품제조) + 장기 0
+        - 진행 1(롯데렌탈) + 경계 2(케이씨텍, 한국화장품제조) + 장기 0
         - 합계 12종목 + 이탈 1(드림시큐리티)
         """
         return {
@@ -61,7 +61,7 @@ class TestMomofortDailyV10(unittest.TestCase):
                 # 홈피 stage=onset 그대로 유지 (임의 재분류 금지)
                 {"ticker": "028050", "name": "삼성E&A", "stage": "onset", "rightBadge": "W", "price": 65000, "trailingStopPrice": "52,000원", "rsPercentile": 95, "alignWeeks": 7, "weeklyCandles": [{"ma4": 63700}]},
                 {"ticker": "251970", "name": "펌텍코리아", "stage": "onset", "rightBadge": "확산", "price": 75000, "trailingStopPrice": "61,600원", "rsPercentile": 94, "alignWeeks": 5, "weeklyCandles": [{"ma4": 77500}]},
-                # 진행 합산 = 순수 진행 + 경계 + 장기
+                # 진행 · 경계 · 장기 개별 집계 (v82.22 P1-2 이후 4단계 기준)
                 {"ticker": "089860", "name": "롯데렌탈", "stage": "progress", "rightBadge": "확산", "price": 58200, "trailingStopPrice": "53,100원", "rsPercentile": 94, "alignWeeks": 20, "weeklyCandles": [{"ma4": 58400}]},
                 {"ticker": "281820", "name": "케이씨텍", "stage": "warning", "rightBadge": "경계", "price": 108900, "trailingStopPrice": "81,700원", "rsPercentile": 97, "alignWeeks": 1, "weeklyCandles": [{"ma4": 100000}]},
                 {"ticker": "003350", "name": "한국화장품제조", "stage": "warning", "rightBadge": "경계", "price": 13550, "trailingStopPrice": "11,620원", "rsPercentile": 87, "alignWeeks": 0, "weeklyCandles": [{"ma4": 13000}]},
@@ -85,7 +85,7 @@ class TestMomofortDailyV10(unittest.TestCase):
         }
 
     def test_20261216_homepage_parity_icon_and_comments_pass_all_gates(self):
-        """홈피 stage 일치(초입 9 + 진행 3 = 12, 경계 포함), B등급 초입 명시, 대표 아이콘 전 장표 동일 반영, 축약 원고 통과."""
+        """홈피 stage 4단계 일치(초입 9 + 진행 1 + 경계 2 + 장기 0 = 12), B등급 초입 명시, 대표 아이콘 전 장표 동일 반영, 축약 원고 통과."""
         momo = self._sample_momo_20261216()
         kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
         kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
@@ -96,13 +96,14 @@ class TestMomofortDailyV10(unittest.TestCase):
         }
         ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, fx_ok, history=[])
 
-        # 홈피 stage 일치: 초입 9(B 7 + W 1 + 확산 1), 진행 3(진행 1 + 경계 2 + 장기 0), 총 12
+        # 홈피 stage 4단계 일치: 초입 9(B 7 + W 1 + 확산 1), 진행 1, 경계 2, 장기 0, 총 12
         self.assertEqual(ctx["onset_count"], 9)
         self.assertEqual(ctx["onset_b_count"], 7)
         self.assertEqual(ctx["onset_w_count"], 1)
         self.assertEqual(ctx["onset_spread_count"], 1)
-        self.assertEqual(ctx["progress_count"], 3)
+        self.assertEqual(ctx["progress_count"], 1)
         self.assertEqual(ctx["progress_warning_count"], 2)
+        self.assertEqual(ctx["progress_longterm_count"], 0)
         self.assertEqual(ctx["total_candidates"], 12)
 
         # NHN 0.0% 경계 & 한진칼 신규+이탈 사유
@@ -405,6 +406,43 @@ class TestMomofortDailyV10(unittest.TestCase):
             rows_filtered = md.select_top_stocks(ctx_zero_row, max_rows=6)
         self.assertNotIn("영원테스트", [r["name"] for r in rows_filtered])
 
+
+    def test_four_stage_parity_with_warning_and_longterm(self):
+        """4단계(초입·진행·경계·장기) 동시 존재 시 합계·개별 일치 통과 및 단 1단계 불일치 차단."""
+        momo = self._sample_momo_20261216()
+        momo["STOCKS_DATA"].extend([
+            {"ticker": "005930", "name": "장기테스트A", "stage": "longterm", "rightBadge": "장기", "price": 85000, "trailingStopPrice": "72,000원", "rsPercentile": 92, "alignWeeks": 40, "weeklyCandles": [{"ma4": 83000}]},
+            {"ticker": "000660", "name": "장기테스트B", "stage": "longterm", "rightBadge": "장기", "price": 210000, "trailingStopPrice": "180,000원", "rsPercentile": 95, "alignWeeks": 52, "weeklyCandles": [{"ma4": 205000}]},
+        ])
+        momo["STAGE_COUNTS"] = {"onset": 9, "progress": 1, "warning": 2, "longterm": 2, "exit": 1}
+
+        kp_rows = [{"date": "2026-12-15", "c": 5010.04}, {"date": "2026-12-16", "c": 5039.69}]
+        kq_rows = [{"date": "2026-12-15", "c": 740.52}, {"date": "2026-12-16", "c": 732.52}]
+        ctx = md.build_context("2026-12-16", momo, kp_rows, kq_rows, {"available": False, "reason": "test"})
+
+        self.assertEqual(ctx["onset_count"], 9)
+        self.assertEqual(ctx["progress_count"], 1)
+        self.assertEqual(ctx["progress_warning_count"], 2)
+        self.assertEqual(ctx["progress_longterm_count"], 2)
+        self.assertEqual(ctx["total_candidates"], 14)
+
+        with tempfile.TemporaryDirectory() as td:
+            md.render_all_charts(ctx, td)
+        post_md, _ = md.build_post_markdown(ctx)
+
+        self.assertIn("초입 9 · 진행 1 · 경계 2 · 장기 2", post_md)
+        self.assertIn("총 14종목", post_md)
+        all_chart_text = "\n".join(ctx["chart_texts"])
+        self.assertIn("초입 9 · 진행 1 · 경계 2 · 장기 2", all_chart_text)
+
+        rep = md.run_verification_gate(ctx, post_md, momo)
+        self.assertEqual(rep["status"], "PASSED", rep["failed_checks"])
+
+        # 총합(14)은 같지만 progress↔longterm 배분이 어긋난 경우도 반드시 차단
+        momo_shifted = copy.deepcopy(momo)
+        momo_shifted["STAGE_COUNTS"] = {"onset": 9, "progress": 2, "warning": 2, "longterm": 1, "exit": 1}
+        rep_bad = md.run_verification_gate(ctx, post_md, momo_shifted)
+        self.assertIn("homepage_stage_parity", {f["check"] for f in rep_bad["failed_checks"]})
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
