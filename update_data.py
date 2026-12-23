@@ -7248,46 +7248,109 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             print(f"[WARN] 보유 종목 제외: {h_name}({tk}) 사유=평단가({avg_p}) 또는 수량({qty}) <= 0")
             continue
         st = by_tk.get(tk)
-        if st:
+        name = h.get("name") or (st.get("name") if st else "") or tk
+        # [v82.22 P0-1] 종목 시장에 맞춰 일봉(420거래일) 직접 조회 후 주봉 ATR 방어선 산출
+        raw_mkt = str(h.get("exchange") or h.get("market") or (st.get("exchange") if st else "") or (st.get("market") if st else "") or "KOSPI").strip().upper()
+        mkt_hint = "KOSDAQ" if raw_mkt in ("KOSDAQ", "KQ", "코스닥") else "KOSPI"
+        df_pf = fetch_ohlcv_fast(tk, market=mkt_hint, count=420, overlay_krx_close=True)
+        w_pf = build_weekly_df(df_pf) if (df_pf is not None and len(df_pf) >= 30) else pd.DataFrame()
+
+        if df_pf is not None and not df_pf.empty and pd.notna(df_pf["Close"].iloc[-1]):
+            cur_p = round_krx_tick(float(df_pf["Close"].iloc[-1]))
+        elif st:
             cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
+        else:
+            cur_p = int(avg_p)
+
+        atr_stop = 0
+        hard_stop = 0
+        if w_pf is not None and len(w_pf) >= 20:
+            _raw_atr_s = float(w_pf["ATRStop"].iloc[-1]) if ("ATRStop" in w_pf.columns and pd.notna(w_pf["ATRStop"].iloc[-1])) else 0.0
+            _raw_hard_s = float(w_pf["ATRStopHard"].iloc[-1]) if ("ATRStopHard" in w_pf.columns and pd.notna(w_pf["ATRStopHard"].iloc[-1])) else 0.0
+            if _raw_atr_s > 0:
+                atr_stop = round_krx_tick(_raw_atr_s)
+            if _raw_hard_s > 0:
+                hard_stop = round_krx_tick(_raw_hard_s)
+        if atr_stop <= 0 and st:
             atr_stop = parse_int_digits(st.get("trailingStopPrice"))
+        if hard_stop <= 0 and st:
             hard_stop = parse_int_digits(st.get("trailingStopHardPrice"))
             if hard_stop <= 0:
                 _wc_pf = st.get("weeklyCandles") or []
                 hard_stop = int(_wc_pf[-1].get("tstopHard") or 0) if _wc_pf else 0
-            name = h.get("name") or st.get("name") or tk
-        else:
-            df = fetch_ohlcv_fast(tk, market="KOSPI", count=60, overlay_krx_close=True)
-            cur_p = round_krx_tick(df["Close"].iloc[-1]) if not df.empty else int(avg_p)
-            atr_stop = round_krx_tick(cur_p * 0.92)
-            hard_stop = 0
-            name = h.get("name") or tk
 
-        use_atr_stop = (int(h.get("stopPrice") or 0) == 0)
-        stop_p = int(h.get("stopPrice") or 0) or atr_stop or round_krx_tick(avg_p * 0.92)
+        # [v82.22 P0-3] stopMode('auto'|'manual') 판별 (기존 entrySnapshot 동일값 자동 전환 금지)
+        raw_stop_price = int(h.get("stopPrice") or 0)
+        raw_stop_mode = str(h.get("stopMode") or "").strip().lower()
+        entry_snap = h.get("entrySnapshot") if isinstance(h.get("entrySnapshot"), dict) else {}
+        entry_snap_stop = int(entry_snap.get("stopPrice") or 0)
+        needs_stop_mode_review = False
+        if raw_stop_mode == "auto":
+            use_atr_stop = True
+            stop_mode = "auto"
+            stop_mode_label = "추적"
+        elif raw_stop_mode == "manual":
+            if raw_stop_price > 0:
+                use_atr_stop = False
+                stop_mode = "manual"
+                stop_mode_label = "고정"
+            else:
+                use_atr_stop = True
+                stop_mode = "auto"
+                stop_mode_label = "추적"
+        else:
+            if raw_stop_price > 0:
+                use_atr_stop = False
+                stop_mode = "manual"
+                stop_mode_label = "고정"
+                if entry_snap_stop > 0 and raw_stop_price == entry_snap_stop:
+                    needs_stop_mode_review = True
+            else:
+                use_atr_stop = True
+                stop_mode = "auto"
+                stop_mode_label = "추적"
+
+        # [v82.22 P0-1/P2] 방어선 부족 시 가격 지어내기(0.92 대체값) 금지
+        stop_p = atr_stop if use_atr_stop else raw_stop_price
+        stop_unavailable = bool(use_atr_stop and stop_p <= 0)
+
         pnl_pct = round((cur_p / avg_p - 1.0) * 100.0, 1)
-        risk_u = max(1, avg_p - stop_p)
+        risk_u = max(1, avg_p - stop_p) if stop_p > 0 else max(1, round(avg_p * 0.08))
         tp1 = round_krx_tick(avg_p + risk_u * 2)
         stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
 
-        # [v81.83] 한국장 와리가리 방지 손절 판정: 급락 백스톱(3.5×ATR) 장중/1일 즉시 → 고정 손절가 즉시 → ATR 방어선(-0.5% 버퍼) 2거래일 연속 종가 확정 → 장중/1일차 경계
+        # [v82.22 P0-2] 보유종목마다 evaluate_atr_stop_breach 직접 호출 (일수 0에 1/2일 문구 금지)
         _pf_intraday = bool(PRICE_SESSION.get("isIntraday"))
-        _pf_buf_stop = stop_p * (1.0 - ATR_STOP_BUFFER_PCT) if stop_p > 0 else 0.0
-        _pf_breach_days = int((st.get("stopBreachDays") if st else 0) or 0)
+        _breach_info = evaluate_atr_stop_breach(w_pf, df_pf, is_intraday=_pf_intraday) if (w_pf is not None and len(w_pf) >= 20) else {
+            "status": "UNAVAILABLE" if stop_unavailable else "OK",
+            "breach_days": 0,
+            "tstop": float(stop_p),
+            "buf_stop": float(stop_p) * (1.0 - ATR_STOP_BUFFER_PCT) if stop_p > 0 else 0.0,
+            "tstop_hard": float(hard_stop),
+            "cur_close": float(cur_p),
+            "is_intraday": _pf_intraday,
+        }
+        _pf_status = str(_breach_info.get("status") or "OK")
+        _pf_breach_days = int(_breach_info.get("breach_days") or 0)
+
         alert = "정상 보유"
-        if hard_stop > 0 and cur_p <= hard_stop:
+        if stop_unavailable:
+            alert = "⚠️ 방어선 산출 불가"
+        elif hard_stop > 0 and cur_p <= hard_stop:
             alert = "🚨 급락 백스톱 이탈"
-        elif not use_atr_stop and cur_p <= stop_p:
+        elif not use_atr_stop and stop_p > 0 and cur_p <= stop_p:
             alert = "🔴 고정 손절가 이탈"
-        elif use_atr_stop and (not _pf_intraday) and (_pf_breach_days >= ATR_STOP_CONFIRM_DAYS or (cur_p < _pf_buf_stop and week_confirm and not st)):
+        elif use_atr_stop and _pf_status == "HARD_EXIT":
+            alert = "🚨 급락 백스톱 이탈"
+        elif use_atr_stop and _pf_status == "CONFIRMED_EXIT":
             alert = "🔴 손절선 이탈(2거래일 연속 확정)"
-        elif use_atr_stop and _pf_intraday and cur_p < _pf_buf_stop:
+        elif use_atr_stop and _pf_status == "INTRADAY_WARN":
             alert = "🟡 방어선 장중 일시 이탈(종가 확정 대기)"
-        elif use_atr_stop and (_pf_breach_days == 1 or cur_p < _pf_buf_stop):
+        elif use_atr_stop and _pf_status == "DAY1_WARN" and _pf_breach_days >= 1:
             alert = "🟡 방어선 일시 이탈(1/2일 확인 중)"
-        elif stop_gap <= 4.0:
+        elif stop_p > 0 and stop_gap <= 4.0:
             alert = "⚠️ 방어선 근접"
-        elif cur_p >= tp1:
+        elif stop_p > 0 and cur_p >= tp1:
             alert = "🎯 1차 익절(1:2) 도달"
 
         st_stage = (st.get("stage") if st else "") or ""
@@ -7296,6 +7359,11 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             alert = "⚠️ 추세 이탈(EXIT)"
         elif st_risk and alert == "정상 보유":
             alert = f"⚠️ 주의공시({st_risk})"
+        print(
+            f"[보유방어선] {name}({tk}) mode={stop_mode_label}({stop_mode}) "
+            f"status={_pf_status} breach_days={_pf_breach_days} "
+            f"stop={stop_p:,} hard={hard_stop:,} cur={cur_p:,} alert={alert}"
+        )
         results.append({
             "ticker": tk,
             "name": name,
@@ -7304,6 +7372,12 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "currentPrice": int(cur_p),
             "stopPrice": int(stop_p),
             "stopHardPrice": int(hard_stop),
+            "stopMode": stop_mode,
+            "stopModeLabel": stop_mode_label,
+            "stopUnavailable": stop_unavailable,
+            "stopStatus": _pf_status,
+            "stopBreachDays": _pf_breach_days,
+            "needsStopModeReview": needs_stop_mode_review,
             "weekConfirm": bool(week_confirm),
             "tp1Price": int(tp1),
             "pnlPct": pnl_pct,
@@ -8926,39 +9000,12 @@ def main():
     _fut_bg_dart = _bg_exec.submit(prefetch_opendart_disclosures_21d)
     print("[Parallel BG] 매크로·신용잔고·야간전광판·DART 공시 백그라운드 병렬 수집 시작...")
 
-    # [v80.94] 직전 실행 스냅샷 보존 (초입 신규 진입 · 진행 전환 · 이탈 사유 리포트 산출용)
-    prev_stage_by_ticker = {}
-    prev_full_stage_map = {}
-    prev_onset_snapshot = {}
-    for _pst in (payload.get("STOCKS_DATA") or []):
-        if not isinstance(_pst, dict):
-            continue
-        _ptk = str(_pst.get("ticker") or "").zfill(6)
-        if not _ptk:
-            continue
-        _pstg = str(_pst.get("stage") or "")
-        prev_stage_by_ticker[_ptk] = _pstg
-        prev_full_stage_map[_ptk] = {
-            "stage": _pstg,
-            "rightBadge": _pst.get("rightBadge"),
-            "rightBadgeType": _pst.get("rightBadgeType"),
-            "statusLabel": _pst.get("statusLabel"),
-            "verdict": _pst.get("verdict"),
-            "alignWeeks": _pst.get("alignWeeks"),
-            "onsetDate": _pst.get("onsetDate"),
-        }
-        if _pstg == "onset":
-            prev_onset_snapshot[_ptk] = {
-                "ticker": _ptk,
-                "name": str(_pst.get("name") or _ptk),
-                "rightBadge": str(_pst.get("rightBadge") or ""),
-                "score": _pst.get("score"),
-                "alignWeeks": _pst.get("alignWeeks"),
-                "prepWeeks": _pst.get("prepWeeks"),
-                "lastClose": str(_pst.get("lastClose") or ""),
-                "rsPercentile": _pst.get("rsPercentile"),
-                "trailingStopPrice": str(_pst.get("trailingStopPrice") or ""),
-            }
+    # [v82.22 P1-1] 거래일 기준 전일 확정 스냅샷 보존 (같은 날 재실행해도 진입·이탈 동일)
+    _prev_snap_bundle = resolve_prev_trading_day_snapshot(payload, str(PRICE_SESSION.get("priceDate") or TODAY_STR))
+    prev_stage_by_ticker = _prev_snap_bundle["prev_stage_by_ticker"]
+    prev_full_stage_map = _prev_snap_bundle["prev_full_stage_map"]
+    prev_onset_snapshot = _prev_snap_bundle["prev_onset_snapshot"]
+    payload["PREV_TRADING_DAY_SNAPSHOT"] = _prev_snap_bundle["snapshot_to_persist"]
 
     # 기존 활성 종목만 유지 (이탈 종목은 매 실행 시 전 종목 기준으로 신선하게 재구축)
     active_stocks = [st for st in payload.get("STOCKS_DATA", []) if st.get("stage") != "exit" and not re.search(r"(?:^(?:KODEX|TIGER|ACE|RISE|PLUS|SOL|HANARO|KIWOOM|KOSEF|KBSTAR|ARIRANG|TIMEFOLIO|TIME|1Q|WOORI|WON|KoAct|UNICORN|FOCUS|TREX|HK|BNK|VITA|SMART|KTOP|TRUSTON|마이티|파워|히어로즈|에셋플러스|마이다스)(?:\s|$)|스팩|리츠|우$|우B$|우C$|우\(전환\)$|ETN|ETF|인버스|레버리지|액티브|머니마켓|KOFR|CD금리|단기채권|국고채|회사채|채권PLUS|\(합성\)|\(H\))", str(st.get("name") or ""), re.I)]
@@ -9667,6 +9714,10 @@ def main():
         onset_transitions = build_onset_transition_summary(
             prev_onset_snapshot, prev_stage_by_ticker, active_stocks, scan_results, PRICE_SESSION["priceDate"]
         )
+        onset_transitions["prevDate"] = _prev_snap_bundle.get("prev_date") or ""
+        onset_transitions["prevOnsetCount"] = len(prev_onset_snapshot)
+        onset_transitions["prevProgressCount"] = int((_prev_snap_bundle.get("prev_stage_counts") or {}).get("progress") or 0)
+        onset_transitions["prevStageCounts"] = dict(_prev_snap_bundle.get("prev_stage_counts") or {})
         payload["ONSET_TRANSITIONS"] = onset_transitions
     except Exception as _ote:
         print(f"[Onset Transitions Warn] 변동 리포트 분석 오류(파이프라인 계속 진행): {_ote}")
@@ -9702,6 +9753,82 @@ def main():
         _run_status, _hc_warns, onset_transitions, my_pf_status,
         added_onsets, added_progress, added_exits, t0,
     )
+
+
+def resolve_prev_trading_day_snapshot(payload: dict, current_price_date: str) -> dict:
+    """
+    [v82.22 P1-1] 직전 실행이 아니라 거래일 날짜가 붙은 '전일 확정 스냅샷'을 반환합니다.
+    같은 거래일에 재실행하더라도 전일 스냅샷을 유지해 신규 진입·이탈이 0으로 초기화되지 않게 합니다.
+    """
+    cur_dt = str(current_price_date or "").strip()[:10]
+    meta = payload.get("meta") if isinstance(payload, dict) else {}
+    payload_dt = str((meta or {}).get("priceDate") or "").strip()[:10]
+    saved_prev = payload.get("PREV_TRADING_DAY_SNAPSHOT") if isinstance(payload, dict) else None
+
+    def _build_from_stocks(stocks_list: list, snap_dt: str) -> dict:
+        stage_by_tk = {}
+        full_map = {}
+        onset_snap = {}
+        stage_counts = {"onset": 0, "progress": 0, "warning": 0, "longterm": 0, "exit": 0}
+        for _pst in (stocks_list or []):
+            if not isinstance(_pst, dict):
+                continue
+            _ptk = str(_pst.get("ticker") or "").zfill(6)
+            if not _ptk:
+                continue
+            _pstg = str(_pst.get("stage") or "")
+            stage_by_tk[_ptk] = _pstg
+            if _pstg in stage_counts:
+                stage_counts[_pstg] += 1
+            full_map[_ptk] = {
+                "stage": _pstg,
+                "rightBadge": _pst.get("rightBadge"),
+                "rightBadgeType": _pst.get("rightBadgeType"),
+                "statusLabel": _pst.get("statusLabel"),
+                "verdict": _pst.get("verdict"),
+                "alignWeeks": _pst.get("alignWeeks"),
+                "onsetDate": _pst.get("onsetDate"),
+            }
+            if _pstg == "onset":
+                onset_snap[_ptk] = {
+                    "ticker": _ptk,
+                    "name": str(_pst.get("name") or _ptk),
+                    "rightBadge": str(_pst.get("rightBadge") or ""),
+                    "score": _pst.get("score"),
+                    "alignWeeks": _pst.get("alignWeeks"),
+                    "prepWeeks": _pst.get("prepWeeks"),
+                    "lastClose": str(_pst.get("lastClose") or ""),
+                    "rsPercentile": _pst.get("rsPercentile"),
+                    "trailingStopPrice": str(_pst.get("trailingStopPrice") or ""),
+                }
+        return {
+            "date": snap_dt,
+            "stageByTicker": stage_by_tk,
+            "fullStageMap": full_map,
+            "onsetSnapshot": onset_snap,
+            "stageCounts": stage_counts,
+        }
+
+    # 같은 거래일 재실행: 저장된 전일 확정 스냅샷 재사용
+    if (
+        isinstance(saved_prev, dict)
+        and str(saved_prev.get("date") or "")[:10]
+        and (not cur_dt or str(saved_prev.get("date") or "")[:10] < cur_dt)
+        and (payload_dt == cur_dt or not payload_dt)
+    ):
+        snap_obj = saved_prev
+    else:
+        snap_obj = _build_from_stocks((payload.get("STOCKS_DATA") or []) if isinstance(payload, dict) else [], payload_dt)
+
+    return {
+        "prev_date": str(snap_obj.get("date") or ""),
+        "prev_stage_by_ticker": dict(snap_obj.get("stageByTicker") or {}),
+        "prev_full_stage_map": dict(snap_obj.get("fullStageMap") or {}),
+        "prev_onset_snapshot": dict(snap_obj.get("onsetSnapshot") or {}),
+        "prev_stage_counts": dict(snap_obj.get("stageCounts") or {}),
+        "snapshot_to_persist": snap_obj,
+    }
+
 
 def build_onset_transition_summary(
     prev_onset_snapshot: dict,
@@ -10050,7 +10177,9 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
     if my_pf_status:
         lines.append("💼 내 보유 종목 방어선 감시")
         for p in my_pf_status:
-            lines.append(f"  - {p['name']}: {p['currentPrice']:,}원 ({p['pnlPct']:+.1f}%) · {p['alert']} (방어선 {p['stopPrice']:,}원)")
+            _mlbl = p.get('stopModeLabel') or ('추적' if p.get('stopMode') == 'auto' else '고정')
+            _s_txt = '방어선 산출 불가' if (p.get('stopUnavailable') or int(p.get('stopPrice') or 0) <= 0) else f"{_mlbl} 방어선 {p['stopPrice']:,}원"
+            lines.append(f"  - {p['name']}: {p['currentPrice']:,}원 ({p['pnlPct']:+.1f}%) · {p['alert']} ({_s_txt})")
         lines.append("")
 
     cat_stocks = [s for s in stocks if s.get("stage") in ("onset", "progress") and s.get("catalystBadge")]
@@ -10354,9 +10483,11 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
         lines.append(f"## 3. 내 보유 종목 방어선 감시 ({len(my_pf_status)}종목)")
         for p in my_pf_status:
             _gap_v = float(p.get("stopGapPct") or 0.0)
+            _mlbl = p.get("stopModeLabel") or ("추적" if p.get("stopMode") == "auto" else "고정")
+            _stop_desc = "방어선 산출 불가" if (p.get("stopUnavailable") or int(p.get("stopPrice") or 0) <= 0) else f"{_mlbl} 방어선 {p['stopPrice']:,}원 (방어선 대비 {_gap_v:+.1f}%)"
             lines.append(
                 f"- {p['name']}({p['ticker']}): 현재 {p['currentPrice']:,}원 (평단 {p['avgPrice']:,}원, {p['pnlPct']:+.1f}%) "
-                f"| 방어선 {p['stopPrice']:,}원 (방어선 대비 {_gap_v:+.1f}%) | {p['alert']}"
+                f"| {_stop_desc} | {p['alert']}"
             )
         lines.append("")
 
