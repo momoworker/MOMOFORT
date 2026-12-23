@@ -2620,7 +2620,7 @@ def fetch_naver_real_supply_5d(ticker: str, marcap_krw: float = 0.0) -> dict:
     investor_detail_obj["bothBuyStreak"] = _both_streak
     investor_detail_obj["bothBuyToday"] = _both_today
 
-    status = "강한 유입" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
+    status = "과열(추격 주의)" if latest_osc >= 0.02 else ("유입" if latest_osc > 0 else "유출")
     return {
         "ok": latest_osc > 0,
         "has_supply": True,
@@ -4887,7 +4887,7 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
         except Exception:
             continue
         pct = int(max(5, min(99, round(50 + osc_num * 1000))))
-        status = "강한 유입" if osc_num >= 0.025 else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
+        status = "과열(추격 주의)" if osc_num >= 0.025 else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
         osc_rows.append({
             "code": str(st.get("ticker", "")).zfill(6),
             "name": st.get("name", ""),
@@ -6831,7 +6831,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                     "ratioVs20dPct": ratio_vs_20d_pct,
                     "ratio20dDays": len(daily_ratios),
                     "date": lev_date,
-                    "isIntraday": bool(PRICE_SESSION.get("priceSession") != "CLOSED"),
+                    "isIntraday": bool(PRICE_SESSION.get("isIntraday")),
                     "status": lv_lbl,
                     "available": True,
                 }
