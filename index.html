@@ -3295,9 +3295,9 @@
             <button type="button" data-preset="GREEN" onclick="setStrategyPreset('GREEN')" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--bg-canvas)] text-gray-300 hover:bg-gray-800 border border-gray-700 transition">핵심 후보</button>
             <button id="btn-mtt-pass" type="button" onclick="toggleMttPassFilter()" class="px-2.5 py-1 rounded-md bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-700 text-gray-300 text-[11px] font-semibold transition" title="마크 미너비니 트렌드 템플릿(MTT) 8/8 조건 완전 충족 종목">MTT 충족</button>
             <div class="inline-flex items-center rounded-md bg-[var(--bg-canvas)] border border-gray-800 p-0.5 text-[11px] font-semibold" title="목록 정렬 기준">
-              <button type="button" id="btn-sort-SCORE" onclick="setListSortMode('SCORE')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition">점수순</button>
-              <button type="button" id="btn-sort-RS" onclick="setListSortMode('RS')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">RS순</button>
-              <button type="button" id="btn-sort-TIMING" onclick="setListSortMode('TIMING')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">타이밍순</button>
+              <button type="button" id="btn-sort-TIMING" onclick="setListSortMode('TIMING')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition" title="매수밴드 안·적정권 우선 정렬">타이밍순</button>
+              <button type="button" id="btn-sort-RS" onclick="setListSortMode('RS')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition" title="시장 대비 상대강도(RS) 우선 정렬">RS순</button>
+              <button type="button" id="btn-sort-SCORE" onclick="setListSortMode('SCORE')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition" title="27점 종합점수 참고 정렬 (B등급 내 점수 순위와 수익률 상관성은 실측 표본 검증 중)">점수순(참고)</button>
             </div>
             <div class="inline-flex items-center rounded-md bg-[var(--bg-canvas)] border border-gray-800 p-0.5 text-[11px] font-semibold" title="보기 방식 전환 (카드 / 컴팩트 표)">
               <button type="button" id="btn-view-CARD" onclick="setListViewMode('CARD')" class="px-2 py-0.5 rounded bg-blue-600 text-white transition">▦ 카드</button>
@@ -3878,7 +3878,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">수급오실레이터 종목 검색</h2>
-            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9</p>
+            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9 · 강한 양수 구간은 <span class="text-amber-400 font-semibold">과열(추격 주의)</span></p>
           </div>
           <input aria-label="종목명 또는 6자리 코드 입력..." id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[var(--bg-canvas)] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
         </div>
@@ -7450,7 +7450,7 @@
       });
 
       if (st === 'onset' || st === 'progress' || st === 'longterm') {
-        const sm = state.listSortMode || 'SCORE';
+        const sm = state.listSortMode || 'TIMING';
         const tieBreak = (a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || String(a.ticker || a.id || '').localeCompare(String(b.ticker || b.id || ''));
         if (sm === 'RS') {
           list.sort((a, b) => (Number(b.rsPercentile || 0) - Number(a.rsPercentile || 0)) || (computeStableScore(b) - computeStableScore(a)) || tieBreak(a, b));
@@ -11091,7 +11091,17 @@
             <div class="text-gray-400 font-mono mt-1">종가 ${escapeHtml(item.close)} · 오실레이터 <strong class="${isPos ? 'text-red-400' : 'text-blue-400'}">${escapeHtml(item.oscValue)}</strong></div>
           </div>
           <div class="text-right font-mono">
-            <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-bold">${escapeHtml(item.status)}</span>
+            ${(() => {
+              const rawSt = String(item.status || '');
+              const isOverheat = rawSt === '강한 유입' || rawSt.includes('과열') || rawSt.includes('추격');
+              const label = isOverheat ? '과열(추격 주의)' : (rawSt || '중립');
+              const cls = isOverheat
+                ? 'bg-amber-500/15 border border-amber-500/35 text-amber-400'
+                : (rawSt === '유입'
+                  ? 'bg-emerald-500/15 text-emerald-400'
+                  : 'bg-gray-500/15 text-gray-300');
+              return `<span class="px-2 py-0.5 rounded ${cls} font-bold">${escapeHtml(label)}</span>`;
+            })()}
             <div class="text-gray-400 mt-1">77일 위치 ${item.percentile}%</div>
           </div>
         </div>
