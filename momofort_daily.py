@@ -1232,6 +1232,8 @@ def render_chart_today_overview(ctx: dict, out_path: str, chart_key: str = "01_t
     fig, ax = _new_canvas()
     n_onset = ctx["onset_count"]
     n_prog = ctx["progress_count"]
+    n_warn = int(ctx.get("progress_warning_count", 0))
+    n_long = int(ctx.get("progress_longterm_count", 0))
     n_total = ctx["total_candidates"]
     n_in = len(ctx["entered"])
     n_stay = len(ctx["staying"])
@@ -1250,14 +1252,14 @@ def render_chart_today_overview(ctx: dict, out_path: str, chart_key: str = "01_t
         ax,
         title="오늘의 모모포트 요약",
         date_str=ctx["date_str"],
-        sub_line=ctx.get("verdict_line") or f"초입 {n_onset} · 진행 {n_prog}",
+        sub_line=ctx.get("verdict_line") or f"초입 {n_onset} · 진행 {n_prog} · 경계 {n_warn} · 장기 {n_long}",
         ctx=ctx,
         chart_key=chart_key,
     )
 
     # 2x2 핵심 지표 그리드 (넉넉한 여백, 얇은 테두리)
     tiles = [
-        (0.048, 0.515, 0.435, 0.235, "모집단 (초입 · 진행)", f"{n_total}종목", f"초입 {n_onset} · 진행 {n_prog}", C_TXT),
+        (0.048, 0.515, 0.435, 0.235, "모집단 (초입·진행·경계·장기)", f"{n_total}종목", f"초입 {n_onset} · 진행 {n_prog} · 경계 {n_warn} · 장기 {n_long}", C_TXT),
         (0.517, 0.515, 0.435, 0.235, "신규 진입 / 규칙 이탈", f"+{n_in}  /  -{n_out}", f"기존 유지 {n_stay}종목", C_ACCENT if n_in > 0 else C_TXT),
         (0.048, 0.250, 0.435, 0.235, "B등급 매수밴드 안", f"{n_in_band}종목", f"눌림 대기 {n_wait}종목 · B등급 초입 {ctx['onset_b_count']}종목", C_ACCENT if n_in_band > 0 else C_TXT),
         (0.517, 0.250, 0.435, 0.235, "방어선 점검 (5% 이내)", f"{n_check}종목", f"이탈 {n_breach} · 경계 {n_border} · 정상 여유 {n_safe}", C_ACCENT if (n_breach + n_border) > 0 else C_TXT),
@@ -1372,7 +1374,7 @@ def render_chart_top_stocks(ctx: dict, out_path: str, chart_key: str = "02_top_s
     ax.plot([0.048, 0.952], [0.205, 0.205], color=C_BORDER, lw=1.0, zorder=4)
     ax.text(
         0.048, 0.152,
-        f"표시 {len(rows)}종목 · 나머지 {rem}종목 (초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} = 전체 {n_total}종목)",
+        f"표시 {len(rows)}종목 · 나머지 {rem}종목 (초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 경계 {ctx.get('progress_warning_count', 0)} · 장기 {ctx.get('progress_longterm_count', 0)} = 총 {n_total}종목)",
         fontsize=FS_SMALL, fontweight="bold", color=C_TXT, va="center", ha="left", zorder=5,
     )
     ax.text(
@@ -1556,21 +1558,22 @@ def build_title_and_verdict(ctx: dict) -> tuple[str, str]:
     )
     near_n = sum(1 for s in ctx["candidate_stops"] if abs(float(s.get("stop_dist_exact", 99.0))) <= 5.0 or s["stop_status"] in ("breach", "border"))
 
+    stage_txt = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 경계 {ctx.get('progress_warning_count', 0)} · 장기 {ctx.get('progress_longterm_count', 0)}"
     if onset_actually_increased and br < 15.0:
         title = "초입은 늘었는데 시장은 아직 좁다"
-        verdict = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 신규 {n_in} · 기준선 15% 아래"
+        verdict = f"{stage_txt} · 신규 {n_in} · 기준선 15% 아래"
     elif n_in == 0 and n_out > 0:
         title = "새로 들어온 종목 없이 자리만 비워진 날"
-        verdict = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 신규 0 · 이탈 {n_out}"
+        verdict = f"{stage_txt} · 신규 0 · 이탈 {n_out}"
     elif near_n >= 4:
         title = "방어선 근처 종목이 늘어난 날"
         verdict = f"방어선 5% 이내 {near_n}종목 · 지킬 자리부터 점검"
     elif br >= 15.0 and n_in >= 1:
         title = "시장이 넓어지면서 초입도 붙기 시작했다"
-        verdict = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 신규 {n_in} · 기준선 15% 위"
+        verdict = f"{stage_txt} · 신규 {n_in} · 기준선 15% 위"
     else:
         title = f"초입 {ctx['onset_count']}개, 규칙 안에서 자리만 확인한 날"
-        verdict = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 신규 {n_in} · 이탈 {n_out}"
+        verdict = f"{stage_txt} · 신규 {n_in} · 이탈 {n_out}"
     return title, verdict
 
 
@@ -1579,6 +1582,8 @@ def build_post_markdown(ctx: dict) -> tuple[str, str]:
     title = ctx["title"]
     n_onset = ctx["onset_count"]
     n_prog = ctx["progress_count"]
+    n_warn = int(ctx.get("progress_warning_count", 0))
+    n_long = int(ctx.get("progress_longterm_count", 0))
     n_total = ctx["total_candidates"]
     entered = ctx["entered"]
     exited = ctx["exited"]
@@ -1593,9 +1598,9 @@ def build_post_markdown(ctx: dict) -> tuple[str, str]:
 
     lines = [f"# {title}", ""]
 
-    # 1. 오늘의 모모포트 판정 (모집단 초입·진행 명시)
+    # 1. 오늘의 모모포트 판정 (모집단 4단계 명시)
     lines.append(
-        f"{ctx['date_str']} 모모포트 모집단은 초입 {n_onset}종목·진행 {n_prog}종목으로 총 {n_total}종목이다. "
+        f"{ctx['date_str']} 모모포트 모집단은 초입 {n_onset} · 진행 {n_prog} · 경계 {n_warn} · 장기 {n_long}으로 총 {n_total}종목이다. "
         f"오늘 {len(entered)}종목이 새로 들어오고 {len(exited)}종목이 규칙 밖으로 나갔다. "
         f"주봉 정배열 비율은 {ctx['breadth_total']:.1f}%(코스피 {ctx['breadth_kospi']:.1f}% · 코스닥 {ctx['breadth_kosdaq']:.1f}%)로 "
         f"{'기준선 15% 아래에 머물러 있다.' if ctx['breadth_total'] < 15.0 else '기준선 15% 위로 올라섰다.'}"
@@ -1644,12 +1649,12 @@ def build_post_markdown(ctx: dict) -> tuple[str, str]:
     if alert_parts:
         joined = " · ".join(alert_parts)
         lines.append(
-            f"초입·진행 후보 {n_total}개 전체 중 {joined}다. "
+            f"모집단 후보 {n_total}개 전체 중 {joined}다. "
             f"주봉 종가로 방어선을 이탈하면 자동 매도가 아니라 투자 근거를 다시 점검하는 규칙이다."
         )
     else:
         lines.append(
-            f"초입·진행 후보 {n_total}개 전체가 방어선에서 5% 이상 여유를 두고 있다. "
+            f"모집단 후보 {n_total}개 전체가 방어선에서 5% 이상 여유를 두고 있다. "
             f"주봉 종가로 방어선을 이탈하면 자동 매도가 아니라 투자 근거를 다시 점검하는 규칙이다."
         )
     lines.append("")
@@ -1737,20 +1742,28 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     add("breadth_range", 0.0 <= br <= 100.0, f"breadth={br}%")
     add("market_temp_valid", (ctx["market_temp"] <= 0) or (f"시장 체온 {ctx['market_temp']:.1f}pt" in md), f"market_temp={ctx['market_temp']:.1f}")
 
-    # 모집단(초입 · 진행) 대조 — 틀리면 중단
+    # 모집단(초입 · 진행 · 경계 · 장기) 4단계 개별 대조 — 틀리면 중단
     sc = momo.get("STAGE_COUNTS") or {}
     home_onset = int(sc.get("onset", 0))
-    home_prog = int(sc.get("progress", 0)) + int(sc.get("warning", 0)) + int(sc.get("longterm", 0))
-    home_total = home_onset + home_prog
+    home_prog = int(sc.get("progress", 0))
+    home_warn = int(sc.get("warning", 0))
+    home_long = int(sc.get("longterm", 0))
+    home_total = home_onset + home_prog + home_warn + home_long
+    ctx_warn = int(ctx.get("progress_warning_count", 0))
+    ctx_long = int(ctx.get("progress_longterm_count", 0))
+    ctx_4stage_sum = int(ctx["onset_count"]) + int(ctx["progress_count"]) + ctx_warn + ctx_long
     add(
         "homepage_stage_parity",
         (
             ctx["onset_count"] == home_onset
             and ctx["progress_count"] == home_prog
+            and ctx_warn == home_warn
+            and ctx_long == home_long
+            and ctx_4stage_sum == home_total
             and ctx["total_candidates"] == home_total
             and (len(ctx["entered"]) + len(ctx["staying"]) == home_total)
         ),
-        f"ctx=({ctx['onset_count']}+{ctx['progress_count']}={ctx['total_candidates']}, in={len(ctx['entered'])}+stay={len(ctx['staying'])}) vs home=({home_onset}+{home_prog}={home_total})",
+        f"ctx=({ctx['onset_count']}+{ctx['progress_count']}+{ctx_warn}+{ctx_long}={ctx['total_candidates']}, in={len(ctx['entered'])}+stay={len(ctx['staying'])}) vs home=({home_onset}+{home_prog}+{home_warn}+{home_long}={home_total})",
     )
 
     chart_files = ctx.get("chart_files") or []
