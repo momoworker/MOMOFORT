@@ -5893,13 +5893,19 @@ def update_credit_balance(payload: dict):
         #   - 예탁금(항상 수십조원대) 스케일로 동일 행의 금액 단위(원/백만원/억원)를 확정해 반대매매 단위 오판 방지
         dep_tr = None
         dep_dt = ""
+        dep_avg_1y_tr = None
+        dep_chg_1y_avg = None
+        dep_avg_1y_days = 0
         forced_eok = None
         if kofia_key:
             try:
                 cap_base = "https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/getSecuritiesMarketTotalCapitalInfo"
                 cap_keys = [kofia_key, urllib.parse.quote(urllib.parse.unquote(kofia_key), safe="")] if "%" in kofia_key else [urllib.parse.quote(kofia_key, safe=""), kofia_key]
+                # [v81.90] 시장 체온 심리 지표(표시 전용): 예탁금 최근 1년 평균 대비 증감률 산출을 위해 375일치 우선 조회(실패 시 20일 폴백)
+                cap_begin_1y = (NOW_KST - timedelta(days=375)).strftime("%Y%m%d")
                 cap_begin_dt = (NOW_KST - timedelta(days=20)).strftime("%Y%m%d")
                 cap_param_sets = [
+                    urllib.parse.urlencode({"numOfRows": "300", "pageNo": "1", "resultType": "json", "beginBasDt": cap_begin_1y}),
                     urllib.parse.urlencode({"numOfRows": "20", "pageNo": "1", "resultType": "json", "beginBasDt": cap_begin_dt}),
                     urllib.parse.urlencode({"numOfRows": "20", "pageNo": "1", "resultType": "json"}),
                 ]
@@ -5930,6 +5936,7 @@ def update_credit_balance(payload: dict):
                         # [v80.24] 예탁금은 항상 수십조원대 → 후보 단위(원=1e8, 백만원=100, 억원=1)를 모두 대입해
                         #   결과가 1조~1,000조원(1e4~1e7 억원)에 들어가는 단위를 채택.
                         eok_div = None
+                        matched_dk = None
                         for dk in ("invrDpsgAmt", "dpsgAmt", "custDpsgAmt"):
                             if it0.get(dk) is not None:
                                 dv = abs(float(re.sub(r"[^0-9.\-]", "", str(it0.get(dk))) or 0))
@@ -5938,8 +5945,33 @@ def update_credit_balance(payload: dict):
                                     if 1e4 <= eok_v <= 1e7:
                                         dep_tr = round(eok_v / 1e4, 1)
                                         eok_div = cand
+                                        matched_dk = dk
                                         break
                                 break
+                        # [v81.90] 최근 1년(최소 60영업일 이상 확보 시) 투자자예탁금 평소(평균) 대비 증감률 계산
+                        if matched_dk and eok_div and dep_tr and dep_tr > 0 and len(items_c) >= 60:
+                            dep_vals_1y = []
+                            seen_bd = set()
+                            for it_row in items_c:
+                                r_bd = re.sub(r"[^0-9]", "", str((it_row or {}).get("basDt") or ""))[:8]
+                                if not r_bd or r_bd in seen_bd:
+                                    continue
+                                if (it_row or {}).get(matched_dk) is None:
+                                    continue
+                                try:
+                                    r_dv = abs(float(re.sub(r"[^0-9.\-]", "", str(it_row.get(matched_dk))) or 0))
+                                    r_eok = r_dv / eok_div
+                                    if 1e4 <= r_eok <= 1e7:
+                                        seen_bd.add(r_bd)
+                                        dep_vals_1y.append(r_eok / 1e4)
+                                except Exception:
+                                    continue
+                            if len(dep_vals_1y) >= 60:
+                                avg_tr = sum(dep_vals_1y) / len(dep_vals_1y)
+                                if avg_tr > 0:
+                                    dep_avg_1y_tr = round(avg_tr, 1)
+                                    dep_chg_1y_avg = round((dep_tr / avg_tr - 1.0) * 100.0, 1)
+                                    dep_avg_1y_days = len(dep_vals_1y)
                         # 실제 반대매매 금액(위탁매매 미수금 대비) — KOFIA 공식 필드명: brkTrdUcolMnyVsOppsTrdAmt
                         for fk in ("brkTrdUcolMnyVsOppsTrdAmt", "oppsTrdAmt", "rcvbOppsTrdAmt", "unclPrcOppsTrdAmt", "cntTrdAmt"):
                             if it0.get(fk) is not None:
@@ -5962,6 +5994,10 @@ def update_credit_balance(payload: dict):
             cd["creditToDepositPct"] = f"{(latest_tr / dep_tr * 100.0):.1f}%"
             if dep_dt:
                 cd["depositDate"] = dep_dt
+            if dep_avg_1y_tr is not None and dep_chg_1y_avg is not None:
+                cd["depositAvg1yTrillion"] = f"{dep_avg_1y_tr:.1f} 조원"
+                cd["depositChg1yAvg"] = f"{dep_chg_1y_avg:+.1f}%"
+                cd["depositAvg1yDays"] = dep_avg_1y_days
         if forced_eok is not None:
             cd["forcedSellEok"] = f"{forced_eok:,.1f} 억원"
         cd["rows"] = [
@@ -6740,23 +6776,49 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
         except Exception as _e:
             print(f"[v74 보조심리] 개미 홀로 매수일 경고: {_e}")
 
-        # 2) 레버리지(122630 + 233740) vs 인버스2X(252670) 거래대금 비중
+        # 2) 레버리지(122630 + 233740) vs 인버스2X(252670) 거래대금 비중 및 최근 20거래일 평균 비율 대비
         try:
-            def _latest_tv_eok(tk_code):
-                df_etf = fetch_ohlcv_fast(tk_code, "KOSPI", count=5, overlay_krx_close=False)
+            def _tv_series_eok(tk_code):
+                df_etf = fetch_ohlcv_fast(tk_code, "KOSPI", count=25, overlay_krx_close=False)
                 if df_etf is None or df_etf.empty:
-                    return 0.0
+                    return {}, 0.0, ""
+                s_map = {}
+                last_dt = ""
+                for idx_dt, row in df_etf.iterrows():
+                    try:
+                        dt_key = idx_dt.strftime("%Y-%m-%d") if hasattr(idx_dt, "strftime") else str(idx_dt)[:10]
+                        tv_val = round((float(row["Close"]) * float(row["Volume"])) / 1_0000_0000.0, 1)
+                        if tv_val >= 0:
+                            s_map[dt_key] = tv_val
+                            last_dt = dt_key
+                    except Exception:
+                        continue
                 last_row = df_etf.iloc[-1]
-                return round((float(last_row["Close"]) * float(last_row["Volume"])) / 1_0000_0000.0, 1)
-            tv_k200_lev = _latest_tv_eok("122630")
-            tv_kq150_lev = _latest_tv_eok("233740")
-            tv_inv2x = _latest_tv_eok("252670")
+                last_val = round((float(last_row["Close"]) * float(last_row["Volume"])) / 1_0000_0000.0, 1)
+                return s_map, last_val, last_dt
+            map_k200, tv_k200_lev, dt_k200 = _tv_series_eok("122630")
+            map_kq150, tv_kq150_lev, dt_kq150 = _tv_series_eok("233740")
+            map_inv2x, tv_inv2x, dt_inv2x = _tv_series_eok("252670")
             lev_sum = round(tv_k200_lev + tv_kq150_lev, 1)
             tot_tv = lev_sum + tv_inv2x
             if tot_tv > 0:
                 lev_pct = round((lev_sum / tot_tv) * 100.0, 1)
                 inv_pct = round(100.0 - lev_pct, 1)
                 lv_lbl = "강세 과열 쏠림" if lev_pct >= 70.0 else ("상승 베팅 우위" if lev_pct >= 55.0 else ("하락·헷지 쏠림" if lev_pct <= 35.0 else "중립 균형"))
+                cur_ratio = round(lev_sum / tv_inv2x, 2) if tv_inv2x > 0 else None
+                common_dts = sorted(d for d in map_inv2x.keys() if map_inv2x.get(d, 0.0) > 0 and (d in map_k200 or d in map_kq150))
+                daily_ratios = [
+                    (map_k200.get(d, 0.0) + map_kq150.get(d, 0.0)) / map_inv2x[d]
+                    for d in common_dts[-20:]
+                ]
+                ratio_20d_avg = None
+                ratio_vs_20d_pct = None
+                if cur_ratio is not None and len(daily_ratios) >= 5:
+                    avg_r = sum(daily_ratios) / len(daily_ratios)
+                    if avg_r > 0:
+                        ratio_20d_avg = round(avg_r, 2)
+                        ratio_vs_20d_pct = round((cur_ratio / avg_r - 1.0) * 100.0, 1)
+                lev_date = max([d for d in (dt_k200, dt_kq150, dt_inv2x) if d], default=DATA_DATE)
                 out_sub["levInverse"] = {
                     "levRatioPct": lev_pct,
                     "invRatioPct": inv_pct,
@@ -6764,6 +6826,12 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                     "invTvEok": tv_inv2x,
                     "k200LevEok": tv_k200_lev,
                     "kq150LevEok": tv_kq150_lev,
+                    "ratio": cur_ratio,
+                    "ratio20dAvg": ratio_20d_avg,
+                    "ratioVs20dPct": ratio_vs_20d_pct,
+                    "ratio20dDays": len(daily_ratios),
+                    "date": lev_date,
+                    "isIntraday": bool(PRICE_SESSION.get("priceSession") != "CLOSED"),
                     "status": lv_lbl,
                     "available": True,
                 }
