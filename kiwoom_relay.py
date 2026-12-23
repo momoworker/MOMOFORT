@@ -76,6 +76,7 @@ WATCH_FILE = os.environ.get("WATCH_FILE", "/opt/kiwoom-relay/watch_rules.json")
 _TOKEN_CACHE = {"token": "", "expires_ts": 0.0}
 _TOKEN_LOCK = threading.Lock()
 _ACNT_LOCK = threading.Lock()
+_ORDER_LOCK = threading.Lock()  # [v82.22 P2] 중복 확인→전송→저장 단일 락 직렬화
 _LAST_ACNT_CALL_TS = 0.0
 _ACNT_MIN_INTERVAL = 1.15  # 2026.11 계좌 TR 초당 1회 유량 제한 안전 마진
 _READ_CACHE = {}  # key -> {"ts": float, "data": dict}
@@ -732,6 +733,11 @@ def fetch_orders_and_diary(c: dict, force_refresh: bool = False) -> dict:
 
 
 def process_reserve_orders(c: dict, orders: list) -> dict:
+    with _ORDER_LOCK:
+        return _process_reserve_orders_locked(c, orders)
+
+
+def _process_reserve_orders_locked(c: dict, orders: list) -> dict:
     dt = now_kst()
     today_key = dt.strftime("%Y-%m-%d")
     sess = get_order_session(dt, side="buy")
@@ -840,6 +846,11 @@ def process_reserve_orders(c: dict, orders: list) -> dict:
 
 
 def process_sell_order(c: dict, order: dict) -> dict:
+    with _ORDER_LOCK:
+        return _process_sell_order_locked(c, order)
+
+
+def _process_sell_order_locked(c: dict, order: dict) -> dict:
     """단건 원클릭 매도 (장중 kt10001 / 장외 예약매도 kt03312)"""
     dt = now_kst()
     today_key = dt.strftime("%Y-%m-%d")
