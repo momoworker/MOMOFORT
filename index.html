@@ -2625,7 +2625,7 @@
 
   
     /* =========================================================================
-       [v82.21] Study Tab P0: Replay Lab · Quiz + Anchor · Position Sizing Calc
+       [v82.22] Study Tab P0: Replay Lab · Quiz + Anchor · Position Sizing Calc
        - Neutral navy/gray 90%, Blue=select/B-grade, Green/Amber/Red status only
        ========================================================================= */
     .study-replay-card {
@@ -5524,7 +5524,7 @@
         <!-- 추천 읽는 순서 안내 -->
         <div id="study-recommended-path" class="study-path-strip space-y-2.5"></div>
 
-        <!-- [v82.21] P0-1 실전 사례 리플레이 (성공 1 + 실패 1 쌍, 신호 기록 실데이터 연동) -->
+        <!-- [v82.22] P0-1 실전 사례 리플레이 (성공 1 + 실패 1 쌍, 신호 기록 실데이터 연동) -->
         <div id="study-replay-lab" class="study-replay-card space-y-3.5"></div>
 
         <!-- 카테고리 + 난이도 + 검색 -->
@@ -5590,10 +5590,10 @@
           <!-- [v82.18] 오늘 실전 행동 체크 -->
           <div id="study-reader-action" class="hidden study-action-box space-y-1.5"></div>
 
-          <!-- [v82.21] P0-3 포지션 사이징 계산기 (31번 노트 전용) -->
+          <!-- [v82.22] P0-3 포지션 사이징 계산기 (31번 노트 전용) -->
           <div id="study-reader-calc" class="hidden study-calc-box space-y-4"></div>
 
-          <!-- [v82.21] P0-2 노트 끝 3문항 퀴즈 + 오답 소제목 앵커 -->
+          <!-- [v82.22] P0-2 노트 끝 3문항 퀴즈 + 오답 소제목 앵커 -->
           <div id="study-reader-quiz" class="hidden study-quiz-box space-y-4"></div>
 
           <!-- 이전 / 다음 글 네비게이션 -->
@@ -9430,9 +9430,9 @@
       const isUs = stock.country === 'US' || h.market === 'US';
       const fmtP = (v) => isUs ? fmtUsdComma(v, 2) : `${Math.round(Number(v)).toLocaleString('ko-KR')}`;
       const avgP = Number(h.avgPrice);
-      const stopP = (Number(h.stopPrice) > 0)
+      const stopP = (getHoldingStopMode(h) === 'manual' && Number(h.stopPrice) > 0)
         ? Number(h.stopPrice)
-        : (parsePriceNum(stock.trailingStopPrice) || (isUs ? Number((avgP * 0.92).toFixed(2)) : Math.round(avgP * 0.92)));
+        : (parsePriceNum(stock.trailingStopPrice) || 0);
       const _rawRisk = avgP - stopP;
       const riskUnit = (_rawRisk >= avgP * 0.03) ? _rawRisk : (avgP * 0.08);
       const tp1 = isUs ? Number((avgP + riskUnit * 2).toFixed(2)) : Math.round(avgP + riskUnit * 2);
@@ -15261,6 +15261,38 @@
       }
     }
 
+    // [v82.22 P0-3] 보유종목 손절 모드('auto'|'manual') 판별 및 기존 entrySnapshot 동일값 검토 목록
+    function getHoldingStopMode(h) {
+      if (!h) return 'auto';
+      const raw = String(h.stopMode || '').trim().toLowerCase();
+      if (raw === 'auto') return 'auto';
+      if (raw === 'manual') return Number(h.stopPrice || 0) > 0 ? 'manual' : 'auto';
+      return Number(h.stopPrice || 0) > 0 ? 'manual' : 'auto';
+    }
+    function isHoldingStopModeReviewNeeded(h) {
+      if (!h || h.stopMode) return false;
+      const sp = Math.round(Number(h.stopPrice || 0));
+      const snapSp = Math.round(Number((h.entrySnapshot && h.entrySnapshot.stopPrice) || 0));
+      return sp > 0 && snapSp > 0 && sp === snapSp;
+    }
+    function setHoldingStopModeChoice(id, mode) {
+      const h = (state.myHoldings || []).find(x => String(x.id) === String(id));
+      if (!h) return;
+      if (mode === 'auto') {
+        h.stopMode = 'auto';
+        h.stopPrice = 0;
+      } else {
+        h.stopMode = 'manual';
+      }
+      saveLocalState();
+      try {
+        if (_gdriveSaveTimer) { clearTimeout(_gdriveSaveTimer); _gdriveSaveTimer = null; }
+        const cfg = getGDriveConfig();
+        if (cfg && cfg.url && cfg.pin) syncToGoogleDrive(false);
+      } catch (e) {}
+      renderJournalTab();
+    }
+
     async function addHoldingItem(e) {
       e.preventDefault();
       const raw = document.getElementById('hold-ticker-input').value.trim();
@@ -15294,6 +15326,7 @@
         avgPrice: avg,
         qty,
         stopPrice: stop,
+        stopMode: stop > 0 ? 'manual' : 'auto',
         role: roleVal,
         thesis: thesisVal,
         invalidationRule: invVal,
@@ -15513,6 +15546,7 @@
       h.avgPrice = avg;
       h.qty = qty;
       h.stopPrice = (Number.isFinite(stop) && stop > 0) ? stop : 0;
+      h.stopMode = h.stopPrice > 0 ? 'manual' : 'auto';
       const rEl = document.getElementById(`edit-hold-role-${id}`);
       const wtEl = document.getElementById(`edit-hold-wt-${id}`);
       const thEl = document.getElementById(`edit-hold-thesis-${id}`);
@@ -16561,7 +16595,7 @@
               const liveQ = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(h.ticker || '').trim().toUpperCase()] : (tk6 ? window._liveQuotesMap[tk6] : null)) : null;
               const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
               const avgP = Number(h.avgPrice || curP);
-              const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(avgP * 0.92));
+              const _hStopMode = getHoldingStopMode(h); const stopP = (_hStopMode === 'manual' && h.stopPrice > 0) ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : 0);
               const q = Number(h.qty || 1);
               const val = curP * q;
               const exitP = stopP > 0 ? Math.min(curP, stopP) : curP;
@@ -16685,7 +16719,24 @@
             </div>
           </div>`;
         } else {
-          holdBox.innerHTML = merged.map(h => {
+          const stopModeReviewItems = merged.filter(h => isHoldingStopModeReviewNeeded(h));
+          const stopModeReviewHtml = stopModeReviewItems.length ? `
+            <div id="holdings-stop-mode-review" class="mb-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs font-sans space-y-2">
+              <div class="font-bold text-amber-200">손절가 방식 확인 필요 (${stopModeReviewItems.length}종목) — 진입 당시 자동 제안가가 고정 손절가로 저장되어 있습니다.</div>
+              <div class="space-y-1.5">
+                ${stopModeReviewItems.map(rh => `
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-black/25 px-2.5 py-1.5 rounded-lg">
+                    <span class="text-gray-200"><strong>${escapeHtml(rh.name)}</strong> (${escapeHtml(rh.ticker)}) · 현재 고정가 <span class="font-mono text-amber-300">${fmtCurMoney(rh.stopPrice)}</span></span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="setHoldingStopModeChoice('${String(rh.id).replace(/'/g, '')}', 'auto')" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">추적(ATR) 전환</button>
+                      <button type="button" onclick="setHoldingStopModeChoice('${String(rh.id).replace(/'/g, '')}', 'manual')" class="px-2 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold">고정 유지</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : '';
+          holdBox.innerHTML = stopModeReviewHtml + merged.map(h => {
             const st = STOCKS_DATA.find(s => (s.ticker === h.ticker || s.name === h.name) && s.stage !== 'holding');
             const tk6 = /^(?=[0-9A-Z]{6}$)(?=.*\d)[0-9A-Z]{6}$/.test(String(h.ticker || '')) ? String(h.ticker) : '';
             const liveQ = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(h.ticker || '').trim().toUpperCase()] : (tk6 ? window._liveQuotesMap[tk6] : null)) : null;
@@ -16694,7 +16745,7 @@
             const dayChgPill = (dayChg != null && Number.isFinite(dayChg))
               ? `<span class="ml-1.5 text-[11px] font-mono font-bold ${dayChg > 0 ? 'text-red-400' : (dayChg < 0 ? 'text-blue-400' : 'text-gray-400')}">${dayChg > 0 ? '▲' : (dayChg < 0 ? '▼' : '')}${Math.abs(dayChg).toFixed(1)}%</span>`
               : '';
-            const stopP = h.stopPrice > 0 ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : Math.round(h.avgPrice * 0.92));
+            const _hStopMode = getHoldingStopMode(h); const stopP = (_hStopMode === 'manual' && h.stopPrice > 0) ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : 0);
             const pnlPct = h.avgPrice > 0 ? ((curP / h.avgPrice) - 1) * 100 : 0;
             const pnlAmt = Math.round((curP - h.avgPrice) * (h.qty || 1));
             const _rawRisk = h.avgPrice - stopP;
@@ -16755,7 +16806,7 @@
                       ${lateCyclePill}
                       ${linkPill}
                     </div>
-                    <div class="text-gray-400 leading-relaxed flex flex-wrap items-center gap-x-1 gap-y-0.5"><span>평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 ·</span><span title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)">방어선 <strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%)</span>${(st && st.trailingStopPriceA && parsePriceNum(st.trailingStopPriceA) > 0 && parsePriceNum(st.trailingStopPriceA) !== stopP && !(h.stopPrice > 0)) ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">A안 ${escapeHtml(st.trailingStopPriceA)} → B안 ${fmtCurMoney(stopP)}</span>` : ''}<span>· 1차익절 ${fmtCurMoney(tp1)}</span></div>
+                    <div class="text-gray-400 leading-relaxed flex flex-wrap items-center gap-x-1 gap-y-0.5"><span>평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 ·</span><span title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)"><span class="px-1 py-0.2 rounded text-[10px] font-sans font-bold mr-1 ${_hStopMode === 'manual' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-sky-500/15 text-sky-300 border border-sky-500/35'}">${_hStopMode === 'manual' ? '고정' : '추적'}</span>방어선 ${stopP > 0 ? `<strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%)` : '<strong class="text-amber-300">산출 불가</strong>'}</span>${(st && st.trailingStopPriceA && parsePriceNum(st.trailingStopPriceA) > 0 && parsePriceNum(st.trailingStopPriceA) !== stopP && !(h.stopPrice > 0)) ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">A안 ${escapeHtml(st.trailingStopPriceA)} → B안 ${fmtCurMoney(stopP)}</span>` : ''}<span>· 1차익절 ${fmtCurMoney(tp1)}</span></div>
                     ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>${escapeHtml(h.thesis)}</div>` : ''}
                   </div>
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-end gap-2 sm:gap-3 pt-2 lg:pt-0 border-t border-gray-800/60 lg:border-t-0 shrink-0">
@@ -18316,9 +18367,16 @@
       const bpInit = computeOnsetBuyPlan(stock);
       const defaultEntry = (bpInit && bpInit.bandHigh > 0) ? bpInit.bandHigh : ((bpInit && bpInit.bandLow > 0) ? bpInit.bandLow : ((bpInit && bpInit.entry1 > 0) ? bpInit.entry1 : curP)); // [v81.77] 밴드 상단 우선
       let stopP = (bpInit && bpInit.stopP > 0 && bpInit.stopP < defaultEntry) ? bpInit.stopP : parsePriceNum(stock.trailingStopPrice);
-      if (!stopP || stopP >= defaultEntry) stopP = _isUsStop ? Number((defaultEntry * 0.92).toFixed(2)) : roundKrxTickJs(defaultEntry * 0.92);
+      let _isTempMinus8Stop = false;
+      if (!stopP || stopP >= defaultEntry) {
+        stopP = _isUsStop ? Number((defaultEntry * 0.92).toFixed(2)) : roundKrxTickJs(defaultEntry * 0.92);
+        _isTempMinus8Stop = true;
+      }
       entryEl.value = fmtInputNum(defaultEntry, _isUsStop);
       stopEl.value = fmtInputNum(stopP, _isUsStop);
+      stopEl.title = _isTempMinus8Stop ? '방어선 산출 불가 — 매수 전 임시 -8% 제안값' : '주봉 ATR 추적 방어선 기준';
+      const _stopLblEl = document.querySelector('label[for="calc-stop"]');
+      if (_stopLblEl) _stopLblEl.textContent = _isTempMinus8Stop ? '손절가 (임시 -8%)' : '손절가 (ATR 방어선)';
       const entLbl2 = document.getElementById('calc-entry-label');
       if (entLbl2 && !_isUsStop) {
         entLbl2.textContent = (bpInit && bpInit.bandHigh > 0) ? '진입가 (매수밴드 상단)' : ((bpInit && bpInit.bandLow > 0) ? '진입가 (매수밴드 하단)' : '진입가 (매수밴드 기준)'); // [v81.77]
@@ -20100,8 +20158,16 @@
               exist.avgPrice = Number(kh.avgPrice) || exist.avgPrice;
               exist.qty = Number(kh.qty);
               if (Number(kh.currentPrice) > 0) exist.currentPrice = Number(kh.currentPrice);
-              if (pendingStops[tk] && Number(pendingStops[tk].stopPrice) > 0) {
-                if (!(Number(exist.stopPrice) > 0)) exist.stopPrice = Number(pendingStops[tk].stopPrice);
+              if (pendingStops[tk]) {
+                const _psMode = String(pendingStops[tk].stopMode || 'auto');
+                if (_psMode === 'manual' && Number(pendingStops[tk].stopPrice) > 0) {
+                  if (!(Number(exist.stopPrice) > 0)) {
+                    exist.stopPrice = Number(pendingStops[tk].stopPrice);
+                    exist.stopMode = 'manual';
+                  }
+                } else if (!exist.stopMode && !(Number(exist.stopPrice) > 0)) {
+                  exist.stopMode = 'auto';
+                }
                 delete pendingStops[tk];
                 pendingStopsChanged = true;
               }
@@ -20119,8 +20185,15 @@
               const _stMatch = (STOCKS_DATA || []).find(s => String(s.ticker || '').padStart(6, '0') === tk || s.name === kh.name) || null;
               const _avgN = Number(kh.avgPrice) || Number(kh.currentPrice) || 0;
               let _pendingStop = 0;
-              if (pendingStops[tk] && Number(pendingStops[tk].stopPrice) > 0) {
-                _pendingStop = Number(pendingStops[tk].stopPrice);
+              let _pendingStopMode = 'auto';
+              if (pendingStops[tk]) {
+                _pendingStopMode = String(pendingStops[tk].stopMode || 'auto');
+                if (_pendingStopMode === 'manual' && Number(pendingStops[tk].stopPrice) > 0) {
+                  _pendingStop = Number(pendingStops[tk].stopPrice);
+                } else {
+                  _pendingStopMode = 'auto';
+                  _pendingStop = 0;
+                }
                 delete pendingStops[tk];
                 pendingStopsChanged = true;
               }
@@ -20134,6 +20207,7 @@
                 qty: Number(kh.qty),
                 currentPrice: Number(kh.currentPrice) || 0,
                 stopPrice: _pendingStop,
+                stopMode: _pendingStopMode,
                 role: (_savedRolePref && _savedRolePref.role === 'core') ? 'core' : 'swing',
                 roleUpdatedAt: (_savedRolePref && _savedRolePref.updatedAt) ? _savedRolePref.updatedAt : 0,
                 thesis: '',
@@ -21761,10 +21835,9 @@
         const tk = String(it.ticker || '').padStart(6, '0');
         if (!okByTicker.has(tk)) continue;
         const stopPrice = Math.round(Number(it.stopPrice) || 0);
-        if (stopPrice > 0) {
-          pending[tk] = { stopPrice, savedAt: Date.now() };
-          saved++;
-        }
+        const isManualStop = Boolean(it.manualStopEdited && stopPrice > 0);
+        pending[tk] = { stopPrice: isManualStop ? stopPrice : 0, stopMode: isManualStop ? 'manual' : 'auto', savedAt: Date.now() };
+        saved++;
       }
       if (saved > 0) savePendingBuyStops(pending);
       return saved;
@@ -24932,7 +25005,7 @@
 
 
     // =========================================================================
-    // [v82.21] Study Tab P0 Engine: Replay Lab · 10-Note Quiz · Sizing Calc
+    // [v82.22] Study Tab P0 Engine: Replay Lab · 10-Note Quiz · Sizing Calc
     // =========================================================================
     const STUDY_QUIZ_STORAGE_KEY = 'momofort_study_quiz_v1';
 
@@ -25298,7 +25371,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // [v82.21] P0-3: Position Sizing Calculator (Note #31)
+    // [v82.22] P0-3: Position Sizing Calculator (Note #31)
     // -------------------------------------------------------------------------
     function updateStudySizingCalc() {
       const riskEl = document.getElementById('study-calc-risk');
@@ -25391,7 +25464,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // [v82.21] P0-1: Real-Data Case Replay (Success 1 + Failure 1 Pair)
+    // [v82.22] P0-1: Real-Data Case Replay (Success 1 + Failure 1 Pair)
     //          Reads directly from SIGNAL_VERIFY.retroEvents + STOCKS_DATA weeklyCandles
     // -------------------------------------------------------------------------
     const _studyReplayState = {
