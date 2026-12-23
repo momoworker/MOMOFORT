@@ -457,7 +457,7 @@ FOOTNOTE_DEFENSE_FIRST = "거리% = (현재가 - 방어선) / 현재가 (음수=
 FOOTNOTE_DEFENSE_CONT = "거리% = (현재가 - 방어선) / 현재가 (이탈은 자동 매도가 아닌 근거 재점검 신호)"
 
 HOMEPAGE_ACTIVE_STAGES = ("onset", "progress", "warning", "longterm")
-HOMEPAGE_PROGRESS_STAGES = ("progress", "warning", "longterm")
+HOMEPAGE_PROGRESS_STAGES = ("progress",)  # [v82.22 P1-2] 브리핑 '진행' 정의와 통일 (경계·장기는 별도 집계)
 
 
 def resolve_icon_path() -> str:
@@ -500,14 +500,49 @@ def load_brand_icon_rgba() -> tuple[np.ndarray, str]:
 
 
 def classify_population(stock: dict) -> str:
-    """홈피 stage 기준 그대로 사용 (임의 재분류 금지):
-    - 초입: stage == 'onset' 전체 (B + W + 확산)
-    - 진행: stage in ('progress', 'warning', 'longterm') 합산 (순수 진행 + 경계 + 장기)
+    """홈피·브리핑 stage 기준 통일:
+    - 초입: stage == 'onset'
+    - 진행: stage == 'progress'
+    - 경계: stage == 'warning'
+    - 장기: stage == 'longterm'
     """
     raw_stage = str(stock.get("stage") or "")
     if raw_stage == "onset":
         return "초입"
+    if raw_stage == "progress":
+        return "진행"
+    if raw_stage == "warning":
+        return "경계"
+    if raw_stage == "longterm":
+        return "장기"
     return "진행"
+
+
+def validate_population_consistency(
+    prev_count: int | None,
+    entered_count: int,
+    exited_count: int,
+    today_count: int,
+    stage_moved_out: int = 0,
+    stage_moved_in: int = 0,
+) -> dict:
+    """[v82.22 P1-2] '전일 + 들어옴 - 나감 = 오늘' 동일 모집단 정합성 검증 (불일치 시 발행 중단)."""
+    if prev_count is None:
+        return {"ok": True, "skipped": True, "expected": today_count, "actual": today_count, "diff": 0}
+    expected = int(prev_count) + int(entered_count) + int(stage_moved_in) - int(exited_count) - int(stage_moved_out)
+    diff = int(today_count) - expected
+    return {
+        "ok": diff == 0,
+        "skipped": False,
+        "prev": int(prev_count),
+        "entered": int(entered_count),
+        "stage_moved_in": int(stage_moved_in),
+        "stage_moved_out": int(stage_moved_out),
+        "exited": int(exited_count),
+        "expected": expected,
+        "actual": int(today_count),
+        "diff": diff,
+    }
 
 
 def compute_stop_state(cur: float, raw_stop: float) -> dict:
@@ -810,9 +845,9 @@ def build_unified_stock_states(momo: dict) -> dict:
     onset_b_states = [s for s in onset_states if s["grade"] == "B"]
     onset_w_count = sum(1 for s in onset_states if s["grade"] == "W")
     onset_spread_count = len(onset_states) - len(onset_b_states) - onset_w_count
-    progress_pure_count = sum(1 for s in progress_states if s["raw_stage"] == "progress")
-    progress_warning_count = sum(1 for s in progress_states if s["raw_stage"] == "warning")
-    progress_longterm_count = sum(1 for s in progress_states if s["raw_stage"] == "longterm")
+    progress_pure_count = len(progress_states)
+    progress_warning_count = sum(1 for s in states if s["raw_stage"] == "warning")
+    progress_longterm_count = sum(1 for s in states if s["raw_stage"] == "longterm")
 
     staying_states = sorted(
         [s for s in states if not s["is_entered"]],
@@ -1514,9 +1549,14 @@ def build_title_and_verdict(ctx: dict) -> tuple[str, str]:
     n_in = len(ctx["entered"])
     n_out = len(ctx["exited"])
     br = ctx["breadth_total"]
+    prev_onset = ctx.get("prev_onset_count")
+    onset_actually_increased = (
+        (prev_onset is not None and int(ctx["onset_count"]) > int(prev_onset))
+        or (prev_onset is None and n_in > n_out and n_in >= 3)
+    )
     near_n = sum(1 for s in ctx["candidate_stops"] if abs(float(s.get("stop_dist_exact", 99.0))) <= 5.0 or s["stop_status"] in ("breach", "border"))
 
-    if n_in >= 3 and br < 15.0:
+    if onset_actually_increased and br < 15.0:
         title = "초입은 늘었는데 시장은 아직 좁다"
         verdict = f"초입 {ctx['onset_count']} · 진행 {ctx['progress_count']} · 신규 {n_in} · 기준선 15% 아래"
     elif n_in == 0 and n_out > 0:
@@ -1568,6 +1608,10 @@ def build_post_markdown(ctx: dict) -> tuple[str, str]:
         lines.append(f"**신규 진입({len(entered)})**: {in_names}.")
     else:
         lines.append("**신규 진입(0)**: 오늘은 새로 들어온 종목이 없다.")
+    to_prog = ctx.get("to_progress") or []
+    if to_prog:
+        tp_names = ", ".join(str(x.get("name") or x.get("ticker") or "") for x in to_prog)
+        lines.append(f"**초입→진행 이동({len(to_prog)})**: {tp_names}.")
     if exited:
         ex_names = ", ".join(f"{e['name']}({e['reason_short']})" for e in exited)
         lines.append(f"**규칙 이탈({len(exited)})**: {ex_names}.")
@@ -1713,6 +1757,13 @@ def run_verification_gate(ctx: dict, md: str, momo: dict) -> dict:
     chart_blob = "\n".join(ctx.get("chart_texts") or [])
     by_key = ctx.get("chart_texts_by_key") or {}
     combined_text = chart_blob + "\n" + md
+
+    # [v82.22 P1-2] 동일 모집단 정합성 검증 (전일 + 들어옴 - 이동 - 나감 = 오늘; 불일치 시 발행 중단)
+    pop_chk = ctx.get("population_consistency") or validate_population_consistency(
+        ctx.get("prev_onset_count"), len(ctx["entered"]), len(ctx["exited"]), ctx["onset_count"],
+        stage_moved_out=len(ctx.get("to_progress") or []),
+    )
+    add("population_arithmetic_consistent", bool(pop_chk.get("ok")), f"pop_check={pop_chk}")
 
     # 신규 진입 종목 대조 — 원고에 전원 반영 확인
     missing_entered = [e["name"] for e in ctx["entered"] if e["name"] not in md]
@@ -2038,8 +2089,25 @@ def build_context(date_str: str, momo: dict, kospi_rows: list[dict], kosdaq_rows
         "chart_texts": [],
         "chart_texts_by_key": {},
     }
-    ctx["plan"] = build_daily_plan(ctx)
+    ot_raw = momo.get("ONSET_TRANSITIONS") or {}
+    to_progress_list = list(ot_raw.get("toProgress") or [])
+    ctx["to_progress"] = to_progress_list
     hist_list = history if history is not None else []
+    prev_onset_cnt = ot_raw.get("prevOnsetCount")
+    if prev_onset_cnt is None and hist_list:
+        for _hr in reversed(hist_list):
+            if str(_hr.get("date") or "") < date_str and _hr.get("onset_count") is not None:
+                prev_onset_cnt = int(_hr["onset_count"])
+                break
+    ctx["prev_onset_count"] = int(prev_onset_cnt) if prev_onset_cnt is not None else None
+    ctx["population_consistency"] = validate_population_consistency(
+        prev_count=ctx["prev_onset_count"],
+        entered_count=len(ctx["entered"]),
+        exited_count=len(ctx["exited"]),
+        today_count=ctx["onset_count"],
+        stage_moved_out=len(to_progress_list),
+    )
+    ctx["plan"] = build_daily_plan(ctx)
     ctx["plan_compare"] = compare_with_yesterday(ctx, hist_list)
 
     title, verdict = build_title_and_verdict(ctx)
