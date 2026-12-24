@@ -6642,6 +6642,9 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
     # 🇺🇸 미국장 7대 세부 지표 ([v81.41] CNN 공식 Fear & Greed API 직접 연동 · 장애 시 추정식 폴백)
     cnn_used = False
     cnn_prev_close = None
+    cnn_week1_ago = None
+    cnn_month1_ago = None
+    cnn_year1_ago = None
     us_s1 = int(round(sp_mom))
     us_s2 = int(round(max(10.0, min(90.0, sp_mom * 0.95))))
     us_s3 = int(round(max(10.0, min(90.0, 50.0 + (sp_mom - 50.0) * 0.8))))
@@ -6688,6 +6691,12 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                 us_score = round(float(_cnn_fg["score"]), 1)
                 if _cnn_fg.get("previous_close") is not None:
                     cnn_prev_close = round(float(_cnn_fg["previous_close"]), 1)
+                if _cnn_fg.get("previous_1_week") is not None:
+                    cnn_week1_ago = round(float(_cnn_fg["previous_1_week"]), 1)
+                if _cnn_fg.get("previous_1_month") is not None:
+                    cnn_month1_ago = round(float(_cnn_fg["previous_1_month"]), 1)
+                if _cnn_fg.get("previous_1_year") is not None:
+                    cnn_year1_ago = round(float(_cnn_fg["previous_1_year"]), 1)
                 def _cnn_sub(key, fallback):
                     v = (_cnn_j.get(key) or {}).get("score")
                     return int(round(float(v))) if v is not None else fallback
@@ -6717,24 +6726,7 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
 
     fg = payload.get("FEAR_GREED_DATA", {})
     if isinstance(fg, dict) and "KR" in fg and "US" in fg:
-        fg["updatedAt"] = DATA_DATE  # [v81.65]
-        diff_ku = round(kr_score - us_score, 1)
-        fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회({ma20_r:.1f}%) · 순신고가({net_hl:+.1f}%p) · VIX({vix_v:.1f}pt)를 함께 점검하세요."
-        fg["KR"]["prevClose"] = fg["KR"].get("score", kr_score)
-        fg["KR"]["score"] = kr_score
-        fg["KR"]["status"] = kr_lbl
-        fg["KR"]["statusCode"] = kr_code
-        fg["KR"]["summary"] = f"5대 표준 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
-        fg["KR"]["indicators"] = kr_indicators
-
-        fg["US"]["prevClose"] = cnn_prev_close if cnn_prev_close is not None else fg["US"].get("score", us_score)
-        fg["US"]["score"] = us_score
-        fg["US"]["status"] = us_lbl
-        fg["US"]["statusCode"] = us_code
-        fg["US"]["summary"] = f"{'CNN 공식 Fear & Greed' if cnn_used else '7대 지표 추정'} {us_score}pt('{us_lbl}') — VIX {vix_v:.2f}pt, 하이일드 OAS {hy_v:.2f}%p, 미 10년물 {us10y:.2f}% 반영"
-        fg["US"]["indicators"] = us_indicators
-
-        # historySeries 정규화 (krScore / usScore 키 통일 -> undefined 버그 완전 제거)
+        # historySeries 먼저 정규화하여 전일·1주·1개월·1년 전 비교값 산출 시 당일 재실행 덮어쓰기 원천 차단
         raw_hist = fg.get("historySeries", [])
         clean_hist = []
         for pt in raw_hist:
@@ -6746,7 +6738,51 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                 clean_hist.append({"time": str(pt["time"]), "krScore": round(float(k_v), 1), "usScore": round(float(u_v), 1)})
         _fg_by_t = {pt["time"]: pt for pt in clean_hist}  # [v81.65] 동일 기준일 중복 방지
         _fg_by_t[DATA_DATE] = {"time": DATA_DATE, "krScore": kr_score, "usScore": us_score}  # [v81.65]
-        fg["historySeries"] = [_fg_by_t[k] for k in sorted(_fg_by_t.keys())][-250:]  # [v81.65]
+        sorted_hist = [_fg_by_t[k] for k in sorted(_fg_by_t.keys())][-250:]  # [v81.65]
+        fg["historySeries"] = sorted_hist
+
+        _prior_hist = [pt for pt in sorted_hist if pt["time"] < DATA_DATE]
+        def _hist_lookback(key: str, days_ago: int, fallback):
+            if not _prior_hist:
+                return fallback
+            if days_ago <= 1:
+                return _prior_hist[-1][key]
+            try:
+                _target_d = (datetime.strptime(DATA_DATE, "%Y-%m-%d") - timedelta(days=days_ago)).strftime("%Y-%m-%d")
+                _cand = [pt for pt in _prior_hist if pt["time"] <= _target_d]
+                if _cand:
+                    return _cand[-1][key]
+                if days_ago >= 300 and len(_prior_hist) >= 180:
+                    return _prior_hist[0][key]
+            except Exception:
+                pass
+            return fallback
+
+        _prev_fg_updated = fg.get("updatedAt")
+        fg["updatedAt"] = DATA_DATE  # [v81.65]
+        diff_ku = round(kr_score - us_score, 1)
+        fg["insightBanner"] = f"현재 미국장({us_score} · {us_lbl.split(' ')[0]}) 대비 한국장({kr_score} · {kr_lbl.split(' ')[0]}) 투자심리 차이는 {diff_ku:+.1f}pt입니다. 한국장 20일선 상회({ma20_r:.1f}%) · 순신고가({net_hl:+.1f}%p) · VIX({vix_v:.1f}pt)를 함께 점검하세요."
+
+        _kr_prev_fb = fg["KR"].get("prevClose") if _prev_fg_updated == DATA_DATE else fg["KR"].get("score", kr_score)
+        fg["KR"]["prevClose"] = _hist_lookback("krScore", 1, _kr_prev_fb if _kr_prev_fb is not None else kr_score)
+        fg["KR"]["week1Ago"] = _hist_lookback("krScore", 7, fg["KR"].get("week1Ago", kr_score))
+        fg["KR"]["month1Ago"] = _hist_lookback("krScore", 30, fg["KR"].get("month1Ago", kr_score))
+        fg["KR"]["year1Ago"] = _hist_lookback("krScore", 365, fg["KR"].get("year1Ago", kr_score))
+        fg["KR"]["score"] = kr_score
+        fg["KR"]["status"] = kr_lbl
+        fg["KR"]["statusCode"] = kr_code
+        fg["KR"]["summary"] = f"5대 표준 지표 평균 {kr_score}pt('{kr_lbl}') — 20일선 상회 {ma20_r:.1f}%, 순신고가 {net_hl:+.1f}%p, 신용잔고 {cred_tr} 반영"
+        fg["KR"]["indicators"] = kr_indicators
+
+        fg["US"]["prevClose"] = cnn_prev_close if cnn_prev_close is not None else _hist_lookback("usScore", 1, fg["US"].get("prevClose", us_score))
+        fg["US"]["week1Ago"] = cnn_week1_ago if cnn_week1_ago is not None else _hist_lookback("usScore", 7, fg["US"].get("week1Ago", us_score))
+        fg["US"]["month1Ago"] = cnn_month1_ago if cnn_month1_ago is not None else _hist_lookback("usScore", 30, fg["US"].get("month1Ago", us_score))
+        fg["US"]["year1Ago"] = cnn_year1_ago if cnn_year1_ago is not None else _hist_lookback("usScore", 365, fg["US"].get("year1Ago", us_score))
+        fg["US"]["score"] = us_score
+        fg["US"]["status"] = us_lbl
+        fg["US"]["statusCode"] = us_code
+        fg["US"]["summary"] = f"{'CNN 공식 Fear & Greed' if cnn_used else '7대 지표 추정'} {us_score}pt('{us_lbl}') — VIX {vix_v:.2f}pt, 하이일드 OAS {hy_v:.2f}%p, 미 10년물 {us10y:.2f}% 반영"
+        fg["US"]["indicators"] = us_indicators
         payload["FEAR_GREED_DATA"] = fg
     try:
         msl = compute_distribution_day_signal()
