@@ -3184,57 +3184,54 @@
         </div>
       </section>
 
-      <!-- [v31 A] 1줄 컴팩트 MARKET PULSE 스트립 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 px-3 py-2 font-mono">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] leading-tight">
-          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('feargreed')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition" title="시장 체온 상세 보기">
-            <span class="text-gray-400 font-sans">체온</span>
-            <span id="mp-temp" class="text-xs font-extrabold text-white">—</span>
-            <span id="mp-temp-sub" class="hidden">5대 축 종합</span>
+      <!-- [v31 A] 진짜 1줄 컴팩트 MARKET PULSE 스트립 -->
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 px-3 py-1.5 font-mono">
+        <div class="flex flex-nowrap items-center justify-between gap-3 text-[11px] leading-none whitespace-nowrap overflow-x-auto">
+          <div class="flex flex-nowrap items-center gap-3">
+            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('feargreed')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition shrink-0" title="시장 체온 상세 보기">
+              <span class="text-gray-400 font-sans">체온</span>
+              <span id="mp-temp" class="text-xs font-extrabold text-white">—</span>
+              <span id="mp-temp-sub" class="hidden">5대 축 종합</span>
+            </div>
+            <span class="text-gray-700 select-none shrink-0">|</span>
+            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('participation')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition shrink-0" title="주봉 정배열 비율">
+              <span class="text-gray-400 font-sans">정배열</span>
+              <span id="mp-align" class="text-xs font-extrabold text-white">—</span>
+              <span id="mp-ma20-sub" class="hidden">전 종목 실측</span>
+            </div>
+            <span class="text-gray-700 select-none shrink-0">|</span>
+            <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('participation')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition shrink-0" title="52주 순신고가">
+              <span class="text-gray-400 font-sans">순신고가</span>
+              <span id="mp-nhl" class="text-xs font-extrabold text-white">—</span>
+              <span id="mp-fg-sub" class="hidden">공탐 韓/美</span>
+            </div>
+            <span class="text-gray-700 select-none shrink-0">|</span>
+            <div class="inline-flex items-center gap-1.5 shrink-0">
+              <span class="text-gray-400 font-sans">비중</span>
+              <span class="text-xs font-extrabold text-white">주식 <span id="exp-stock-pct">50%</span></span>
+              <span id="exp-regime-pill" class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold mm-outline-chip">계산중</span>
+              <span class="w-10 h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden hidden sm:inline-block align-middle">
+                <span id="exp-bar-stock" class="block h-full transition-all duration-300" style="width:50%; background-color: var(--status-warn);"></span>
+              </span>
+              <span class="hidden">현금 <span id="exp-cash-pct">50%</span></span>
+              <span id="exp-max-single" class="hidden">최대 10%</span>
+              <span id="exp-basis-text" class="hidden"></span>
+            </div>
           </div>
-          <span class="text-gray-700 select-none">|</span>
-          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('participation')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition" title="주봉 정배열 · 20일선 상회 비율">
-            <span class="text-gray-400 font-sans">정배열</span>
-            <span id="mp-align" class="text-xs font-extrabold text-white">—</span>
-            <span id="mp-ma20-sub" class="text-[10px] text-gray-400">전 종목 실측</span>
-          </div>
-          <span class="text-gray-700 select-none">|</span>
-          <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('participation')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition" title="52주 순신고가 · 한/미 공포탐욕">
-            <span class="text-gray-400 font-sans">순신고가</span>
-            <span id="mp-nhl" class="text-xs font-extrabold text-white">—</span>
-            <span id="mp-fg-sub" class="text-[10px] text-gray-400">공탐 韓/美</span>
-          </div>
-          <span class="text-gray-700 select-none">|</span>
-          <div class="inline-flex items-center gap-1.5">
-            <span class="text-gray-400 font-sans">비중</span>
-            <span class="text-xs font-extrabold text-white">주식 <span id="exp-stock-pct">50%</span></span>
-            <span id="exp-regime-pill" class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold mm-outline-chip">계산중</span>
-            <span class="hidden">현금 <span id="exp-cash-pct">50%</span></span>
-            <span class="w-10 h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden hidden sm:inline-block align-middle">
-              <span id="exp-bar-stock" class="block h-full transition-all duration-300" style="width:50%; background-color: var(--status-warn);"></span>
+          <!-- [v81.90] 보조 심리 핵심 1개(레버/인버)만 1줄 노출, 신용·예탁은 시장 잔고 탭으로 일원화 -->
+          <div id="mp-sentiment-strip" class="inline-flex flex-nowrap items-center gap-2 shrink-0 pl-2 border-l border-gray-800">
+            <span class="hidden">
+              <span id="mp-sent-credit-val">—</span>
+              <span id="mp-sent-credit-delta">—</span>
+              <span id="mp-sent-credit-date">—</span>
+              <span id="mp-sent-deposit-val">—</span>
+              <span id="mp-sent-deposit-delta">—</span>
+              <span id="mp-sent-deposit-date">—</span>
             </span>
-            <span id="exp-max-single" class="text-[10px] text-gray-400">최대 10%</span>
-            <span id="exp-basis-text" class="hidden"></span>
-          </div>
-          <!-- [v81.90] 보조 심리 지표 3개 (미국장 전환 시 숨김) -->
-          <div id="mp-sentiment-strip" class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-gray-700 select-none hidden xl:inline">|</span>
-            <span class="inline-flex items-baseline gap-1" title="신용융자 잔고 (빚내서 주식 사는 돈)">
-              <span class="text-gray-400 font-sans">신용</span>
-              <span id="mp-sent-credit-val" class="text-xs font-extrabold text-white">—</span>
-              <span id="mp-sent-credit-delta" class="text-[10px] font-semibold text-gray-400">—</span>
-              <span id="mp-sent-credit-date" class="hidden">—</span>
-            </span>
-            <span class="inline-flex items-baseline gap-1" title="투자자예탁금 (계좌에 넣어 둔 돈)">
-              <span class="text-gray-400 font-sans">예탁</span>
-              <span id="mp-sent-deposit-val" class="text-xs font-extrabold text-white">—</span>
-              <span id="mp-sent-deposit-delta" class="text-[10px] font-semibold text-gray-400">—</span>
-              <span id="mp-sent-deposit-date" class="hidden">—</span>
-            </span>
-            <span class="inline-flex items-baseline gap-1" title="레버리지/인버스 거래대금 비율">
+            <span role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('credit')" class="cursor-pointer inline-flex items-baseline gap-1.5 hover:text-blue-300 transition" title="신용·예탁·레버리지 상세 보기">
               <span class="text-gray-400 font-sans">레버/인버</span>
               <span id="mp-sent-lev-val" class="text-xs font-extrabold text-white">—</span>
-              <span id="mp-sent-lev-delta" class="text-[10px] font-semibold text-gray-400">—</span>
+              <span id="mp-sent-lev-delta" class="hidden">—</span>
               <span id="mp-sent-lev-date" class="hidden">—</span>
             </span>
           </div>
