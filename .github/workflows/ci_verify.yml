@@ -1,0 +1,67 @@
+name: MOMOFORT Pre-Deploy Verification
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'worker.js'
+      - 'update_data.py'
+      - 'update_us_data.py'
+      - 'momofort_rules.py'
+      - 'momofort_daily.py'
+      - 'check_data.py'
+      - 'test_*.py'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python & Node
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python test dependencies
+        run: pip install numpy pandas matplotlib pillow requests
+
+      - name: Check JS syntax (index.html inline scripts + worker.js ESM) & guardrails
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, shutil, subprocess
+          html = pathlib.Path('index.html').read_text(encoding='utf-8')
+          assert re.search(r'\bconst\s+krFg\b', html), 'GUARDRAIL FAIL: const krFg missing'
+          assert 'id="view-oscillator" class="hidden' in html, 'GUARDRAIL FAIL: #view-oscillator must stay hidden'
+          assert 'CURRENT_MARKET' not in html, 'GUARDRAIL FAIL: undefined CURRENT_MARKET reintroduced'
+          scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S | re.I)
+          tmp = pathlib.Path('/tmp/ci_js')
+          tmp.mkdir(exist_ok=True)
+          cnt = 0
+          for i, sc in enumerate(scripts):
+              s = sc.strip()
+              if not s or s.startswith('{'):
+                  continue
+              f = tmp / f's_{i}.js'
+              f.write_text(s, encoding='utf-8')
+              subprocess.run(['node', '--check', str(f)], check=True)
+              cnt += 1
+          shutil.copy('worker.js', tmp / 'worker.mjs')
+          subprocess.run(['node', '--check', str(tmp / 'worker.mjs')], check=True)
+          print(f'[CI PASS] index.html scripts ({cnt}/{cnt}) + worker.js ESM + guardrails OK')
+          PY
+
+      - name: Check Python syntax (py_compile)
+        run: |
+          python3 -m py_compile update_data.py update_us_data.py momofort_rules.py check_data.py momofort_daily.py test_defense_line_parity.py test_momofort_daily.py
+
+      - name: Run unit & defense-line parity tests
+        run: |
+          python3 -m unittest test_defense_line_parity.py test_momofort_daily.py -v
+
