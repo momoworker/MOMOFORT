@@ -2787,17 +2787,43 @@ export default {
           const pc = closes[i - 1];
           return Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc));
         });
+        const roundKrxTick = (v) => {
+          if (!Number.isFinite(v) || v <= 0) return 0;
+          const step = v < 2000 ? 1 : v < 5000 ? 5 : v < 20000 ? 10 : v < 50000 ? 50 : v < 200000 ? 100 : v < 500000 ? 500 : 1000;
+          return Math.round(v / step) * step;
+        };
+        let prevStopB = 0;
+        let prevStopHard = 0;
         const weeklyCandles = bars.map((b, i) => {
           const m4 = sma(closes, i, 4);
           const m13 = sma(closes, i, 13);
           const m26 = sma(closes, i, 26);
           const m52 = sma(closes, i, 52);
           const atr = sma(trs, i, Math.min(14, i + 1)) || (b.high - b.low);
+          const rnd = (val) => val == null ? null : (isUs ? Number(val.toFixed(2)) : Math.round(val));
+          if (!isUs) {
+            // [v82.24 P1-B] 한국장 방어선 B안 통일 (Close20 - 2.5×ATR14, ratchet, KRX 호가단위, 3.5×ATR 백스톱, 0.72 클램프 제거)
+            let close20 = closes[i];
+            for (let k = Math.max(0, i - 19); k <= i; k++) close20 = Math.max(close20, closes[k]);
+            const rawB = Math.max(0, close20 - 2.5 * atr);
+            const rawHard = Math.max(0, close20 - 3.5 * atr);
+            const aligned = (m4 != null && m13 != null && m26 != null && m52 != null && m4 >= m13 && m13 >= m26 && m26 >= m52);
+            const curBRaw = (aligned && prevStopB > 0 && b.close >= prevStopB) ? Math.max(prevStopB, rawB) : rawB;
+            const curHardRaw = (aligned && prevStopHard > 0 && b.close >= prevStopHard) ? Math.max(prevStopHard, rawHard) : rawHard;
+            const curB = roundKrxTick(curBRaw);
+            const curHard = curB > 0 ? Math.min(curB, roundKrxTick(curHardRaw)) : 0;
+            prevStopB = curB;
+            prevStopHard = curHard;
+            return {
+              time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
+              ma4: rnd(m4), ma13: rnd(m13), ma26: rnd(m26), ma52: rnd(m52),
+              trailingStop: curB, tstopHard: curHard,
+            };
+          }
           let hi6 = closes[i];
           for (let k = Math.max(0, i - 5); k <= i; k++) hi6 = Math.max(hi6, closes[k]);
-          const tsFloor = b.close > 0 ? b.close * 0.72 : (isUs ? 0.01 : 1);
+          const tsFloor = b.close > 0 ? b.close * 0.72 : 0.01;
           const ts = Math.max(tsFloor, hi6 - atr * 2.2);
-          const rnd = (val) => val == null ? null : (isUs ? Number(val.toFixed(2)) : Math.round(val));
           return {
             time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
             ma4: rnd(m4), ma13: rnd(m13), ma26: rnd(m26), ma52: rnd(m52), trailingStop: rnd(ts),
@@ -3233,6 +3259,7 @@ export default {
           mcapText: marketCapStr,
           dist52wHighPct,
           trailingStopPrice: stopNum > 0 ? fmtPx(stopNum) : "산출 불가",
+          ...(!isUs ? { trailingStopHardPrice: (Number(lastBar.tstopHard || 0) > 0 ? fmtPx(Number(lastBar.tstopHard)) : "산출 불가") } : {}),
           buyBand: { tier1: fmtPx(lastCloseNum), tier2: fmtPx(lastBar.ma4 || lastCloseNum) },
           weeklyCandles: weeklyCandles.slice(-115),
           earningsDetail,
