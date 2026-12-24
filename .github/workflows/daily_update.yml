@@ -31,7 +31,7 @@ jobs:
         id: fresh
         run: |
           python3 - <<'PY'
-          import json, os
+          import ast, json, os, re
           from datetime import datetime, timedelta, timezone
           kst = timezone(timedelta(hours=9))
           now_kst = datetime.now(kst)
@@ -46,12 +46,21 @@ jobs:
               print(f'[guard] data.json 읽기 실패(첫 실행으로 간주): {e}')
           price_date = str(meta.get('priceDate') or '')
           updated_at = str(meta.get('updatedAt') or '')
+          holidays = set()
+          try:
+              with open('update_data.py', encoding='utf-8') as f:
+                  _m = re.search(r'KR_MARKET_HOLIDAYS\s*=\s*(\{.*?\})', f.read(), re.S)
+                  if _m:
+                      holidays = set(ast.literal_eval(_m.group(1)))
+          except Exception as e:
+              print(f'[guard] 휴장일 로드 실패: {e}')
           done = (price_date == today)
+          is_holiday = (today in holidays)
           # 자정~장마감 전(00:00~15:29 KST) 지연된 스케줄 실행이 PREV 세션으로 덮어쓰는 현상 차단
           before_close = (now_kst.hour < 15) or (now_kst.hour == 15 and now_kst.minute < 30)
           # 수동 실행은 항상 진행
-          skip = (done or before_close) and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
-          print(f'[guard] now={now_kst.strftime("%Y-%m-%d %H:%M")} priceDate={price_date} updatedAt={updated_at} done={done} before_close={before_close} -> skip={skip}')
+          skip = (done or before_close or is_holiday) and os.environ.get('EVENT_NAME') != 'workflow_dispatch'
+          print(f'[guard] now={now_kst.strftime("%Y-%m-%d %H:%M")} priceDate={price_date} updatedAt={updated_at} done={done} before_close={before_close} is_holiday={is_holiday} -> skip={skip}')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f"skip={'true' if skip else 'false'}\n")
           PY
