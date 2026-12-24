@@ -3186,7 +3186,7 @@
 
       <!-- [v82.04] A타입 5등분 균등 MARKET PULSE 상단바 (레버/인버 제외 → 신용융자 잔고 표시) -->
       <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 px-3 py-2.5">
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-3 gap-y-2.5 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-gray-800">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-3 gap-y-2.5 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-[var(--border-hairline)]">
           <!-- 1. 시장 체온 -->
           <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('feargreed')" class="cursor-pointer sm:pr-3 flex flex-col justify-center hover:opacity-90 transition min-w-0" title="시장 체온 상세 보기">
             <div class="flex items-center justify-between gap-1.5">
@@ -3228,7 +3228,7 @@
             </div>
             <div class="mt-0.5 flex items-center gap-2">
               <span class="text-[15px] font-bold text-white leading-tight tabular-nums shrink-0">주식 <span id="exp-stock-pct">50%</span></span>
-              <span class="flex-1 h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden min-w-[36px]">
+              <span class="flex-1 h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden min-w-[36px]">
                 <span id="exp-bar-stock" class="block h-full transition-all duration-300" style="width:50%; background-color: var(--status-warn);"></span>
               </span>
             </div>
@@ -3239,11 +3239,11 @@
           <div id="mp-sentiment-strip" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="switchTab('credit')" class="col-span-2 sm:col-span-1 sm:pl-3 cursor-pointer flex flex-col justify-center hover:opacity-90 transition min-w-0" title="신용융자 잔고 · 예탁금 상세 보기">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[11px] font-semibold text-gray-400 shrink-0">신용융자 잔고</span>
-              <span id="mp-sent-credit-delta" class="text-[10px] font-semibold text-gray-400 shrink-0">—</span>
+              <span id="mp-sent-credit-delta" class="text-[10.5px] font-semibold text-gray-400 shrink-0">—</span>
             </div>
             <div class="mt-0.5 flex items-baseline justify-between gap-1.5">
               <span id="mp-sent-credit-val" class="text-[15px] font-bold text-white leading-tight tabular-nums">—</span>
-              <span id="mp-sent-credit-date" class="text-[10px] text-gray-400 shrink-0">—</span>
+              <span id="mp-sent-credit-date" class="text-[10.5px] text-gray-400 shrink-0">—</span>
             </div>
             <span class="hidden">
               <span id="mp-sent-deposit-val">—</span>
@@ -15085,10 +15085,10 @@
               if (cPct !== null) {
                 cDelEl.textContent = `전월 ${cPct >= 0 ? '+' : ''}${cPct.toFixed(1)}%`;
                 const cCls = cPct >= 10 ? 'text-red-400' : (cPct >= 5 ? 'text-amber-400' : (cPct <= -5 ? 'text-emerald-400' : 'text-gray-400'));
-                cDelEl.className = `text-[10px] font-semibold shrink-0 ${cCls}`;
+                cDelEl.className = `text-[10.5px] font-semibold shrink-0 ${cCls}`;
               } else {
                 cDelEl.textContent = '전월 대비 —';
-                cDelEl.className = 'text-[10px] font-semibold shrink-0 text-gray-500';
+                cDelEl.className = 'text-[10.5px] font-semibold shrink-0 text-gray-500';
               }
             }
             if (cDtEl) cDtEl.textContent = _fmtShortDt(cd.date);
