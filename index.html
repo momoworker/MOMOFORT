@@ -3878,7 +3878,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">수급오실레이터 종목 검색</h2>
-            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9 · 77일 백분위 90%↑ 양수 구간은 <span class="text-amber-400 font-semibold">과열(추격 주의)</span></p>
+            <p class="text-xs text-gray-400">최근 77거래일 · 외국인+기관 5일 누적 순매수대금/시가총액 → EMA 12·26 → Signal 9 · 강한 양수 구간은 <span class="text-amber-400 font-semibold">과열(추격 주의)</span></p>
           </div>
           <input aria-label="종목명 또는 6자리 코드 입력..." id="osc-search-input" type="text" oninput="filterOscGrid(this.value)" placeholder="종목명 또는 6자리 코드 입력..." class="w-full sm:w-64 bg-[var(--bg-canvas)] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200" />
         </div>
@@ -11093,8 +11093,7 @@
           <div class="text-right font-mono">
             ${(() => {
               const rawSt = String(item.status || '');
-              const pctNum = Number(item.percentile);
-              const isOverheat = (Number.isFinite(pctNum) && pctNum >= 90 && isPos) || rawSt === '강한 유입' || rawSt.includes('과열') || rawSt.includes('추격');
+              const isOverheat = rawSt === '강한 유입' || rawSt.includes('과열') || rawSt.includes('추격');
               const label = isOverheat ? '과열(추격 주의)' : (rawSt || '중립');
               const cls = isOverheat
                 ? 'bg-amber-500/15 border border-amber-500/35 text-amber-400'
