@@ -1140,10 +1140,23 @@ def evaluate_stage_and_health(
 
         # 초입(0~6주) 및 관찰 과도기(7~10주)
         if align_w <= 6:
+            # [v82.24 P1-C] onset 분기에서 B/W 배지를 반드시 재판정해 이전 단계(확산·경계) 잔존 배지 제거
+            _eff_prep_w = max(prep_w, int(stock.get("prepWeeks") or 0))
+            _last_row = w.iloc[-1]
+            _cl_v = float(_last_row["Close"]) if pd.notna(_last_row["Close"]) else 0.0
+            _ma13_v = float(_last_row["MA13"]) if ("MA13" in w.columns and pd.notna(_last_row["MA13"])) else 0.0
+            _ma26_v = float(_last_row["MA26"]) if ("MA26" in w.columns and pd.notna(_last_row["MA26"])) else 0.0
+            _ma52_cur = float(_last_row["MA52"]) if ("MA52" in w.columns and pd.notna(_last_row["MA52"])) else 0.0
+            _ma52_5w = float(w["MA52"].iloc[-5]) if ("MA52" in w.columns and len(w) >= 5 and pd.notna(w["MA52"].iloc[-5])) else 0.0
+            _not_overheated = (_ma13_v > 0 and _cl_v <= _ma13_v * 1.35) and (_ma26_v > 0 and _cl_v <= _ma26_v * 1.60)
+            _ma52_rising = (len(w) < 5) or (_ma52_5w <= 0) or (_ma52_cur >= _ma52_5w * 0.99)
+            _is_b_grade = (0 <= align_w <= 6) and (_eff_prep_w >= 20) and _not_overheated and _ma52_rising
             return {
                 "stage": "onset",
+                "rightBadge": "B" if _is_b_grade else "W",
+                "rightBadgeType": "BUY" if _is_b_grade else "WATCH",
                 "alignWeeks": align_w,
-                "prepWeeks": max(prep_w, int(stock.get("prepWeeks") or 0)),
+                "prepWeeks": _eff_prep_w,
                 "statusLabel": "신고가 근접" if mdd_pct >= -6.0 else f"고점 {int(round(mdd_pct))}%"
             }
         if 7 <= align_w <= 10:
@@ -4901,6 +4914,9 @@ def update_oscillator_tab(payload: dict, active_stocks: list):
         else:
             pct = int(max(5, min(99, round(50 + osc_num * 1000))))
         status = "과열(추격 주의)" if (pct >= 90 and osc_num > 0) else ("유입" if osc_num > 0.005 else ("유출" if osc_num < 0 else "중립"))
+        # [v82.24 P1-G] STOCKS_DATA와 OSCILLATOR_DATA 단일 소스 동기화
+        st["oscPercentile"] = pct
+        st["oscStatus"] = status
         osc_rows.append({
             "code": str(st.get("ticker", "")).zfill(6),
             "name": st.get("name", ""),
@@ -7336,12 +7352,15 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         df_pf = fetch_ohlcv_fast(tk, market=mkt_hint, count=420, overlay_krx_close=True)
         w_pf = build_weekly_df(df_pf) if (df_pf is not None and len(df_pf) >= 30) else pd.DataFrame()
 
+        price_fetch_failed = False
         if df_pf is not None and not df_pf.empty and pd.notna(df_pf["Close"].iloc[-1]):
             cur_p = round_krx_tick(float(df_pf["Close"].iloc[-1]))
-        elif st:
+        elif st and parse_int_digits(st.get("lastClose") or st.get("price")) > 0:
             cur_p = parse_int_digits(st.get("lastClose") or st.get("price"))
         else:
-            cur_p = int(avg_p)
+            # [v82.24 P2-5] 시세 조회 실패 시 평단을 현재가로 대입하지 않고 실패 상태 명시
+            price_fetch_failed = True
+            cur_p = 0
 
         atr_stop = 0
         hard_stop = 0
@@ -7395,51 +7414,60 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
         stop_p = atr_stop if use_atr_stop else raw_stop_price
         stop_unavailable = bool(use_atr_stop and stop_p <= 0)
 
-        pnl_pct = round((cur_p / avg_p - 1.0) * 100.0, 1)
         risk_u = max(1, avg_p - stop_p) if stop_p > 0 else max(1, round(avg_p * 0.08))
         tp1 = round_krx_tick(avg_p + risk_u * 2)
-        stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
+        if price_fetch_failed:
+            pnl_pct = None
+            stop_gap = 0.0
+            _pf_status = "UNAVAILABLE"
+            _pf_breach_days = 0
+            alert = "⚠️ 시세 조회 실패"
+            st_stage = (st.get("stage") if st else "") or ""
+            st_risk = (st.get("riskDisclosureBadge") if st else "") or ""
+        else:
+            pnl_pct = round((cur_p / avg_p - 1.0) * 100.0, 1)
+            stop_gap = round((cur_p / stop_p - 1.0) * 100.0, 1) if stop_p > 0 else 0.0
 
-        # [v82.22 P0-2] 보유종목마다 evaluate_atr_stop_breach 직접 호출 (일수 0에 1/2일 문구 금지)
-        _pf_intraday = bool(PRICE_SESSION.get("isIntraday"))
-        _breach_info = evaluate_atr_stop_breach(w_pf, df_pf, is_intraday=_pf_intraday) if (w_pf is not None and len(w_pf) >= 20) else {
-            "status": "UNAVAILABLE" if stop_unavailable else "OK",
-            "breach_days": 0,
-            "tstop": float(stop_p),
-            "buf_stop": float(stop_p) * (1.0 - ATR_STOP_BUFFER_PCT) if stop_p > 0 else 0.0,
-            "tstop_hard": float(hard_stop),
-            "cur_close": float(cur_p),
-            "is_intraday": _pf_intraday,
-        }
-        _pf_status = str(_breach_info.get("status") or "OK")
-        _pf_breach_days = int(_breach_info.get("breach_days") or 0)
+            # [v82.22 P0-2] 보유종목마다 evaluate_atr_stop_breach 직접 호출 (일수 0에 1/2일 문구 금지)
+            _pf_intraday = bool(PRICE_SESSION.get("isIntraday"))
+            _breach_info = evaluate_atr_stop_breach(w_pf, df_pf, is_intraday=_pf_intraday) if (w_pf is not None and len(w_pf) >= 20) else {
+                "status": "UNAVAILABLE" if stop_unavailable else "OK",
+                "breach_days": 0,
+                "tstop": float(stop_p),
+                "buf_stop": float(stop_p) * (1.0 - ATR_STOP_BUFFER_PCT) if stop_p > 0 else 0.0,
+                "tstop_hard": float(hard_stop),
+                "cur_close": float(cur_p),
+                "is_intraday": _pf_intraday,
+            }
+            _pf_status = str(_breach_info.get("status") or "OK")
+            _pf_breach_days = int(_breach_info.get("breach_days") or 0)
 
-        alert = "정상 보유"
-        if stop_unavailable:
-            alert = "⚠️ 방어선 산출 불가"
-        elif hard_stop > 0 and cur_p <= hard_stop:
-            alert = "🚨 급락 백스톱 이탈"
-        elif not use_atr_stop and stop_p > 0 and cur_p <= stop_p:
-            alert = "🔴 고정 손절가 이탈"
-        elif use_atr_stop and _pf_status == "HARD_EXIT":
-            alert = "🚨 급락 백스톱 이탈"
-        elif use_atr_stop and _pf_status == "CONFIRMED_EXIT":
-            alert = "🔴 손절선 이탈(2거래일 연속 확정)"
-        elif use_atr_stop and _pf_status == "INTRADAY_WARN":
-            alert = "🟡 방어선 장중 일시 이탈(종가 확정 대기)"
-        elif use_atr_stop and _pf_status == "DAY1_WARN" and _pf_breach_days >= 1:
-            alert = "🟡 방어선 일시 이탈(1/2일 확인 중)"
-        elif stop_p > 0 and stop_gap <= 4.0:
-            alert = "⚠️ 방어선 근접"
-        elif stop_p > 0 and cur_p >= tp1:
-            alert = "🎯 1차 익절(1:2) 도달"
+            alert = "정상 보유"
+            if stop_unavailable:
+                alert = "⚠️ 방어선 산출 불가"
+            elif hard_stop > 0 and cur_p <= hard_stop:
+                alert = "🚨 급락 백스톱 이탈"
+            elif not use_atr_stop and stop_p > 0 and cur_p <= stop_p:
+                alert = "🔴 고정 손절가 이탈"
+            elif use_atr_stop and _pf_status == "HARD_EXIT":
+                alert = "🚨 급락 백스톱 이탈"
+            elif use_atr_stop and _pf_status == "CONFIRMED_EXIT":
+                alert = "🔴 손절선 이탈(2거래일 연속 확정)"
+            elif use_atr_stop and _pf_status == "INTRADAY_WARN":
+                alert = "🟡 방어선 장중 일시 이탈(종가 확정 대기)"
+            elif use_atr_stop and _pf_status == "DAY1_WARN" and _pf_breach_days >= 1:
+                alert = "🟡 방어선 일시 이탈(1/2일 확인 중)"
+            elif stop_p > 0 and stop_gap <= 4.0:
+                alert = "⚠️ 방어선 근접"
+            elif stop_p > 0 and cur_p >= tp1:
+                alert = "🎯 1차 익절(1:2) 도달"
 
-        st_stage = (st.get("stage") if st else "") or ""
-        st_risk = (st.get("riskDisclosureBadge") if st else "") or ""
-        if st_stage == "exit" and alert == "정상 보유":
-            alert = "⚠️ 추세 이탈(EXIT)"
-        elif st_risk and alert == "정상 보유":
-            alert = f"⚠️ 주의공시({st_risk})"
+            st_stage = (st.get("stage") if st else "") or ""
+            st_risk = (st.get("riskDisclosureBadge") if st else "") or ""
+            if st_stage == "exit" and alert == "정상 보유":
+                alert = "⚠️ 추세 이탈(EXIT)"
+            elif st_risk and alert == "정상 보유":
+                alert = f"⚠️ 주의공시({st_risk})"
         print(
             f"[보유방어선] {name}({tk}) mode={stop_mode_label}({stop_mode}) "
             f"status={_pf_status} breach_days={_pf_breach_days} "
@@ -7451,6 +7479,7 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "avgPrice": int(avg_p),
             "qty": qty,
             "currentPrice": int(cur_p),
+            "priceFetchFailed": bool(price_fetch_failed),
             "stopPrice": int(stop_p),
             "stopHardPrice": int(hard_stop),
             "stopMode": stop_mode,
@@ -8512,6 +8541,7 @@ def _postprocess_tracked_stocks(
     _is_fri_conf = is_kr_weekly_close_confirmed(_ps["priceDate"], NOW_KST)  # [v81.65]
     payload["meta"]["isFridayConfirmed"] = bool(_is_fri_conf)  # [v81.65]
     payload["meta"]["provisionalStatus"] = "확정(주봉)" if _is_fri_conf else "잠정(주중)"  # [v81.65]
+    payload["meta"]["updatedSchedule"] = "15:45·17:15 KST 자동 갱신"  # [v82.24 P2-12]
 
     print(f"[Timer] Step 2~4 전종목 스캔·초입·이탈 처리: {time.time() - _t2:.1f}s")
     _t5 = time.time()
@@ -9780,11 +9810,24 @@ def main():
     _bg_exec.shutdown(wait=False)
 
     update_participation_and_industry(payload, scan_results, active_stocks, rs_map)
-    update_oscillator_tab(payload, active_stocks)
     update_fear_greed_and_thermometer(payload, stage_counts)
-    active_stocks, stage_counts = _enrich_active_and_bridge_quotes(
-        payload, active_stocks, scan_results, scan_turn_map, universe, stage_counts,
-    )
+    try:
+        active_stocks, stage_counts = _enrich_active_and_bridge_quotes(
+            payload, active_stocks, scan_results, scan_turn_map, universe, stage_counts,
+        )
+    except Exception as _enr_e:
+        print(f"[Enrich Warn] 활성 종목 보강 오류(오실레이터 탭은 계속 갱신): {_enr_e}")
+    # [v82.24 P1-G] enrich 이후에 오실레이터 탭을 생성해 OSCILLATOR_DATA == STOCKS_DATA 단일 소스 보장
+    update_oscillator_tab(payload, active_stocks)
+
+    # [v82.24 P1-F] 전일 확정 스냅샷에 이미 onset이던 종목이 같은 날 재평가에서 onset 복귀 시 onsetDate 복원
+    if prev_full_stage_map:
+        for _st_f in (active_stocks or []):
+            if isinstance(_st_f, dict) and _st_f.get("stage") == "onset":
+                _tk_f = str(_st_f.get("ticker") or "").zfill(6)
+                _prev_rec_f = prev_full_stage_map.get(_tk_f)
+                if isinstance(_prev_rec_f, dict) and _prev_rec_f.get("stage") == "onset" and _prev_rec_f.get("onsetDate"):
+                    _st_f["onsetDate"] = _prev_rec_f["onsetDate"]
 
     # [v27 TRADING OS #2] 내 보유 종목(my_portfolio.json) 방어선 자동 감시
     my_pf_status = evaluate_my_portfolio(payload, active_stocks)
@@ -9800,6 +9843,15 @@ def main():
         onset_transitions["prevProgressCount"] = int((_prev_snap_bundle.get("prev_stage_counts") or {}).get("progress") or 0)
         onset_transitions["prevStageCounts"] = dict(_prev_snap_bundle.get("prev_stage_counts") or {})
         payload["ONSET_TRANSITIONS"] = onset_transitions
+        # [v82.24 P1-F] meta.newlyAddedOnsetTickers를 ONSET_TRANSITIONS.entered와 단일 원천으로 동기화
+        if prev_onset_snapshot:
+            _synced_new_onsets = [
+                str(it.get("ticker") or "").zfill(6)
+                for it in (onset_transitions.get("entered") or [])
+                if isinstance(it, dict) and it.get("ticker")
+            ]
+            payload.setdefault("meta", {})["newlyAddedOnsetTickers"] = _synced_new_onsets
+            payload["meta"]["newlyAddedOnsets"] = len(_synced_new_onsets)
     except Exception as _ote:
         print(f"[Onset Transitions Warn] 변동 리포트 분석 오류(파이프라인 계속 진행): {_ote}")
 
@@ -10174,7 +10226,7 @@ def send_telegram_onset_transition_report(transitions: dict, price_date: str, pa
 
     now_cur = datetime.now(KST)
     hm_int = now_cur.hour * 100 + now_cur.minute
-    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (900 <= hm_int < 1530))
+    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (now_cur.strftime("%Y-%m-%d") not in KR_MARKET_HOLIDAYS) and (900 <= hm_int < 1530))
     session_tag = f"장중 {now_cur.strftime('%H:%M')}" if is_intraday else "정규장 마감"
 
     align_r_tr = None
@@ -10231,7 +10283,7 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
 
     now_cur = datetime.now(KST)
     hm_int = now_cur.hour * 100 + now_cur.minute
-    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (900 <= hm_int < 1530))
+    is_intraday = bool(PRICE_SESSION.get("isIntraday")) or ((now_cur.weekday() < 5) and (now_cur.strftime("%Y-%m-%d") not in KR_MARKET_HOLIDAYS) and (900 <= hm_int < 1530))
     hhmm_str = now_cur.strftime("%H:%M")
     report_title = (
         f"📊 [주도주 탐색기] {price_date} KRX 장중 현황 리포트 ({hhmm_str})"
@@ -10260,7 +10312,9 @@ def send_telegram_closing_report(stocks: list, stage_counts: dict, price_date: s
         for p in my_pf_status:
             _mlbl = p.get('stopModeLabel') or ('추적' if p.get('stopMode') == 'auto' else '고정')
             _s_txt = '방어선 산출 불가' if (p.get('stopUnavailable') or int(p.get('stopPrice') or 0) <= 0) else f"{_mlbl} 방어선 {p['stopPrice']:,}원"
-            lines.append(f"  - {p['name']}: {p['currentPrice']:,}원 ({p['pnlPct']:+.1f}%) · {p['alert']} ({_s_txt})")
+            _cp_txt = f"{p['currentPrice']:,}원" if int(p.get('currentPrice') or 0) > 0 else "—"
+            _pnl_txt = f"{p['pnlPct']:+.1f}%" if p.get('pnlPct') is not None else "—"
+            lines.append(f"  - {p['name']}: {_cp_txt} ({_pnl_txt}) · {p['alert']} ({_s_txt})")
         lines.append("")
 
     cat_stocks = [s for s in stocks if s.get("stage") in ("onset", "progress") and s.get("catalystBadge")]
@@ -10435,6 +10489,8 @@ def send_telegram_buy_sell_calls(stocks: list, price_date: str, my_pf_status: li
         # 알림 본문의 방어선·손절폭·매수밴드·1차 목표가는 화면과 동일하게 B안(stop_p) 표시 유지
         gate_stop_p = parse_int_digits(s.get("trailingStopPriceA")) or stop_p
         if gate_stop_p <= 0 or gate_stop_p >= cur_p:
+            gate_stop_p = stop_p
+        if gate_stop_p <= 0 or gate_stop_p >= cur_p:
             continue
         gate_stop_pct = (cur_p - gate_stop_p) / cur_p * 100.0
         if gate_stop_pct > 13.0:
@@ -10566,8 +10622,10 @@ def sync_daily_briefing_to_gdrive(payload: dict, stocks: list, stage_counts: dic
             _gap_v = float(p.get("stopGapPct") or 0.0)
             _mlbl = p.get("stopModeLabel") or ("추적" if p.get("stopMode") == "auto" else "고정")
             _stop_desc = "방어선 산출 불가" if (p.get("stopUnavailable") or int(p.get("stopPrice") or 0) <= 0) else f"{_mlbl} 방어선 {p['stopPrice']:,}원 (방어선 대비 {_gap_v:+.1f}%)"
+            _gd_cp = f"{p['currentPrice']:,}원" if int(p.get('currentPrice') or 0) > 0 else "—"
+            _gd_pnl = f"{p['pnlPct']:+.1f}%" if p.get('pnlPct') is not None else "—"
             lines.append(
-                f"- {p['name']}({p['ticker']}): 현재 {p['currentPrice']:,}원 (평단 {p['avgPrice']:,}원, {p['pnlPct']:+.1f}%) "
+                f"- {p['name']}({p['ticker']}): 현재 {_gd_cp} (평단 {p['avgPrice']:,}원, {_gd_pnl}) "
                 f"| {_stop_desc} | {p['alert']}"
             )
         lines.append("")
