@@ -647,35 +647,44 @@ def build_weekly_df(df_daily: pd.DataFrame) -> pd.DataFrame:
     # [v36] Starfolio와 100% 동일하게 4선 완전정배열을 기본 정배열로 사용
     w["Aligned"] = w["FullAligned52"]
 
-    stops = []
-    prev_stop = 0.0
-    for idx_i in range(len(w)):
-        rs_v = float(raw_stop.iloc[idx_i])
-        c_v = float(w["Close"].iloc[idx_i])
-        is_al = bool(w["Aligned"].iloc[idx_i])
-        if not is_al or prev_stop <= 0 or c_v < prev_stop:
-            cur_stop = rs_v
-        else:
-            cur_stop = max(prev_stop, rs_v)
-        stops.append(round_krx_tick(cur_stop))
-        prev_stop = cur_stop
-    w["ATRStop"] = stops
+    # [v82.25] 단일 규칙 모듈(momofort_rules) 우선 사용 + 미동기화 시 인라인 안전 폴백
+    try:
+        from momofort_rules import compute_weekly_atr_stops as _shared_compute_stops
+        _s_main, _s_hard = _shared_compute_stops(
+            w["Close"].tolist(), w["High"].tolist(), w["Low"].tolist(), w["Aligned"].tolist(), is_us=False
+        )
+        w["ATRStop"] = _s_main
+        w["ATRStopHard"] = _s_hard
+    except ImportError:
+        stops = []
+        prev_stop = 0.0
+        for idx_i in range(len(w)):
+            rs_v = float(raw_stop.iloc[idx_i])
+            c_v = float(w["Close"].iloc[idx_i])
+            is_al = bool(w["Aligned"].iloc[idx_i])
+            if not is_al or prev_stop <= 0 or c_v < prev_stop:
+                cur_stop = rs_v
+            else:
+                cur_stop = max(prev_stop, rs_v)
+            stops.append(round_krx_tick(cur_stop))
+            prev_stop = cur_stop
+        w["ATRStop"] = stops
 
-    # [v81.63] 급락 백스톱선 (Close20 - 3.5 * ATR14, 본선과 동일 기준 + 본선 이하 클램프)
-    raw_stop_hard = (w["Close20"] - 3.5 * w["ATR14"]).clip(lower=0)
-    stops_hard = []
-    prev_stop_hard = 0.0
-    for idx_i in range(len(w)):
-        rsh_v = float(raw_stop_hard.iloc[idx_i])
-        c_v = float(w["Close"].iloc[idx_i])
-        is_al = bool(w["Aligned"].iloc[idx_i])
-        if not is_al or prev_stop_hard <= 0 or c_v < prev_stop_hard:
-            cur_stop_hard = rsh_v
-        else:
-            cur_stop_hard = max(prev_stop_hard, rsh_v)
-        stops_hard.append(round_krx_tick(cur_stop_hard))
-        prev_stop_hard = cur_stop_hard
-    w["ATRStopHard"] = np.minimum(w["ATRStop"].values, np.array(stops_hard))
+        # [v81.63] 급락 백스톱선 (Close20 - 3.5 * ATR14, 본선과 동일 기준 + 본선 이하 클램프)
+        raw_stop_hard = (w["Close20"] - 3.5 * w["ATR14"]).clip(lower=0)
+        stops_hard = []
+        prev_stop_hard = 0.0
+        for idx_i in range(len(w)):
+            rsh_v = float(raw_stop_hard.iloc[idx_i])
+            c_v = float(w["Close"].iloc[idx_i])
+            is_al = bool(w["Aligned"].iloc[idx_i])
+            if not is_al or prev_stop_hard <= 0 or c_v < prev_stop_hard:
+                cur_stop_hard = rsh_v
+            else:
+                cur_stop_hard = max(prev_stop_hard, rsh_v)
+            stops_hard.append(round_krx_tick(cur_stop_hard))
+            prev_stop_hard = cur_stop_hard
+        w["ATRStopHard"] = np.minimum(w["ATRStop"].values, np.array(stops_hard))
 
     # [v81.64] 공식 변경(A안 High20 -> B안 Close20) 전후 비교용 A안 방어선 병행 산출
     raw_stop_a = (w["High20"] - 2.5 * w["ATR14"]).clip(lower=0)
