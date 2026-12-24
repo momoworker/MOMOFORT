@@ -4529,7 +4529,7 @@
               <p class="text-[11px] text-gray-400 mt-0.5">초입 종목을 한 번에 장바구니에 담고, PIN 확인 후 키움 일괄 주문을 실행합니다.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-[#111A2E] hover:bg-gray-800 border border-[#1E2A3D] text-[#E6EDF7] font-bold transition"><svg class="m-ico text-[#8B98AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
+              <button type="button" onclick="openOnsetBulkCartModal()" class="px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-strong)] text-[var(--text-primary)] font-bold transition"><svg class="m-ico text-[var(--text-secondary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>초입 일괄 담기</button>
               <button type="button" onclick="openKiwoomCartModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition">장바구니 열기 · 주문 (<span id="orders-panel-cart-count">0</span>)</button>
             </div>
           </div>
@@ -19410,9 +19410,9 @@
                   <span class="text-gray-400">초입 ${lg.rawTotal || 0} → 주문 <strong class="text-emerald-300">${okCnt}</strong> · 제외 <strong class="text-amber-300">${exCnt}</strong> · 실패 <strong class="${flCnt > 0 ? 'text-rose-400' : 'text-gray-400'}">${flCnt}</strong></span>
                 </div>
                 <div class="text-[10px] text-gray-500">판정 기준: ${escapeHtml(lg.frozenAt || '')} · ${escapeHtml(lg.priceSource || '')}</div>
-                ${okNames ? `<div class="text-emerald-300/90"><strong>대상(접수)</strong>: ${okNames}</div>` : ''}
-                ${flNames ? `<div class="text-rose-300"><strong>실패</strong>: ${flNames}</div>` : ''}
-                ${exNames ? `<div class="text-amber-300/85"><strong>제외</strong>: ${exNames}</div>` : ''}
+                ${okNames ? `<div class="text-emerald-400"><strong>대상(접수)</strong>: ${okNames}</div>` : ''}
+                ${flNames ? `<div class="text-rose-400"><strong>실패</strong>: ${flNames}</div>` : ''}
+                ${exNames ? `<div class="text-amber-400"><strong>제외</strong>: ${exNames}</div>` : ''}
               </div>`;
             }).join('')}
           </div>
