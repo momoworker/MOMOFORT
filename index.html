@@ -9469,9 +9469,7 @@
       const isUs = stock.country === 'US' || h.market === 'US';
       const fmtP = (v) => isUs ? fmtUsdComma(v, 2) : `${Math.round(Number(v)).toLocaleString('ko-KR')}`;
       const avgP = Number(h.avgPrice);
-      const stopP = (getHoldingStopMode(h) === 'manual' && Number(h.stopPrice) > 0)
-        ? Number(h.stopPrice)
-        : (parsePriceNum(stock.trailingStopPrice) || 0);
+      const stopP = getEffectiveHoldingStop(h, stock);
       const _rawRisk = avgP - stopP;
       const riskUnit = (_rawRisk >= avgP * 0.03) ? _rawRisk : (avgP * 0.08);
       const tp1 = isUs ? Number((avgP + riskUnit * 2).toFixed(2)) : Math.round(avgP + riskUnit * 2);
@@ -15440,6 +15438,33 @@
       if (raw === 'manual') return Number(h.stopPrice || 0) > 0 ? 'manual' : 'auto';
       return Number(h.stopPrice || 0) > 0 ? 'manual' : 'auto';
     }
+    // [v82.25] 스윙 보유 종목 전용 상향 고정 방어선(매수일 이후 하향 불가 래칫) · 코어/스크리너는 현행 유지
+    function getEffectiveHoldingStop(h, st) {
+      if (!h) return st ? (parsePriceNum(st.trailingStopPrice) || 0) : 0;
+      const mode = getHoldingStopMode(h);
+      if (mode === 'manual' && Number(h.stopPrice || 0) > 0) return Number(h.stopPrice);
+      const liveAtr = st ? (parsePriceNum(st.trailingStopPrice) || 0) : 0;
+      const hRole = (h.role === 'core') ? 'core' : 'swing';
+      if (hRole === 'core') return liveAtr;
+      const snapStop = Number((h.entrySnapshot && h.entrySnapshot.stopPrice) || 0);
+      const prevRatchet = Number(h.ratchetStopPrice || 0);
+      const best = Math.max(liveAtr || 0, snapStop || 0, prevRatchet || 0);
+      if (best > 0 && best > prevRatchet) {
+        h.ratchetStopPrice = best;
+        h.ratchetStopUpdatedAt = new Date().toISOString();
+        try {
+          const orig = (state && Array.isArray(state.myHoldings))
+            ? state.myHoldings.find(x => (h.id != null && String(x.id) === String(h.id)) || (h.ticker && String(x.ticker) === String(h.ticker)))
+            : null;
+          if (orig) {
+            orig.ratchetStopPrice = best;
+            orig.ratchetStopUpdatedAt = h.ratchetStopUpdatedAt;
+          }
+          if (typeof saveLocalState === 'function') saveLocalState();
+        } catch (e) {}
+      }
+      return best;
+    }
     function isHoldingStopModeReviewNeeded(h) {
       if (!h || h.stopMode) return false;
       const sp = Math.round(Number(h.stopPrice || 0));
@@ -16770,7 +16795,7 @@
               const liveQ = (window._liveQuotesMap) ? (isUsHold ? window._liveQuotesMap[String(h.ticker || '').trim().toUpperCase()] : (tk6 ? window._liveQuotesMap[tk6] : null)) : null;
               const curP = (liveQ && liveQ.price) ? Math.round(Number(liveQ.price)) : (h.currentPrice || (st ? parsePriceNum(st.lastClose || st.price) : h.avgPrice));
               const avgP = Number(h.avgPrice || curP);
-              const _hStopMode = getHoldingStopMode(h); const stopP = (_hStopMode === 'manual' && h.stopPrice > 0) ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : 0);
+              const _hStopMode = getHoldingStopMode(h); const stopP = getEffectiveHoldingStop(h, st);
               const q = Number(h.qty || 1);
               const val = curP * q;
               const exitP = stopP > 0 ? Math.min(curP, stopP) : curP;
@@ -16801,7 +16826,7 @@
                     curPrice: Math.round(curP),
                     qty: Math.floor(q),
                     stopPrice: _watchStop,
-                    weeklyStopPrice: _atrStop > 0 ? Math.round(_atrStop) : 0,
+                    weeklyStopPrice: (stopP > 0 ? Math.round(stopP) : (_atrStop > 0 ? Math.round(_atrStop) : 0)),
                     stopType: _stopType
                   });
                 }
@@ -16924,7 +16949,7 @@
             const dayChgPill = (dayChg != null && Number.isFinite(dayChg))
               ? `<span class="ml-1.5 text-[11px] font-mono font-bold ${dayChg > 0 ? 'text-red-400' : (dayChg < 0 ? 'text-blue-400' : 'text-gray-400')}">${dayChg > 0 ? '▲' : (dayChg < 0 ? '▼' : '')}${Math.abs(dayChg).toFixed(1)}%</span>`
               : '';
-            const _hStopMode = getHoldingStopMode(h); const stopP = (_hStopMode === 'manual' && h.stopPrice > 0) ? h.stopPrice : (st ? parsePriceNum(st.trailingStopPrice) : 0);
+            const _hStopMode = getHoldingStopMode(h); const stopP = getEffectiveHoldingStop(h, st);
             const pnlPct = h.avgPrice > 0 ? ((curP / h.avgPrice) - 1) * 100 : 0;
             const pnlAmt = Math.round((curP - h.avgPrice) * (h.qty || 1));
             const _rawRisk = h.avgPrice - stopP;
@@ -16985,7 +17010,7 @@
                       ${lateCyclePill}
                       ${linkPill}
                     </div>
-                    <div class="text-gray-400 leading-relaxed flex flex-wrap items-center gap-x-1 gap-y-0.5"><span>평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 ·</span><span title="방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (장중 고점 아님 · B안)"><span class="px-1 py-0.2 rounded text-[10px] font-sans font-bold mr-1 ${_hStopMode === 'manual' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-sky-500/15 text-sky-300 border border-sky-500/35'}">${_hStopMode === 'manual' ? '고정' : '추적'}</span>방어선 ${stopP > 0 ? `<strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%)` : '<strong class="text-amber-300">산출 불가</strong>'}</span>${(st && st.trailingStopPriceA && parsePriceNum(st.trailingStopPriceA) > 0 && parsePriceNum(st.trailingStopPriceA) !== stopP && !(h.stopPrice > 0)) ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">A안 ${escapeHtml(st.trailingStopPriceA)} → B안 ${fmtCurMoney(stopP)}</span>` : ''}<span>· 1차익절 ${fmtCurMoney(tp1)}</span></div>
+                    <div class="text-gray-400 leading-relaxed flex flex-wrap items-center gap-x-1 gap-y-0.5"><span>평단 ${fmtCurMoney(h.avgPrice)} · ${Number(h.qty).toLocaleString()}주 ·</span><span title="${_hStopMode === 'manual' ? '사용자 수동 고정 방어선' : (hRole === 'swing' ? '스윙 보유 전용 상향 고정 방어선: 매수일 이후 최고 방어선만 유지(하향 불가 · B안)' : '코어 보유 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14 (B안)')}"><span class="px-1 py-0.2 rounded text-[10px] font-sans font-bold mr-1 ${_hStopMode === 'manual' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : (hRole === 'swing' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40' : 'bg-sky-500/15 text-sky-300 border border-sky-500/35')}">${_hStopMode === 'manual' ? '고정' : (hRole === 'swing' ? '상향고정' : '추적')}</span>방어선 ${stopP > 0 ? `<strong class="text-gray-200">${fmtCurMoney(stopP)}</strong> (${stopGap >= 0 ? '여유 ' + stopGap.toFixed(1) : '이탈 ' + stopGap.toFixed(1)}%)` : '<strong class="text-amber-300">산출 불가</strong>'}</span>${(_hStopMode === 'auto' && hRole === 'swing' && st && parsePriceNum(st.trailingStopPrice) > 0 && stopP > parsePriceNum(st.trailingStopPrice)) ? `<span class="px-1.5 py-0.2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-sans text-emerald-300" title="스크리너 방어선 하락 시에도 매수 이후 최고 방어선을 유지합니다">스크리너 ${fmtCurMoney(parsePriceNum(st.trailingStopPrice))} → 보호 ${fmtCurMoney(stopP)}</span>` : ''}${(st && st.trailingStopPriceA && parsePriceNum(st.trailingStopPriceA) > 0 && parsePriceNum(st.trailingStopPriceA) !== stopP && !(h.stopPrice > 0)) ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-sans text-cyan-300" title="공식 변경(A안 장중고점 → B안 종가고점)으로 방어선 이동">A안 ${escapeHtml(st.trailingStopPriceA)} → B안 ${fmtCurMoney(stopP)}</span>` : ''}<span>· 1차익절 ${fmtCurMoney(tp1)}</span></div>
                     ${h.thesis ? `<div class="text-[11px] text-emerald-300/90 font-sans"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>${escapeHtml(h.thesis)}</div>` : ''}
                   </div>
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-end gap-2 sm:gap-3 pt-2 lg:pt-0 border-t border-gray-800/60 lg:border-t-0 shrink-0">
