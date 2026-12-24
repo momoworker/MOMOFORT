@@ -132,6 +132,52 @@ def check_data(data_path: str) -> int:
     else:
         print("[PASS 6] onset verdict와 supplyLine 수급 문구 일치")
 
+    # 7) STAGE_COUNTS 각 단계별 개수 == STOCKS_DATA 실제 단계별 집계
+    actual_stages = {}
+    for s in stocks:
+        st = str(s.get("stage") or "")
+        actual_stages[st] = actual_stages.get(st, 0) + 1
+    f7 = []
+    for st_key in ("onset", "progress", "warning", "longterm", "exit"):
+        exp_c = int(stage_counts.get(st_key) or 0)
+        act_c = int(actual_stages.get(st_key) or 0)
+        if exp_c != act_c:
+            f7.append(f"{st_key}: STAGE_COUNTS={exp_c} vs STOCKS_DATA={act_c}")
+    if f7:
+        total_fail += 1
+        print(f"[FAIL 7] 단계별 개수 불일치 ({len(f7)}건): {', '.join(f7)}")
+    else:
+        print(f"[PASS 7] 단계별 개수 일치: { {k: actual_stages.get(k, 0) for k in ('onset','progress','warning','longterm','exit')} }")
+
+    # 8) 매크로 지연 일수 7일 초과 경고
+    macro_list = payload.get("MACRO_YIELDS") or []
+    stale_warn = []
+    for m in macro_list:
+        sd = m.get("staleDays")
+        if isinstance(sd, (int, float)) and sd > 7:
+            stale_warn.append(f"{m.get('title') or m.get('id')} ({int(sd)}일 지연, 기준일 {m.get('dataDate') or '-'})")
+    if stale_warn:
+        print(f"[WARN 8] 매크로 7일 초과 지연 ({len(stale_warn)}건): {', '.join(stale_warn)}")
+    else:
+        print(f"[PASS 8] 매크로 지연 7일 초과 없음 ({len(macro_list)}개 지표)")
+
+    # 9) data.json 최상위 키 vs index.html 전역 참조 대조 (경고 게이트)
+    html_path = os.path.join(os.path.dirname(os.path.abspath(data_path)), "index.html")
+    if os.path.exists(html_path):
+        with open(html_path, "r", encoding="utf-8") as hf:
+            html_txt = hf.read()
+        top_keys = set(payload.keys())
+        bad_refs = []
+        for legacy_name, real_key in (("PARTICIPATION_DATA", "PARTICIPATION"), ("KRX_ALL_INDEX", "KRX_INDEX_LIST")):
+            if legacy_name in html_txt:
+                bad_refs.append(f"{legacy_name} -> {real_key}")
+        unused_keys = sorted(k for k in top_keys if k not in html_txt and k != "meta")
+        if bad_refs:
+            total_fail += 1
+            print(f"[FAIL 9] index.html 구형 전역 참조 잔존: {', '.join(bad_refs)}")
+        else:
+            print(f"[PASS 9] index.html 전역 키 참조 정합성 통과 (미참조 백엔드/메타 키: {', '.join(unused_keys) if unused_keys else '없음'})")
+
     print(f"\n검증 요약: {'전체 통과 (0건 실패)' if total_fail == 0 else f'{total_fail}개 항목 실패'}")
     return 0 if total_fail == 0 else 1
 
