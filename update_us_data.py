@@ -454,21 +454,28 @@ def evaluate_us_weekly_df(item: dict, df: pd.DataFrame) -> dict:
     atr14 = tr.rolling(14, min_periods=5).mean().bfill()
     aligned = (m4 >= m13) & (m13 >= m26) & (m26 >= m52)
     # [v81.83] 한·미 동일 B안 방어선 (20주 종가 최고가 - 2.5×ATR14 단조 추적 래칫 + 3.5×ATR14 급락 백스톱)
-    close20 = c.rolling(20, min_periods=1).max()
-    raw_stop = (close20 - atr14 * 2.5).clip(lower=0.01)
-    raw_stop_hard = (close20 - atr14 * 3.5).clip(lower=0.01)
-    _stops, _stops_hard = [], []
-    _prev_s, _prev_h = 0.0, 0.0
-    for _ii in range(len(df)):
-        _cv = float(c.iloc[_ii])
-        _al = bool(aligned.iloc[_ii])
-        _rsv = float(raw_stop.iloc[_ii])
-        _rhv = float(raw_stop_hard.iloc[_ii])
-        _cs = _rsv if (not _al or _prev_s <= 0 or _cv < _prev_s) else max(_prev_s, _rsv)
-        _ch = _rhv if (not _al or _prev_h <= 0 or _cv < _prev_h) else max(_prev_h, _rhv)
-        _stops.append(round(_cs, 2))
-        _stops_hard.append(round(min(_cs, _ch), 2))
-        _prev_s, _prev_h = _cs, _ch
+    # [v82.25] 단일 규칙 모듈(momofort_rules) 우선 사용 + 미동기화 시 인라인 안전 폴백
+    try:
+        from momofort_rules import compute_weekly_atr_stops as _shared_compute_stops
+        _stops, _stops_hard = _shared_compute_stops(
+            c.tolist(), h.tolist(), l.tolist(), aligned.tolist(), is_us=True
+        )
+    except ImportError:
+        close20 = c.rolling(20, min_periods=1).max()
+        raw_stop = (close20 - atr14 * 2.5).clip(lower=0.01)
+        raw_stop_hard = (close20 - atr14 * 3.5).clip(lower=0.01)
+        _stops, _stops_hard = [], []
+        _prev_s, _prev_h = 0.0, 0.0
+        for _ii in range(len(df)):
+            _cv = float(c.iloc[_ii])
+            _al = bool(aligned.iloc[_ii])
+            _rsv = float(raw_stop.iloc[_ii])
+            _rhv = float(raw_stop_hard.iloc[_ii])
+            _cs = _rsv if (not _al or _prev_s <= 0 or _cv < _prev_s) else max(_prev_s, _rsv)
+            _ch = _rhv if (not _al or _prev_h <= 0 or _cv < _prev_h) else max(_prev_h, _rhv)
+            _stops.append(round(_cs, 2))
+            _stops_hard.append(round(min(_cs, _ch), 2))
+            _prev_s, _prev_h = _cs, _ch
     tstop = pd.Series(_stops, index=df.index)
     tstop_hard = pd.Series(_stops_hard, index=df.index)
     cur_aligned = bool(aligned.iloc[-1])
