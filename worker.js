@@ -796,18 +796,20 @@ export default {
 
       const NOTICE_DERIV_UNLINKED = "파생 수급(지수선물·콜옵션·풋옵션·주식선물·미니선물)은 Cloudflare Worker Secrets에 KIS_APP_KEY · KIS_APP_SECRET(한국투자증권 OpenAPI)을 등록하면 즉시 활성화됩니다.";
 
-      // [v72.8] 한국투자증권(KIS) OpenAPI 직결 — 장 마감(15:50 KST 이후/주말) 시 KV 캐시 즉시 반환(불필요한 KIS 갱신 중지)
-      const fetchKisDerivatives = async (prevDerivObj = null) => {
+      // [v72.8] 한국투자증권(KIS) OpenAPI 직결 — 장 마감(15:50 KST 이후/주말/평일 공휴일) 시 KV 캐시 즉시 반환(불필요한 KIS 갱신 중지)
+      const fetchKisDerivatives = async (prevDerivObj = null, spotBizYmd = "") => {
         const appKey = (env && env.KIS_APP_KEY) ? String(env.KIS_APP_KEY).trim() : "";
         const appSecret = (env && env.KIS_APP_SECRET) ? String(env.KIS_APP_SECRET).trim() : "";
         if (!appKey || !appSecret) return { enabled: false };
         const KIS_BASE = "https://openapi.koreainvestment.com:9443";
         const kv = (env && env.GUESTBOOK_KV) ? env.GUESTBOOK_KV : null;
 
-        // 0) 장중 여부 확인 및 기존 KV 캐시 선조회 (평일 08:55~15:50 KST 외에는 저장된 마감 데이터 즉시 반환)
+        // 0) 장중 여부 확인 및 기존 KV 캐시 선조회 (평일 08:55~15:50 KST 외 또는 네이버 현물 영업일 기준 평일 휴장/개장 전에는 저장된 마감 데이터 즉시 반환)
         const kstDay = kstNow.getUTCDay();
         const kstHm = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
-        const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550);
+        const normSpotBiz = String(spotBizYmd || "").replace(/[^0-9]/g, "");
+        const isHolidayOrPreOpen = Boolean(normSpotBiz && normSpotBiz !== todayYmd);
+        const isDerivLiveWin = (kstDay >= 1 && kstDay <= 5 && kstHm >= 855 && kstHm <= 1550) && !isHolidayOrPreOpen;
         // [v81.33] 현물·파생 통합 단일 KV 키(mf_market_flow_latest_v1) 사용 — 개별 KV get/put 제거
         let stored = { call: [], put: [], futures: [], stockFutures: [], mini: [] };
         if (prevDerivObj && prevDerivObj.series && typeof prevDerivObj.series === "object") {
@@ -913,7 +915,31 @@ export default {
           }
         }));
 
-        // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합, 7일 보관 · [v80.4] 변경 감지 + 5분 쓰로틀)
+        // 3) KV 장중 시계열 누적 (당일 HH:MM 기준 병합 · 평일 공휴일 동일 마감 스냅샷 덮어쓰기 방지 가드)
+        const prevBizYmd = String((prevDerivObj && prevDerivObj.bizdate) || "").replace(/[^0-9]/g, "");
+        const prevSeriesObj = (prevDerivObj && prevDerivObj.series && typeof prevDerivObj.series === "object") ? prevDerivObj.series : null;
+        if (prevSeriesObj && prevBizYmd && prevBizYmd !== todayYmd) {
+          const prevHasMulti = Object.values(prevSeriesObj).some(arr => Array.isArray(arr) && arr.length >= 2);
+          const fetchedWithRows = fetched.filter(it => it.rows && it.rows.length > 0);
+          const allSameAsPrevClose = prevHasMulti && fetchedWithRows.length > 0 && fetchedWithRows.every(it => {
+            const prevArr = Array.isArray(prevSeriesObj[it.key]) ? prevSeriesObj[it.key] : [];
+            if (!prevArr.length || it.rows.length !== 1) return false;
+            const prevLast = prevArr[prevArr.length - 1];
+            const cur = it.rows[0];
+            return prevLast && cur && prevLast.frg === cur.frg && prevLast.ins === cur.ins && prevLast.ind === cur.ind;
+          });
+          if (allSameAsPrevClose) {
+            return {
+              enabled: true,
+              ok: true,
+              unit: "억원",
+              series: { ...stored, ...prevSeriesObj },
+              bizdate: prevBizYmd,
+              error: "",
+              marketClosed: true
+            };
+          }
+        }
         const _derivSig = (sObj) => Object.keys(sObj || {}).sort().map(k => {
           const arr = Array.isArray(sObj[k]) ? sObj[k] : [];
           const lp = arr[arr.length - 1];
@@ -965,10 +991,13 @@ export default {
         const prevDeriv = (prevFlow && prevFlow.deriv) ? { bizdate: prevFlow.bizdate || "", series: prevFlow.deriv } : null;
 
         const relayDerivUrl = (env && env.DERIV_RELAY_URL) ? String(env.DERIV_RELAY_URL).trim().replace(/\/+$/, "") : "";
-        const [kospiRes, kosdaqRes, kisRes, relayRes] = await Promise.all([
+        const [kospiRes, kosdaqRes] = await Promise.all([
           fetchNaverSpotTime("KOSPI", prevKospi),
-          fetchNaverSpotTime("KOSDAQ", prevKosdaq),
-          fetchKisDerivatives(prevDeriv),
+          fetchNaverSpotTime("KOSDAQ", prevKosdaq)
+        ]);
+        const spotBizYmd = String(kospiRes.bizdate || kosdaqRes.bizdate || "").replace(/[^0-9]/g, "");
+        const [kisRes, relayRes] = await Promise.all([
+          fetchKisDerivatives(prevDeriv, spotBizYmd),
           relayDerivUrl
             ? fetchWithTimeout(`${relayDerivUrl}/derivatives${reqDate ? `?date=${reqDate}` : ""}`, {
                 headers: env.KIWOOM_RELAY_SECRET ? { "X-Relay-Secret": String(env.KIWOOM_RELAY_SECRET).trim() } : {},
@@ -994,16 +1023,23 @@ export default {
         };
         const kospiRows = compactSpotRows(kospiRes.rows || []);
         const kosdaqRows = compactSpotRows(kosdaqRes.rows || []);
+        const usedYmd = kospiRes.bizdate || kosdaqRes.bizdate || (derivRes && derivRes.bizdate ? String(derivRes.bizdate).replace(/[^0-9]/g, "") : "") || todayYmd;
         const dSer = (derivRes && derivRes.ok && derivRes.series) ? derivRes.series : {};
-        const callRows = Array.isArray(dSer.call) ? dSer.call : [];
-        const putRows = Array.isArray(dSer.put) ? dSer.put : [];
-        const futRows = Array.isArray(dSer.futures) ? dSer.futures : [];
-        const stkFutRows = Array.isArray(dSer.stockFutures) ? dSer.stockFutures : [];
-        const miniRows = Array.isArray(dSer.mini) ? dSer.mini : [];
+        const prevFlowDeriv = (prevFlow && prevFlow.deriv && String(prevFlow.bizdate || "") === String(usedYmd)) ? prevFlow.deriv : null;
+        const pickSafeDeriv = (key) => {
+          const nextArr = Array.isArray(dSer[key]) ? dSer[key] : [];
+          const prevArr = (prevFlowDeriv && Array.isArray(prevFlowDeriv[key])) ? prevFlowDeriv[key] : [];
+          if (prevArr.length >= 2 && nextArr.length < prevArr.length) return prevArr;
+          return nextArr;
+        };
+        const callRows = pickSafeDeriv("call");
+        const putRows = pickSafeDeriv("put");
+        const futRows = pickSafeDeriv("futures");
+        const stkFutRows = pickSafeDeriv("stockFutures");
+        const miniRows = pickSafeDeriv("mini");
 
         const spotAvailable = (kospiRows.length > 0 || kosdaqRows.length > 0);
         const derivAvailable = (futRows.length > 0 || callRows.length > 0 || putRows.length > 0 || stkFutRows.length > 0 || miniRows.length > 0);
-        const usedYmd = kospiRes.bizdate || kosdaqRes.bizdate || (derivRes && derivRes.bizdate ? String(derivRes.bizdate).replace(/[^0-9]/g, "") : "") || todayYmd;
 
         // [v81.33] 통합 단일 키 저장 (전역 30분 쓰로틀 + 변경 감지 + Isolate 메모리 상시 유지)
         if (spotAvailable || derivAvailable) {
@@ -1026,7 +1062,7 @@ export default {
           globalThis.__mfFlowMem = nextFlowObj;
           const kstDayNow = kstNow.getUTCDay();
           const kstHmNow = kstNow.getUTCHours() * 100 + kstNow.getUTCMinutes();
-          const isDerivLiveNow = (kstDayNow >= 1 && kstDayNow <= 5 && kstHmNow >= 855 && kstHmNow <= 1550);
+          const isDerivLiveNow = (kstDayNow >= 1 && kstDayNow <= 5 && kstHmNow >= 855 && kstHmNow <= 1550) && !(spotBizYmd && spotBizYmd !== todayYmd);
           const minFlowInterval = isDerivLiveNow ? 300000 : 1800000; // [v81.78] 장중 5분(~83회/일), 장외 30분
           const isClosingSnap = (kstHmNow >= 1538 && kstHmNow <= 1552 && (nowFlowMs - prevFlowUpdatedAt) >= 300000);
           const flowIntervalOk = (nowFlowMs - prevFlowUpdatedAt) >= minFlowInterval || !prevFlow || isClosingSnap;
