@@ -5415,12 +5415,13 @@
         <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 메모리 현물가 (DRAM · 모듈 · NAND)</h3>
+              <h3 class="text-base font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>글로벌 메모리 현물·고정거래가 (DRAM · 모듈 · NAND · OEM SSD)</h3>
               <p id="memory-panel-meta" class="text-xs text-gray-400 mt-0.5 font-mono">DRAMeXchange(TrendForce) 일간 현물가 · FRED 반도체 생산자물가(PPI)</p>
             </div>
             <button type="button" id="btn-mem-refresh" onclick="fetchLiveAiHwMacro(true)" class="px-3 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-semibold transition"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>실시간 갱신</button>
           </div>
           <div id="memory-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono"></div>
+          <div id="memory-contract-wrap" class="space-y-2.5"></div>
           <div id="memory-chart-wrap" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div id="memory-chart-pills" class="flex flex-wrap items-center gap-1.5"></div>
@@ -14701,7 +14702,8 @@
           if (j.memory && Array.isArray(j.memory.items) && j.memory.items.length) {
             const prevHist = (MEMORY_PRICES && MEMORY_PRICES.history) ? MEMORY_PRICES.history : {};
             const prevPpi = (MEMORY_PRICES && MEMORY_PRICES.ppiSeries) ? MEMORY_PRICES.ppiSeries : [];
-            MEMORY_PRICES = { ...j.memory, history: prevHist, ppiSeries: prevPpi };
+            const prevContract = (MEMORY_PRICES && MEMORY_PRICES.contractBench) ? MEMORY_PRICES.contractBench : null;
+            MEMORY_PRICES = { ...j.memory, history: prevHist, ppiSeries: prevPpi, ...(prevContract ? { contractBench: prevContract } : {}) };
           }
           if (j.aiTokens && Array.isArray(j.aiTokens.topModels) && j.aiTokens.topModels.length) {
             const prevTokHist = (AI_TOKEN_INDEX && Array.isArray(AI_TOKEN_INDEX.history)) ? AI_TOKEN_INDEX.history.map(x => ({ ...x })) : [];
@@ -14927,6 +14929,87 @@
             ${fmtPct(it.changePct)}
           </div>
         </div>`).join('');
+
+      const contractWrap = document.getElementById('memory-contract-wrap');
+      if (contractWrap) {
+        const cb = (MEMORY_PRICES && MEMORY_PRICES.contractBench) ? MEMORY_PRICES.contractBench : {
+          asOf: '2026-11',
+          source: 'DRAMeXchange 월말 공식 발표',
+          ddr4_8gb: { name: 'PC용 DDR4 8Gb (1Gx8)', price: 28.00, prevPrice: 27.50, momPct: 1.8, note: '사상 최고치 경신 · 상승폭 둔화' },
+          nand_128gb: { name: '낸드 128Gb (16Gx8 MLC)', price: 28.20, prevPrice: 30.61, momPct: -8.0, note: '23개월 만에 첫 하락 전환' }
+        };
+        const spotDdr4_8 = items.find(x => x.category === 'DRAM' && /ddr4 8gb/i.test(x.name) && !/ett/i.test(x.name));
+        const ddr4C = cb.ddr4_8gb || {};
+        const nandC = cb.nand_128gb || {};
+        const ddr4Spread = (spotDdr4_8 && ddr4C.price > 0) ? (((Number(spotDdr4_8.avg) - Number(ddr4C.price)) / Number(ddr4C.price)) * 100) : null;
+        const spreadBadge = ddr4Spread !== null
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${ddr4Spread >= 0 ? 'bg-red-500/15 text-red-400 border border-red-500/30' : 'bg-blue-500/15 text-blue-400 border border-blue-500/30'}">현물 괴리 ${ddr4Spread >= 0 ? '+' : ''}${ddr4Spread.toFixed(1)}%</span>`
+          : '';
+        const ssdRowsLive = items.filter(x => x.category === 'SSD_CONTRACT');
+        const ssdRows = ssdRowsLive.length ? ssdRowsLive : [
+          { name: '1TB-mSATA/M.2 TLC PCIe-Value Grade', high: 385.00, low: 270.00, avg: 335.13, date: 'Oct.28 2026' },
+          { name: '512GB-mSATA/M.2 TLC PCIe-Value Grade', high: 225.00, low: 170.00, avg: 206.88, date: 'Oct.28 2026' },
+          { name: '256GB-mSATA/M.2 TLC PCIe-Value Grade', high: 185.00, low: 130.00, avg: 156.50, date: 'Oct.28 2026' }
+        ];
+        const ssdDate = (ssdRows[0] && ssdRows[0].date) ? ssdRows[0].date : '';
+        const fmtMom = (v) => {
+          const n = Number(v || 0);
+          const col = n > 0 ? 'text-red-400' : (n < 0 ? 'text-blue-400' : 'text-gray-400');
+          return `<span class="${col} font-bold">${n > 0 ? '▲' : (n < 0 ? '▼' : '')}${Math.abs(n).toFixed(1)}% MoM</span>`;
+        };
+        contractWrap.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                  월말 공식 고정거래가격 (Contract · B2B 계약가)
+                </div>
+                <span class="text-[10px] font-mono text-gray-400">${escapeHtml(cb.asOf || '')} 기준</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
+                <div class="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-gray-800/90 space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] font-sans font-bold text-gray-300 truncate">${escapeHtml(ddr4C.name || 'DDR4 8Gb')}</span>
+                    ${spreadBadge}
+                  </div>
+                  <div class="flex items-baseline justify-between">
+                    <span class="text-base font-bold text-white">$${Number(ddr4C.price || 0).toFixed(2)}</span>
+                    <span class="text-[11px]">${fmtMom(ddr4C.momPct)}</span>
+                  </div>
+                  <div class="text-[10px] font-sans text-gray-400">${spotDdr4_8 ? `현물 $${Number(spotDdr4_8.avg).toFixed(2)} 대비 · ` : ''}${escapeHtml(ddr4C.note || '')}</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-gray-800/90 space-y-1">
+                  <div class="text-[11px] font-sans font-bold text-gray-300 truncate">${escapeHtml(nandC.name || '낸드 128Gb MLC')}</div>
+                  <div class="flex items-baseline justify-between">
+                    <span class="text-base font-bold text-white">$${Number(nandC.price || 0).toFixed(2)}</span>
+                    <span class="text-[11px]">${fmtMom(nandC.momPct)}</span>
+                  </div>
+                  <div class="text-[10px] font-sans text-gray-400">${escapeHtml(nandC.note || '')}</div>
+                </div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  OEM SSD 고정거래가격 (DRAMeXchange 자동 수집)
+                </div>
+                <span class="text-[10px] font-mono text-gray-400">${ssdDate ? escapeHtml(ssdDate) : 'PC-Client'}</span>
+              </div>
+              <div class="divide-y divide-gray-800/70 font-mono text-xs">
+                ${ssdRows.map(r => `
+                  <div class="py-1.5 flex items-center justify-between gap-2">
+                    <span class="font-sans font-semibold text-gray-200 truncate" title="${escapeHtml(r.name)}">${escapeHtml(String(r.name || '').replace('-mSATA/M.2 ', ' ').replace(' PCIe-Value Grade', ' (PCIe)'))}</span>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                      <span class="font-bold text-white">$${Number(r.avg).toFixed(2)}</span>
+                      <span class="text-[10px] text-gray-400">$${Number(r.low).toFixed(0)}~$${Number(r.high).toFixed(0)}</span>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
 
       const cats = [
         { key: 'DRAM', title: 'DRAM 칩 현물가 (Spot)' },
