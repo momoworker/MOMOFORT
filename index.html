@@ -3890,11 +3890,10 @@
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
     <div id="view-calendar" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div id="cal-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
-              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">EVENT &amp; EARNINGS RADAR · 공식 일정 · 핵심 공시</span>
               <div class="flex flex-wrap items-center gap-2 mt-0.5">
                 <h2 id="cal-view-title" class="text-base sm:text-lg font-extrabold text-white">일정 · 실적 캘린더</h2>
                 <span id="cal-today-badge" class="text-[11px] font-mono text-gray-400"></span>
@@ -3915,7 +3914,7 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
             <div class="flex items-center gap-2">
               <h3 class="text-sm font-bold text-white">거시경제 · 증시 타임라인</h3>
@@ -3926,7 +3925,7 @@
           <div id="cal-macro-list" class="space-y-3"></div>
         </div>
 
-        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
             <h3 id="cal-earn-title" class="text-sm font-bold text-white">보유 · 주도주 실적 및 주요 공시</h3>
             <span id="cal-earn-badge" class="text-[11px] font-mono text-blue-400">자동 연계</span>
@@ -3968,7 +3967,7 @@
             <button id="deriv-refresh-btn" type="button" onclick="fetchDerivativesData(true)" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded bg-[#1b2230] hover:bg-gray-800 border border-gray-700 text-[11px] text-gray-300">↻ 갱신</button>
           </div>
         </div>
-        <div id="deriv-cockpit-board" class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-3.5 sm:p-4 space-y-3 shadow-sm">
+        <div id="deriv-cockpit-board" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3.5 sm:p-4 space-y-3">
           <div id="deriv-verdict-box" class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-gray-400">실시간 수급 흐름 집계 중...</span>
           </div>
@@ -4005,11 +4004,10 @@
     </div>
 
     <div id="view-etf" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div id="etf-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
-              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">ETF CAPITAL FLOW COCKPIT · 자금 온도계</span>
               <div class="flex flex-wrap items-center gap-2 mt-0.5">
                 <h2 id="etf-view-title" class="text-base sm:text-lg font-extrabold text-white">ETF 자금흐름 보드</h2>
                 <span id="etf-updated-badge" class="text-[11px] font-mono text-gray-400">실시간 집계</span>
@@ -4038,18 +4036,18 @@
         <div id="etf-cat-cards" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div class="rounded-xl bg-[var(--bg-canvas)] border border-red-500/25 p-3">
+          <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 p-3">
             <div id="etf-top-inflow-label" class="text-[11px] font-semibold text-red-400 mb-1.5">자금 쏠림 TOP 3 (강세 ETF)</div>
             <div id="etf-top-inflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
-          <div class="rounded-xl bg-[var(--bg-canvas)] border border-blue-500/25 p-3">
+          <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 p-3">
             <div id="etf-top-outflow-label" class="text-[11px] font-semibold text-blue-400 mb-1.5">자금 이탈 TOP 3 (약세 ETF)</div>
             <div id="etf-top-outflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
         </div>
       </div>
 
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h3 class="text-sm font-bold text-white">ETF 수익률 · 추세 비교</h3>
@@ -4085,11 +4083,10 @@
     </div>
 
     <div id="view-credit" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div id="credit-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
-              <span id="credit-kicker" class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">LEVERAGE &amp; LIQUIDITY COCKPIT · 금투협(KOFIA) T+2</span>
               <div class="flex flex-wrap items-center gap-2 mt-0.5">
                 <h2 id="credit-view-title" class="text-base sm:text-lg font-bold text-white">시장 잔고 · 레버리지 체력 진단</h2>
                 <span id="credit-asof-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[var(--bg-canvas)] border border-gray-800 text-gray-400"></span>
@@ -4255,10 +4252,9 @@
     <!-- =================================================================== -->
     <div id="view-participation" class="hidden space-y-4">
       <!-- [v82.30] 상단: 오늘의 매매 결론 1줄 히어로 + 4칸 쉬운 신호 체크판 -->
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div class="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-gray-800/80">
           <div>
-            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">MARKET BREADTH COCKPIT · 주도주 폭 &amp; 52주 신고가</span>
             <div class="flex flex-wrap items-center gap-2 mt-0.5">
               <h2 id="part-view-title" class="text-base sm:text-lg font-bold text-white">참여도 · 52주 신고가 진단</h2>
               <span id="part-meta-summary" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[var(--bg-canvas)] border border-gray-800 text-gray-400"></span>
@@ -4278,7 +4274,7 @@
 
       <!-- 중단: 시장별 체력 대결 바 & 52주 신고가 주도주 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h3 id="part-cmp-title" class="text-sm font-bold text-white">코스피 vs 코스닥 체력 대결</h3>
             <span id="part-cmp-winner" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30"></span>
@@ -4286,7 +4282,7 @@
           <div id="part-market-compare" class="space-y-3 text-xs"></div>
         </div>
 
-        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-white">52주 신고가 근접 주도주</h3>
             <span class="text-[11px] font-mono text-gray-400">클릭 시 차트</span>
@@ -4297,7 +4293,7 @@
 
       <!-- 하단: 시계열 차트 2종 (군더더기 설명 축소) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-2.5">
+        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-white">시장 폭 추이 <span class="text-xs font-normal text-gray-400">(20일선 위 · 주봉 정배열)</span></h3>
             <div class="flex items-center gap-3 text-[11px] font-mono">
@@ -4310,7 +4306,7 @@
           </div>
         </div>
 
-        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-2.5">
+        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-white">52주 순신고가 <span class="text-xs font-normal text-gray-400">(0선 위 강세 · 아래 방어)</span></h3>
             <span id="part-nhnl-cur-badge" class="text-xs font-mono px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold"></span>
@@ -4331,12 +4327,11 @@
       <div id="sector-flow-v77-card" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
 
       <!-- 상단 헤더 & 시장/기간 필터 -->
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-3.5 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div class="pb-3 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
-              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">SECTOR ROTATION COCKPIT · 4사분면 자금 순환</span>
-              <div class="flex flex-wrap items-center gap-2 mt-0.5">
+              <div class="flex flex-wrap items-center gap-2">
                 <h2 id="ind-view-title" class="text-base sm:text-lg font-extrabold text-white">산업 강도판</h2>
                 <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
               </div>
@@ -4369,11 +4364,11 @@
 
         <!-- 상단 요약 배너 (힘이 강해진 산업 / 힘이 약해진 산업) -->
         <div id="ind-summary-banner" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div class="rounded-xl bg-[var(--bg-canvas)] border border-red-500/25 p-3">
+          <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 p-3">
             <div id="ind-strong-label" class="text-[11px] font-semibold text-red-400 mb-1.5"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>힘이 강해진 산업 · 20거래일 비교</div>
             <div id="ind-strong-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
-          <div class="rounded-xl bg-[var(--bg-canvas)] border border-blue-500/25 p-3">
+          <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 p-3">
             <div id="ind-weak-label" class="text-[11px] font-semibold text-blue-400 mb-1.5"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>힘이 약해진 산업 · 20거래일 비교</div>
             <div id="ind-weak-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
@@ -4382,14 +4377,14 @@
 
       <!-- 중단: 좌측 4사분면 강도와 변화 지도 + 우측 산업별 흐름 리스트 -->
       <div id="ind-quadrant-section" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 flex flex-col">
+        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 class="text-sm font-bold text-white">강도와 변화 지도 (4사분면 로테이션)</h3>
-            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-              <span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30">우상단: 주도</span>
-              <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">좌상단: 반등</span>
-              <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">우하단: 약화</span>
-              <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">좌하단: 소외</span>
+            <div class="flex flex-wrap items-center gap-2.5 text-[11px] text-gray-400">
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>우상단 주도</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>좌상단 반등</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>우하단 약화</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>좌하단 소외</span>
             </div>
           </div>
           <div class="relative h-[400px] w-full bg-[var(--bg-canvas)] rounded-xl border border-gray-800 p-2">
@@ -4398,7 +4393,7 @@
           <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 강도 변화(점) · ○ 출발(장기) → ● 도착(현재) · 빨강: 개선 / 파랑: 둔화</div>
         </div>
 
-        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 flex flex-col">
+        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 flex flex-col">
           <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
             <div class="flex items-center gap-2">
               <h3 class="text-sm font-bold text-white">산업별 흐름</h3>
@@ -5289,13 +5284,12 @@
       </div>
 
       <!-- [v80.33+] 한국 수출 선행 콕핏 (1줄 진단 + 4국면 스택 바 + 시각 KPI) -->
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-3.5 shadow-sm">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div class="pb-3 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
-              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">EXPORT LEADING COCKPIT · 관세청 수출 사이클 × 주도주 RS</span>
-              <div class="flex flex-wrap items-center gap-2 mt-0.5">
-                <h2 class="text-base sm:text-lg font-extrabold text-white">한국 수출 선행 레이더 (<span id="exp-item-count-lbl">주요</span> 주도 품목)</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold text-white">한국 수출 선행 레이더 (<span id="exp-item-count-lbl">주요</span> 주도 품목)</h2>
                 <span id="exp-meta-badge" class="text-xs font-mono text-gray-400"></span>
               </div>
             </div>
@@ -5383,10 +5377,9 @@
       </div>
 
       <!-- [v80.55+] 실전형 매크로 콕핏 (4축 게이지 + 8대 핵심 지표 퀵 스냅샷) -->
-      <div id="macro-signals-panel" class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div id="macro-signals-panel" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">MACRO ENVIRONMENT COCKPIT · 4대 거시 축</span>
             <h3 class="text-base font-extrabold text-white mt-0.5">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
           </div>
           <span class="text-[11px] font-mono text-gray-500">카드 클릭 → 해당 주봉 차트 이동</span>
@@ -11304,7 +11297,7 @@
           </div>
         `;
         kpiEl.innerHTML =
-          renderKpiCard('가장 임박한 최우선 일정', nextMajor, 'text-red-300', 'bg-red-500', 'border-red-500/30', nextMajor ? nextMajor.title : '') +
+          renderKpiCard('가장 임박한 최우선 일정', nextMajor, 'text-red-300', 'bg-red-500', 'border-gray-800', nextMajor ? nextMajor.title : '') +
           renderKpiCard('다음 미국 FOMC', nextUs, 'text-blue-300', 'bg-blue-500', 'border-gray-800', nextUs ? nextUs.title : '') +
           renderKpiCard('다음 한국은행 금통위', nextKr, 'text-emerald-300', 'bg-emerald-500', 'border-gray-800', nextKr ? nextKr.title : '');
       }
@@ -11339,8 +11332,8 @@
                 ? 'bg-red-500/20 text-red-300 border-red-500/40'
                 : (ev.dday <= 30 ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-[var(--bg-surface)] text-gray-300 border-gray-700');
               const regBadge = ev.region === 'US'
-                ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[10px] font-bold">미국</span>'
-                : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">한국</span>';
+                ? '<span class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-gray-800 text-gray-300 text-[10px] font-semibold">미국</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-gray-800 text-gray-300 text-[10px] font-semibold">한국</span>';
               const impBadge = ev.type === 'EARN'
                 ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-bold">실적</span>'
                 : (ev.imp === 'HIGH'
@@ -11348,7 +11341,7 @@
                   : '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold">주요</span>');
               const accentBar = ev.imp === 'HIGH' ? 'border-l-red-500/80' : (ev.type === 'EARN' ? 'border-l-purple-500/80' : 'border-l-amber-500/70');
               return `
-                <div class="p-2.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 border-l-[3px] ${accentBar} flex items-center gap-3 text-xs">
+                <div class="p-2.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 flex items-center gap-3 text-xs">
                   <div class="w-12 shrink-0 rounded-lg bg-[var(--bg-surface)] border border-gray-800 py-1.5 text-center font-mono">
                     <div class="text-[10px] text-gray-500 leading-none">${t.mm}월</div>
                     <div class="text-sm font-extrabold text-white leading-tight mt-0.5">${t.dd}</div>
@@ -11585,7 +11578,7 @@
               ? `<a href="${escapeHtml(finalDiscUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-400 hover:underline shrink-0">${d.url ? '원문 ↗' : '공시 ↗'}</a>`
               : '';
             return `
-              <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[var(--bg-canvas)] hover:bg-gray-800/70 border border-gray-800 border-l-[3px] ${leftBar} space-y-1 text-xs transition">
+              <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[var(--bg-canvas)] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
                     ${badge} ${majorTag} ${myTag}
@@ -11749,7 +11742,7 @@
           const barCol = st.avg > 0 ? 'bg-red-500' : (st.avg < 0 ? 'bg-blue-500' : 'bg-gray-500');
           const leaderTxt = st.leader ? `${escapeHtml(st.leader.n)} ${fmtR(st.leader[etfUiSort])}` : '—';
           return `
-            <button type="button" onclick="setEtfCat('${cd.key}')" class="text-left rounded-xl bg-[var(--bg-canvas)] border p-3 transition space-y-2 ${isAct ? 'border-blue-500 ring-1 ring-blue-500/40 bg-blue-600/10' : 'border-gray-800 hover:border-gray-600'}">
+            <button type="button" onclick="setEtfCat('${cd.key}')" class="text-left rounded-xl bg-[var(--bg-canvas)] border p-3 transition space-y-2 ${isAct ? 'border-blue-500/80' : 'border-gray-800 hover:border-gray-600'}">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <div class="text-xs font-extrabold text-white">${cd.title} <span class="text-[10px] font-mono text-gray-500 font-normal">${st.total}종</span></div>
@@ -11898,7 +11891,7 @@
       const thDiff = document.getElementById('credit-th-diff');
 
       if (isUs) {
-        if (kickerEl) kickerEl.textContent = 'US LEVERAGE COCKPIT · FINRA MARGIN DEBT';
+        if (kickerEl) kickerEl.textContent = '';
         if (tEl) tEl.textContent = '🇺🇸 미국 시장 잔고 · 마진 부채 진단';
         if (ctEl) ctEl.textContent = '미국 마진 부채 & 고객 예탁금 추이 ($B · 월간 증감)';
         if (capEl) capEl.textContent = '월별 FINRA 마진 부채 내역';
@@ -11908,7 +11901,7 @@
         if (thSub2) thSub2.textContent = '신용계좌 예탁금';
         if (thDiff) thDiff.textContent = '월간 증감';
       } else {
-        if (kickerEl) kickerEl.textContent = 'LEVERAGE & LIQUIDITY COCKPIT · 금투협(KOFIA) T+2 공식 통계';
+        if (kickerEl) kickerEl.textContent = '';
         if (tEl) tEl.textContent = '시장 잔고 · 레버리지 체력 진단';
         if (ctEl) ctEl.textContent = '신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)';
         if (capEl) capEl.textContent = '일별 신용융자 잔고 내역';
@@ -13812,10 +13805,10 @@
         return 'LAG';
       };
       const quadMeta = {
-        LEAD: { ko: '주도', sub: '강하면서 개선', badge: 'bg-red-500/15 border-red-500/35 text-red-300', dot: 'bg-red-400', bar: 'bg-red-500', ring: 'border-red-500 ring-1 ring-red-500/40 bg-red-500/10' },
-        IMPROVE: { ko: '반등', sub: '약하지만 개선', badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', dot: 'bg-emerald-400', bar: 'bg-emerald-500', ring: 'border-emerald-500 ring-1 ring-emerald-500/40 bg-emerald-500/10' },
-        WEAKEN: { ko: '약화', sub: '강하지만 둔화', badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300', dot: 'bg-amber-400', bar: 'bg-amber-500', ring: 'border-amber-500 ring-1 ring-amber-500/40 bg-amber-500/10' },
-        LAG: { ko: '소외', sub: '약하면서 둔화', badge: 'bg-blue-500/15 border-blue-500/35 text-blue-300', dot: 'bg-blue-400', bar: 'bg-blue-500', ring: 'border-blue-500 ring-1 ring-blue-500/40 bg-blue-500/10' }
+        LEAD: { ko: '주도', sub: '강하면서 개선', badge: 'bg-red-500/15 border-red-500/35 text-red-300', dot: 'bg-red-400', bar: 'bg-red-500', ring: 'border-blue-500/80' },
+        IMPROVE: { ko: '반등', sub: '약하지만 개선', badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', dot: 'bg-emerald-400', bar: 'bg-emerald-500', ring: 'border-blue-500/80' },
+        WEAKEN: { ko: '약화', sub: '강하지만 둔화', badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300', dot: 'bg-amber-400', bar: 'bg-amber-500', ring: 'border-blue-500/80' },
+        LAG: { ko: '소외', sub: '약하면서 둔화', badge: 'bg-blue-500/15 border-blue-500/35 text-blue-300', dot: 'bg-blue-400', bar: 'bg-blue-500', ring: 'border-blue-500/80' }
       };
       if (!window._indQuadFilter) window._indQuadFilter = 'ALL';
       window.setIndQuadFilter = function(qKey) {
@@ -14624,7 +14617,7 @@
             </div>
           </div>
           <div class="space-y-1">
-            <div class="h-2 rounded-full bg-gray-800 overflow-hidden flex">
+            <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden flex">
               ${pAcc > 0 ? `<div class="h-full bg-emerald-400" style="width:${pAcc}%" title="가속 ${cAcc}개"></div>` : ''}
               ${pTrn > 0 ? `<div class="h-full bg-teal-400" style="width:${pTrn}%" title="턴어라운드 ${cTrn}개"></div>` : ''}
               ${pPk > 0 ? `<div class="h-full bg-amber-400" style="width:${pPk}%" title="둔화 ${cPk}개"></div>` : ''}
@@ -14662,14 +14655,14 @@
               <div class="h-full rounded-full bg-emerald-400" style="width:${Math.max(4, expRatio)}%"></div>
             </div>
           </div>
-          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-emerald-500/30 space-y-2">
+          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] text-emerald-300 font-sans font-semibold">최우선 관심 (수출↑+초입)</span>
               <span class="text-[11px] text-emerald-300 font-bold">${primeItems.length}개</span>
             </div>
             <div class="flex flex-wrap gap-1">${primeChips}</div>
           </div>
-          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-amber-500/25 space-y-2">
+          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] text-amber-300 font-sans font-semibold">고점 둔화 · 괴리 주의</span>
               <span class="text-[11px] text-amber-300 font-bold">${warnItems.length}개</span>
@@ -15304,20 +15297,20 @@
         const greenCnt = axes.filter(a => a.st === 'GREEN').length;
         const redCnt = axes.filter(a => a.st === 'RED').length;
         if (verdictBanner) {
-          let vCls = 'border-amber-500/35 bg-amber-500/5';
+          let vCls = 'border-gray-800 bg-[var(--bg-canvas)]';
           let vBadge = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
           let vDot = '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>';
           let vTitle = `매크로 혼조 · 선별 장세 (우호 ${greenCnt}/4 · 경계 ${redCnt}/4)`;
           let vSub = '거시 신호가 엇갈려 지수 추격보다 실적·RS 최상위 주도주만 선별 대응하는 구간입니다.';
           if (greenCnt >= 3 && redCnt === 0) {
-            vCls = 'border-emerald-500/40 bg-emerald-500/5';
+            vCls = 'border-gray-800 bg-[var(--bg-canvas)]';
             vBadge = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
             vDot = '<span class="m-dot m-dot-green" aria-hidden="true"></span>';
             vTitle = `주도주 매매 우호 환경 (${greenCnt}/4 우호)`;
             vSub = '물가·금리·신용 부담이 낮아 초입 돌파 매수와 추세 보유에 우호적인 거시 환경입니다.';
           } else if (redCnt >= 2) {
             const redNames = axes.filter(a => a.st === 'RED').map(a => a.shortName).join('·');
-            vCls = 'border-rose-500/40 bg-rose-500/5';
+            vCls = 'border-gray-800 bg-[var(--bg-canvas)]';
             vBadge = 'bg-rose-500/15 border-rose-500/40 text-rose-300';
             vDot = '<span class="m-dot m-dot-red" aria-hidden="true"></span>';
             vTitle = `매크로 역풍 경계 (경계 ${redCnt}/4)`;
@@ -15344,9 +15337,9 @@
         }
 
         const stMeta = {
-          GREEN: { pill: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', bar: 'bg-emerald-400', border: 'border-emerald-500/25 hover:border-emerald-500/60', text: '<span class="m-dot m-dot-green" aria-hidden="true"></span>우호' },
-          YELLOW: { pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', bar: 'bg-amber-400', border: 'border-gray-800 hover:border-amber-500/50', text: '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>중립' },
-          RED: { pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', bar: 'bg-rose-400', border: 'border-rose-500/30 hover:border-rose-500/60', text: '<span class="m-dot m-dot-red" aria-hidden="true"></span>경계' }
+          GREEN: { pill: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', bar: 'bg-emerald-400', border: 'border-gray-800 hover:border-gray-600', text: '<span class="m-dot m-dot-green" aria-hidden="true"></span>우호' },
+          YELLOW: { pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', bar: 'bg-amber-400', border: 'border-gray-800 hover:border-gray-600', text: '<span class="m-dot m-dot-yellow" aria-hidden="true"></span>중립' },
+          RED: { pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', bar: 'bg-rose-400', border: 'border-gray-800 hover:border-gray-600', text: '<span class="m-dot m-dot-red" aria-hidden="true"></span>경계' }
         };
         sigGrid.innerHTML = axes.map(a => {
           const sm = stMeta[a.st] || stMeta.YELLOW;
@@ -15401,7 +15394,7 @@
               ? (isPos ? 'text-rose-400' : (isNeg ? 'text-emerald-400' : 'text-gray-400'))
               : (isPos ? 'text-red-400' : (isNeg ? 'text-blue-400' : 'text-gray-400'));
             return `
-              <button type="button" onclick="scrollToMacroCard('${it._cardId || cs.id}')" class="text-left p-2.5 rounded-xl bg-[var(--bg-canvas)] border ${isAligned ? 'border-amber-500/35 hover:border-amber-400/70' : 'border-gray-800 hover:border-gray-600'} transition space-y-1">
+              <button type="button" onclick="scrollToMacroCard('${it._cardId || cs.id}')" class="text-left p-2.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 hover:border-gray-600 transition space-y-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[11px] font-sans font-semibold text-gray-300 truncate">${cs.label}</span>
                   ${isAligned ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" title="주봉 정배열"></span>' : ''}
