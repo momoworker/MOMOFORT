@@ -3985,59 +3985,81 @@
     </div>
 
     <div id="view-etf" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="etf-view-title" class="text-base sm:text-lg font-bold text-white">ETF 자금흐름 보드</h2>
-              <span id="etf-updated-badge" class="text-[11px] font-mono text-gray-400">실시간 집계</span>
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+        <div id="etf-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">ETF CAPITAL FLOW COCKPIT · 자금 온도계</span>
+              <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                <h2 id="etf-view-title" class="text-base sm:text-lg font-extrabold text-white">ETF 자금흐름 보드</h2>
+                <span id="etf-updated-badge" class="text-[11px] font-mono text-gray-400">실시간 집계</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 font-semibold">
+                <button type="button" onclick="setEtfCat('ALL')" id="btn-etf-cat-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
+                <button type="button" onclick="setEtfCat('INDEX')" id="btn-etf-cat-INDEX" class="mm-subtab px-2.5 py-1 text-xs font-semibold">지수</button>
+                <button type="button" onclick="setEtfCat('SECTOR')" id="btn-etf-cat-SECTOR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">핵심 섹터</button>
+                <button type="button" onclick="setEtfCat('ASSET')" id="btn-etf-cat-ASSET" class="mm-subtab px-2.5 py-1 text-xs font-semibold">채권·원자재</button>
+              </div>
+              <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 font-mono font-semibold">
+                <button type="button" onclick="setEtfSort('r1w')" id="btn-etf-sort-r1w" class="px-2 py-1 rounded text-gray-400 hover:text-white">1주</button>
+                <button type="button" onclick="setEtfSort('r1m')" id="btn-etf-sort-r1m" class="px-2 py-1 rounded text-gray-400 hover:text-white">1개월</button>
+                <button type="button" onclick="setEtfSort('r3m')" id="btn-etf-sort-r3m" class="px-2 py-1 rounded bg-blue-600 text-white">3개월</button>
+                <button type="button" onclick="setEtfSort('r6m')" id="btn-etf-sort-r6m" class="px-2 py-1 rounded text-gray-400 hover:text-white">6개월</button>
+              </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 font-semibold">
-              <button type="button" onclick="setEtfCat('ALL')" id="btn-etf-cat-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
-              <button type="button" onclick="setEtfCat('INDEX')" id="btn-etf-cat-INDEX" class="mm-subtab px-2.5 py-1 text-xs font-semibold">지수</button>
-              <button type="button" onclick="setEtfCat('SECTOR')" id="btn-etf-cat-SECTOR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">핵심 섹터</button>
-              <button type="button" onclick="setEtfCat('ASSET')" id="btn-etf-cat-ASSET" class="mm-subtab px-2.5 py-1 text-xs font-semibold">채권·원자재</button>
-            </div>
-            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 font-mono font-semibold">
-              <button type="button" onclick="setEtfSort('r1w')" id="btn-etf-sort-r1w" class="px-2 py-1 rounded text-gray-400 hover:text-white">1주</button>
-              <button type="button" onclick="setEtfSort('r1m')" id="btn-etf-sort-r1m" class="px-2 py-1 rounded text-gray-400 hover:text-white">1개월</button>
-              <button type="button" onclick="setEtfSort('r3m')" id="btn-etf-sort-r3m" class="px-2 py-1 rounded bg-blue-600 text-white">3개월</button>
-              <button type="button" onclick="setEtfSort('r6m')" id="btn-etf-sort-r6m" class="px-2 py-1 rounded text-gray-400 hover:text-white">6개월</button>
-            </div>
+          <div id="etf-verdict-box" class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-gray-400">자금 흐름 집계 중...</span>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+        <div id="etf-cat-cards" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <div class="rounded-xl bg-[var(--bg-canvas)] border border-red-500/25 p-3">
-            <div class="text-[11px] font-semibold text-red-400 mb-1.5">수익률 상위 (강세 ETF)</div>
+            <div id="etf-top-inflow-label" class="text-[11px] font-semibold text-red-400 mb-1.5">자금 쏠림 TOP 3 (강세 ETF)</div>
             <div id="etf-top-inflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
           <div class="rounded-xl bg-[var(--bg-canvas)] border border-blue-500/25 p-3">
-            <div class="text-[11px] font-semibold text-blue-400 mb-1.5">수익률 하위 (약세 ETF)</div>
+            <div id="etf-top-outflow-label" class="text-[11px] font-semibold text-blue-400 mb-1.5">자금 이탈 TOP 3 (약세 ETF)</div>
             <div id="etf-top-outflow" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
           </div>
         </div>
       </div>
 
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs font-mono">
-          <thead>
-            <tr class="border-b border-gray-800 text-gray-400">
-              <th class="py-2 px-2 font-sans">ETF 종목명</th>
-              <th class="py-2 px-2 font-sans">분류</th>
-              <th class="py-2 px-2 text-right">현재가</th>
-              <th class="py-2 px-2 text-right">1주</th>
-              <th class="py-2 px-2 text-right">1개월</th>
-              <th class="py-2 px-2 text-right">3개월</th>
-              <th class="py-2 px-2 text-right">6개월</th>
-              <th class="py-2 px-2 text-right">52주 고점비</th>
-              <th class="py-2 px-2 text-center font-sans">주봉 추세</th>
-            </tr>
-          </thead>
-          <tbody id="etf-table-body" class="divide-y divide-gray-800/60"></tbody>
-        </table>
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-white">ETF 수익률 · 추세 비교</h3>
+            <span id="etf-table-count" class="text-[11px] font-mono text-gray-400"></span>
+          </div>
+          <div id="etf-trend-filters" class="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold">
+            <button type="button" onclick="setEtfTrendFilter('ALL')" id="btn-etf-tr-ALL" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white">전체</button>
+            <button type="button" onclick="setEtfTrendFilter('ALIGNED')" id="btn-etf-tr-ALIGNED" class="px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-emerald-300 hover:border-emerald-500/50">정배열</button>
+            <button type="button" onclick="setEtfTrendFilter('UP')" id="btn-etf-tr-UP" class="px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-amber-300 hover:border-amber-500/50">단기상승</button>
+            <button type="button" onclick="setEtfTrendFilter('DOWN')" id="btn-etf-tr-DOWN" class="px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 hover:border-gray-600">조정</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400">
+                <th class="py-2 px-2 font-sans">ETF 종목명</th>
+                <th class="py-2 px-2 font-sans">분류</th>
+                <th class="py-2 px-2 text-right">현재가</th>
+                <th class="py-2 px-2 text-right">1주</th>
+                <th class="py-2 px-2 text-right">1개월</th>
+                <th class="py-2 px-2 text-right">3개월</th>
+                <th class="py-2 px-2 text-right">6개월</th>
+                <th class="py-2 px-2 text-right">52주 고점비</th>
+                <th class="py-2 px-2 text-center font-sans">주봉 추세</th>
+              </tr>
+            </thead>
+            <tbody id="etf-table-body" class="divide-y divide-gray-800/60"></tbody>
+          </table>
+        </div>
       </div>
           <div id="tab-meta-etf" class="tab-meta-bar"></div>
     </div>
@@ -4289,36 +4311,44 @@
       <div id="sector-flow-v77-card" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
 
       <!-- 상단 헤더 & 시장/기간 필터 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="ind-view-title" class="text-base font-bold text-white">산업 강도판</h2>
-              <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-3.5 shadow-sm">
+        <div class="pb-3 border-b border-gray-800/80 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">SECTOR ROTATION COCKPIT · 4사분면 자금 순환</span>
+              <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                <h2 id="ind-view-title" class="text-base sm:text-lg font-extrabold text-white">산업 강도판</h2>
+                <span id="ind-board-meta" class="text-xs font-mono text-gray-400">20일 기준 · 상대 순위(0~100)</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold">
+                <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">4사분면 로테이션</button>
+                <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="mm-subtab px-2.5 py-1 text-xs font-semibold">세부 업종 비교</button>
+                <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="mm-subtab px-2.5 py-1 text-xs font-semibold">트리맵</button>
+              </div>
+              <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold">
+                <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
+                <button type="button" onclick="setIndMarket('KOSPI')" id="btn-ind-mkt-KOSPI" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스피</button>
+                <button type="button" onclick="setIndMarket('KOSDAQ')" id="btn-ind-mkt-KOSDAQ" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스닥</button>
+              </div>
+              <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
+                <button type="button" onclick="setIndPeriod('5d')" id="btn-ind-per-5d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">5일</button>
+                <button type="button" onclick="setIndPeriod('20d')" id="btn-ind-per-20d" class="px-2.5 py-1 rounded bg-blue-600 text-white">20일</button>
+                <button type="button" onclick="setIndPeriod('60d')" id="btn-ind-per-60d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">60일</button>
+                <button type="button" onclick="setIndPeriod('200d')" id="btn-ind-per-200d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">200일</button>
+              </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold">
-              <button type="button" onclick="setIndViewTab('quadrant')" id="btn-ind-vtab-quadrant" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">4사분면 로테이션</button>
-              <button type="button" onclick="setIndViewTab('sub')" id="btn-ind-vtab-sub" class="mm-subtab px-2.5 py-1 text-xs font-semibold">세부 업종 비교</button>
-              <button type="button" onclick="setIndViewTab('treemap')" id="btn-ind-vtab-treemap" class="mm-subtab px-2.5 py-1 text-xs font-semibold">트리맵</button>
-            </div>
-            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold">
-              <button type="button" onclick="setIndMarket('ALL')" id="btn-ind-mkt-ALL" class="px-2.5 py-1 rounded bg-blue-600 text-white">한국 전체</button>
-              <button type="button" onclick="setIndMarket('KOSPI')" id="btn-ind-mkt-KOSPI" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스피</button>
-              <button type="button" onclick="setIndMarket('KOSDAQ')" id="btn-ind-mkt-KOSDAQ" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">코스닥</button>
-            </div>
-            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-mono font-semibold">
-              <button type="button" onclick="setIndPeriod('5d')" id="btn-ind-per-5d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">5일</button>
-              <button type="button" onclick="setIndPeriod('20d')" id="btn-ind-per-20d" class="px-2.5 py-1 rounded bg-blue-600 text-white">20일</button>
-              <button type="button" onclick="setIndPeriod('60d')" id="btn-ind-per-60d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">60일</button>
-              <button type="button" onclick="setIndPeriod('200d')" id="btn-ind-per-200d" class="px-2.5 py-1 rounded text-gray-400 hover:text-white">200일</button>
-            </div>
+
+          <div id="ind-verdict-box" class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-gray-400">산업 로테이션 집계 중...</span>
           </div>
+          <div id="ind-quad-strip" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
         </div>
 
         <!-- 상단 요약 배너 (힘이 강해진 산업 / 힘이 약해진 산업) -->
-        <div id="ind-summary-banner" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+        <div id="ind-summary-banner" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <div class="rounded-xl bg-[var(--bg-canvas)] border border-red-500/25 p-3">
             <div id="ind-strong-label" class="text-[11px] font-semibold text-red-400 mb-1.5"><svg class="w-3.5 h-3.5 inline-block -mt-0.5 mr-1 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>힘이 강해진 산업 · 20거래일 비교</div>
             <div id="ind-strong-summary" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
@@ -4332,10 +4362,15 @@
 
       <!-- 중단: 좌측 4사분면 강도와 변화 지도 + 우측 산업별 흐름 리스트 -->
       <div id="ind-quadrant-section" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 flex flex-col">
-          <div class="flex items-center justify-between mb-2">
+        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 class="text-sm font-bold text-white">강도와 변화 지도 (4사분면 로테이션)</h3>
-            
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+              <span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30">우상단: 주도</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">좌상단: 반등</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">우하단: 약화</span>
+              <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">좌하단: 소외</span>
+            </div>
           </div>
           <div class="relative h-[400px] w-full bg-[var(--bg-canvas)] rounded-xl border border-gray-800 p-2">
             <canvas id="industryScatterChart"></canvas>
@@ -4343,9 +4378,12 @@
           <div id="ind-map-caption" class="text-[11px] text-gray-500 mt-2">X축: 현재 강도(0~100) · Y축: 강도 변화(점) · ○ 출발(장기) → ● 도착(현재) · 빨강: 개선 / 파랑: 둔화</div>
         </div>
 
-        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 flex flex-col">
+        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 flex flex-col">
           <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-            <h3 class="text-sm font-bold text-white">산업별 흐름</h3>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-white">산업별 흐름</h3>
+              <button type="button" id="btn-ind-quad-reset" onclick="setIndQuadFilter('ALL')" class="hidden px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[10px] font-semibold hover:bg-blue-600/30">필터 해제</button>
+            </div>
             <span id="ind-group-count-badge" class="text-[11px] font-mono text-gray-400">—</span>
           </div>
           <div class="flex items-center justify-between gap-2 px-2.5 pb-1 text-[10px] font-mono text-gray-500">
@@ -11370,12 +11408,13 @@
     let ETF_CACHE = { KR: null, US: null };
     let etfUiCat = 'ALL';
     let etfUiSort = 'r3m';
+    let etfUiTrend = 'ALL';
 
     function setEtfCat(cat) {
-      etfUiCat = cat;
+      etfUiCat = (etfUiCat === cat && cat !== 'ALL') ? 'ALL' : cat;
       ['ALL', 'INDEX', 'SECTOR', 'ASSET'].forEach(k => {
         const b = document.getElementById('btn-etf-cat-' + k);
-        if (b) b.className = (k === cat)
+        if (b) b.className = (k === etfUiCat)
           ? 'mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold'
           : 'mm-subtab px-2.5 py-1 text-xs font-semibold';
       });
@@ -11393,14 +11432,29 @@
       renderEtfTab();
     }
 
-    async function renderEtfTab() {
+    function setEtfTrendFilter(tr) {
+      etfUiTrend = tr;
+      const styles = {
+        ALL: { on: 'px-2.5 py-1 rounded-lg bg-blue-600 text-white', off: 'px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 hover:text-white' },
+        ALIGNED: { on: 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white', off: 'px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-emerald-300 hover:border-emerald-500/50' },
+        UP: { on: 'px-2.5 py-1 rounded-lg bg-amber-600 text-white', off: 'px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-amber-300 hover:border-amber-500/50' },
+        DOWN: { on: 'px-2.5 py-1 rounded-lg bg-gray-700 text-white', off: 'px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 hover:border-gray-600' }
+      };
+      ['ALL', 'ALIGNED', 'UP', 'DOWN'].forEach(k => {
+        const b = document.getElementById('btn-etf-tr-' + k);
+        if (b) b.className = (k === tr) ? styles[k].on : styles[k].off;
+      });
+      renderEtfTab();
+    }
+
+    async function renderEtfTab(forceRefresh) {
       const mkt = state.marketCountry === 'US' ? 'US' : 'KR';
       const titleEl = document.getElementById('etf-view-title');
-      if (titleEl) titleEl.textContent = mkt === 'US' ? '🇺🇸 미국 대표 ETF 자금흐름 (16종)' : '🇰🇷 국내 대표 ETF 자금흐름 (14종)';
+      if (titleEl) titleEl.textContent = mkt === 'US' ? '미국 대표 ETF 자금흐름 (16종)' : '국내 대표 ETF 자금흐름 (14종)';
 
       const tbody = document.getElementById('etf-table-body');
       const updEl = document.getElementById('etf-updated-badge');
-      if (!ETF_CACHE[mkt]) {
+      if (!ETF_CACHE[mkt] || forceRefresh) {
         if (tbody) tbody.innerHTML = Array.from({length:6}, () => '<tr><td colspan="9" class="py-2.5 px-3"><div class="momo-skel h-7 w-full"></div></td></tr>').join('');
         try {
           const resp = await fetch(`/api/etf?market=${mkt}`);
@@ -11420,16 +11474,115 @@
       }
       if (updEl && data.updatedAt) updEl.textContent = `기준 ${data.updatedAt}`;
 
-      let rows = data.items.slice();
-      if (etfUiCat !== 'ALL') rows = rows.filter(x => x.cat === etfUiCat);
-      rows.sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
+      const sortLabelMap = { r1w: '1주', r1m: '1개월', r3m: '3개월', r6m: '6개월' };
+      const sortKo = sortLabelMap[etfUiSort] || '3개월';
+      const fmtR = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`;
+      const rCol = (v) => Number(v) > 0 ? 'text-red-400' : (Number(v) < 0 ? 'text-blue-400' : 'text-gray-400');
+
+      const allItems = data.items.slice();
+      const allSorted = allItems.slice().sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
+
+      // 1) 3대 카테고리(지수 / 핵심 섹터 / 채권·원자재) 온도 요약 + Risk-On/Off 판정
+      const catDefs = [
+        { key: 'INDEX', title: '시장 지수', sub: '코스피·코스닥·S&P 등' },
+        { key: 'SECTOR', title: '핵심 섹터', sub: '반도체·방산·AI·바이오 등' },
+        { key: 'ASSET', title: '채권·원자재', sub: '국채·금·원유·달러 등' }
+      ];
+      const catStats = {};
+      catDefs.forEach(cd => {
+        const list = allItems.filter(x => x.cat === cd.key);
+        const vals = list.map(x => Number(x[etfUiSort])).filter(Number.isFinite);
+        const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+        const aligned = list.filter(x => x.trend === 'ALIGNED').length;
+        const leader = list.slice().sort((a, b) => Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999))[0] || null;
+        catStats[cd.key] = { list, avg, aligned, total: list.length, leader };
+      });
+
+      const totalAligned = allItems.filter(x => x.trend === 'ALIGNED').length;
+      const totalUp = allItems.filter(x => x.trend === 'UP').length;
+      const nearHighCnt = allItems.filter(x => Number(x.dist52w) >= -5).length;
+      const secAvg = catStats.SECTOR.avg;
+      const idxAvg = catStats.INDEX.avg;
+      const assetAvg = catStats.ASSET.avg;
+      const riskAvg = (secAvg + idxAvg) / 2;
+
+      let regimeTag = '혼조·순환';
+      let regimeCls = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+      let regimeDesc = `섹터(${fmtR(secAvg)})와 안전자산(${fmtR(assetAvg)})이 팽팽 — 종목·섹터 선별 장세`;
+      if (riskAvg > assetAvg + 1.5 && secAvg > 0) {
+        regimeTag = '위험선호 (Risk-On)';
+        regimeCls = 'bg-red-500/15 border-red-500/40 text-red-300';
+        regimeDesc = `핵심 섹터(${fmtR(secAvg)})가 채권·원자재(${fmtR(assetAvg)})를 뚜렷하게 앞서며 공격 자금 유입 중`;
+      } else if (assetAvg > riskAvg + 1.5 && assetAvg > 0) {
+        regimeTag = '방어선호 (Risk-Off)';
+        regimeCls = 'bg-blue-500/15 border-blue-500/40 text-blue-300';
+        regimeDesc = `채권·원자재(${fmtR(assetAvg)})가 주식 섹터(${fmtR(secAvg)})를 앞서며 안전자산 대피 흐름`;
+      } else if (secAvg < 0 && idxAvg < 0 && assetAvg < 0) {
+        regimeTag = '전반 약세';
+        regimeCls = 'bg-slate-500/20 border-slate-500/40 text-slate-300';
+        regimeDesc = `주식·채권·원자재 전반이 ${sortKo} 기준 약세 — 현금 비중·방어 우선 구간`;
+      }
+
+      const verdictEl = document.getElementById('etf-verdict-box');
+      if (verdictEl) {
+        verdictEl.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold shrink-0 ${regimeCls}">${regimeTag}</span>
+            <span class="text-white font-semibold">${regimeDesc}</span>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-[11px] text-gray-400 shrink-0">
+            <span>정배열 <strong class="text-emerald-300">${totalAligned}</strong>/${allItems.length}</span>
+            <span>단기상승 <strong class="text-amber-300">${totalUp}</strong></span>
+            <span>신고가근접 <strong class="text-red-300">${nearHighCnt}</strong></span>
+          </div>
+        `;
+      }
+
+      const catCardsEl = document.getElementById('etf-cat-cards');
+      if (catCardsEl) {
+        catCardsEl.innerHTML = catDefs.map(cd => {
+          const st = catStats[cd.key];
+          const isAct = etfUiCat === cd.key;
+          const alignPct = st.total > 0 ? Math.round((st.aligned / st.total) * 100) : 0;
+          const barCol = st.avg > 0 ? 'bg-red-500' : (st.avg < 0 ? 'bg-blue-500' : 'bg-gray-500');
+          const leaderTxt = st.leader ? `${escapeHtml(st.leader.n)} ${fmtR(st.leader[etfUiSort])}` : '—';
+          return `
+            <button type="button" onclick="setEtfCat('${cd.key}')" class="text-left rounded-xl bg-[var(--bg-canvas)] border p-3 transition space-y-2 ${isAct ? 'border-blue-500 ring-1 ring-blue-500/40 bg-blue-600/10' : 'border-gray-800 hover:border-gray-600'}">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold text-white">${cd.title} <span class="text-[10px] font-mono text-gray-500 font-normal">${st.total}종</span></div>
+                  <div class="text-[10px] text-gray-500">${cd.sub}</div>
+                </div>
+                <div class="text-right font-mono">
+                  <div class="text-base font-extrabold ${rCol(st.avg)}">${fmtR(st.avg)}</div>
+                  <div class="text-[10px] text-gray-500">${sortKo} 평균</div>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-gray-400">
+                  <span>정배열 비율</span>
+                  <span class="text-emerald-300 font-bold">${st.aligned}/${st.total} (${alignPct}%)</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full rounded-full ${barCol} transition-all" style="width:${Math.max(4, alignPct)}%"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-gray-800/70">
+                <span class="text-gray-500">1위</span>
+                <span class="font-mono font-semibold text-gray-200 truncate max-w-[75%]">${leaderTxt}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const topLbl = document.getElementById('etf-top-inflow-label');
+      const botLbl = document.getElementById('etf-top-outflow-label');
+      if (topLbl) topLbl.textContent = `자금 쏠림 TOP 3 · ${sortKo} 강세 ETF`;
+      if (botLbl) botLbl.textContent = `자금 이탈 TOP 3 · ${sortKo} 약세 ETF`;
 
       const topEl = document.getElementById('etf-top-inflow');
       const botEl = document.getElementById('etf-top-outflow');
-      const allSorted = data.items.slice().sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
-      const fmtR = (v) => (v === null || v === undefined) ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`;
-      const rCol = (v) => v > 0 ? 'text-red-400' : (v < 0 ? 'text-blue-400' : 'text-gray-400');
-
       if (topEl) {
         topEl.innerHTML = allSorted.slice(0, 3).map(d =>
           `<button type="button" onclick="selectGlobalSearchItem('${d.t}', '${String(d.n).replace(/'/g, '')}', '${d.m}')" class="px-2 py-0.5 rounded-md bg-red-500/15 border border-red-500/35 text-red-300 font-bold hover:bg-red-500/25 transition">${escapeHtml(d.n)} ${fmtR(d[etfUiSort])}</button>`
@@ -11441,6 +11594,15 @@
         ).join('');
       }
 
+      let rows = allItems.slice();
+      if (etfUiCat !== 'ALL') rows = rows.filter(x => x.cat === etfUiCat);
+      if (etfUiTrend !== 'ALL') rows = rows.filter(x => x.trend === etfUiTrend);
+      rows.sort((a, b) => (Number(b[etfUiSort] ?? -999) - Number(a[etfUiSort] ?? -999)));
+
+      const cntEl = document.getElementById('etf-table-count');
+      if (cntEl) cntEl.textContent = `${rows.length} / ${allItems.length}종 · ${sortKo} 순`;
+
+      const maxAbsSort = Math.max(5, ...rows.map(r => Math.abs(Number(r[etfUiSort]) || 0)));
       const catKo = { INDEX: '지수', SECTOR: '섹터', ASSET: '채권·원자재' };
       const trendBadge = (tr) => {
         if (tr === 'ALIGNED') return '<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold">정배열</span>';
@@ -11448,25 +11610,59 @@
         return '<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-[11px]">조정</span>';
       };
 
+      const renderRetCell = (val, key) => {
+        const isActive = key === etfUiSort;
+        const num = Number(val);
+        const pct = Number.isFinite(num) ? Math.min(100, Math.round((Math.abs(num) / maxAbsSort) * 100)) : 0;
+        const barCol = num > 0 ? 'bg-red-500/80' : (num < 0 ? 'bg-blue-500/80' : 'bg-gray-600');
+        if (!isActive) {
+          return `<td class="py-2.5 px-2 text-right font-semibold ${rCol(val)}">${fmtR(val)}</td>`;
+        }
+        return `
+          <td class="py-2.5 px-2 text-right font-extrabold ${rCol(val)} bg-blue-500/[0.04]">
+            <div>${fmtR(val)}</div>
+            <div class="mt-1 h-1 w-14 ml-auto rounded-full bg-gray-800 overflow-hidden">
+              <div class="h-full rounded-full ${barCol}" style="width:${Math.max(6, pct)}%"></div>
+            </div>
+          </td>
+        `;
+      };
+
       if (tbody) {
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-400 font-sans">선택한 분류·추세 조건에 해당하는 ETF가 없습니다.</td></tr>';
+          return;
+        }
         tbody.innerHTML = rows.map(r => {
           const pxTxt = mkt === 'US'
             ? ('$' + Number(r.c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
             : (Math.round(Number(r.c)).toLocaleString('ko-KR') + '원');
           const safeNm = String(r.n).replace(/'/g, '');
+          const d52 = Number(r.dist52w) || 0;
+          const nearHigh = d52 >= -5;
+          const proxPct = Math.max(4, Math.min(100, Math.round(100 + d52)));
+          const proxCol = nearHigh ? 'bg-red-400' : (d52 >= -15 ? 'bg-amber-400' : 'bg-blue-400');
           return `
             <tr onclick="selectGlobalSearchItem('${r.t}', '${safeNm}', '${r.m}')" class="cursor-pointer hover:bg-[var(--bg-subtle)] transition">
               <td class="py-2.5 px-2 font-sans">
-                <strong class="text-white">${escapeHtml(r.n)}</strong>
-                <span class="text-gray-500 font-mono text-[11px] ml-1">${escapeHtml(r.t)}</span>
+                <div class="flex items-center gap-1.5">
+                  <strong class="text-white">${escapeHtml(r.n)}</strong>
+                  ${nearHigh ? '<span class="px-1.5 py-0.2 rounded bg-red-500/15 border border-red-500/35 text-red-300 text-[9px] font-bold">신고가권</span>' : ''}
+                </div>
+                <span class="text-gray-500 font-mono text-[10px]">${escapeHtml(r.t)}</span>
               </td>
               <td class="py-2.5 px-2 font-sans text-gray-400">${catKo[r.cat] || r.cat}</td>
               <td class="py-2.5 px-2 text-right text-white font-semibold">${pxTxt}</td>
-              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r1w)}">${fmtR(r.r1w)}</td>
-              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r1m)}">${fmtR(r.r1m)}</td>
-              <td class="py-2.5 px-2 text-right font-bold ${rCol(r.r3m)}">${fmtR(r.r3m)}</td>
-              <td class="py-2.5 px-2 text-right font-semibold ${rCol(r.r6m)}">${fmtR(r.r6m)}</td>
-              <td class="py-2.5 px-2 text-right text-gray-300">${r.dist52w >= 0 ? '+' : ''}${Number(r.dist52w).toFixed(1)}%</td>
+              ${renderRetCell(r.r1w, 'r1w')}
+              ${renderRetCell(r.r1m, 'r1m')}
+              ${renderRetCell(r.r3m, 'r3m')}
+              ${renderRetCell(r.r6m, 'r6m')}
+              <td class="py-2.5 px-2 text-right">
+                <div class="${nearHigh ? 'text-red-300 font-bold' : 'text-gray-300'}">${d52 >= 0 ? '+' : ''}${d52.toFixed(1)}%</div>
+                <div class="mt-1 h-1 w-14 ml-auto rounded-full bg-gray-800 overflow-hidden" title="52주 고점 대비 위치">
+                  <div class="h-full rounded-full ${proxCol}" style="width:${proxPct}%"></div>
+                </div>
+              </td>
               <td class="py-2.5 px-2 text-center font-sans">${trendBadge(r.trend)}</td>
             </tr>
           `;
@@ -13293,13 +13489,26 @@
         return `
           <tr onclick="selectIndSub('${safeSub}', '${safeGrp}')" class="cursor-pointer transition ${isSel ? 'bg-blue-600/15' : 'hover:bg-[var(--bg-subtle)]'}">
             <td class="py-2 px-2 font-sans">
-              <div class="font-bold text-white">${escapeHtml(r.name)}</div>
-              <div class="text-[11px] text-gray-500">${escapeHtml(r.group)} · ${r.total}종목</div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0 ${Number(r.score) >= 50 ? (Number(r.delta) >= 0 ? 'bg-red-400' : 'bg-amber-400') : (Number(r.delta) >= 0 ? 'bg-emerald-400' : 'bg-blue-400')}"></span>
+                <span class="font-bold text-white">${escapeHtml(r.name)}</span>
+              </div>
+              <div class="text-[11px] text-gray-500 pl-3.5">${escapeHtml(r.group)} · ${r.total}종목</div>
             </td>
-            <td class="py-2 px-2 text-right font-bold text-white">${Number(r.score).toFixed(1)}</td>
+            <td class="py-2 px-2 text-right">
+              <div class="font-bold text-white">${Number(r.score).toFixed(1)}</div>
+              <div class="mt-1 h-1 w-14 ml-auto rounded-full bg-gray-800 overflow-hidden">
+                <div class="h-full rounded-full ${Number(r.score) >= 50 ? 'bg-red-500' : 'bg-blue-500'}" style="width:${Math.max(4, Math.min(100, Math.round(Number(r.score) || 0)))}%"></div>
+              </div>
+            </td>
             <td class="py-2 px-2 text-right font-semibold ${dCol}">${r.delta >= 0 ? '+' : ''}${Number(r.delta).toFixed(1)}점</td>
             <td class="py-2 px-2 text-right font-semibold ${rCol}">${r.ret >= 0 ? '+' : ''}${Number(r.ret).toFixed(1)}%</td>
-            <td class="py-2 px-2 text-right text-gray-300">${r.up} / ${r.valid} (${upPct}%)</td>
+            <td class="py-2 px-2 text-right">
+              <div class="text-gray-300">${r.up} / ${r.valid} (${upPct}%)</div>
+              <div class="mt-1 h-1 w-14 ml-auto rounded-full bg-gray-800 overflow-hidden">
+                <div class="h-full rounded-full ${upPct >= 50 ? 'bg-emerald-400' : 'bg-slate-500'}" style="width:${Math.max(4, upPct)}%"></div>
+              </div>
+            </td>
             <td class="py-2 px-2 text-right ${r.high5d > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}">${r.high5d}회</td>
           </tr>
         `;
@@ -13392,29 +13601,120 @@
         ).join('');
       }
 
+      const _getIndQuad = (score, delta) => {
+        const s = Number(score) || 0;
+        const d = Number(delta) || 0;
+        if (s >= 50 && d >= 0) return 'LEAD';
+        if (s < 50 && d >= 0) return 'IMPROVE';
+        if (s >= 50 && d < 0) return 'WEAKEN';
+        return 'LAG';
+      };
+      const quadMeta = {
+        LEAD: { ko: '주도', sub: '강하면서 개선', badge: 'bg-red-500/15 border-red-500/35 text-red-300', dot: 'bg-red-400', bar: 'bg-red-500', ring: 'border-red-500 ring-1 ring-red-500/40 bg-red-500/10' },
+        IMPROVE: { ko: '반등', sub: '약하지만 개선', badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300', dot: 'bg-emerald-400', bar: 'bg-emerald-500', ring: 'border-emerald-500 ring-1 ring-emerald-500/40 bg-emerald-500/10' },
+        WEAKEN: { ko: '약화', sub: '강하지만 둔화', badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300', dot: 'bg-amber-400', bar: 'bg-amber-500', ring: 'border-amber-500 ring-1 ring-amber-500/40 bg-amber-500/10' },
+        LAG: { ko: '소외', sub: '약하면서 둔화', badge: 'bg-blue-500/15 border-blue-500/35 text-blue-300', dot: 'bg-blue-400', bar: 'bg-blue-500', ring: 'border-blue-500 ring-1 ring-blue-500/40 bg-blue-500/10' }
+      };
+      if (!window._indQuadFilter) window._indQuadFilter = 'ALL';
+      window.setIndQuadFilter = function(qKey) {
+        window._indQuadFilter = (window._indQuadFilter === qKey && qKey !== 'ALL') ? 'ALL' : qKey;
+        renderIndustryTab();
+      };
+
+      const quadBuckets = { LEAD: [], IMPROVE: [], WEAKEN: [], LAG: [] };
+      groups.forEach(g => { quadBuckets[_getIndQuad(g.score, g.delta)].push(g); });
+
+      const topLeadNames = quadBuckets.LEAD.slice().sort((a, b) => b.score - a.score).slice(0, 2).map(x => x.name);
+      const topImpNames = quadBuckets.IMPROVE.slice().sort((a, b) => b.delta - a.delta).slice(0, 2).map(x => x.name);
+      const vBox = document.getElementById('ind-verdict-box');
+      if (vBox) {
+        const improvingTotal = quadBuckets.LEAD.length + quadBuckets.IMPROVE.length;
+        const rotTone = improvingTotal >= Math.ceil(groups.length * 0.55)
+          ? { tag: '순환매 확산', cls: 'bg-red-500/15 border-red-500/40 text-red-300' }
+          : (quadBuckets.LEAD.length >= 3
+            ? { tag: '주도주 집중', cls: 'bg-amber-500/15 border-amber-500/40 text-amber-300' }
+            : { tag: '방어·선별 국면', cls: 'bg-blue-500/15 border-blue-500/40 text-blue-300' });
+        const leadPhrase = topLeadNames.length ? `주도 <strong class="text-red-300">${escapeHtml(topLeadNames.join('·'))}</strong>` : '뚜렷한 주도군 없음';
+        const impPhrase = topImpNames.length ? ` · 신규 반등 <strong class="text-emerald-300">${escapeHtml(topImpNames.join('·'))}</strong>` : '';
+        vBox.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold shrink-0 ${rotTone.cls}">${rotTone.tag}</span>
+            <span class="text-gray-200">${leadPhrase}${impPhrase}</span>
+          </div>
+          <div class="font-mono text-[11px] text-gray-400 shrink-0">개선 국면 <strong class="text-white">${improvingTotal}</strong> / ${groups.length}개 산업</div>
+        `;
+      }
+
+      const qStrip = document.getElementById('ind-quad-strip');
+      if (qStrip) {
+        qStrip.innerHTML = ['LEAD', 'IMPROVE', 'WEAKEN', 'LAG'].map(qk => {
+          const m = quadMeta[qk];
+          const arr = quadBuckets[qk];
+          const isAct = window._indQuadFilter === qk;
+          const rep = arr.slice().sort((a, b) => (qk === 'IMPROVE' ? b.delta - a.delta : b.score - a.score))[0];
+          const repTxt = rep ? escapeHtml(rep.name) : '없음';
+          return `
+            <button type="button" onclick="setIndQuadFilter('${qk}')" class="text-left rounded-xl bg-[var(--bg-canvas)] border px-3 py-2 transition ${isAct ? m.ring : 'border-gray-800 hover:border-gray-600'}">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-white">
+                  <span class="w-2 h-2 rounded-full ${m.dot}"></span>${m.ko}
+                </span>
+                <span class="font-mono text-sm font-extrabold text-white">${arr.length}<span class="text-[10px] font-normal text-gray-500">개</span></span>
+              </div>
+              <div class="flex items-center justify-between gap-1 mt-1 text-[10px]">
+                <span class="text-gray-500">${m.sub}</span>
+                <span class="text-gray-300 font-semibold truncate max-w-[55%]">${repTxt}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const activeQuad = window._indQuadFilter || 'ALL';
+      const filteredGroups = activeQuad === 'ALL' ? groups : groups.filter(g => _getIndQuad(g.score, g.delta) === activeQuad);
+      const qResetBtn = document.getElementById('btn-ind-quad-reset');
+      if (qResetBtn) qResetBtn.classList.toggle('hidden', activeQuad === 'ALL');
+
       const gCntEl = document.getElementById('ind-group-count-badge');
-      if (gCntEl) gCntEl.textContent = `${groups.length}개 산업군`;
+      if (gCntEl) gCntEl.textContent = activeQuad === 'ALL'
+        ? `${groups.length}개 산업군`
+        : `${quadMeta[activeQuad].ko} ${filteredGroups.length} / ${groups.length}개`;
 
       const listBox = document.getElementById('industry-list-container');
       if (listBox) {
-        listBox.innerHTML = groups.map(ind => {
-          const isSel = indUiState.selectedGroup === ind.name;
-          const dCol = ind.delta > 0 ? 'text-red-400' : (ind.delta < 0 ? 'text-blue-400' : 'text-gray-400');
-          const rCol = ind.ret > 0 ? 'text-red-400' : (ind.ret < 0 ? 'text-blue-400' : 'text-gray-400');
-          const safeName = String(ind.name).replace(/'/g, '');
-          const titleTip = `${ind.name} · ${indUiState.period.replace('d','일')} ${ind.ret >= 0 ? '+' : ''}${Number(ind.ret).toFixed(1)}%${ind.total ? ` (${ind.valid}/${ind.total}종목)` : ''}`;
-          return `
-            <div role="button" tabindex="0" title="${escapeHtml(titleTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectIndGroup('${safeName}')" class="px-2.5 py-1.5 rounded-lg border cursor-pointer flex items-center justify-between gap-2 text-xs transition ${isSel ? 'bg-blue-600/15 border-blue-500/70' : 'bg-[var(--bg-canvas)] border-gray-800 hover:border-gray-600'}">
-              <div class="font-bold text-white truncate flex-1 min-w-0">${escapeHtml(ind.name)}</div>
-              <div class="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                <span class="w-12 text-right text-[11px] font-semibold ${rCol}">${ind.ret >= 0 ? '+' : ''}${Number(ind.ret).toFixed(1)}%</span>
-                <span class="w-11 flex items-center justify-center">${buildMiniSparkSvg(ind.spark, ind.delta)}</span>
-                <span class="w-7 text-right text-xs font-extrabold text-white">${ind.score}</span>
-                <span class="w-11 text-right text-[11px] font-semibold ${dCol}">${ind.delta >= 0 ? '+' : ''}${Number(ind.delta).toFixed(1)}</span>
+        if (!filteredGroups.length) {
+          listBox.innerHTML = '<div class="py-8 text-center text-xs text-gray-400">해당 국면에 속한 산업군이 없습니다.</div>';
+        } else {
+          listBox.innerHTML = filteredGroups.map(ind => {
+            const isSel = indUiState.selectedGroup === ind.name;
+            const qk = _getIndQuad(ind.score, ind.delta);
+            const qm = quadMeta[qk];
+            const dCol = ind.delta > 0 ? 'text-red-400' : (ind.delta < 0 ? 'text-blue-400' : 'text-gray-400');
+            const rCol = ind.ret > 0 ? 'text-red-400' : (ind.ret < 0 ? 'text-blue-400' : 'text-gray-400');
+            const scorePct = Math.max(4, Math.min(100, Math.round(Number(ind.score) || 0)));
+            const safeName = String(ind.name).replace(/'/g, '');
+            const titleTip = `${ind.name} (${qm.ko}) · ${indUiState.period.replace('d','일')} ${ind.ret >= 0 ? '+' : ''}${Number(ind.ret).toFixed(1)}%${ind.total ? ` (${ind.valid}/${ind.total}종목)` : ''}`;
+            return `
+              <div role="button" tabindex="0" title="${escapeHtml(titleTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectIndGroup('${safeName}')" class="px-2.5 py-2 rounded-lg border cursor-pointer space-y-1.5 text-xs transition ${isSel ? 'bg-blue-600/15 border-blue-500/70' : 'bg-[var(--bg-canvas)] border-gray-800 hover:border-gray-600'}">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                    <span class="px-1.5 py-0.2 rounded border text-[9px] font-bold shrink-0 ${qm.badge}">${qm.ko}</span>
+                    <span class="font-bold text-white truncate">${escapeHtml(ind.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+                    <span class="w-12 text-right text-[11px] font-semibold ${rCol}">${ind.ret >= 0 ? '+' : ''}${Number(ind.ret).toFixed(1)}%</span>
+                    <span class="w-11 flex items-center justify-center">${buildMiniSparkSvg(ind.spark, ind.delta)}</span>
+                    <span class="w-7 text-right text-xs font-extrabold text-white">${ind.score}</span>
+                    <span class="w-11 text-right text-[11px] font-semibold ${dCol}">${ind.delta >= 0 ? '+' : ''}${Number(ind.delta).toFixed(1)}</span>
+                  </div>
+                </div>
+                <div class="h-1 rounded-full bg-gray-800/90 overflow-hidden">
+                  <div class="h-full rounded-full ${qm.bar} opacity-80" style="width:${scorePct}%"></div>
+                </div>
               </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+        }
       }
 
       const ctx = document.getElementById('industryScatterChart');
