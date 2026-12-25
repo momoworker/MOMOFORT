@@ -4136,14 +4136,10 @@
       <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800">
           <div>
-            <span id="thermo-sub-kicker" class="text-[11px] font-medium text-gray-400">하워드 막스 사이클 계량화</span>
-            <h2 id="thermo-title-score" class="text-base sm:text-lg font-bold text-white mt-0.5">시장 체온계 · 종합 점수 49.8 / 100</h2>
-            <p id="thermo-verdict-label" class="text-xs text-gray-400 mt-0.5">중립 · 막스식 처방 — 균형 유지 (0=차가움 · 100=뜨거움)</p>
+            <h2 id="thermo-title-score" class="text-base sm:text-lg font-bold text-white">시장 체온 · 한·미 공탐 종합</h2>
+            <p id="thermo-verdict-label" class="text-xs text-gray-400 mt-0.5">사이클 체온(막스 5축) · 단기 심리(韓·美 공탐)</p>
           </div>
-          <div class="flex items-center gap-2.5">
-            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
-            <div id="thermo-big-degree" class="text-2xl sm:text-3xl font-extrabold font-mono mm-thermo-neutral">49.8°</div>
-          </div>
+          <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 진단 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
         </div>
         <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[280px]"></div>
@@ -12823,7 +12819,7 @@
       };
       const mainTone = _thTone(scoreVal);
       const _thB = document.getElementById('badge-thermometer-score'); if (_thB) _thB.textContent = scoreVal;
-      document.getElementById('thermo-title-score').textContent = `시장 체온계 · 종합 점수 ${scoreVal} / 100`;
+      const _tTitle = document.getElementById('thermo-title-score'); if (_tTitle) _tTitle.textContent = '시장 체온 · 한·미 공탐 종합';
       const bigDeg = document.getElementById('thermo-big-degree');
       if (bigDeg) {
         bigDeg.textContent = `${scoreVal}°`;
