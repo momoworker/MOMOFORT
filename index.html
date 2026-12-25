@@ -14137,8 +14137,13 @@
               });
               if (pxPts.length < 2) return;
 
-              const baseRgb = g.delta > 0 ? (isDay ? '220,38,38' : '248,113,113')
-                : (g.delta < 0 ? (isDay ? '37,99,235' : '96,165,250') : '148,163,184');
+              const baseRgb = (Number(g.score) >= 50 && Number(g.delta) >= 0)
+                ? (isDay ? '220,38,38' : '248,113,113')
+                : ((Number(g.score) < 50 && Number(g.delta) >= 0)
+                  ? (isDay ? '5,150,105' : '52,211,153')
+                  : ((Number(g.score) >= 50 && Number(g.delta) < 0)
+                    ? (isDay ? '217,119,6' : '251,191,36')
+                    : (isDay ? '37,99,235' : '96,165,250')));
               const alpha = hasSel ? (isSel ? 0.95 : 0.13) : (isDay ? 0.38 : 0.42);
               const lineW = isSel ? 2.6 : (hasSel ? 1.1 : 1.55);
 
@@ -14347,7 +14352,7 @@
             datasets: [{
               label: '산업 강도',
               data: groups.map(d => ({ x: d.score, y: d.delta, meta: d })),
-              backgroundColor: groups.map(d => d.delta > 0 ? '#F04452' : (d.delta < 0 ? '#2F7CF6' : '#9ca3af')),
+              backgroundColor: groups.map(d => (Number(d.score) >= 50 && Number(d.delta) >= 0) ? '#F04452' : ((Number(d.score) < 50 && Number(d.delta) >= 0) ? '#10b981' : ((Number(d.score) >= 50 && Number(d.delta) < 0) ? '#f59e0b' : '#2F7CF6'))),
               borderColor: groups.map(d => indUiState.selectedGroup === d.name ? '#fbbf24' : 'transparent'),
               borderWidth: groups.map(d => indUiState.selectedGroup === d.name ? 2.5 : 0),
               pointRadius: groups.map(d => indUiState.selectedGroup === d.name ? 7 : 5.5),
