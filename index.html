@@ -5387,9 +5387,15 @@
         <div id="macro-verdict-banner" class="p-3.5 rounded-xl border bg-[var(--bg-canvas)] border-gray-800 flex flex-wrap items-center justify-between gap-3"></div>
         <div id="macro-signals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
         <div class="space-y-2 pt-1 border-t border-gray-800/80">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-gray-200">핵심 거시 8대 지표 한눈에 보기</span>
-            <span class="text-[10px] font-mono text-gray-500"><span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 mr-1 align-middle"></span>주봉 정배열</span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-gray-200">핵심 거시 8대 지표 한눈에 보기</span>
+              <span class="text-[10px] font-mono text-gray-500"><span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 mr-1 align-middle"></span>주봉 정배열</span>
+            </div>
+            <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-[11px] font-mono">
+              <button type="button" id="btn-macro-core-1d" onclick="setMacroCoreChgMode('1d')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1일</button>
+              <button type="button" id="btn-macro-core-1m" onclick="setMacroCoreChgMode('1m')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">1개월</button>
+            </div>
           </div>
           <div id="macro-core-ticker-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono"></div>
         </div>
@@ -15370,26 +15376,58 @@
           `;
         }).join('');
 
-        // 핵심 거시 8대 지표 퀵 스냅샷 그리드
-        const coreGrid = document.getElementById('macro-core-ticker-grid');
-        if (coreGrid) {
+        // 핵심 거시 8대 지표 퀵 스냅샷 그리드 (기본 1일 전일비 / 1개월 전환)
+        if (!window._macroCoreChgMode) window._macroCoreChgMode = '1d';
+        window._renderMacroCoreTickers = function() {
+          const coreGrid = document.getElementById('macro-core-ticker-grid');
+          if (!coreGrid) return;
+          const mode = window._macroCoreChgMode || '1d';
+          const b1d = document.getElementById('btn-macro-core-1d');
+          const b1m = document.getElementById('btn-macro-core-1m');
+          if (b1d) b1d.className = mode === '1d' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold' : 'px-2 py-0.5 rounded text-gray-400 hover:text-white';
+          if (b1m) b1m.className = mode === '1m' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold' : 'px-2 py-0.5 rounded text-gray-400 hover:text-white';
+
           const coreSpecs = [
-            { id: 'macro-dgs10', label: '미국 10년물', inv: true },
-            { id: 'macro-sp-10y2y', label: '장단기차 (10-2Y)', inv: false },
-            { id: 'macro-dxy', label: '달러인덱스 (DXY)', inv: true },
-            { id: 'macro-vix', label: '공포지수 (VIX)', inv: true },
-            { id: 'macro-hy-oas', label: '하이일드 (HY)', inv: true },
-            { id: 'macro-gold', label: '금 (Gold)', inv: false },
-            { id: 'macro-copper', label: '구리 (Copper)', inv: false },
-            { id: 'macro-wti', label: 'WTI 원유', inv: false }
+            { id: 'macro-dgs10', label: '미국 10년물', inv: true, unit: 'bp' },
+            { id: 'macro-sp-10y2y', label: '장단기차 (10-2Y)', inv: false, unit: 'bp' },
+            { id: 'macro-dxy', label: '달러인덱스 (DXY)', inv: true, unit: 'pct' },
+            { id: 'macro-vix', label: '공포지수 (VIX)', inv: true, unit: 'pct' },
+            { id: 'macro-hy-oas', label: '하이일드 (HY)', inv: true, unit: 'bp' },
+            { id: 'macro-gold', label: '금 (Gold)', inv: false, unit: 'pct' },
+            { id: 'macro-copper', label: '구리 (Copper)', inv: false, unit: 'pct' },
+            { id: 'macro-wti', label: 'WTI 원유', inv: false, unit: 'pct' }
           ];
           coreGrid.innerHTML = coreSpecs.map(cs => {
             const it = mById[cs.id];
             if (!it) return '';
             const isAligned = Boolean(it.aligned || it.badge === '주봉 정배열');
-            const chg = String(it.change1m || '—');
-            const isPos = chg.trim().startsWith('+');
-            const isNeg = chg.trim().startsWith('-');
+            let chg = '—';
+            let chgHint = '';
+            if (mode === '1d') {
+              if (it.change1d) {
+                chg = String(it.change1d);
+                chgHint = '전일비';
+              } else if (Array.isArray(it.weeklySeries) && it.weeklySeries.length >= 2) {
+                const vNow = Number(it.weeklySeries[it.weeklySeries.length - 1].v);
+                const vPrev = Number(it.weeklySeries[it.weeklySeries.length - 2].v);
+                if (Number.isFinite(vNow) && Number.isFinite(vPrev) && vPrev !== 0) {
+                  if (cs.unit === 'bp') {
+                    const bp = Math.round((vNow - vPrev) * 100);
+                    chg = `${bp >= 0 ? '+' : ''}${bp}bp`;
+                  } else {
+                    const pc = ((vNow / vPrev) - 1) * 100;
+                    chg = `${pc >= 0 ? '+' : ''}${pc.toFixed(1)}%`;
+                  }
+                  chgHint = '1주';
+                }
+              }
+            } else {
+              chg = String(it.change1m || '—').replace(/^1개월\s*/, '');
+              chgHint = '1개월';
+            }
+            const cleanSign = chg.trim();
+            const isPos = cleanSign.startsWith('+') && !/^\+0(\.0+)?(bp|%)$/.test(cleanSign);
+            const isNeg = cleanSign.startsWith('-');
             const chgCls = cs.inv
               ? (isPos ? 'text-rose-400' : (isNeg ? 'text-emerald-400' : 'text-gray-400'))
               : (isPos ? 'text-red-400' : (isNeg ? 'text-blue-400' : 'text-gray-400'));
@@ -15401,12 +15439,17 @@
                 </div>
                 <div class="flex items-baseline justify-between gap-1">
                   <span class="text-sm font-extrabold text-white">${fmtStrComma(it.current || '—')}</span>
-                  <span class="text-[10px] font-bold ${chgCls}">${escapeHtml(chg)}</span>
+                  <span class="text-[10px] font-bold ${chgCls}" title="${chgHint}">${chgHint === '1주' ? '<span class="text-gray-500 font-normal mr-0.5">1주</span>' : ''}${escapeHtml(chg)}</span>
                 </div>
               </button>
             `;
           }).join('');
-        }
+        };
+        window.setMacroCoreChgMode = function(m) {
+          window._macroCoreChgMode = (m === '1m') ? '1m' : '1d';
+          if (typeof window._renderMacroCoreTickers === 'function') window._renderMacroCoreTickers();
+        };
+        window._renderMacroCoreTickers();
       }
 
       // 4. Instantiate TradingView Lightweight Charts for each of the 24 macro items
