@@ -12227,46 +12227,110 @@
       const _rBox = document.getElementById('thermo-radar-box');
       if (_rBox && Array.isArray(_thAxes) && _thAxes.length >= 3) {
         const n = _thAxes.length;
-        const rcx = 160, rcy = 108, maxR = 76;
+        const _rDay = (typeof state !== 'undefined' && state.themeMode === 'day');
+        const rcx = 152, rcy = 114, maxR = 80;
         const pt = (idx, pct) => {
           const a = -Math.PI / 2 + (2 * Math.PI * idx) / n;
           const rr = (Math.max(0, Math.min(100, pct)) / 100) * maxR;
           return [rcx + Math.cos(a) * rr, rcy + Math.sin(a) * rr];
         };
-        const rings = [25, 50, 75, 100].map(lv => {
+        const _ringFill = (lv) => {
+          if (lv === 100) return _rDay ? 'rgba(241,245,249,0.72)' : 'rgba(30,41,59,0.42)';
+          if (lv === 75) return _rDay ? 'rgba(248,250,252,0.82)' : 'rgba(15,23,42,0.34)';
+          if (lv === 50) return _rDay ? 'rgba(226,232,240,0.42)' : 'rgba(30,41,59,0.48)';
+          return _rDay ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.55)';
+        };
+        const rings = [100, 75, 50, 25].map(lv => {
           const pts = Array.from({ length: n }, (_, i) => pt(i, lv).map(v => v.toFixed(1)).join(',')).join(' ');
-          return `<polygon points="${pts}" fill="none" stroke="rgba(148,163,184,${lv === 50 ? '0.32' : '0.16'})" stroke-width="${lv === 50 ? '1.2' : '1'}" ${lv === 50 ? 'stroke-dasharray="3 3"' : ''}/>`;
+          const sw = lv === 50 ? '1.3' : (lv === 100 ? '1.15' : '0.9');
+          const sc = lv === 50
+            ? (_rDay ? 'rgba(100,116,139,0.52)' : 'rgba(148,163,184,0.48)')
+            : (_rDay ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.18)');
+          return `<polygon points="${pts}" fill="${_ringFill(lv)}" stroke="${sc}" stroke-width="${sw}" ${lv === 50 ? 'stroke-dasharray="3.5 3"' : ''}/>`;
         }).join('');
         const spokes = _thAxes.map((_, i) => {
           const [x2, y2] = pt(i, 100);
-          return `<line x1="${rcx}" y1="${rcy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>`;
+          return `<line x1="${rcx}" y1="${rcy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${_rDay ? 'rgba(148,163,184,0.32)' : 'rgba(148,163,184,0.2)'}" stroke-width="1"/>`;
         }).join('');
         const dataPts = _thAxes.map((ax, i) => pt(i, Number(ax.score) || 0));
         const polyStr = dataPts.map(xy => xy.map(v => v.toFixed(1)).join(',')).join(' ');
-        const fillCol = Number(scoreVal) >= 70 ? 'rgba(240,68,82,0.28)' : (Number(scoreVal) <= 30 ? 'rgba(47,124,246,0.28)' : 'rgba(56,189,248,0.24)');
-        const strokeCol = Number(scoreVal) >= 70 ? '#F04452' : (Number(scoreVal) <= 30 ? '#2F7CF6' : '#38bdf8');
+        const _scNum = Number(scoreVal) || 50;
+        const _gradC1 = _scNum >= 70 ? '#F04452' : (_scNum <= 30 ? '#2F7CF6' : '#2F7CF6');
+        const _gradC2 = _scNum >= 70 ? '#f59e0b' : (_scNum <= 30 ? '#06b6d4' : '#06b6d4');
+        const _gradC3 = _scNum >= 70 ? '#fb7185' : (_scNum <= 30 ? '#38bdf8' : '#f59e0b');
+        const _nodeCol = (v) => v >= 70 ? '#F04452' : (v <= 30 ? '#2F7CF6' : '#0ea5e9');
+        const _nodeSoft = (v) => v >= 70 ? 'rgba(240,68,82,0.22)' : (v <= 30 ? 'rgba(47,124,246,0.22)' : 'rgba(14,165,233,0.22)');
+        const _nodeStroke = _rDay ? '#ffffff' : '#0f172a';
         const dotsAndLabels = _thAxes.map((ax, i) => {
           const [dx, dy] = dataPts[i];
-          const [lx, ly] = pt(i, 124);
+          const [lx, ly] = pt(i, 123);
           const scN = Math.round(Number(ax.score) || 0);
           const shortNm = String(ax.name || '').replace(/^\d+\.\s*/, '').split('(')[0].trim();
-          const anchor = Math.abs(lx - rcx) < 12 ? 'middle' : (lx > rcx ? 'start' : 'end');
-          const dCol = scN >= 70 ? '#fb7185' : (scN <= 30 ? '#60a5fa' : '#38bdf8');
+          const anchor = Math.abs(lx - rcx) < 14 ? 'middle' : (lx > rcx ? 'start' : 'end');
+          const dCol = _nodeCol(scN);
+          const yOff = i === 0 ? -7 : (ly > rcy + 30 ? 8 : 1);
           return `
-            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4" fill="${dCol}" stroke="#0f172a" stroke-width="1.5"/>
-            <text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}" fill="${(typeof state !== 'undefined' && state.themeMode === 'day') ? '#334155' : '#cbd5e1'}" font-size="10.5" font-weight="600" text-anchor="${anchor}">${escapeHtml(shortNm)}</text>
-            <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" fill="${dCol}" font-size="10.5" font-family="monospace" font-weight="700" text-anchor="${anchor}">${scN}</text>`;
+            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="8" fill="${_nodeSoft(scN)}"/>
+            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4.3" fill="${dCol}" stroke="${_nodeStroke}" stroke-width="1.8"/>
+            <text x="${lx.toFixed(1)}" y="${(ly + yOff).toFixed(1)}" fill="${_rDay ? '#334155' : '#cbd5e1'}" font-size="10.2" font-weight="700" text-anchor="${anchor}">${escapeHtml(shortNm)}</text>
+            <text x="${lx.toFixed(1)}" y="${(ly + yOff + 11.5).toFixed(1)}" fill="${dCol}" font-size="10.5" font-family="monospace" font-weight="800" text-anchor="${anchor}">${scN}°</text>`;
+        }).join('');
+        const _midTickY = (rcy - maxR * 0.5 + 3).toFixed(1);
+        const _axisBarsHtml = _thAxes.map((ax) => {
+          const scN = Math.round(Number(ax.score) || 0);
+          const shortNm = String(ax.name || '').replace(/^\d+\.\s*/, '').split('(')[0].trim();
+          const wtTxt = ax.weight ? String(ax.weight) : '';
+          const barBg = scN >= 70
+            ? 'linear-gradient(90deg,#f59e0b,#F04452)'
+            : (scN <= 30 ? 'linear-gradient(90deg,#2F7CF6,#38bdf8)' : 'linear-gradient(90deg,#06b6d4,#38bdf8)');
+          const txtCol = scN >= 70 ? 'text-rose-500' : (scN <= 30 ? 'text-blue-500' : 'text-sky-500');
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-semibold text-gray-300 truncate">${escapeHtml(shortNm)}${wtTxt ? ` <span class="text-[10px] text-gray-500 font-normal">${escapeHtml(wtTxt)}</span>` : ''}</span>
+                <span class="font-mono font-bold tabular-nums ${txtCol} shrink-0">${scN}°</span>
+              </div>
+              <div class="relative w-full h-1.5 rounded-full overflow-hidden" style="background-color:var(--thermo-bar-track)">
+                <div class="h-full rounded-full transition-all" style="width:${Math.max(4, Math.min(100, scN))}%;background:${barBg}"></div>
+                <span class="absolute top-0 bottom-0 left-1/2 w-[1px] bg-gray-400/50" aria-hidden="true"></span>
+              </div>
+            </div>`;
         }).join('');
         _rBox.innerHTML = `
-          <div class="w-full flex items-center justify-between text-[11px] text-gray-400 px-1 mb-1">
-            <span class="font-semibold text-gray-300">체온계 ${n}대 축 균형 레이더</span>
-            <span class="font-mono">점선 = 중립 50</span>
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400 px-0.5 mb-2">
+            <span class="font-bold text-gray-200">체온계 ${n}대 축 균형 레이더</span>
+            <div class="flex items-center gap-2.5 text-[10px] font-mono">
+              <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block"></i>차가움</span>
+              <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-sky-400 inline-block"></i>중립</span>
+              <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block"></i>과열</span>
+              <span class="text-gray-500">· 점선 50</span>
+            </div>
           </div>
-          <svg viewBox="0 0 320 218" class="w-full max-w-[350px] overflow-visible" aria-hidden="true">
-            ${rings}${spokes}
-            <polygon points="${polyStr}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2.2" stroke-linejoin="round"/>
-            ${dotsAndLabels}
-          </svg>`;
+          <div class="w-full grid grid-cols-1 sm:grid-cols-[1.18fr_0.82fr] items-center gap-3 my-auto">
+            <svg viewBox="0 0 304 228" class="w-full max-w-[300px] mx-auto overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="mmRadarStroke" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="${_gradC1}"/>
+                  <stop offset="55%" stop-color="${_gradC2}"/>
+                  <stop offset="100%" stop-color="${_gradC3}"/>
+                </linearGradient>
+                <radialGradient id="mmRadarFill" cx="50%" cy="46%" r="58%">
+                  <stop offset="0%" stop-color="${_gradC2}" stop-opacity="${_rDay ? '0.16' : '0.22'}"/>
+                  <stop offset="100%" stop-color="${_gradC1}" stop-opacity="${_rDay ? '0.32' : '0.42'}"/>
+                </radialGradient>
+                <filter id="mmRadarGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="${_gradC2}" flood-opacity="${_rDay ? '0.24' : '0.38'}"/>
+                </filter>
+              </defs>
+              ${rings}${spokes}
+              <text x="${(rcx + 3).toFixed(1)}" y="${_midTickY}" fill="${_rDay ? '#94a3b8' : '#64748b'}" font-size="8.5" font-family="monospace">50</text>
+              <polygon points="${polyStr}" fill="url(#mmRadarFill)" stroke="url(#mmRadarStroke)" stroke-width="2.6" stroke-linejoin="round" filter="url(#mmRadarGlow)"/>
+              ${dotsAndLabels}
+            </svg>
+            <div class="w-full space-y-2.5 sm:pl-3 sm:border-l border-gray-800/70">
+              ${_axisBarsHtml}
+            </div>
+          </div>`;
       }
 
       document.getElementById('thermometer-axes-list').innerHTML = _thAxes.map(ax => {
