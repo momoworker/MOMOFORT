@@ -3211,7 +3211,10 @@ def _parse_dramexchange_html(html_text: str) -> list:
     # DRAMeXchange 테이블 행은 Item | Daily High | Daily Low | Session High | Session Low | Session Avg | Session Change 구조
     cur_cat = "DRAM"
     # 태그 기준 토큰 분할
-    blocks = re.split(r"(?i)(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price)", html_text)
+    blocks = re.split(
+        r"(?i)(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price|PC-Client OEM SSD Contract Price|SSD Street Price|Memory Card Price|eMMC Contract Price)",
+        html_text,
+    )
     for blk in blocks:
         low = blk.lower().strip()
         if low == "dram spot price":
@@ -3223,13 +3226,27 @@ def _parse_dramexchange_html(html_text: str) -> list:
         if "flash spot price" in low:
             cur_cat = "NAND"
             continue
+        if "oem ssd contract price" in low:
+            cur_cat = "SSD_CONTRACT"
+            continue
+        if low in ("ssd street price", "memory card price", "emmc contract price"):
+            cur_cat = "SKIP"
+            continue
+        if cur_cat == "SKIP":
+            continue
+        sec_date = ""
+        if cur_cat == "SSD_CONTRACT":
+            dm = re.search(r"([A-Z][a-z]{2}\.?\s*\d{1,2}\s+\d{4})", blk[:300])
+            if dm:
+                sec_date = dm.group(1).strip()
         for tr in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", blk):
             tds = [re.sub(r"(?is)<[^>]+>", " ", td).strip() for td in re.findall(r"(?is)<td[^>]*>(.*?)</td>", tr)]
             tds = [re.sub(r"\s+", " ", x).strip() for x in tds]
-            if len(tds) < 6:
+            min_cols = 4 if cur_cat == "SSD_CONTRACT" else 6
+            if len(tds) < min_cols:
                 continue
             name = tds[0]
-            if not re.search(r"(?i)(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB)", name):
+            if not re.search(r"(?i)(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB|TB|mSATA|PCIe)", name):
                 continue
             if "item" in name.lower() or "high" in name.lower():
                 continue
@@ -3237,13 +3254,15 @@ def _parse_dramexchange_html(html_text: str) -> list:
                 nums = []
                 for cell in tds[1:]:
                     c_clean = cell.replace(",", "").replace("%", "").replace("$", "").strip()
-                    # [v76.2_fix] 마지막 'History' 셀은 차트 아이콘(비숫자)이라 float() 예외로
-                    # 행 전체가 버려지던 문제 수정 → 숫자가 아닌 셀은 건너뛰고 숫자만 모음
                     try:
                         nums.append(float(c_clean))
                     except ValueError:
                         continue
-                if len(nums) >= 6:
+                if cur_cat == "SSD_CONTRACT":
+                    if len(nums) < 3:
+                        continue
+                    d_high, d_low, avg, chg = nums[0], nums[1], nums[2], None
+                elif len(nums) >= 6:
                     d_high, d_low, avg, chg = nums[0], nums[1], nums[4], nums[5]
                 elif len(nums) >= 5:
                     d_high, d_low, avg, chg = nums[0], nums[1], nums[3], nums[4]
@@ -3251,14 +3270,17 @@ def _parse_dramexchange_html(html_text: str) -> list:
                     continue
                 if avg <= 0:
                     continue
-                items.append({
+                row_obj = {
                     "category": cur_cat,
                     "name": name[:60],
                     "high": round(d_high, 3),
                     "low": round(d_low, 3),
                     "avg": round(avg, 3),
-                    "changePct": round(chg, 2),
-                })
+                    "changePct": round(chg, 2) if chg is not None else None,
+                }
+                if sec_date:
+                    row_obj["date"] = sec_date
+                items.append(row_obj)
             except Exception:
                 continue
     # 중복 제거
@@ -3311,13 +3333,36 @@ def fetch_memory_spot_data(prev_data: dict = None) -> dict:
     except Exception as e:
         print(f"[Memory Spot] FRED 반도체 PPI 경고: {e}")
 
-    print(f"[Memory Spot] DRAMeXchange 현물가 {len(items)}종 + 반도체 PPI {len(ppi_series)}주 갱신 완료")
+    # 월말 공식 고정거래가격(Contract) 벤치마크 (DRAMeXchange 월말 발표 기준 · 기존 최신값 유지)
+    default_contract = {
+        "asOf": "2026-11",
+        "source": "DRAMeXchange 월말 공식 발표",
+        "ddr4_8gb": {
+            "name": "PC용 DDR4 8Gb (1Gx8)",
+            "price": 28.00,
+            "prevPrice": 27.50,
+            "momPct": 1.8,
+            "note": "사상 최고치 경신 · 상승폭 둔화",
+        },
+        "nand_128gb": {
+            "name": "낸드 128Gb (16Gx8 MLC)",
+            "price": 28.20,
+            "prevPrice": 30.61,
+            "momPct": -8.0,
+            "note": "23개월 만에 첫 하락 전환",
+        },
+    }
+    prev_cb = prev_data.get("contractBench") if isinstance(prev_data.get("contractBench"), dict) else {}
+    contract_bench = prev_cb if str(prev_cb.get("asOf") or "") > default_contract["asOf"] else default_contract
+
+    print(f"[Memory Spot] DRAMeXchange 현물·고정가 {len(items)}종 + 반도체 PPI {len(ppi_series)}주 갱신 완료")
     return {
         "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
         "source": "DRAMeXchange (TrendForce) · FRED PCU334413334413",
         "items": items,
         "history": history,
         "ppiSeries": ppi_series,
+        "contractBench": contract_bench,
     }
 
 def fetch_ai_token_index(prev_data: dict = None) -> dict:
