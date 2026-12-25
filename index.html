@@ -32064,38 +32064,35 @@
       if (ms && (Array.isArray(ms.bothTop) || Array.isArray(ms.foreignTop) || Array.isArray(ms.instTop))) {
         const list = mTab === 'foreign' ? (ms.foreignTop || []) : (mTab === 'inst' ? (ms.instTop || []) : (ms.bothTop || []));
         const rowsHtml = !list.length
-          ? '<p class="text-xs text-gray-400 py-2">해당 조건의 순매수 상위 종목이 없습니다.</p>'
-          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${list.slice(0, 10).map((r, idx) => {
+          ? '<p class="text-xs text-gray-400 py-1.5">해당 조건의 순매수 상위 종목이 없습니다.</p>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">${list.slice(0, 10).map((r, idx) => {
               const chg = Number(r.changeRate || 0);
               const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
               const stObj = r.stockId ? (STOCKS_DATA || []).find(x => x.id === r.stockId) : (typeof findStockAnyPoolV77 === 'function' ? findStockAnyPoolV77(r.code) : null);
               const clickAction = stObj
                 ? `openStockDetailView('${stObj.id}')`
                 : `window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener,noreferrer')`;
-              const buySub = mTab === 'both'
-                ? `외인 +${Math.round(Number(r.foreignEok || 0)).toLocaleString('ko-KR')}억 · 기관 +${Math.round(Number(r.instEok || 0)).toLocaleString('ko-KR')}억`
-                : `${mTab === 'foreign' ? '외국인' : '기관'} 순매수 +${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억원`;
-              return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer p-3 rounded-xl bg-[var(--bg-canvas)] hover:bg-[#141b26] border border-gray-800 transition flex items-center justify-between gap-2">
-                <div class="min-w-0 space-y-1">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="text-[11px] font-mono text-gray-500 w-4 shrink-0">${idx + 1}</span>
-                    <span class="text-xs font-bold text-white truncate">${escapeHtml(r.name)}</span>
-                    ${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}
-                    <span class="text-[10px] font-mono text-gray-500 shrink-0">${escapeHtml(r.market || '')}</span>
-                  </div>
-                  <div class="text-[11px] font-mono text-emerald-400 pl-5 truncate">${buySub}</div>
+              const buyCompact = mTab === 'both'
+                ? `<span class="text-[11px] font-mono text-gray-400">외<span class="text-emerald-400 font-semibold">+${Math.round(Number(r.foreignEok || 0)).toLocaleString('ko-KR')}</span>·기<span class="text-emerald-400 font-semibold">+${Math.round(Number(r.instEok || 0)).toLocaleString('ko-KR')}</span>억</span>`
+                : `<span class="text-[11px] font-mono text-emerald-400 font-semibold">+${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억</span>`;
+              return `<div role="button" tabindex="0" title="${escapeHtml((r.market ? r.market + ' · ' : '') + r.name)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer py-1.5 px-2 rounded-lg hover:bg-gray-800/40 border-b border-gray-800/60 transition flex items-center justify-between gap-2">
+                <div class="min-w-0 flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono text-gray-500 w-4 text-right shrink-0">${idx + 1}</span>
+                  <span class="text-xs font-semibold text-white truncate">${escapeHtml(r.name)}</span>
+                  ${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}
                 </div>
-                <div class="text-right font-mono shrink-0">
-                  <div class="text-xs font-bold ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(2)}%</div>
-                  <div class="text-[10px] text-gray-400">${Number(r.price || 0).toLocaleString('ko-KR')}원</div>
+                <div class="flex items-center gap-2.5 shrink-0 font-mono tabular-nums">
+                  ${buyCompact}
+                  <span class="text-[11px] text-gray-400 w-[62px] text-right hidden sm:inline">${Number(r.price || 0).toLocaleString('ko-KR')}원</span>
+                  <span class="text-xs font-bold w-[54px] text-right ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(2)}%</span>
                 </div>
               </div>`;
             }).join('')}</div>`;
-        marketTopHtml = `<div class="space-y-2.5 pb-4 border-b border-gray-800/80">
+        marketTopHtml = `<div class="space-y-1.5 pb-3 border-b border-gray-800/70">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <h3 class="text-sm font-bold text-white">코스피·코스닥 전체 외국인·기관 순매수 상위</h3>
-              <p class="text-[11px] text-gray-400 font-mono">${escapeHtml(ms.universeRule || '시총 2,000억+ 코스피·코스닥 전체')} · 기준 ${escapeHtml(ms.asOf || '-')}</p>
+              <span class="text-[11px] text-gray-500 font-mono">${escapeHtml(ms.universeRule || '시총 2,000억+')} · ${escapeHtml(ms.asOf || '-')}</span>
             </div>
             <div class="inline-flex rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800">
               ${mBtn('both', '외인·기관 양매수')}
@@ -32106,11 +32103,9 @@
           ${rowsHtml}
         </div>`;
       } else {
-        marketTopHtml = `<div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-xs font-bold text-white">코스피·코스닥 전체 외국인·기관 순매수 상위</h3>
-            <p class="text-[11px] text-gray-400">다음 자동 데이터 갱신 완료 시 시총 2,000억+ 전 시장 양매수·외인·기관 TOP 10이 자동 표시됩니다.</p>
-          </div>
+        marketTopHtml = `<div class="py-2 px-2.5 rounded-lg bg-[var(--bg-canvas)] border border-gray-800/80 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-white">코스피·코스닥 전체 외국인·기관 순매수 상위</h3>
+          <span class="text-[11px] text-gray-400">다음 자동 데이터 갱신 시 TOP 10이 표시됩니다.</span>
         </div>`;
       }
 
@@ -32125,41 +32120,41 @@
         .slice(0, 10);
 
       const radarHtml = !enriched.length
-        ? `<div class="space-y-2">
+        ? `<div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-bold text-white">전체 추적 풀 연속 순매수 · 선행수급 레이더</h3>
-              <span class="text-[11px] text-gray-500 font-mono">전체 ${pool.length}종목 스캔</span>
+              <span class="text-[11px] text-gray-500 font-mono">${pool.length}종목 스캔</span>
             </div>
             <p class="text-xs text-gray-400">집계된 연속 순매수 주목 종목이 아직 없습니다.</p>
           </div>`
-        : `<div class="space-y-2.5">
+        : `<div class="space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-white">전체 추적 풀 연속 순매수 · 선행수급 레이더</h3>
-              <span class="text-[11px] text-gray-400 font-mono">전체 ${pool.length}종목 중 상위 ${enriched.length}종목 (주도주 + 선행수급)</span>
+              <span class="text-[11px] text-gray-500 font-mono">${pool.length}종목 중 상위 ${enriched.length}</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
               ${enriched.map(({ s }) => {
                 const chg = Number(s.changePct || 0);
                 const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
                 const nw = s.latestNews && s.latestNews.title
-                  ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-1.5 text-[11px] text-gray-300 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
+                  ? `<a href="${escapeHtml(s.latestNews.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="block mt-0.5 text-[11px] text-gray-400 hover:text-blue-400 truncate"><span class="text-amber-400 font-semibold mr-1">뉴스</span>${escapeHtml(decodeNewsText(s.latestNews.title))}</a>`
                   : '';
-                return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${s.id}')" class="cursor-pointer p-3 rounded-xl bg-[var(--bg-canvas)] hover:bg-[#141b26] border border-gray-800 transition">
+                return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="openStockDetailView('${s.id}')" class="cursor-pointer py-1.5 px-2 rounded-lg hover:bg-gray-800/40 border-b border-gray-800/60 transition">
                   <div class="flex items-center justify-between gap-2">
-                    <div class="min-w-0 flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-white truncate">${escapeHtml(s.name)}</span>
+                    <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-semibold text-white truncate">${escapeHtml(s.name)}</span>
                       ${_stageTagHtmlV8115(s.stage)}
+                      ${buildSupplyStreakBadgesHtml(s)}
                     </div>
-                    <div class="font-mono text-xs font-bold ${chgCls} shrink-0">${s.changeText || ((chg >= 0 ? '+' : '') + chg.toFixed(2) + '%')}</div>
+                    <div class="font-mono tabular-nums text-xs font-bold ${chgCls} shrink-0">${s.changeText || ((chg >= 0 ? '+' : '') + chg.toFixed(2) + '%')}</div>
                   </div>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1">${buildSupplyStreakBadgesHtml(s)}</div>
                   ${nw}
                 </div>`;
               }).join('')}
             </div>
           </div>`;
 
-      el.innerHTML = `<div class="space-y-4">${marketTopHtml}${radarHtml}</div>`;
+      el.innerHTML = `<div class="space-y-3">${marketTopHtml}${radarHtml}</div>`;
     }
 
     // -------------------------------------------------------------------------
