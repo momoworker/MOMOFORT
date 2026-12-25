@@ -4133,7 +4133,7 @@
             <div id="thermo-big-degree" class="text-2xl sm:text-3xl font-extrabold font-mono mm-thermo-neutral">49.8°</div>
           </div>
         </div>
-        <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-[0.76fr_1.24fr] gap-4 items-stretch">
+        <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
           <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
         </div>
@@ -12833,7 +12833,7 @@
           ? 'bg-blue-500/15 border-blue-500/40 text-blue-300'
           : (sc >= 70 ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : 'bg-gray-800 border-gray-700 text-gray-200');
         _gBox.innerHTML = `
-          <svg viewBox="0 0 260 148" class="w-full max-w-[330px] overflow-visible" aria-hidden="true">
+          <svg viewBox="0 0 260 148" class="w-full max-w-[360px] overflow-visible" aria-hidden="true">
             <defs>
               <linearGradient id="mmThermoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#2F7CF6"/>
