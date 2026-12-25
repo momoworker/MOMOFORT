@@ -2818,7 +2818,24 @@
       border-color: #e2e8f0 !important;
     }
 
-  </style>
+  
+    /* [v82.30] 전체 탭 세로 간격 14px 단일 규격 통일 (hidden/빈 요소 유령 margin-top 완전 차단) */
+    [id^="view-"]:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+    }
+    [id^="view-"] > * {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+    }
+    [id^="view-"] > :empty {
+      display: none !important;
+    }
+    main > [id^="view-"]:not(.hidden) + [id^="view-"]:not(.hidden) {
+      margin-top: 0.875rem;
+    }
+</style>
 <script>
 // [v80.92] Global Commercial Line SVG Icon Helper (Lucide 1.9px .m-ico & .m-dot)
 (function(){
@@ -3106,7 +3123,7 @@
   </section>
 
   <!-- Main Viewport-Wide Container -->
-  <main class="flex-1 w-full max-w-[1360px] mx-auto px-3 sm:px-6 pt-2 pb-5 sm:py-4">
+  <main class="flex-1 w-full max-w-[1360px] mx-auto px-3 sm:px-6 pt-3.5 pb-6">
     <!-- [v80.95] 데이터 업데이트 실패 가시화 경고 배너 (마지막 성공 이후 실패 존재 시에만 노출) -->
     <div id="update-failure-banner" class="hidden mb-3 rounded-xl bg-rose-500/12 border border-rose-500/45 px-3.5 py-2.5 text-xs font-sans flex flex-wrap items-center justify-between gap-2" role="alert">
       <div class="flex items-start sm:items-center gap-2 min-w-0">
