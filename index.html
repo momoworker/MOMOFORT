@@ -4146,8 +4146,8 @@
           </div>
         </div>
         <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-          <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
-          <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
+          <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[280px]"></div>
+          <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[280px]"></div>
         </div>
       </div>
 
@@ -12331,7 +12331,7 @@
       const _ny = (_cy - Math.sin(_fgAng) * 74).toFixed(1);
       const _fgGradId = 'mmFgGrad_' + String(m.country || m.marketTitle || 'KR').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
       const fgDialSvg = `
-        <svg viewBox="0 0 260 148" class="w-full max-w-[300px] mx-auto overflow-visible" aria-hidden="true">
+        <svg viewBox="0 0 260 148" class="w-full max-w-[290px] mx-auto overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="${_fgGradId}" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stop-color="#2F7CF6"/>
@@ -12848,7 +12848,7 @@
           ? 'bg-blue-500/15 border-blue-500/40 text-blue-300'
           : (sc >= 70 ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : 'bg-gray-800 border-gray-700 text-gray-200');
         _gBox.innerHTML = `
-          <svg viewBox="0 0 260 148" class="w-full max-w-[360px] overflow-visible" aria-hidden="true">
+          <svg viewBox="0 0 260 148" class="w-full max-w-[290px] overflow-visible" aria-hidden="true">
             <defs>
               <linearGradient id="mmThermoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#2F7CF6"/>
@@ -12955,7 +12955,7 @@
             </div>
           </div>
           <div class="w-full flex-1 flex items-center justify-center py-1">
-            <svg viewBox="0 0 420 304" class="w-full max-w-[490px] mx-auto overflow-visible" aria-hidden="true">
+            <svg viewBox="0 0 420 304" class="w-full max-w-[410px] mx-auto overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id="mmRadarStroke" x1="0%" y1="100%" x2="100%" y2="0%">
                   <stop offset="0%" stop-color="${_gradC1}"/>
