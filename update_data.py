@@ -6828,6 +6828,24 @@ def update_fear_greed_and_thermometer(payload: dict, stage_counts: dict):
                 rows_t = trend_j
             elif isinstance(trend_j, dict):
                 rows_t = trend_j.get("dealTrendInfos") or trend_j.get("result") or trend_j.get("datas") or []
+            # [v82.27] Naver /api/index/KOSPI/trend는 단건 dict 반환 -> KOSPI/price 최근 10거래일 날짜로 ?bizdate=YYYYMMDD 조회
+            if not rows_t:
+                _px_list = _fetch_json_mobile("https://m.stock.naver.com/api/index/KOSPI/price?pageSize=12&page=1", timeout=8)
+                _biz_dates = []
+                if isinstance(_px_list, list):
+                    for _px in _px_list:
+                        if isinstance(_px, dict) and _px.get("localTradedAt"):
+                            _bd = re.sub(r"[^0-9]", "", str(_px.get("localTradedAt")))[:8]
+                            if len(_bd) == 8 and _bd not in _biz_dates:
+                                _biz_dates.append(_bd)
+                _seen_bd = set()
+                for _bd in _biz_dates[:10]:
+                    _dj = _fetch_json_mobile(f"https://m.stock.naver.com/api/index/KOSPI/trend?bizdate={_bd}", timeout=8)
+                    if isinstance(_dj, dict):
+                        _rbd = re.sub(r"[^0-9]", "", str(_dj.get("bizdate") or _bd))[:8]
+                        if len(_rbd) == 8 and _rbd not in _seen_bd:
+                            _seen_bd.add(_rbd)
+                            rows_t.append(_dj)
             valid_rows = []
             for it in rows_t:
                 if not isinstance(it, dict):
