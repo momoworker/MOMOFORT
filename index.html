@@ -4042,41 +4042,54 @@
           <div id="tab-meta-etf" class="tab-meta-bar"></div>
     </div>
 
-    <div id="view-credit" class="hidden space-y-3">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-4">
-        <div>
-          <h2 id="credit-view-title" class="text-base font-bold text-white">신용잔고</h2>
+    <div id="view-credit" class="hidden space-y-4">
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+        <div id="credit-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+              <span id="credit-kicker" class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">LEVERAGE &amp; LIQUIDITY COCKPIT · 금투협(KOFIA) T+2</span>
+              <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                <h2 id="credit-view-title" class="text-base sm:text-lg font-bold text-white">시장 잔고 · 레버리지 체력 진단</h2>
+                <span id="credit-asof-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[var(--bg-canvas)] border border-gray-800 text-gray-400"></span>
+              </div>
+            </div>
+            <div id="credit-status-pill" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 shrink-0">레버리지 안정</div>
+          </div>
+          <p id="credit-verdict-text" class="text-xs text-gray-300 leading-relaxed bg-[var(--bg-canvas)] border border-gray-800/80 rounded-xl px-3.5 py-2.5"></p>
         </div>
 
-        <div id="credit-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        <div id="credit-kpi-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
 
-        <!-- 신용잔고 추이 시각화 -->
-        <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 p-3.5 space-y-2">
+        <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 p-3.5 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div id="credit-chart-title" class="text-xs font-bold text-white">신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)</div>
-            <div id="credit-gauge-pill" class="text-[11px] font-mono text-gray-400">전고점(38.6조) 대비 위험도</div>
+            <div id="credit-chart-title" class="text-xs sm:text-sm font-bold text-white">신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)</div>
+            <div id="credit-gauge-pill" class="text-[11px] font-mono text-gray-400"></div>
           </div>
-          <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden">
-            <div id="credit-peak-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 transition-all" style="width: 65%"></div>
-          </div>
+          <div id="credit-chart-summary-chips" class="flex flex-wrap items-center gap-2 text-[11px] font-mono"></div>
           <div class="relative h-64 w-full pt-1">
             <canvas id="creditTrendChart"></canvas>
           </div>
         </div>
 
-        <div class="overflow-x-auto pt-2">
-          <table class="w-full text-left border-collapse text-xs font-mono">
-            <thead>
-              <tr class="border-b border-gray-800 text-gray-400">
-                <th id="credit-th-date" class="py-2 pr-3">일자</th>
-                <th id="credit-th-total" class="py-2 pr-3">전체</th>
-                <th id="credit-th-sub1" class="py-2 pr-3">코스피</th>
-                <th id="credit-th-sub2" class="py-2 pr-3">코스닥</th>
-                <th id="credit-th-diff" class="py-2">증감</th>
-              </tr>
-            </thead>
-            <tbody id="credit-table-body" class="divide-y divide-gray-800/70"></tbody>
-          </table>
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <span id="credit-table-caption" class="text-xs font-bold text-gray-300">일별 신용융자 잔고 내역</span>
+            <button type="button" id="btn-credit-toggle-rows" onclick="toggleCreditAllRows()" class="hidden px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] hover:bg-gray-800 border border-gray-800 text-[11px] font-semibold text-gray-300 transition"></button>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-gray-800/80 bg-[var(--bg-canvas)]">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead>
+                <tr class="border-b border-gray-800 text-gray-400 bg-[var(--bg-surface)]/60">
+                  <th id="credit-th-date" class="py-2.5 px-3">일자</th>
+                  <th id="credit-th-total" class="py-2.5 px-3">전체</th>
+                  <th id="credit-th-sub1" class="py-2.5 px-3">코스피</th>
+                  <th id="credit-th-sub2" class="py-2.5 px-3">코스닥</th>
+                  <th id="credit-th-diff" class="py-2.5 px-3">증감 (강도)</th>
+                </tr>
+              </thead>
+              <tbody id="credit-table-body" class="divide-y divide-gray-800/70"></tbody>
+            </table>
+          </div>
         </div>
       </div>
           <div id="tab-meta-credit" class="tab-meta-bar"></div>
@@ -4199,115 +4212,69 @@
     <!-- 6. MARKET PARTICIPATION & 52W HIGH/LOW TAB (시장 참여도·신고가 통합 고도화) -->
     <!-- =================================================================== -->
     <div id="view-participation" class="hidden space-y-4">
-      <!-- 상단: 시장 참여도(Market Breadth) 개념 안내 & 현재 장세 종합 신호등 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
+      <!-- [v82.30] 상단: 오늘의 매매 결론 1줄 히어로 + 4칸 쉬운 신호 체크판 -->
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-gray-800/80">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-blue-600 text-white">MARKET BREADTH &amp; 52W HIGH-LOW</span>
-              <h2 id="part-view-title" class="text-base sm:text-lg font-bold text-white">시장 참여도 · 52주 신고가/신저가 통합 대시보드</h2>
+            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">MARKET BREADTH COCKPIT · 주도주 폭 &amp; 52주 신고가</span>
+            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+              <h2 id="part-view-title" class="text-base sm:text-lg font-bold text-white">참여도 · 52주 신고가 진단</h2>
+              <span id="part-meta-summary" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[var(--bg-canvas)] border border-gray-800 text-gray-400"></span>
             </div>
           </div>
-          
+          <span id="part-regime-badge" class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold shrink-0"></span>
         </div>
 
-        <!-- 현재 시장 체력 종합 진단 배너 -->
-        <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-amber-500/40 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-mono text-gray-400">현재 시장 체력 판정:</span>
-              <span id="part-regime-badge" class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>소수 종목 쏠림 · 하락 우위 장세</span>
-            </div>
-            <p id="part-regime-summary" class="text-xs text-gray-300 leading-relaxed"></p>
-          </div>
-          <div class="shrink-0 flex flex-col sm:flex-row gap-2 text-xs font-mono">
-            <div class="px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-gray-800 text-center">
-              <div class="text-[12px] text-gray-400">20일 등락비율(ADR)</div>
-              <div id="part-adr-val" class="text-sm font-bold text-amber-300 mt-0.5">76.4%</div>
-            </div>
-            <div class="px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-gray-800 text-center">
-              <div class="text-[12px] text-gray-400">주봉 정배열 비율</div>
-              <div id="part-aligned-val" class="text-sm font-bold text-blue-400 mt-0.5">8.6%</div>
-            </div>
-          </div>
+        <div id="part-action-box" class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-1">
+          <div id="part-action-headline" class="text-sm font-bold text-white"></div>
+          <p id="part-regime-summary" class="text-xs text-gray-400 leading-relaxed"></p>
         </div>
+
+        <!-- 4칸 쉬운 신호 체크판 (단기분위기 · 진짜추세 · 신고가vs신저가 · 매수열기) -->
+        <div id="part-kpi-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
       </div>
 
-      <!-- 중단 1: 3대 핵심 시장 폭(Breadth) 직관적 게이지 카드 -->
-      <div id="part-kpi-cards" class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"></div>
-
-      <!-- 중단 2: 코스피 vs 코스닥 시장별 참여도 비교 & 52주 신고가 주도 종목 바로가기 -->
+      <!-- 중단: 시장별 체력 대결 바 & 52주 신고가 주도주 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <!-- 코스피 vs 코스닥 체력 비교 -->
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 id="part-cmp-title" class="text-sm font-bold text-white">코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교</h3>
-              <p class="text-[13px] text-gray-400">어느 시장에 매수 자금과 추세 정배열 종목이 더 많이 포진해 있는지 비교합니다.</p>
-            </div>
+        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="part-cmp-title" class="text-sm font-bold text-white">코스피 vs 코스닥 체력 대결</h3>
+            <span id="part-cmp-winner" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30"></span>
           </div>
-          <div id="part-market-compare" class="space-y-2.5 text-xs"></div>
+          <div id="part-market-compare" class="space-y-3 text-xs"></div>
         </div>
 
-        <!-- 52주 신고가/돌파 주도 종목 리스트 -->
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-sm font-bold text-white">52주 신고가 권역 · 정배열 돌파 핵심 주도주</h3>
-              <p class="text-[13px] text-gray-400">시장 참여도가 낮을 때도 신고가를 경신·유지하는 진짜 주도주입니다.</p>
-            </div>
+        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white">52주 신고가 근접 주도주</h3>
+            <span class="text-[11px] font-mono text-gray-400">클릭 시 차트</span>
           </div>
           <div id="part-high52-leaders" class="space-y-1.5 text-xs"></div>
         </div>
       </div>
 
-      <!-- 하단 1: 인터랙티브 시계열 차트 2종 (20일선·정배열 비율 추이 & 52주 순신고가 추이) -->
+      <!-- 하단: 시계열 차트 2종 (군더더기 설명 축소) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
+        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-white">중기 시장 폭 추이 (20일선 상회 · 주봉 정배열 비율)</h3>
-              <p class="text-[13px] text-gray-400">20일선 상회 비율이 25% 이하면 과매도 바닥권, 75% 이상이면 단기 과열권입니다.</p>
-            </div>
-            <div class="flex items-center gap-3 text-[13px] font-mono">
-              <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> 20일선 상회(%)</span>
-              <span class="flex items-center gap-1 text-blue-400"><span class="w-2.5 h-0.5 bg-blue-400 inline-block"></span> 주봉 정배열(%)</span>
+            <h3 class="text-sm font-bold text-white">시장 폭 추이 <span class="text-xs font-normal text-gray-400">(20일선 위 · 주봉 정배열)</span></h3>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span>20일선</span>
+              <span class="flex items-center gap-1 text-blue-400"><span class="w-2.5 h-0.5 bg-blue-400 inline-block"></span>정배열</span>
             </div>
           </div>
-          <div class="relative w-full h-[240px] bg-[var(--bg-canvas)] rounded-lg border border-gray-800 overflow-hidden">
+          <div class="relative w-full h-[240px] bg-[var(--bg-canvas)] rounded-xl border border-gray-800 overflow-hidden">
             <div id="tv-breadth-ma-chart" class="w-full h-full"></div>
           </div>
         </div>
 
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
+        <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-white">52주 순신고가 오실레이터 (신고가 비율 - 신저가 비율 %p)</h3>
-              <p class="text-[13px] text-gray-400">0선 위(초록)는 신고가 주도 장세, 0선 아래(빨강)는 신저가 우위 방어 장세입니다.</p>
-            </div>
-            <span id="part-nhnl-cur-badge" class="text-[13px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">현재 -12.1%p</span>
+            <h3 class="text-sm font-bold text-white">52주 순신고가 <span class="text-xs font-normal text-gray-400">(0선 위 강세 · 아래 방어)</span></h3>
+            <span id="part-nhnl-cur-badge" class="text-xs font-mono px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold"></span>
           </div>
-          <div class="relative w-full h-[240px] bg-[var(--bg-canvas)] rounded-lg border border-gray-800 overflow-hidden">
+          <div class="relative w-full h-[240px] bg-[var(--bg-canvas)] rounded-xl border border-gray-800 overflow-hidden">
             <div id="tv-breadth-hl-chart" class="w-full h-full"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 하단 2: 시장 참여도 구간별 실전 매매 행동 지침표 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5 text-xs">
-        <div class="font-bold text-white text-sm">시장 참여도(Breadth) 구간별 실전 매매 활용 가이드</div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-emerald-500/30 space-y-1">
-            <div class="font-bold text-emerald-400"><span class="m-dot m-dot-green" aria-hidden="true"></span>전면 확산 강세장 (20일선 상회 50%↑ · 순신고가 +)</div>
-            <p class="text-gray-300 leading-relaxed">돌파 매매 성공률이 가장 높은 구간입니다. 초입(B등급) 돌파 타점과 진행(확산) 주도주 비중을 적극 확대합니다.</p>
-          </div>
-          <div class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-amber-500/40 space-y-1">
-            <div class="font-bold text-amber-300"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>소수 종목 쏠림장 (20일선 상회 25~45% · 순신고가 -)</div>
-            <p class="text-gray-300 leading-relaxed">어설픈 테마주 돌파는 윗꼬리 후 밀리기 쉽습니다. 27점 만점(기술 12 + 수급 15) 상위 B등급 및 실적(OPM)·수급 동행 종목의 눌림목만 선별합니다.</p>
-          </div>
-          <div class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-blue-500/30 space-y-1">
-            <div class="font-bold text-blue-400"><span class="m-dot m-dot-blue" aria-hidden="true"></span>극단적 과매도 투매장 (20일선 상회 20%↓ · ADR 70%↓)</div>
-            <p class="text-gray-300 leading-relaxed">시장 전체 투매가 나온 바닥 임박 구간입니다. 지수 반등 시 가장 먼저 52주 신고가 근처에서 버틴 정배열 초입 후보를 최우선 매수합니다.</p>
           </div>
         </div>
       </div>
@@ -11507,13 +11474,25 @@
       }
     }
 
+    window._creditShowAllRows = false;
+    function toggleCreditAllRows() {
+      window._creditShowAllRows = !window._creditShowAllRows;
+      renderCreditTab();
+    }
+
     function renderCreditTab() {
       const isUs = state.marketCountry === 'US';
       const c = CREDIT_DATA || {};
 
+      const kickerEl = document.getElementById('credit-kicker');
       const tEl = document.getElementById('credit-view-title');
-      const sEl = document.getElementById('credit-view-subtitle');
+      const asofEl = document.getElementById('credit-asof-badge');
+      const pillEl = document.getElementById('credit-status-pill');
+      const verdictEl = document.getElementById('credit-verdict-text');
       const ctEl = document.getElementById('credit-chart-title');
+      const chipsEl = document.getElementById('credit-chart-summary-chips');
+      const capEl = document.getElementById('credit-table-caption');
+      const toggleBtn = document.getElementById('btn-credit-toggle-rows');
       const thDate = document.getElementById('credit-th-date');
       const thTot = document.getElementById('credit-th-total');
       const thSub1 = document.getElementById('credit-th-sub1');
@@ -11521,109 +11500,336 @@
       const thDiff = document.getElementById('credit-th-diff');
 
       if (isUs) {
-        if (tEl) tEl.textContent = '🇺🇸 미국 신용잔고 (FINRA Margin Debt)';
+        if (kickerEl) kickerEl.textContent = 'US LEVERAGE COCKPIT · FINRA MARGIN DEBT';
+        if (tEl) tEl.textContent = '🇺🇸 미국 시장 잔고 · 마진 부채 진단';
         if (ctEl) ctEl.textContent = '미국 마진 부채 & 고객 예탁금 추이 ($B · 월간 증감)';
+        if (capEl) capEl.textContent = '월별 FINRA 마진 부채 내역';
         if (thDate) thDate.textContent = '기준월';
         if (thTot) thTot.textContent = '마진 부채(Debit)';
         if (thSub1) thSub1.textContent = '현금계좌 예탁금';
         if (thSub2) thSub2.textContent = '신용계좌 예탁금';
         if (thDiff) thDiff.textContent = '월간 증감';
       } else {
-        if (tEl) tEl.textContent = '신용잔고';
+        if (kickerEl) kickerEl.textContent = 'LEVERAGE & LIQUIDITY COCKPIT · 금투협(KOFIA) T+2 공식 통계';
+        if (tEl) tEl.textContent = '시장 잔고 · 레버리지 체력 진단';
         if (ctEl) ctEl.textContent = '신용융자 잔고 추이 (전체 · 코스피 · 코스닥 / 일별 증감)';
+        if (capEl) capEl.textContent = '일별 신용융자 잔고 내역';
         if (thDate) thDate.textContent = '일자';
         if (thTot) thTot.textContent = '전체';
         if (thSub1) thSub1.textContent = '코스피';
         if (thSub2) thSub2.textContent = '코스닥';
-        if (thDiff) thDiff.textContent = '증감';
+        if (thDiff) thDiff.textContent = '증감 (강도)';
       }
+      if (asofEl) asofEl.textContent = c.date ? `기준 ${c.date}` : '';
 
       if (isUs && (!Array.isArray(c.rows) || !c.rows.length)) {
         document.getElementById('credit-kpi-grid').innerHTML = `
           <div class="col-span-full p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-300">
             🇺🇸 미국 FINRA 신용잔고(Margin Debt) 데이터를 준비 중입니다. GitHub Actions에서 <strong>US Daily Data Update</strong> 워크플로우를 한 번 실행하시면 최신 월간 FINRA 마진 부채 데이터가 자동으로 반영됩니다.
           </div>`;
+        if (verdictEl) verdictEl.textContent = '미국 FINRA 마진 부채 월간 통계 수집 대기 중입니다.';
         document.getElementById('credit-table-body').innerHTML = '';
+        if (chipsEl) chipsEl.innerHTML = '';
+        if (toggleBtn) toggleBtn.classList.add('hidden');
         const gPill = document.getElementById('credit-gauge-pill');
         if (gPill) gPill.textContent = 'FINRA 데이터 대기 중';
         if (window._creditChartInst) { try { window._creditChartInst.destroy(); } catch (e) {} }
         return;
       }
 
-      const kpis = isUs ? [
-        { label: `${c.date || ''} 마진 부채`, val: c.totalTrillion || '—' },
-        { label: '1개월 전 대비', val: c.chg1w || '—' },
-        { label: '3개월 전 대비', val: c.chg1m || '—' },
-        { label: '1년 전 대비', val: c.chg1y || '—' },
-        { label: '전고점 대비', val: c.chgPeak || '—' },
-        { label: '전고점', val: c.peakInfo || '—' }
-      ] : [
-        { label: `${c.date || '2026-11-13'} 잔고 (금투협 T+2)`, val: c.totalTrillion || '26.0 조원' },
-        { label: '1주 전 대비', val: c.chg1w || '-8.4%' },
-        { label: '1개월 전 대비', val: c.chg1m || '-19.4%' },
-        { label: '1년 전 대비', val: c.chg1y || '+0.5%' },
-        { label: '전고점 대비', val: c.chgPeak || '-32.7%' },
-        { label: '전고점', val: c.peakInfo || '38.6 조원' },
-        ...(c.depositTrillion ? [{ label: `투자자예탁금 (신용비율 ${c.creditToDepositPct || '—'})`, val: c.depositTrillion }] : []),
-        ...(c.forcedSellEok ? [{ label: '위탁매매 반대매매', val: c.forcedSellEok }] : [])
-      ];
-      const creditGridEl = document.getElementById('credit-kpi-grid');
-      if (creditGridEl) {
-        creditGridEl.className = kpis.length >= 8
-          ? 'grid grid-cols-2 sm:grid-cols-4 gap-2'
-          : 'grid grid-cols-2 sm:grid-cols-3 gap-2';
-        const depRatioNum = parseFloat(String(c.creditToDepositPct || '').replace(/[^0-9.\-]/g, ''));
-        const forcedNum = parseFloat(String(c.forcedSellEok || '').replace(/[^0-9.\-]/g, ''));
-        creditGridEl.innerHTML = kpis.map(k => {
-          let valCls = 'text-white';
-          if (k.label.includes('투자자예탁금') && !isNaN(depRatioNum)) {
-            valCls = depRatioNum >= 40 ? 'text-rose-400' : (depRatioNum >= 35 ? 'text-amber-300' : 'text-emerald-300');
-          } else if (k.label.includes('반대매매') && !isNaN(forcedNum)) {
-            valCls = forcedNum >= 300 ? 'text-rose-400' : (forcedNum >= 150 ? 'text-amber-300' : 'text-white');
-          }
-          const isDep = k.label.includes('투자자예탁금');
-          const subTxt = isDep ? `신용비율 ${c.creditToDepositPct || '—'}` : '';
-          return `
-        <div class="px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">
-          <div class="flex items-baseline justify-between gap-1.5 text-[12px] text-gray-400 leading-tight" title="${escapeHtml(k.label)}">
-            <span class="truncate">${isDep ? '투자자예탁금' : k.label}</span>
-            ${subTxt ? `<span class="text-[11px] text-gray-400 font-mono whitespace-nowrap shrink-0">${subTxt}</span>` : ''}
-          </div>
-          <div class="text-[15px] font-bold font-mono ${valCls} leading-snug mt-0.5">${fmtStrComma(k.val)}</div>
-        </div>`;
-        }).join('');
-      }
-
-      document.getElementById('credit-table-body').innerHTML = (c.rows || []).map(r => {
-        const isNeg = String(r.diff || '').trim().startsWith('-');
-        const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
-        // [v71.7] 코스피·코스닥 분리값이 없을 때 전체×비율로 나눈 추정치에 ≈ 표시
-        const estMark = r.est ? '≈' : '';
-        return `
-          <tr>
-            <td class="py-2 pr-3 text-gray-300">${r.date}</td>
-            <td class="py-2 pr-3 text-white font-bold">${fmtStrComma(r.total)}</td>
-            <td class="py-2 pr-3 text-blue-300">${estMark}${r.kospi}</td>
-            <td class="py-2 pr-3 text-emerald-300">${estMark}${r.kosdaq}</td>
-            <td class="py-2 ${diffCls}">${r.diff}</td>
-          </tr>
-        `;
-      }).join('') + ((c.splitEstimated) ? `<tr><td colspan="5" class="pt-2 text-[11px] text-gray-500">≈ 코스피·코스닥 분리값은 협회 시장별 집계 전 추정치입니다 (전체 잔고는 실측).</td></tr>` : '');
-
       const parseNum = (s) => parseFloat(String(s || '0').replace(/[^0-9.\-]/g, '')) || 0;
+      const rows = Array.isArray(c.rows) ? c.rows : [];
       const curTot = (typeof c.curVal === 'number' && c.curVal > 0) ? c.curVal : parseNum(c.totalTrillion);
       const peakTot = isUs
         ? Math.max(curTot || 1, (typeof c.peakVal === 'number' && c.peakVal > 0) ? c.peakVal : parseNum(c.peakInfo))
         : Math.max(38.6, parseNum(c.peakInfo) || 38.6);
       const ratioPct = Math.max(5, Math.min(100, Math.round((curTot / peakTot) * 100)));
-      const pBar = document.getElementById('credit-peak-bar');
+      const depVal = parseNum(c.depositTrillion);
+      const depAvg1y = parseNum(c.depositAvg1yTrillion);
+      const depChg1yNum = parseNum(c.depositChg1yAvg);
+      const depRatioNum = parseNum(c.creditToDepositPct);
+      const forcedNum = parseNum(c.forcedSellEok);
+
+      const recentDiffs = rows.map(r => (typeof r.diffNum === 'number') ? r.diffNum : parseNum(r.diff));
+      const sum5d = recentDiffs.slice(0, 5).reduce((a, b) => a + b, 0);
+      let streakDir = 0, streakCnt = 0;
+      for (const dv of recentDiffs) {
+        if (dv === 0) break;
+        const dir = dv > 0 ? 1 : -1;
+        if (streakDir === 0) { streakDir = dir; streakCnt = 1; }
+        else if (dir === streakDir) streakCnt++;
+        else break;
+      }
+
+      const isHot = ratioPct >= 85 || (!isUs && (depRatioNum >= 40 || forcedNum >= 300));
+      const isWarn = !isHot && (ratioPct >= 70 || (!isUs && (depRatioNum >= 35 || forcedNum >= 150)));
+      if (pillEl) {
+        if (isHot) {
+          pillEl.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-500/40 bg-rose-500/15 text-rose-300 shrink-0';
+          pillEl.innerHTML = mDot('red') + '과열 · 반대매매 경계';
+        } else if (isWarn) {
+          pillEl.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-500/40 bg-amber-500/15 text-amber-300 shrink-0';
+          pillEl.innerHTML = mDot('yellow') + '중립 · 레버리지 주시';
+        } else {
+          pillEl.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shrink-0';
+          pillEl.innerHTML = mDot('green') + '레버리지 안정';
+        }
+      }
+      if (verdictEl) {
+        if (isUs) {
+          verdictEl.innerHTML = `미국 FINRA 마진 부채는 <strong>${escapeHtml(c.totalTrillion || '—')}</strong>로 전고점 대비 <strong>${ratioPct}%</strong> 구간입니다. (1개월 ${escapeHtml(c.chg1w || '—')} · 1년 ${escapeHtml(c.chg1y || '—')})`;
+        } else {
+          const cashNote = depAvg1y > 0
+            ? (depChg1yNum < -5 ? `다만 예탁금(${c.depositTrillion})이 1년 평균(${c.depositAvg1yTrillion})보다 <strong>${c.depositChg1yAvg}</strong> 낮아 신규 대기자금 유입 여부를 함께 확인하세요.` : `예탁금(${c.depositTrillion})도 1년 평균(${c.depositAvg1yTrillion}) 대비 <strong>${c.depositChg1yAvg}</strong>로 대기 유동성이 양호합니다.`)
+            : '';
+          const riskNote = isHot
+            ? `신용잔고가 전고점의 <strong>${ratioPct}%</strong>(신용비율 ${c.creditToDepositPct || '—'})로 레버리지 부담이 큽니다. 추격 매수보다 방어선 관리가 우선입니다.`
+            : (isWarn
+              ? `신용잔고가 전고점의 <strong>${ratioPct}%</strong>(신용비율 ${c.creditToDepositPct || '—'})로 중립~주의 구간입니다.`
+              : `신용잔고 <strong>${c.totalTrillion || '—'}</strong>(전고점 대비 ${c.chgPeak || '—'}) · 신용비율 <strong>${c.creditToDepositPct || '—'}</strong> · 반대매매 <strong>${c.forcedSellEok || '—'}</strong>로 강제청산 압력이 낮은 안정 구간입니다.`);
+          verdictEl.innerHTML = `${riskNote} ${cashNote}`;
+        }
+      }
+
+      const creditGridEl = document.getElementById('credit-kpi-grid');
+      if (creditGridEl) {
+        const fmtChipVal = (v) => {
+          const s = String(v || '—').trim();
+          const cls = s.startsWith('+') ? 'text-rose-400' : (s.startsWith('-') ? 'text-blue-400' : 'text-gray-300');
+          return `<span class="font-mono font-bold ${cls}">${escapeHtml(s)}</span>`;
+        };
+        if (isUs) {
+          const latestRow = rows[0] || {};
+          const cashV = parseNum(latestRow.kospi || latestRow.cashNum);
+          const marginFreeV = parseNum(latestRow.kosdaq || latestRow.marginFreeNum);
+          const totDepUs = Math.max(1, cashV + marginFreeV);
+          const cashPct = Math.round((cashV / totDepUs) * 100);
+          creditGridEl.innerHTML = `
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-300">마진 부채 &amp; 전고점 비율</span>
+                <span class="text-[11px] font-mono text-gray-400">전고점 ${ratioPct}%</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <span class="text-xl font-extrabold font-mono text-white">${fmtStrComma(c.totalTrillion || '—')}</span>
+                <span class="text-xs font-mono text-gray-400">전고점 ${escapeHtml(c.peakInfo || '—')}</span>
+              </div>
+              <div class="relative w-full h-2.5 rounded-full bg-gray-800 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500" style="width:${ratioPct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] pt-1 border-t border-gray-800/70">
+                <span class="text-gray-400">1개월 ${fmtChipVal(c.chg1w)}</span>
+                <span class="text-gray-400">3개월 ${fmtChipVal(c.chg1m)}</span>
+                <span class="text-gray-400">1년 ${fmtChipVal(c.chg1y)}</span>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-300">현금 vs 신용계좌 예탁금</span>
+                <span class="text-[11px] font-mono text-gray-400">${escapeHtml(latestRow.date || '')}</span>
+              </div>
+              <div class="flex items-baseline justify-between font-mono">
+                <span class="text-sm font-bold text-blue-300">현금 ${escapeHtml(latestRow.kospi || '—')}</span>
+                <span class="text-sm font-bold text-emerald-300">신용 ${escapeHtml(latestRow.kosdaq || '—')}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-gray-800 overflow-hidden flex">
+                <div class="h-full bg-blue-500" style="width:${cashPct}%"></div>
+                <div class="h-full bg-emerald-500" style="width:${100 - cashPct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-gray-400 font-mono">
+                <span>현금계좌 ${cashPct}%</span>
+                <span>신용계좌 ${100 - cashPct}%</span>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-300">전고점 대비 여력</span>
+                <span class="text-[11px] font-mono text-gray-400">월간 추세</span>
+              </div>
+              <div class="text-xl font-extrabold font-mono text-white">${escapeHtml(c.chgPeak || '—')}</div>
+              <div class="text-[11px] text-gray-400 leading-relaxed">최근 연속 흐름: <strong class="${streakDir > 0 ? 'text-rose-400' : 'text-blue-400'}">${streakCnt ? `${streakCnt}개월 연속 ${streakDir > 0 ? '증가' : '감소'}` : '보합'}</strong></div>
+            </div>`;
+        } else {
+          const latestRow = rows[0] || {};
+          const ksVal = parseNum(latestRow.kospi);
+          const kqVal = parseNum(latestRow.kosdaq);
+          const mktSum = Math.max(0.1, ksVal + kqVal);
+          const ksPct = Math.round((ksVal / mktSum) * 100);
+          const kqPct = 100 - ksPct;
+
+          const depBarPct = depAvg1y > 0 ? Math.max(8, Math.min(100, Math.round((depVal / (depAvg1y * 1.25)) * 100))) : 60;
+          const depAvgMarkPct = depAvg1y > 0 ? Math.round((1 / 1.25) * 100) : 80;
+          const creditRatioBarPct = Math.max(5, Math.min(100, Math.round((depRatioNum / 45) * 100)));
+          const creditRatioCol = depRatioNum >= 40 ? 'text-rose-400' : (depRatioNum >= 35 ? 'text-amber-300' : 'text-emerald-300');
+
+          const forcedBarPct = Math.max(4, Math.min(100, Math.round((forcedNum / 350) * 100)));
+          const forcedLvl = forcedNum >= 300 ? { lbl: '투매 경보', cls: 'text-rose-400 bg-rose-500/15 border-rose-500/35', bar: 'bg-rose-500' }
+            : (forcedNum >= 100 ? { lbl: '경계 구간', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/35', bar: 'bg-amber-400' }
+              : { lbl: '평온', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35', bar: 'bg-emerald-500' });
+
+          creditGridEl.innerHTML = `
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-gray-300">① 신용융자 잔고</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-surface)] border border-gray-700 text-gray-300">전고점 대비 ${ratioPct}%</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-xl font-extrabold font-mono text-white">${fmtStrComma(c.totalTrillion || '—')}</span>
+                  <span class="text-[11px] font-mono text-gray-400">고점 ${escapeHtml(c.peakInfo || '38.6 조원')}</span>
+                </div>
+                <div class="space-y-1">
+                  <div class="relative w-full h-2.5 rounded-full bg-gray-800 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-all" style="width:${ratioPct}%"></div>
+                    <span class="absolute top-0 bottom-0 w-px bg-white/40" style="left:70%" title="주의 70%"></span>
+                    <span class="absolute top-0 bottom-0 w-px bg-white/50" style="left:85%" title="과열 85%"></span>
+                  </div>
+                  <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                    <span>안정</span><span>주의 70%</span><span>과열 85%+</span>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2 border-t border-gray-800/70">
+                <div class="flex items-center justify-between text-[11px] font-mono">
+                  <span class="text-blue-300">코스피 ${escapeHtml(latestRow.kospi || '—')} (${ksPct}%)</span>
+                  <span class="text-emerald-300">코스닥 ${escapeHtml(latestRow.kosdaq || '—')} (${kqPct}%)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-gray-800 overflow-hidden flex">
+                  <div class="h-full bg-blue-500" style="width:${ksPct}%"></div>
+                  <div class="h-full bg-emerald-500" style="width:${kqPct}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] pt-1">
+                  <span class="text-gray-400">1주 ${fmtChipVal(c.chg1w)}</span>
+                  <span class="text-gray-400">1개월 ${fmtChipVal(c.chg1m)}</span>
+                  <span class="text-gray-400">1년 ${fmtChipVal(c.chg1y)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-gray-300">② 투자자 예탁금 · 신용비율</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-surface)] border border-gray-700 ${depChg1yNum >= 0 ? 'text-emerald-300' : 'text-amber-300'}">1년평균 ${escapeHtml(c.depositChg1yAvg || '—')}</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-xl font-extrabold font-mono text-white">${fmtStrComma(c.depositTrillion || '—')}</span>
+                  <span class="text-[11px] font-mono text-gray-400">1년 평균 ${escapeHtml(c.depositAvg1yTrillion || '—')}</span>
+                </div>
+                <div class="space-y-1">
+                  <div class="relative w-full h-2.5 rounded-full bg-gray-800 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-400 transition-all" style="width:${depBarPct}%"></div>
+                    <span class="absolute top-0 bottom-0 w-0.5 bg-amber-300" style="left:${depAvgMarkPct}%" title="1년 평균선"></span>
+                  </div>
+                  <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                    <span>현재 예탁금</span><span class="text-amber-300/90">▲ 1년 평균선</span>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2 border-t border-gray-800/70">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-gray-400">예탁금 대비 신용비율</span>
+                  <span class="font-mono font-bold ${creditRatioCol}">${escapeHtml(c.creditToDepositPct || '—')}</span>
+                </div>
+                <div class="relative w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full rounded-full ${depRatioNum >= 40 ? 'bg-rose-500' : (depRatioNum >= 35 ? 'bg-amber-400' : 'bg-emerald-500')}" style="width:${creditRatioBarPct}%"></div>
+                  <span class="absolute top-0 bottom-0 w-px bg-white/40" style="left:67%" title="30%"></span>
+                  <span class="absolute top-0 bottom-0 w-px bg-white/50" style="left:89%" title="40%"></span>
+                </div>
+                <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                  <span>안정 &lt;30%</span><span>주의 35%</span><span>과열 40%+</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-gray-300">③ 반대매매 경보 · 단기 흐름</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${forcedLvl.cls}">${forcedLvl.lbl}</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-xl font-extrabold font-mono text-white">${fmtStrComma(c.forcedSellEok || '—')}</span>
+                  <span class="text-[11px] font-mono text-gray-400">일간 위탁매매</span>
+                </div>
+                <div class="space-y-1">
+                  <div class="relative w-full h-2.5 rounded-full bg-gray-800 overflow-hidden">
+                    <div class="h-full rounded-full ${forcedLvl.bar} transition-all" style="width:${forcedBarPct}%"></div>
+                    <span class="absolute top-0 bottom-0 w-px bg-white/40" style="left:29%" title="경계 100억"></span>
+                    <span class="absolute top-0 bottom-0 w-px bg-white/50" style="left:86%" title="투매 300억"></span>
+                  </div>
+                  <div class="flex justify-between text-[10px] font-mono text-gray-500">
+                    <span>평온 &lt;100억</span><span>경계 100~300억</span><span>투매 300억+</span>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2 border-t border-gray-800/70 text-[11px]">
+                <div class="flex items-center justify-between">
+                  <span class="text-gray-400">최근 5거래일 신용 순증감</span>
+                  <span class="font-mono font-bold ${sum5d >= 0 ? 'text-rose-400' : 'text-blue-400'}">${sum5d >= 0 ? '+' : ''}${sum5d.toFixed(2)}조</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-gray-400">연속 흐름</span>
+                  <span class="font-mono font-bold ${streakDir > 0 ? 'text-rose-400' : (streakDir < 0 ? 'text-blue-400' : 'text-gray-300')}">${streakCnt ? `${streakCnt}거래일 연속 ${streakDir > 0 ? '증가' : '감소'}` : '보합'}</span>
+                </div>
+              </div>
+            </div>`;
+        }
+      }
+
       const gPill = document.getElementById('credit-gauge-pill');
-      if (pBar) pBar.style.width = ratioPct + '%';
       if (gPill) {
         const zone = ratioPct >= 85 ? (mDot('red') + '과열 경계') : (ratioPct >= 70 ? (mDot('yellow') + '중립~주의') : (mDot('green') + '레버리지 안정'));
         gPill.innerHTML = isUs
           ? `전고점($${peakTot.toLocaleString('en-US', { maximumFractionDigits: 1 })}B) 대비 ${ratioPct}% · ${zone}`
           : `전고점(${peakTot.toFixed(1)}조) 대비 ${ratioPct}% · ${zone}`;
+      }
+      if (chipsEl && rows.length >= 2) {
+        const totNums = rows.map(r => (typeof r.totalNum === 'number') ? r.totalNum : parseNum(r.total)).filter(v => v > 0);
+        const minV = Math.min(...totNums);
+        const maxV = Math.max(...totNums);
+        const periodDiff = (totNums[0] || 0) - (totNums[totNums.length - 1] || 0);
+        const u = isUs ? 'B' : '조';
+        const pfx = isUs ? '$' : '';
+        chipsEl.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-gray-800 text-gray-300">기간 범위 <strong class="text-white">${pfx}${minV.toFixed(1)}${u} ~ ${pfx}${maxV.toFixed(1)}${u}</strong></span>
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-gray-800 text-gray-300">${rows.length}${isUs ? '개월' : '거래일'} 누적 <strong class="${periodDiff >= 0 ? 'text-rose-400' : 'text-blue-400'}">${periodDiff >= 0 ? '+' : ''}${pfx}${periodDiff.toFixed(2)}${u}</strong></span>
+          ${streakCnt ? `<span class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-gray-800 text-gray-300">최근 <strong class="${streakDir > 0 ? 'text-rose-400' : 'text-blue-400'}">${streakCnt}${isUs ? '개월' : '일'} 연속 ${streakDir > 0 ? '증가' : '감소'}</strong></span>` : ''}`;
+      }
+
+      const visibleRows = window._creditShowAllRows ? rows : rows.slice(0, 10);
+      const maxAbsDiff = Math.max(0.05, ...rows.map(r => Math.abs((typeof r.diffNum === 'number') ? r.diffNum : parseNum(r.diff))));
+      document.getElementById('credit-table-body').innerHTML = visibleRows.map(r => {
+        const dv = (typeof r.diffNum === 'number') ? r.diffNum : parseNum(r.diff);
+        const isNeg = String(r.diff || '').trim().startsWith('-') || dv < 0;
+        const diffCls = isNeg ? 'text-blue-400' : 'text-rose-400';
+        const barCol = isNeg ? 'bg-blue-500/75' : 'bg-rose-500/75';
+        const barW = Math.max(6, Math.min(100, Math.round((Math.abs(dv) / maxAbsDiff) * 100)));
+        const estMark = r.est ? '≈' : '';
+        return `
+          <tr class="hover:bg-[var(--bg-surface)]/50 transition">
+            <td class="py-2 px-3 text-gray-300">${r.date}</td>
+            <td class="py-2 px-3 text-white font-bold">${fmtStrComma(r.total)}</td>
+            <td class="py-2 px-3 text-blue-300">${estMark}${r.kospi}</td>
+            <td class="py-2 px-3 text-emerald-300">${estMark}${r.kosdaq}</td>
+            <td class="py-2 px-3">
+              <div class="flex items-center gap-2">
+                <span class="${diffCls} w-16 shrink-0 font-bold">${r.diff}</span>
+                <div class="hidden sm:block flex-1 max-w-[110px] h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full rounded-full ${barCol}" style="width:${barW}%"></div>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+      }).join('') + ((c.splitEstimated) ? `<tr><td colspan="5" class="py-2 px-3 text-[11px] text-gray-500">≈ 코스피·코스닥 분리값은 협회 시장별 집계 전 추정치입니다 (전체 잔고는 실측).</td></tr>` : '');
+
+      if (toggleBtn) {
+        if (rows.length > 10) {
+          toggleBtn.classList.remove('hidden');
+          toggleBtn.textContent = window._creditShowAllRows ? '최근 10개만 보기 ▴' : `전체 ${rows.length}개 펼치기 ▾`;
+        } else {
+          toggleBtn.classList.add('hidden');
+        }
       }
 
       const ctx = document.getElementById('creditTrendChart');
@@ -12351,151 +12557,212 @@
       const isUs = state.marketCountry === 'US';
       const p = PARTICIPATION || {};
       const ptEl = document.getElementById('part-view-title');
-      const psEl = document.getElementById('part-view-subtitle');
       const pcEl = document.getElementById('part-cmp-title');
       if (isUs) {
-        if (ptEl) ptEl.textContent = '🇺🇸 미국 시장 참여도 · 52주 신고가/신저가 통합 대시보드';
-        if (pcEl) pcEl.textContent = 'S&P 500 vs 나스닥 100(NDX100) 참여도 비교';
+        if (ptEl) ptEl.textContent = '🇺🇸 미국 참여도 · 52주 신고가 진단';
+        if (pcEl) pcEl.textContent = 'S&P 500 vs 나스닥 100 체력 대결';
       } else {
-        if (ptEl) ptEl.textContent = '시장 참여도 · 52주 신고가/신저가 통합 대시보드';
-        if (pcEl) pcEl.textContent = '코스피(KOSPI) vs 코스닥(KOSDAQ) 참여도 비교';
+        if (ptEl) ptEl.textContent = '참여도 · 52주 신고가 진단';
+        if (pcEl) pcEl.textContent = '코스피 vs 코스닥 체력 대결';
       }
-      const total = p.totalScanned || 1835;
-      const upR = p.upRatio ?? 20.66;
-      const downR = p.downRatio ?? 77.16;
+      const total = p.totalScanned || 809;
+      const upR = p.upRatio ?? 36.5;
+      const downR = p.downRatio ?? 60.0;
       const flatR = p.flatRatio ?? Math.max(0, +(100 - upR - downR).toFixed(2));
       const upCnt = p.upCount || Math.round(total * upR / 100);
       const downCnt = p.downCount || Math.round(total * downR / 100);
-      const ma20R = p.aboveMa20Ratio ?? 28.4;
-      const ma60R = p.aboveMa60Ratio ?? 34.2;
-      const alignR = p.weeklyAlignedRatio ?? 8.6;
-      const nhR = p.high52wRatio ?? 19.14;
-      const nlR = p.low52wRatio ?? 31.24;
+      const ma20R = p.aboveMa20Ratio ?? 50.0;
+      const ma60R = p.aboveMa60Ratio ?? 50.0;
+      const alignR = p.weeklyAlignedRatio ?? 8.3;
+      const nhR = p.high52wRatio ?? 5.6;
+      const nlR = p.low52wRatio ?? 8.5;
+      const nhCnt = p.high52wCount ?? Math.round(total * nhR / 100);
+      const nlCnt = p.low52wCount ?? Math.round(total * nlR / 100);
       const netHL = p.netHighLow ?? +(nhR - nlR).toFixed(2);
-      const adr = p.adr20d ?? 76.4;
+      const adr = p.adr20d ?? 100.0;
 
-      const _univTxt = p.universeRule || (isUs ? 'S&P 500 + Nasdaq 100' : '시총 2,000억+ KRX 전 종목');
-      const _pmEl = document.getElementById('part-meta-summary'); if (_pmEl) _pmEl.textContent = `${total.toLocaleString()}종목 (${_univTxt})`;
+      const _univTxt = p.universeRule || (isUs ? 'S&P 500 + Nasdaq 100' : '시총 2,000억+ KRX');
+      const _pmEl = document.getElementById('part-meta-summary');
+      if (_pmEl) _pmEl.textContent = `${total.toLocaleString()}종목 · ${_univTxt}`;
       const _breadthMin = Number(p.entryGateThreshold || 15);
       const _isBreadthWarn = !isUs && alignR < _breadthMin;
       const _alignCntAll = p.weeklyAlignedCount != null ? p.weeklyAlignedCount : Math.round(total * alignR / 100);
+
+      // 상단 1줄 행동 결론
       const regBadge = document.getElementById('part-regime-badge');
+      const actHead = document.getElementById('part-action-headline');
       const regSum = document.getElementById('part-regime-summary');
+      const actBox = document.getElementById('part-action-box');
       if (_isBreadthWarn) {
-        if (regBadge) regBadge.innerHTML = mIco('alert-triangle', 'text-amber-400') + `주봉 확산 미달 · 신규 진입 주의 (정배열 ${alignR}% < ${_breadthMin}%)`;
-        if (regSum) regSum.textContent = `단기 20일선 상회 ${ma20R}%이나 주봉 완전정배열 비율이 ${alignR}% (${_alignCntAll}/${total.toLocaleString()}종목)로 기준(${_breadthMin}%) 미만입니다. 적극적 돌파 추격 대신 소수 주도주 선별·보수적 분할 대응 구간입니다.`;
+        if (regBadge) {
+          regBadge.className = 'px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold shrink-0';
+          regBadge.innerHTML = mIco('alert-triangle', 'text-amber-400') + `추격 주의 · 정배열 ${alignR}%`;
+        }
+        if (actHead) actHead.textContent = '돌파 추격 자제 · 소수 초입 주도주만 분할 접근';
+        if (regSum) regSum.textContent = `단기 20일선 위 종목은 ${ma20R}%로 반등 중이지만, 진짜 상승 추세(주봉 정배열) 종목이 ${alignR}%(${_alignCntAll}개)로 기준(${_breadthMin}%)에 못 미칩니다.`;
+        if (actBox) actBox.className = 'p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-amber-500/35 space-y-1';
+      } else if (ma20R >= 50 && netHL >= 0) {
+        if (regBadge) {
+          regBadge.className = 'px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold shrink-0';
+          regBadge.innerHTML = mDot('green') + '전면 확산 강세 · 돌파 우호';
+        }
+        if (actHead) actHead.textContent = '적극적 돌파 매매 우호 · 초입·진행 주도주 비중 확대';
+        if (regSum) regSum.textContent = `20일선 위 ${ma20R}% · 주봉 정배열 ${alignR}% · 52주 신고가 우위(${netHL >= 0 ? '+' : ''}${netHL}%p)로 시장 전반에 매수 온기가 확산돼 있습니다.`;
+        if (actBox) actBox.className = 'p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-emerald-500/35 space-y-1';
+      } else if (ma20R <= 25) {
+        if (regBadge) {
+          regBadge.className = 'px-3 py-1.5 rounded-xl bg-blue-500/15 text-blue-300 border border-blue-500/40 text-xs font-bold shrink-0';
+          regBadge.innerHTML = mDot('blue') + '과매도 바닥권 · 선반등 주시';
+        }
+        if (actHead) actHead.textContent = '투매 바닥 임박 · 신고가 근처에서 버틴 주도주 관찰';
+        if (regSum) regSum.textContent = `20일선 위 종목이 ${ma20R}%까지 내려온 과매도 구간입니다. 지수 반등 시 가장 먼저 튀는 신고가 근접 초입주를 노리세요.`;
+        if (actBox) actBox.className = 'p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-blue-500/35 space-y-1';
       } else {
-        if (regBadge) regBadge.innerHTML = p.regimeBadge ? escapeHtml(p.regimeBadge) : (ma20R >= 50 ? (mDot('green') + '전면 확산 강세장') : (mIco('alert-triangle') + '소수 종목 쏠림 · 하락 우위 장세'));
-        if (regSum) regSum.textContent = p.regimeSummary || `전체 ${total.toLocaleString()}종목 중 상승 종목이 ${upR}%에 그치고 20일선 상회 비율이 ${ma20R}%로 낮아 소수 주도주 압축 대응이 유리한 구간입니다.`;
+        if (regBadge) {
+          regBadge.className = 'px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold shrink-0';
+          regBadge.innerHTML = mDot('yellow') + '선별 장세 · 눌림목 대응';
+        }
+        if (actHead) actHead.textContent = '소수 종목 쏠림 장세 · 실적·수급 동반 주도주만 선별';
+        if (regSum) regSum.textContent = `20일선 위 ${ma20R}% · 주봉 정배열 ${alignR}% · 순신고가 ${netHL >= 0 ? '+' : ''}${netHL}%p 구간입니다.`;
+        if (actBox) actBox.className = 'p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-1';
       }
-      const adrEl = document.getElementById('part-adr-val');
-      if (adrEl) adrEl.textContent = `${adr}%`;
-      const alEl = document.getElementById('part-aligned-val');
-      if (alEl) alEl.textContent = `${alignR}%`;
+
       const nhnlBadge = document.getElementById('part-nhnl-cur-badge');
-      if (nhnlBadge) nhnlBadge.textContent = `현재 ${netHL >= 0 ? '+' : ''}${netHL}%p`;
+      if (nhnlBadge) {
+        nhnlBadge.textContent = `현재 ${netHL >= 0 ? '+' : ''}${netHL}%p`;
+        nhnlBadge.className = netHL >= 0
+          ? 'text-xs font-mono px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold'
+          : 'text-xs font-mono px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold';
+      }
 
-      // 1. 3대 핵심 시장 폭 게이지 카드
-      const nhShare = Math.round((nhR / Math.max(1, nhR + nlR)) * 100);
+      // 1. 4칸 쉬운 신호 체크판
+      const badgeCls = (tone) => tone === 'good'
+        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+        : (tone === 'warn' ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-blue-500/15 text-blue-300 border-blue-500/35');
+      const s1 = ma20R >= 75 ? { lbl: '단기 과열', tone: 'warn' } : (ma20R >= 50 ? { lbl: '양호', tone: 'good' } : (ma20R <= 25 ? { lbl: '과매도', tone: 'cold' } : { lbl: '보통', tone: 'warn' }));
+      const s2 = alignR >= _breadthMin ? { lbl: '기준 통과', tone: 'good' } : { lbl: `${_breadthMin}% 미달`, tone: 'warn' };
+      const s3 = netHL >= 0 ? { lbl: '신고가 우위', tone: 'good' } : { lbl: '신저가 우위', tone: 'cold' };
+      const s4 = adr >= 120 ? { lbl: '과열 주의', tone: 'warn' } : (adr >= 90 ? { lbl: '활발', tone: 'good' } : (adr <= 75 ? { lbl: '과매도', tone: 'cold' } : { lbl: '침체', tone: 'warn' }));
+      const nhShare = Math.round((nhR / Math.max(0.1, nhR + nlR)) * 100);
+      const alignBarPct = Math.min(100, Math.round((alignR / 30) * 100));
+      const alignGatePct = Math.min(100, Math.round((_breadthMin / 30) * 100));
+      const adrBarPct = Math.max(5, Math.min(100, Math.round(((adr - 50) / 100) * 100)));
+
       document.getElementById('part-kpi-cards').innerHTML = `
-        <!-- 카드 1: 등락 종목 비율 (A/D) -->
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-white">① 당일 등락 종목 비율 (매수 확산도)</span>
-            <span class="text-xs font-mono ${upR >= downR ? 'text-red-400' : 'text-blue-400'} font-bold">순등락 ${p.netBreadth ?? -56.5}%p</span>
+        <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-gray-300">① 단기 분위기</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls(s1.tone)}">${s1.lbl}</span>
           </div>
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-rose-400 font-bold">▲ 상승 ${upR}% (${Number(upCnt).toLocaleString('ko-KR')}개)</span>
-            <span class="text-gray-400">보합 ${flatR}%</span>
-            <span class="text-blue-400 font-bold">▼ 하락 ${downR}% (${Number(downCnt).toLocaleString('ko-KR')}개)</span>
+          <div class="flex items-baseline justify-between font-mono">
+            <span class="text-lg font-extrabold text-white">${ma20R}%</span>
+            <span class="text-[11px] text-gray-400">20일선 위 · 60일 ${ma60R}%</span>
           </div>
-          <div class="w-full h-3 rounded-full bg-gray-800 overflow-hidden flex">
-            <div class="h-full bg-rose-500" style="width:${upR}%"></div>
-            <div class="h-full bg-gray-600" style="width:${flatR}%"></div>
-            <div class="h-full bg-blue-500" style="width:${downR}%"></div>
+          <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+            <div class="h-full rounded-full bg-emerald-400" style="width:${Math.min(100, ma20R)}%"></div>
           </div>
-          <p class="text-[13px] text-gray-400 leading-relaxed">
-            전체 상장사 중 오늘 실제로 오른 종목의 비율입니다. <strong class="text-gray-200">50% 이상</strong>이면 시장 전반에 온기가 도는 확산장, <strong class="text-gray-200">30% 미만</strong>이면 소수 종목만 오르는 쏠림장입니다.
-          </p>
+          <div class="flex justify-between text-[10px] font-mono text-gray-500">
+            <span>오늘 상승 ${upR}% (${upCnt})</span><span>하락 ${downR}%</span>
+          </div>
         </div>
 
-        <!-- 카드 2: 이평선 & 주봉 정배열 상회 비율 -->
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-white">② 이평선 · 주봉 정배열 상회 비율 (추세 체력)</span>
-            <span class="text-xs font-mono text-emerald-300 font-bold">20일선 ${ma20R}%</span>
+        <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-gray-300">② 진짜 추세 종목</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls(s2.tone)}">${s2.lbl}</span>
           </div>
-          <div class="space-y-2 text-[13px] font-mono">
-            <div>
-              <div class="flex justify-between text-gray-300 mb-0.5"><span>일봉 20일선 위 종목 (단기 추세)</span><strong class="text-emerald-400">${ma20R}%</strong></div>
-              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-400 rounded-full" style="width:${ma20R}%"></div></div>
-            </div>
-            <div>
-              <div class="flex justify-between text-gray-300 mb-0.5"><span>일봉 60일선 위 종목 (중기 추세)</span><strong class="text-amber-300">${ma60R}%</strong></div>
-              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-amber-400 rounded-full" style="width:${ma60R}%"></div></div>
-            </div>
-            <div>
-              <div class="flex justify-between text-gray-300 mb-0.5"><span>주봉 4·13·26·52주 완전 정배열 (주도 추세)</span><strong class="text-blue-400">${alignR}% <span class="text-[11px] text-gray-400 font-normal">(${_alignCntAll}/${total.toLocaleString()})</span></strong></div>
-              <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-blue-500 rounded-full" style="width:${Math.min(100, alignR * 2.5)}%"></div></div>
-            </div>
+          <div class="flex items-baseline justify-between font-mono">
+            <span class="text-lg font-extrabold text-blue-400">${alignR}%</span>
+            <span class="text-[11px] text-gray-400">${_alignCntAll} / ${total.toLocaleString()}종목</span>
           </div>
-          <p class="text-[13px] text-gray-400 leading-relaxed">
-            20일선 상회 비율이 <strong class="text-gray-200">25% 이하</strong>면 과매도 반등 임박, <strong class="text-gray-200">75% 이상</strong>이면 단기 과열 구간입니다.
-          </p>
+          <div class="relative w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+            <div class="h-full rounded-full bg-blue-500" style="width:${alignBarPct}%"></div>
+            <span class="absolute top-0 bottom-0 w-0.5 bg-amber-300" style="left:${alignGatePct}%" title="기준 ${_breadthMin}%"></span>
+          </div>
+          <div class="flex justify-between text-[10px] font-mono text-gray-500">
+            <span>주봉 완전정배열</span><span class="text-amber-300/90">▲ 기준 ${_breadthMin}%</span>
+          </div>
         </div>
 
-        <!-- 카드 3: 52주 신고가 vs 신저가 비율 (통합) -->
-        <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-white">③ 52주 신고가 vs 신저가 (돌파 탄력도)</span>
-            <span class="text-xs font-mono ${netHL >= 0 ? 'text-red-400' : 'text-blue-400'} font-bold">순신고가 ${netHL >= 0 ? '+' : ''}${netHL}%p</span>
+        <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-gray-300">③ 신고가 vs 신저가</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls(s3.tone)}">${s3.lbl}</span>
           </div>
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="text-red-400 font-bold"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>52주 신고가권 ${nhR}%</span>
-            <span class="text-blue-400 font-bold"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>52주 신저가권 ${nlR}%</span>
+          <div class="flex items-baseline justify-between font-mono">
+            <span class="text-lg font-extrabold ${netHL >= 0 ? 'text-rose-400' : 'text-blue-400'}">${netHL >= 0 ? '+' : ''}${netHL}%p</span>
+            <span class="text-[11px] text-gray-400">${nhCnt}개 vs ${nlCnt}개</span>
           </div>
-          <div class="w-full h-3 rounded-full bg-gray-800 overflow-hidden flex">
+          <div class="w-full h-2 rounded-full bg-gray-800 overflow-hidden flex">
             <div class="h-full bg-rose-500" style="width:${nhShare}%"></div>
             <div class="h-full bg-blue-500" style="width:${100 - nhShare}%"></div>
           </div>
-          <p class="text-[13px] text-gray-400 leading-relaxed">
-            신고가 비율이 신저가보다 높으면(<strong class="text-red-400">순신고가 +</strong>) 돌파 매매가 잘 먹히는 강세장이며, 음수(<strong class="text-blue-400">순신고가 -</strong>)면 가짜 돌파(속임수)를 조심해야 합니다.
-          </p>
+          <div class="flex justify-between text-[10px] font-mono text-gray-500">
+            <span class="text-rose-400">신고가 ${nhR}%</span><span class="text-blue-400">신저가 ${nlR}%</span>
+          </div>
         </div>
-      `;
 
-      // 2. 시장별 체력 비교 렌더링 (KR: KOSPI vs KOSDAQ / US: S&P 500 vs Nasdaq 100)
-      const cmpItems = isUs ? [
-        {
-          name: 'S&P 500',
-          d: p.sp500Breakdown || { total: total, upRatio: upR, downRatio: downR, aboveMa20: ma20R, alignedRatio: alignR, high52w: nhR, low52w: nlR },
-          badge: '미국 대형주 전반'
-        },
-        {
-          name: 'Nasdaq 100',
-          d: p.ndx100Breakdown || { total: 0, upRatio: 0, downRatio: 0, aboveMa20: 0, alignedRatio: 0, high52w: 0, low52w: 0 },
-          badge: '빅테크 · 성장주 핵심'
-        }
-      ] : [
-        { name: 'KOSPI (유가증권)', d: p.kospiBreakdown || { total: 825, upRatio: 24.8, downRatio: 72.4, aboveMa20: 33.5, alignedRatio: 10.4, high52w: 21.6, low52w: 26.8 }, badge: '대형·밸류업 상대 강세' },
-        { name: 'KOSDAQ (코스닥)', d: p.kosdaqBreakdown || { total: 1010, upRatio: 17.3, downRatio: 81.0, aboveMa20: 24.2, alignedRatio: 7.1, high52w: 17.1, low52w: 34.9 }, badge: '중소형 선별 장세' }
+        <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/90 space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-gray-300">④ 매수 열기 (ADR)</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls(s4.tone)}">${s4.lbl}</span>
+          </div>
+          <div class="flex items-baseline justify-between font-mono">
+            <span class="text-lg font-extrabold text-amber-300">${adr}%</span>
+            <span class="text-[11px] text-gray-400">20일 등락비율</span>
+          </div>
+          <div class="relative w-full h-2 rounded-full bg-gray-800 overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-blue-500 via-emerald-400 to-rose-500" style="width:${adrBarPct}%"></div>
+            <span class="absolute top-0 bottom-0 w-px bg-white/40" style="left:50%" title="중립 100%"></span>
+          </div>
+          <div class="flex justify-between text-[10px] font-mono text-gray-500">
+            <span>침체 75%</span><span>중립 100%</span><span>과열 120%+</span>
+          </div>
+        </div>`;
+
+      // 2. 시장별 체력 대결 가로 비교 바
+      const mA = isUs
+        ? { name: 'S&P 500', d: p.sp500Breakdown || { total, upRatio: upR, aboveMa20: ma20R, alignedRatio: alignR, high52w: nhR } }
+        : { name: 'KOSPI', d: p.kospiBreakdown || { total: 443, upRatio: 38.6, aboveMa20: 72.9, alignedRatio: 8.1, high52w: 6.5 } };
+      const mB = isUs
+        ? { name: 'Nasdaq 100', d: p.ndx100Breakdown || { total: 100, upRatio: 0, aboveMa20: 0, alignedRatio: 0, high52w: 0 } }
+        : { name: 'KOSDAQ', d: p.kosdaqBreakdown || { total: 366, upRatio: 33.9, aboveMa20: 51.6, alignedRatio: 8.5, high52w: 4.4 } };
+
+      const scoreA = (Number(mA.d.aboveMa20) || 0) + (Number(mA.d.alignedRatio) || 0) * 2 + (Number(mA.d.high52w) || 0);
+      const scoreB = (Number(mB.d.aboveMa20) || 0) + (Number(mB.d.alignedRatio) || 0) * 2 + (Number(mB.d.high52w) || 0);
+      const winEl = document.getElementById('part-cmp-winner');
+      if (winEl) {
+        winEl.textContent = Math.abs(scoreA - scoreB) < 3 ? '양 시장 팽팽' : (scoreA > scoreB ? `${mA.name} 상대 우위` : `${mB.name} 상대 우위`);
+      }
+      const metrics = [
+        { lbl: '20일선 위 (단기 체력)', a: Number(mA.d.aboveMa20) || 0, b: Number(mB.d.aboveMa20) || 0, max: 100 },
+        { lbl: '오늘 상승 비율', a: Number(mA.d.upRatio) || 0, b: Number(mB.d.upRatio) || 0, max: 100 },
+        { lbl: '주봉 정배열 (추세 종목)', a: Number(mA.d.alignedRatio) || 0, b: Number(mB.d.alignedRatio) || 0, max: 30 },
+        { lbl: '52주 신고가 비율', a: Number(mA.d.high52w) || 0, b: Number(mB.d.high52w) || 0, max: 25 }
       ];
       const cmpEl = document.getElementById('part-market-compare');
       if (cmpEl) {
-        cmpEl.innerHTML = cmpItems.map(m => `
-          <div class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white">${m.name} <span class="text-gray-500 font-mono text-[13px]">(${Number(m.d.total).toLocaleString('ko-KR')}종목)</span></span>
-              <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-mono text-[13px]">${m.badge}</span>
-            </div>
-            <div class="grid grid-cols-4 gap-2 font-mono text-[13px] pt-1">
-              <div><div class="text-gray-500">상승 비율</div><div class="text-rose-400 font-bold">${m.d.upRatio}%</div></div>
-              <div><div class="text-gray-500">20일선 상회</div><div class="text-emerald-400 font-bold">${m.d.aboveMa20}%</div></div>
-              <div><div class="text-gray-500">주봉 정배열</div><div class="text-blue-400 font-bold">${m.d.alignedRatio}% <span class="text-[10px] text-gray-400 font-normal">(${m.d.alignedCount != null ? m.d.alignedCount : Math.round((Number(m.d.total)||0)*(Number(m.d.alignedRatio)||0)/100)}/${Number(m.d.total)||0})</span></div></div>
-              <div><div class="text-gray-500">신고가/신저가</div><div class="text-gray-200 font-bold">${m.d.high52w}% / ${m.d.low52w}%</div></div>
-            </div>
+        cmpEl.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] font-mono pb-1 border-b border-gray-800/70">
+            <span class="text-blue-400 font-bold">● ${mA.name} (${Number(mA.d.total || 0).toLocaleString()}종목)</span>
+            <span class="text-emerald-400 font-bold">● ${mB.name} (${Number(mB.d.total || 0).toLocaleString()}종목)</span>
           </div>
-        `).join('');
+          ${metrics.map(mt => `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-mono font-bold text-blue-300">${mt.a.toFixed(1)}%</span>
+                <span class="text-gray-400 font-semibold">${mt.lbl}</span>
+                <span class="font-mono font-bold text-emerald-300">${mt.b.toFixed(1)}%</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div class="h-2 rounded-full bg-gray-800 overflow-hidden flex justify-end">
+                  <div class="h-full rounded-full bg-blue-500" style="width:${Math.min(100, Math.round((mt.a / mt.max) * 100))}%"></div>
+                </div>
+                <div class="h-2 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full rounded-full bg-emerald-500" style="width:${Math.min(100, Math.round((mt.b / mt.max) * 100))}%"></div>
+                </div>
+              </div>
+            </div>`).join('')}`;
       }
 
       // 3. 52주 신고가 권역 주도주 리스트 (클릭 시 상세 차트 열기)
