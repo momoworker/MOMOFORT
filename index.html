@@ -4138,31 +4138,31 @@
     <!-- 5. MARKET THERMOMETER TAB (체온: 종합 게이지 + 5개 평가축) -->
     <!-- =================================================================== -->
     <div id="view-thermometer" class="hidden space-y-4">
-      <!-- [v82.26] 시장 진단 콕핏 리디자인: 히어로 체온계(게이지+레이더) → 신호등(권장비중+분배일 도트) → 단기바닥(접힘) → 미장→국장 히트맵 -->
-      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800/80">
+      <!-- [v82.26] 시장 진단: 히어로 체온계(게이지+대형 레이더) → 신호등(권장비중+분배일 도트) → 단기바닥(접힘) → 미장→국장 히트맵 -->
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-800">
           <div>
-            <span id="thermo-sub-kicker" class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">MARKET COCKPIT · 하워드 막스 사이클 계량화</span>
+            <span id="thermo-sub-kicker" class="text-[11px] font-medium text-gray-400">하워드 막스 사이클 계량화</span>
             <h2 id="thermo-title-score" class="text-base sm:text-lg font-bold text-white mt-0.5">시장 체온계 · 종합 점수 49.8 / 100</h2>
             <p id="thermo-verdict-label" class="text-xs text-gray-400 mt-0.5">중립 · 막스식 처방 — 균형 유지 (0=차가움 · 100=뜨거움)</p>
           </div>
           <div class="flex items-center gap-2.5">
-            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-blue-500/60 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
+            <button type="button" onclick="captureCardAsImage('view-thermometer', 'momofort_market_temp', this)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 bg-[var(--bg-canvas)] text-[11px] font-semibold text-gray-300 hover:text-white transition" title="시장 체온계 카드를 PNG 이미지로 저장·복사"><svg class="w-3.5 h-3.5 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>이미지 공유</span></button>
             <div id="thermo-big-degree" class="text-2xl sm:text-3xl font-extrabold font-mono mm-thermo-neutral">49.8°</div>
           </div>
         </div>
-        <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-          <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 min-h-[265px]"></div>
-          <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 min-h-[265px]"></div>
+        <div id="thermo-visual-cockpit" class="grid grid-cols-1 lg:grid-cols-[0.76fr_1.24fr] gap-4 items-stretch">
+          <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
+          <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 min-h-[340px]"></div>
         </div>
       </div>
 
       <!-- [v71.8 + v82.26] 한·미 시장 신호등 (권장 비중 세그먼트 바 · 분배일 도트 미터 · FTD) -->
-      <div id="market-signal-light-card" class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-3"></div>
+      <div id="market-signal-light-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3"></div>
       <!-- [v73.9] 코스피 단기 바닥 6개 정량 체크리스트 (평소 1줄 접힘) -->
-      <div id="market-bottom-check-card" class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 overflow-hidden"></div>
+      <div id="market-bottom-check-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 overflow-hidden"></div>
       <!-- [v74.0 + v82.26] 간밤 미장 → 오늘 국장 섹터 히트맵 연결 카드 -->
-      <div id="us-kr-sector-bridge-card" class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-3"></div>
+      <div id="us-kr-sector-bridge-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3"></div>
     </div>
 
     <!-- =================================================================== -->
@@ -4170,22 +4170,9 @@
     <!-- =================================================================== -->
     <div id="view-feargreed" class="hidden space-y-4">
 
-      <!-- 상단 헤더 & 한·미 디커플링 실전 진단 배너 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[12px] font-mono font-bold bg-indigo-600 text-white">KR &amp; US FEAR AND GREED INDEX</span>
-              <h2 class="text-base sm:text-lg font-bold text-white">시장 진단 · 한·미 공포·탐욕 지수 비교</h2>
-            </div>
-          </div>
-          
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-indigo-500/40 flex items-start gap-2.5 text-xs">
-          <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 font-mono font-bold shrink-0 mt-0.5">한·미 심리 진단</span>
-          <p id="fg-insight-banner" class="text-gray-200 leading-relaxed"></p>
-        </div>
+      <!-- 한·미 공포·탐욕 신호등 (시장 신호등과 동일 규격: 세그먼트 바 · 5단계 도트 미터) -->
+      <div id="fg-signal-light-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+        <p id="fg-insight-banner" class="text-xs text-gray-300 leading-relaxed"></p>
       </div>
 
       <!-- 중단: 🇰🇷 국내장 vs 🇺🇸 미국장 듀얼 게이지 & 7대 세부 지표 비교 (2열 그리드) -->
@@ -4202,7 +4189,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-white">🇰🇷 한국장 vs 🇺🇸 미국장 공포·탐욕 지수 장기 추이 비교 (최근 250거래일)</h3>
-            <p class="text-xs text-gray-400">75 이상은 극단적 탐욕(단기 과열·차익실현 주의), 25 이하는 극단적 공포(투매 바닥·역발상 분할매수 구간)입니다.</p>
+            
           </div>
           <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
             <span class="flex items-center gap-1.5 text-blue-400 font-bold"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> 🇰🇷 한국 공탐지수</span>
@@ -12647,8 +12634,75 @@
       }
       const upBadge = document.getElementById('fg-updated-badge');
       if (upBadge) upBadge.textContent = `기준 ${fg.updatedAt || DATA_META.priceDate}`;
-      const insBanner = document.getElementById('fg-insight-banner');
-      if (insBanner) insBanner.textContent = fg.insightBanner || '';
+      const fgSigEl = document.getElementById('fg-signal-light-card');
+      if (fgSigEl && (fg.KR || fg.US)) {
+        const isUsFg = state.marketCountry === 'US';
+        const primM = isUsFg ? (fg.US || fg.KR) : (fg.KR || fg.US);
+        const primScore = Math.max(0, Math.min(100, Number(primM && primM.score) || 50));
+        const primSt = getFgBadgeStyle(primScore);
+        const _fgZoneMeta = (sc) => {
+          const v = Number(sc) || 0;
+          if (v < 25) return { level: 1, pill: 'bg-blue-500/15 border-blue-500/40 text-blue-300', bar: 'bg-blue-500', dot: 'bg-blue-400', txt: 'text-blue-400', tag: '극단적 공포 · 기회' };
+          if (v < 45) return { level: 2, pill: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300', bar: 'bg-cyan-400', dot: 'bg-cyan-400', txt: 'text-cyan-300', tag: '공포 · 선별 매수' };
+          if (v <= 55) return { level: 3, pill: 'bg-gray-800 border-gray-700 text-gray-200', bar: 'bg-slate-400', dot: 'bg-slate-300', txt: 'text-gray-200', tag: '중립 · 균형 유지' };
+          if (v <= 75) return { level: 4, pill: 'bg-amber-500/15 border-amber-500/40 text-amber-300', bar: 'bg-amber-400', dot: 'bg-amber-400', txt: 'text-amber-300', tag: '탐욕 · 추세 확산' };
+          return { level: 5, pill: 'bg-rose-500/15 border-rose-500/40 text-rose-300', bar: 'bg-rose-500', dot: 'bg-rose-500', txt: 'text-rose-400', tag: '극단적 탐욕 · 과열 경계' };
+        };
+        const primMeta = _fgZoneMeta(primScore);
+        const filledFgSegs = Math.round(primScore / 10);
+        const fgSegBar = Array.from({ length: 10 }, (_, k) => `<div class="h-2.5 flex-1 rounded-sm ${k < filledFgSegs ? primMeta.bar : 'bg-gray-800/90'}"></div>`).join('');
+        const krSc = fg.KR ? Number(fg.KR.score) : null;
+        const usSc = fg.US ? Number(fg.US.score) : null;
+        const gapLine = (krSc != null && usSc != null)
+          ? `한국 ${krSc.toFixed(1)} · 미국 ${usSc.toFixed(1)} · 한·미 괴리 ${(krSc - usSc) >= 0 ? '+' : ''}${(krSc - usSc).toFixed(1)}pt`
+          : `${isUsFg ? '미국' : '한국'} 공탐 ${primScore.toFixed(1)} / 100`;
+        const fgMktSubCard = (m, titleTxt) => {
+          if (!m) return '';
+          const sc = Math.max(0, Math.min(100, Number(m.score) || 0));
+          const zm = _fgZoneMeta(sc);
+          const diff = Number((sc - (Number(m.prevClose) || sc)).toFixed(1));
+          const diffTxt = `${diff > 0 ? '+' : ''}${diff.toFixed(1)}`;
+          const diffCol = diff > 0 ? 'text-rose-400' : (diff < 0 ? 'text-blue-400' : 'text-gray-400');
+          const dots = Array.from({ length: 5 }, (_, k) => `<span class="w-2.5 h-2.5 rounded-full ${k < zm.level ? zm.dot : 'bg-gray-800 border border-gray-700'} inline-block"></span>`).join('');
+          return `
+            <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-white text-sm">${titleTxt}</strong>
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1" title="공포(1) ~ 극단적 탐욕(5) 5단계">${dots}</div>
+                  <span class="font-mono font-bold ${zm.txt}">${sc.toFixed(0)}/100</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono">
+                <span class="text-gray-400">${escapeHtml(zm.tag)}</span>
+                <span class="${diffCol}">전일비 ${diffTxt}pt</span>
+              </div>
+            </div>`;
+        };
+        fgSigEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>${isUsFg ? '🇺🇸 미국' : '🇰🇷 한국'} 공포·탐욕 신호등</h3>
+              <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold ${primMeta.pill}">${escapeHtml(primMeta.tag)}</span>
+            </div>
+            <span class="text-lg font-mono font-extrabold ${primSt.textCol}">${primScore.toFixed(0)} <span class="text-[11px] font-normal text-gray-400">/ 100</span></span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1">${fgSegBar}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-400">
+              <span class="text-gray-300">${escapeHtml(gapLine)}</span>
+              <span>${escapeHtml(fg.updatedAt || DATA_META.priceDate || '')}</span>
+            </div>
+          </div>
+          ${fg.insightBanner ? `<p id="fg-insight-banner" class="text-xs text-gray-300 leading-relaxed">${escapeHtml(fg.insightBanner)}</p>` : '<p id="fg-insight-banner" class="hidden"></p>'}
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${fgMktSubCard(fg.KR, '🇰🇷 한국 공탐')}
+            ${fgMktSubCard(fg.US, '🇺🇸 미국 공탐')}
+          </div>`;
+      } else {
+        const insBanner = document.getElementById('fg-insight-banner');
+        if (insBanner) insBanner.textContent = fg.insightBanner || '';
+      }
 
       const krEl = document.getElementById('fg-kr-card');
       const usEl = document.getElementById('fg-us-card');
@@ -12797,7 +12851,7 @@
           ? 'bg-blue-500/15 border-blue-500/40 text-blue-300'
           : (sc >= 70 ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : 'bg-gray-800 border-gray-700 text-gray-200');
         _gBox.innerHTML = `
-          <svg viewBox="0 0 260 148" class="w-full max-w-[275px] overflow-visible" aria-hidden="true">
+          <svg viewBox="0 0 260 148" class="w-full max-w-[330px] overflow-visible" aria-hidden="true">
             <defs>
               <linearGradient id="mmThermoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="#2F7CF6"/>
@@ -12825,7 +12879,7 @@
       if (_rBox && Array.isArray(_thAxes) && _thAxes.length >= 3) {
         const n = _thAxes.length;
         const _rDay = (typeof state !== 'undefined' && state.themeMode === 'day');
-        const rcx = 152, rcy = 114, maxR = 80;
+        const rcx = 210, rcy = 152, maxR = 114;
         const pt = (idx, pct) => {
           const a = -Math.PI / 2 + (2 * Math.PI * idx) / n;
           const rr = (Math.max(0, Math.min(100, pct)) / 100) * maxR;
@@ -12839,15 +12893,15 @@
         };
         const rings = [100, 75, 50, 25].map(lv => {
           const pts = Array.from({ length: n }, (_, i) => pt(i, lv).map(v => v.toFixed(1)).join(',')).join(' ');
-          const sw = lv === 50 ? '1.3' : (lv === 100 ? '1.15' : '0.9');
+          const sw = lv === 50 ? '1.4' : (lv === 100 ? '1.2' : '0.95');
           const sc = lv === 50
-            ? (_rDay ? 'rgba(100,116,139,0.52)' : 'rgba(148,163,184,0.48)')
+            ? (_rDay ? 'rgba(100,116,139,0.55)' : 'rgba(148,163,184,0.50)')
             : (_rDay ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.18)');
-          return `<polygon points="${pts}" fill="${_ringFill(lv)}" stroke="${sc}" stroke-width="${sw}" ${lv === 50 ? 'stroke-dasharray="3.5 3"' : ''}/>`;
+          return `<polygon points="${pts}" fill="${_ringFill(lv)}" stroke="${sc}" stroke-width="${sw}" ${lv === 50 ? 'stroke-dasharray="4 3"' : ''}/>`;
         }).join('');
         const spokes = _thAxes.map((_, i) => {
           const [x2, y2] = pt(i, 100);
-          return `<line x1="${rcx}" y1="${rcy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${_rDay ? 'rgba(148,163,184,0.32)' : 'rgba(148,163,184,0.2)'}" stroke-width="1"/>`;
+          return `<line x1="${rcx}" y1="${rcy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${_rDay ? 'rgba(148,163,184,0.32)' : 'rgba(148,163,184,0.22)'}" stroke-width="1"/>`;
         }).join('');
         const dataPts = _thAxes.map((ax, i) => pt(i, Number(ax.score) || 0));
         const polyStr = dataPts.map(xy => xy.map(v => v.toFixed(1)).join(',')).join(' ');
@@ -12860,31 +12914,30 @@
         const _nodeStroke = _rDay ? '#ffffff' : '#0f172a';
         const dotsAndLabels = _thAxes.map((ax, i) => {
           const [dx, dy] = dataPts[i];
-          const [lx, ly] = pt(i, 123);
+          const [lx, ly] = pt(i, 122);
           const scN = Math.round(Number(ax.score) || 0);
           const shortNm = String(ax.name || '').replace(/^\d+\.\s*/, '').split('(')[0].trim();
-          const anchor = Math.abs(lx - rcx) < 14 ? 'middle' : (lx > rcx ? 'start' : 'end');
+          const anchor = Math.abs(lx - rcx) < 16 ? 'middle' : (lx > rcx ? 'start' : 'end');
           const dCol = _nodeCol(scN);
-          const yOff = i === 0 ? -7 : (ly > rcy + 30 ? 8 : 1);
+          const yOff = i === 0 ? -9 : (ly > rcy + 40 ? 9 : 1);
           return `
-            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="8" fill="${_nodeSoft(scN)}"/>
-            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4.3" fill="${dCol}" stroke="${_nodeStroke}" stroke-width="1.8"/>
-            <text x="${lx.toFixed(1)}" y="${(ly + yOff).toFixed(1)}" fill="${_rDay ? '#334155' : '#cbd5e1'}" font-size="10.2" font-weight="700" text-anchor="${anchor}">${escapeHtml(shortNm)}</text>
-            <text x="${lx.toFixed(1)}" y="${(ly + yOff + 11.5).toFixed(1)}" fill="${dCol}" font-size="10.5" font-family="monospace" font-weight="800" text-anchor="${anchor}">${scN}°</text>`;
+            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="9.5" fill="${_nodeSoft(scN)}"/>
+            <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="5" fill="${dCol}" stroke="${_nodeStroke}" stroke-width="2"/>
+            <text x="${lx.toFixed(1)}" y="${(ly + yOff).toFixed(1)}" fill="${_rDay ? '#334155' : '#e2e8f0'}" font-size="11.5" font-weight="700" text-anchor="${anchor}">${escapeHtml(shortNm)}</text>
+            <text x="${lx.toFixed(1)}" y="${(ly + yOff + 13.5).toFixed(1)}" fill="${dCol}" font-size="12" font-family="monospace" font-weight="800" text-anchor="${anchor}">${scN}°</text>`;
         }).join('');
-        const _midTickY = (rcy - maxR * 0.5 + 3).toFixed(1);
+        const _midTickY = (rcy - maxR * 0.5 + 3.5).toFixed(1);
         const _axisBarsHtml = _thAxes.map((ax) => {
           const scN = Math.round(Number(ax.score) || 0);
           const shortNm = String(ax.name || '').replace(/^\d+\.\s*/, '').split('(')[0].trim();
-          const wtTxt = ax.weight ? String(ax.weight) : '';
           const barBg = scN >= 70
             ? 'linear-gradient(90deg,#f59e0b,#F04452)'
             : (scN <= 30 ? 'linear-gradient(90deg,#2F7CF6,#38bdf8)' : 'linear-gradient(90deg,#06b6d4,#38bdf8)');
           const txtCol = scN >= 70 ? 'text-rose-500' : (scN <= 30 ? 'text-blue-500' : 'text-sky-500');
           return `
             <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="font-semibold text-gray-300 truncate">${escapeHtml(shortNm)}${wtTxt ? ` <span class="text-[10px] text-gray-500 font-normal">${escapeHtml(wtTxt)}</span>` : ''}</span>
+              <div class="flex items-center justify-between gap-1 text-[10.5px]">
+                <span class="font-medium text-gray-400 truncate">${escapeHtml(shortNm)}</span>
                 <span class="font-mono font-bold tabular-nums ${txtCol} shrink-0">${scN}°</span>
               </div>
               <div class="relative w-full h-1.5 rounded-full overflow-hidden" style="background-color:var(--thermo-bar-track)">
@@ -12893,8 +12946,9 @@
               </div>
             </div>`;
         }).join('');
+        const _barCols = n >= 5 ? 'grid-cols-2 sm:grid-cols-5' : (n === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3');
         _rBox.innerHTML = `
-          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400 px-0.5 mb-2">
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400 px-0.5 mb-1">
             <span class="font-bold text-gray-200">체온계 ${n}대 축 균형 레이더</span>
             <div class="flex items-center gap-2.5 text-[10px] font-mono">
               <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block"></i>차가움</span>
@@ -12903,8 +12957,8 @@
               <span class="text-gray-500">· 점선 50</span>
             </div>
           </div>
-          <div class="w-full grid grid-cols-1 sm:grid-cols-[1.18fr_0.82fr] items-center gap-3 my-auto">
-            <svg viewBox="0 0 304 228" class="w-full max-w-[300px] mx-auto overflow-visible" aria-hidden="true">
+          <div class="w-full flex-1 flex items-center justify-center py-1">
+            <svg viewBox="0 0 420 304" class="w-full max-w-[490px] mx-auto overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id="mmRadarStroke" x1="0%" y1="100%" x2="100%" y2="0%">
                   <stop offset="0%" stop-color="${_gradC1}"/>
@@ -12920,13 +12974,13 @@
                 </filter>
               </defs>
               ${rings}${spokes}
-              <text x="${(rcx + 3).toFixed(1)}" y="${_midTickY}" fill="${_rDay ? '#94a3b8' : '#64748b'}" font-size="8.5" font-family="monospace">50</text>
-              <polygon points="${polyStr}" fill="url(#mmRadarFill)" stroke="url(#mmRadarStroke)" stroke-width="2.6" stroke-linejoin="round" filter="url(#mmRadarGlow)"/>
+              <text x="${(rcx + 4).toFixed(1)}" y="${_midTickY}" fill="${_rDay ? '#94a3b8' : '#64748b'}" font-size="9.5" font-family="monospace">50</text>
+              <polygon points="${polyStr}" fill="url(#mmRadarFill)" stroke="url(#mmRadarStroke)" stroke-width="2.8" stroke-linejoin="round" filter="url(#mmRadarGlow)"/>
               ${dotsAndLabels}
             </svg>
-            <div class="w-full space-y-2.5 sm:pl-3 sm:border-l border-gray-800/70">
-              ${_axisBarsHtml}
-            </div>
+          </div>
+          <div class="w-full grid ${_barCols} gap-2.5 pt-2.5 border-t border-gray-800/70">
+            ${_axisBarsHtml}
           </div>`;
       }
 
@@ -21069,8 +21123,9 @@
         const plan = computeBulkOrderPlanForStock(s, cap, riskPct, perAmt, autoStop);
         const entryInfo = { ...row, plan };
 
-        if (exclHeld && heldSet.has(tk)) {
-          excluded.push({ ...entryInfo, reasonCode: 'HELD', reason: '이미 보유 중' });
+        const isManualHeld = Boolean(exclHeld && heldSet.has(tk) && _onsetBulkIncludedTickers.has(tk));
+        if (exclHeld && heldSet.has(tk) && !isManualHeld) {
+          excluded.push({ ...entryInfo, reasonCode: 'HELD', reason: '보유 중' });
           continue;
         }
         if (dedup && cartSet.has(tk)) {
@@ -21081,8 +21136,9 @@
           excluded.push({ ...entryInfo, reasonCode: 'DUP_OPEN', reason: '미체결 매수 중복' });
           continue;
         }
-        const isManualOverride = Boolean(bandOnly && !inBand && _onsetBulkIncludedTickers.has(tk));
-        if (bandOnly && !inBand && !isManualOverride) {
+        const isManualBandOut = Boolean(bandOnly && !inBand && _onsetBulkIncludedTickers.has(tk));
+        const isManualOverride = Boolean(isManualBandOut || isManualHeld);
+        if (bandOnly && !inBand && !isManualBandOut) {
           const bandReason = bp && bp.isExtended ? '이격과대' : '밴드 밖';
           excluded.push({ ...entryInfo, reasonCode: 'OUT_OF_BAND', reason: bandReason });
           continue;
@@ -21109,7 +21165,7 @@
           continue;
         }
         cumEst += plan.est;
-        selected.push({ ...entryInfo, manualOverride: isManualOverride });
+        selected.push({ ...entryInfo, manualOverride: isManualOverride, manualHeld: isManualHeld, manualBandOut: isManualBandOut });
       }
 
       return {
@@ -21327,13 +21383,16 @@
         listEl.innerHTML = '<div class="px-3 py-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-center text-xs text-gray-400">선택된 종목이 없습니다. 아래 <strong class="text-gray-200">밴드 외 · 제외 종목</strong>에서 직접 체크해 담을 수 있습니다.</div>';
       } else {
         listEl.innerHTML = selected.map(row => {
-          const { stock: s, tk, plan, manualOverride } = row;
+          const { stock: s, tk, plan, manualHeld, manualBandOut } = row;
           const { bp, orderP, stopP, qty, est } = plan;
           const sc = s.totalScore27 != null ? `${Number(s.totalScore27).toFixed(1)}점` : (s.score || '');
           const bandInfo = (bp && bp.bandLow > 0) ? `밴드 ${bp.bandLow.toLocaleString('ko-KR')}~${bp.bandHigh.toLocaleString('ko-KR')}` : '';
-          const bandPill = manualOverride
+          const heldPill = manualHeld
+            ? `<span class="px-1.5 py-0.2 rounded border border-blue-500/40 bg-blue-500/10 text-blue-300 text-[10px] font-sans">보유 중 추가</span>`
+            : '';
+          const bandPill = (manualBandOut
             ? `<span class="px-1.5 py-0.2 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-sans">밴드 외 선택</span>`
-            : (bp ? `<span class="px-1.5 py-0.2 rounded border text-[10px] font-sans ${bp.statusCls}">${bp.statusBadge}</span>` : '');
+            : (bp ? `<span class="px-1.5 py-0.2 rounded border text-[10px] font-sans ${bp.statusCls}">${bp.statusBadge}</span>` : '')) + heldPill;
           const _ovCart = (typeof _getMySectorOverlap === 'function') ? _getMySectorOverlap(s) : null;
           const _ovCartPill = _ovCart
             ? `<span class="px-1.5 py-0.2 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-sans" title="${escapeHtml(`계좌 동일 섹터(${_ovCart.sector}) 보유: ${_ovCart.names.join(', ')}`)}">동일섹터 ${_ovCart.count}</span>`
@@ -21360,7 +21419,7 @@
           if (exclBadge) exclBadge.textContent = `${excluded.length}종목`;
           exclList.innerHTML = excluded.map(row => {
             const { stock: s, tk, curP, bp, plan, reason, reasonCode } = row;
-            const canPickBandOut = reasonCode === 'OUT_OF_BAND' && plan && plan.qty > 0;
+            const canPickBandOut = (reasonCode === 'OUT_OF_BAND' || reasonCode === 'HELD') && plan && plan.qty > 0;
             const canRestore = reasonCode === 'USER_UNCHECKED' && plan && plan.qty > 0;
             const pxTxt = curP > 0 ? `현재 ${Math.round(curP).toLocaleString('ko-KR')}원` : '';
             const bdTxt = (bp && bp.bandLow > 0) ? ` · 밴드 ${bp.bandLow.toLocaleString('ko-KR')}~${bp.bandHigh.toLocaleString('ko-KR')}` : '';
