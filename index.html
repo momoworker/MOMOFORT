@@ -22866,57 +22866,28 @@
       el.classList.remove('hidden');
       const inList = sf.inflowTop3.slice(0, 3);
       const outList = (sf.outflowTop3 || []).slice(0, 3);
-      const maxAbs = Math.max(0.5, ...[...inList, ...outList].map(x => Math.abs(Number(x.flowDeltaPctp) || 0)));
 
-      const mkRow = (item, idx, isIn) => {
+      const mkChip = (item, isIn) => {
         const val = Number(item.flowDeltaPctp) || 0;
         const sign = val >= 0 ? '+' : '';
         const col = isIn ? 'text-red-400' : 'text-blue-400';
-        const barCol = isIn ? 'bg-red-500/80' : 'bg-blue-500/80';
-        const pctW = Math.max(8, Math.min(100, Math.round((Math.abs(val) / maxAbs) * 100)));
-        const leaders = (item.leaders || []).slice(0, 2).map(l => {
-          const r = Number(l.changeRate) || 0;
-          return `<span class="text-[10.5px] text-gray-400">${escapeHtml(l.name)} <span class="font-mono ${r >= 0 ? 'text-red-400/90' : 'text-blue-400/90'}">${r >= 0 ? '+' : ''}${r.toFixed(1)}%</span></span>`;
-        }).join('<span class="text-gray-700 mx-1">·</span>');
+        const leadersTxt = (item.leaders || []).slice(0, 3).map(l => `${l.name}(${Number(l.changeRate) >= 0 ? '+' : ''}${Number(l.changeRate).toFixed(1)}%)`).join(', ');
+        const tip = `${item.sector} · 비중 ${Number(item.sharePct || 0).toFixed(1)}%${leadersTxt ? ' · ' + leadersTxt : ''}`;
         const safeSec = String(item.sector || '').replace(/'/g, '');
-        return `
-          <button type="button" onclick="focusSectorFromFlowCard('${safeSec}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--bg-canvas)] transition space-y-1.5 group">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-4 text-[11px] font-mono font-bold text-gray-500 shrink-0">${idx + 1}</span>
-                <span class="text-xs font-bold text-white group-hover:text-blue-300 truncate transition">${escapeHtml(item.sector)}</span>
-              </div>
-              <div class="flex items-baseline gap-2 font-mono shrink-0">
-                <span class="text-[10.5px] text-gray-500">비중 ${Number(item.sharePct || 0).toFixed(1)}%</span>
-                <span class="text-xs font-extrabold ${col} w-14 text-right">${sign}${val.toFixed(2)}%p</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-2.5 pl-6">
-              <div class="w-20 sm:w-24 h-1 rounded-full bg-gray-800 overflow-hidden shrink-0">
-                <div class="h-full rounded-full ${barCol}" style="width:${pctW}%"></div>
-              </div>
-              <div class="min-w-0 truncate">${leaders}</div>
-            </div>
-          </button>`;
+        return `<button type="button" onclick="focusSectorFromFlowCard('${safeSec}')" title="${escapeHtml(tip)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 hover:border-gray-600 transition text-xs shrink-0"><span class="font-semibold text-white">${escapeHtml(item.sector)}</span><span class="font-mono font-bold ${col}">${sign}${val.toFixed(1)}%p</span></button>`;
       };
 
       const basisFull = String(sf.basis || '%p 변화');
-      const basisShort = /직전/.test(basisFull) ? '전일 대비 %p' : (/시총/.test(basisFull) ? '시총 비중 대비 %p' : '%p 변화');
       el.innerHTML = `
-        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-800">
-          <div class="p-3.5 sm:p-4 space-y-1.5">
-            <div class="flex items-center justify-between px-2.5 pb-1.5 border-b border-gray-800/80">
-              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-white"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>자금 유입 TOP 3</span>
-              <span class="text-[10.5px] font-mono text-gray-500">${escapeHtml(sf.asOf || '')}</span>
-            </div>
-            <div class="space-y-0.5">${inList.map((x, i) => mkRow(x, i, true)).join('')}</div>
+        <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-gray-300 mr-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>유입</span>
+            ${inList.map(x => mkChip(x, true)).join('')}
           </div>
-          <div class="p-3.5 sm:p-4 space-y-1.5">
-            <div class="flex items-center justify-between px-2.5 pb-1.5 border-b border-gray-800/80">
-              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-white"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>자금 유출 TOP 3</span>
-              <span class="text-[10.5px] text-gray-500 truncate max-w-[160px]" title="${escapeHtml(basisFull)}">${escapeHtml(basisShort)}</span>
-            </div>
-            <div class="space-y-0.5">${outList.map((x, i) => mkRow(x, i, false)).join('')}</div>
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-gray-300 mr-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>유출</span>
+            ${outList.map(x => mkChip(x, false)).join('')}
+            ${sf.asOf ? `<span class="text-[10px] font-mono text-gray-500 ml-1 shrink-0" title="${escapeHtml(basisFull)}">${escapeHtml(sf.asOf)}</span>` : ''}
           </div>
         </div>`;
     }
