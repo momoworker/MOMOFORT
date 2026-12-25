@@ -21370,13 +21370,7 @@
             </div>
           </div>
           ${subsetWarn}
-          <details class="px-2.5 py-1.5 rounded-lg bg-[var(--bg-canvas)] border border-gray-800/80 text-[11px] text-gray-400">
-            <summary class="cursor-pointer select-none text-gray-400 hover:text-gray-200 font-medium">판정·가격 기준 보기 (${escapeHtml(snap.priceSource)})</summary>
-            <div class="mt-1.5 pt-1.5 border-t border-gray-800 space-y-0.5 leading-relaxed">
-              <div>· 진입가: 매수밴드 상단 · 손절가: 주봉 ATR 방어선(없으면 -8%)</div>
-              <div>· 판정 시각: ${escapeHtml(snap.frozenAt)} · 한도: ${cashBudget > 0 ? cashBudget.toLocaleString('ko-KR') + '원' : '무제한'}${applyMaxHoldings ? ` · 보유 ${currentHeldCount}/${maxHoldings}` : ''}</div>
-            </div>
-          </details>`;
+`;
       }
 
       if (!selected.length) {
