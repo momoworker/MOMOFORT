@@ -12391,17 +12391,13 @@
           <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border shrink-0 ${st.bgCol}">${m.status || st.label}</span>
         </div>
 
-        <!-- 반원 SVG 다이얼 게이지 + 대형 점수 (하워드 막스 체온계 동일 규격) -->
-        <div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 flex flex-col items-center justify-center">
-          ${fgDialSvg}
-          <div class="text-center -mt-1 space-y-1">
-            <div class="font-mono">
-              <span class="text-3xl font-extrabold ${st.textCol}">${m.score}</span>
-              <span class="text-xs text-gray-400 ml-1">(${diffSign}pt)</span>
-            </div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${st.bgCol}">${m.status || st.label}</span>
+        <!-- 컴팩트 점수 요약 (온도계는 상단 통합 박스 참조) -->
+        <div class="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">
+          <div class="font-mono flex items-baseline gap-1.5">
+            <span class="text-2xl font-extrabold ${st.textCol}">${m.score}</span>
+            <span class="text-xs text-gray-400">/ 100 (${diffSign}pt)</span>
           </div>
-          ${m.summary ? `<p class="text-xs text-gray-400 leading-relaxed text-center mt-2 px-1">${m.summary}</p>` : ''}
+          ${m.summary ? `<p class="text-xs text-gray-400 leading-snug">${m.summary}</p>` : ''}
         </div>
 
         <!-- 시점별 비교 (전일 · 1주전 · 1개월전 · 1년전) -->
@@ -12701,6 +12697,7 @@
         if (insBanner) insBanner.textContent = fg.insightBanner || '';
       }
 
+      if (typeof window._renderThermoFgMiniRow === 'function') window._renderThermoFgMiniRow(fg);
       const krEl = document.getElementById('fg-kr-card');
       const usEl = document.getElementById('fg-us-card');
       if (krEl && fg.KR) krEl.innerHTML = buildFgMarketCardHtml(fg.KR);
@@ -12833,6 +12830,63 @@
         bigDeg.className = `text-3xl font-bold font-mono ${mainTone.textCls}`;
       }
       // [v82.26] 대형 반원 체온계 SVG 게이지 + 다축 레이더 차트 SVG 렌더링
+      const _buildMiniFgDialHtml = (m, titleTxt, targetId, gradSuffix) => {
+        if (!m) return '';
+        const v = Math.max(0, Math.min(100, Number(m.score) || 0));
+        const st = getFgBadgeStyle(v);
+        const _dMode = (typeof state !== 'undefined' && state.themeMode === 'day');
+        const _nCol = _dMode ? '#0f172a' : '#ffffff';
+        const _hCol = _dMode ? '#ffffff' : '#0f172a';
+        const a = Math.PI * (1 - v / 100);
+        const mcx = 90, mcy = 84, mr = 62;
+        const mnx = (mcx + Math.cos(a) * 49).toFixed(1);
+        const mny = (mcy - Math.sin(a) * 49).toFixed(1);
+        const diff = Number((v - (Number(m.prevClose) || v)).toFixed(1));
+        const diffTxt = `${diff > 0 ? '+' : ''}${diff.toFixed(1)}`;
+        const diffCol = diff > 0 ? 'text-rose-400' : (diff < 0 ? 'text-blue-400' : 'text-gray-400');
+        const gid = 'mmMiniFgGrad_' + gradSuffix;
+        return `
+          <button type="button" onclick="document.getElementById('${targetId}')?.scrollIntoView({behavior:'smooth',block:'start'})" class="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-gray-800 hover:border-gray-600 transition flex flex-col items-center text-center w-full">
+            <div class="w-full flex items-center justify-between text-[11px] mb-0.5">
+              <span class="font-bold text-gray-200">${titleTxt}</span>
+              <span class="font-mono text-[10px] ${diffCol}">${diffTxt}</span>
+            </div>
+            <svg viewBox="0 0 180 100" class="w-full max-w-[142px] overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#2F7CF6"/>
+                  <stop offset="30%" stop-color="#06b6d4"/>
+                  <stop offset="50%" stop-color="#94a3b8"/>
+                  <stop offset="75%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#F04452"/>
+                </linearGradient>
+              </defs>
+              <path d="M 28 84 A 62 62 0 0 1 152 84" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="13" stroke-linecap="round"/>
+              <path d="M 28 84 A 62 62 0 0 1 152 84" fill="none" stroke="url(#${gid})" stroke-width="10" stroke-linecap="round"/>
+              <line x1="${mcx}" y1="${mcy}" x2="${mnx}" y2="${mny}" stroke="${_nCol}" stroke-width="2.8" stroke-linecap="round"/>
+              <circle cx="${mcx}" cy="${mcy}" r="5.5" fill="${_nCol}"/>
+              <circle cx="${mcx}" cy="${mcy}" r="2.5" fill="${_hCol}"/>
+            </svg>
+            <div class="-mt-1 flex items-baseline justify-center gap-1.5">
+              <span class="text-base font-extrabold font-mono ${st.textCol}">${v.toFixed(1)}</span>
+              <span class="text-[10.5px] font-semibold text-gray-400">${escapeHtml((m.status || st.label || '').split(' ')[0])}</span>
+            </div>
+          </button>`;
+      };
+      window._renderThermoFgMiniRow = function(fgObj) {
+        const rowEl = document.getElementById('thermo-fg-mini-row');
+        if (!rowEl) return;
+        const src = fgObj || (typeof FEAR_GREED_DATA !== 'undefined' ? FEAR_GREED_DATA : null);
+        if (!src || (!src.KR && !src.US)) {
+          rowEl.innerHTML = '';
+          rowEl.classList.add('hidden');
+          return;
+        }
+        rowEl.classList.remove('hidden');
+        rowEl.innerHTML = _buildMiniFgDialHtml(src.KR, '🇰🇷 한국 공탐', 'fg-kr-card', 'KR')
+          + _buildMiniFgDialHtml(src.US, '🇺🇸 미국 공탐', 'fg-us-card', 'US');
+      };
+
       const _gBox = document.getElementById('thermo-gauge-box');
       if (_gBox) {
         const sc = Math.max(0, Math.min(100, Number(scoreVal) || 0));
@@ -12848,29 +12902,37 @@
           ? 'bg-blue-500/15 border-blue-500/40 text-blue-300'
           : (sc >= 70 ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : 'bg-gray-800 border-gray-700 text-gray-200');
         _gBox.innerHTML = `
-          <svg viewBox="0 0 260 148" class="w-full max-w-[290px] overflow-visible" aria-hidden="true">
-            <defs>
-              <linearGradient id="mmThermoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#2F7CF6"/>
-                <stop offset="30%" stop-color="#06b6d4"/>
-                <stop offset="50%" stop-color="#94a3b8"/>
-                <stop offset="75%" stop-color="#f59e0b"/>
-                <stop offset="100%" stop-color="#F04452"/>
-              </linearGradient>
-            </defs>
-            <path d="M 38 122 A 92 92 0 0 1 222 122" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="18" stroke-linecap="round"/>
-            <path d="M 38 122 A 92 92 0 0 1 222 122" fill="none" stroke="url(#mmThermoGrad)" stroke-width="14" stroke-linecap="round"/>
-            <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${_thNeedle}" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="${cx}" cy="${cy}" r="7.5" fill="${_thNeedle}"/>
-            <circle cx="${cx}" cy="${cy}" r="3.5" fill="${_thHub}"/>
-            <text x="26" y="140" fill="#60a5fa" font-size="10" font-family="monospace" text-anchor="middle">0°</text>
-            <text x="130" y="18" fill="#94a3b8" font-size="10" font-family="monospace" text-anchor="middle">50°</text>
-            <text x="234" y="140" fill="#fb7185" font-size="10" font-family="monospace" text-anchor="middle">100°</text>
-          </svg>
-          <div class="text-center -mt-1 space-y-1">
-            <div class="text-3xl font-extrabold font-mono ${mainTone.textCls}">${scoreVal}°</div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${zonePill}">${zoneTxt}</span>
-          </div>`;
+          <div class="w-full flex flex-col items-center justify-center flex-1">
+            <div class="w-full flex items-center justify-between text-[11px] text-gray-400 px-0.5 mb-1">
+              <span class="font-bold text-gray-200">하워드 막스 종합 체온</span>
+              <span class="font-mono text-[10px] text-gray-500">0° 차가움 · 100° 과열</span>
+            </div>
+            <svg viewBox="0 0 260 148" class="w-full max-w-[250px] overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="mmThermoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#2F7CF6"/>
+                  <stop offset="30%" stop-color="#06b6d4"/>
+                  <stop offset="50%" stop-color="#94a3b8"/>
+                  <stop offset="75%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#F04452"/>
+                </linearGradient>
+              </defs>
+              <path d="M 38 122 A 92 92 0 0 1 222 122" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="18" stroke-linecap="round"/>
+              <path d="M 38 122 A 92 92 0 0 1 222 122" fill="none" stroke="url(#mmThermoGrad)" stroke-width="14" stroke-linecap="round"/>
+              <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${_thNeedle}" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="${cx}" cy="${cy}" r="7.5" fill="${_thNeedle}"/>
+              <circle cx="${cx}" cy="${cy}" r="3.5" fill="${_thHub}"/>
+              <text x="26" y="140" fill="#60a5fa" font-size="10" font-family="monospace" text-anchor="middle">0°</text>
+              <text x="130" y="18" fill="#94a3b8" font-size="10" font-family="monospace" text-anchor="middle">50°</text>
+              <text x="234" y="140" fill="#fb7185" font-size="10" font-family="monospace" text-anchor="middle">100°</text>
+            </svg>
+            <div class="text-center -mt-1.5 flex items-center justify-center gap-2">
+              <span class="text-2xl sm:text-3xl font-extrabold font-mono ${mainTone.textCls}">${scoreVal}°</span>
+              <span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${zonePill}">${zoneTxt}</span>
+            </div>
+          </div>
+          <div id="thermo-fg-mini-row" class="w-full grid grid-cols-2 gap-2.5 pt-3 mt-3 border-t border-gray-800/70"></div>`;
+        if (typeof window._renderThermoFgMiniRow === 'function') window._renderThermoFgMiniRow();
       }
       const _rBox = document.getElementById('thermo-radar-box');
       if (_rBox && Array.isArray(_thAxes) && _thAxes.length >= 3) {
