@@ -3890,39 +3890,52 @@
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
     <div id="view-calendar" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="cal-view-title" class="text-base sm:text-lg font-bold text-white">일정 · 실적 캘린더</h2>
+      <div class="bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 sm:p-5 space-y-4 shadow-sm">
+        <div id="cal-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-400/90">EVENT &amp; EARNINGS RADAR · 공식 일정 · 핵심 공시</span>
+              <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                <h2 id="cal-view-title" class="text-base sm:text-lg font-extrabold text-white">일정 · 실적 캘린더</h2>
+                <span id="cal-today-badge" class="text-[11px] font-mono text-gray-400"></span>
+              </div>
+            </div>
+            <div class="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold">
+              <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
+              <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="mm-subtab px-2.5 py-1 text-xs font-semibold">미국 거시</button>
+              <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">한국 거시</button>
+              <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="mm-subtab px-2.5 py-1 text-xs font-semibold">실적 · 시즌</button>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-            <button type="button" onclick="setCalFilter('ALL')" id="btn-cal-ALL" class="mm-subtab mm-subtab-active px-2.5 py-1 text-xs font-bold">전체</button>
-            <button type="button" onclick="setCalFilter('US')" id="btn-cal-US" class="mm-subtab px-2.5 py-1 text-xs font-semibold">🇺🇸 미국 거시</button>
-            <button type="button" onclick="setCalFilter('KR')" id="btn-cal-KR" class="mm-subtab px-2.5 py-1 text-xs font-semibold">🇰🇷 한국 거시</button>
-            <button type="button" onclick="setCalFilter('EARN')" id="btn-cal-EARN" class="mm-subtab px-2.5 py-1 text-xs font-semibold">실적 · 시즌</button>
+          <div id="cal-verdict-box" class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-gray-400">다가오는 주요 일정 분석 중...</span>
           </div>
         </div>
         <div id="cal-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono"></div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">주요 거시경제 · 증시 일정 (공식 발표 기준)</h3>
-            <span class="text-[11px] font-mono text-gray-400">Fed · 한국은행 · KRX</span>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-white">거시경제 · 증시 타임라인</h3>
+              <span id="cal-macro-count" class="text-[11px] font-mono text-gray-400"></span>
+            </div>
+            <span class="text-[11px] font-mono text-gray-500">Fed · 한국은행 · KRX</span>
           </div>
-          <div id="cal-macro-list" class="space-y-2"></div>
+          <div id="cal-macro-list" class="space-y-3"></div>
         </div>
 
-        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
-          <div class="flex items-center justify-between">
+        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-2xl border border-gray-800/90 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
             <h3 id="cal-earn-title" class="text-sm font-bold text-white">보유 · 주도주 실적 및 주요 공시</h3>
             <span id="cal-earn-badge" class="text-[11px] font-mono text-blue-400">자동 연계</span>
           </div>
-          <div id="cal-earnings-list" class="space-y-2"></div>
+          <div id="cal-earn-summary-bar" class="space-y-2"></div>
+          <div id="cal-earn-filters" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold"></div>
+          <div id="cal-earnings-list" class="space-y-2 max-h-[620px] overflow-y-auto pr-1"></div>
         </div>
       </div>
-
 
           <div id="tab-meta-calendar" class="tab-meta-bar"></div>
     </div>
@@ -11173,37 +11186,102 @@
       renderCalendarTab();
     }
 
+    let calEarnSubFilter = 'ALL';
+    function setCalEarnSubFilter(f) {
+      calEarnSubFilter = f || 'ALL';
+      renderCalendarTab();
+    }
+
     function renderCalendarTab() {
       // [v78.1 Part 2] 일정 탭 자사주 매입 박스 제거 (종목 상세 배지만 유지)
       const isUs = state.marketCountry === 'US';
       const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const dayDiff = (dtStr) => Math.round((new Date(dtStr + 'T00:00:00Z') - new Date(todayKst + 'T00:00:00Z')) / 86400000);
+      const wkKo = ['일', '월', '화', '수', '목', '금', '토'];
+      const fmtCalTile = (dtStr) => {
+        const d = new Date(dtStr + 'T00:00:00Z');
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const wk = wkKo[d.getUTCDay()] || '';
+        return { mm, dd, wk };
+      };
+      const todayEl = document.getElementById('cal-today-badge');
+      if (todayEl) {
+        const t = fmtCalTile(todayKst);
+        todayEl.textContent = `오늘 ${todayKst} (${t.wk}) KST`;
+      }
 
       const upcoming = OFFICIAL_MACRO_EVENTS
         .map(ev => ({ ...ev, dday: dayDiff(ev.date) }))
         .filter(ev => ev.dday >= -2);
 
-      const nextMajor = upcoming.find(ev => ev.imp === 'HIGH' && ev.dday >= 0) || upcoming[0];
+      const nextAny = upcoming.find(ev => ev.dday >= 0) || upcoming[0];
+      const nextMajor = upcoming.find(ev => ev.imp === 'HIGH' && ev.dday >= 0) || nextAny;
       const nextUs = upcoming.find(ev => ev.region === 'US' && ev.imp === 'HIGH' && ev.dday >= 0);
       const nextKr = upcoming.find(ev => ev.region === 'KR' && ev.imp === 'HIGH' && ev.dday >= 0);
+      const cnt7d = upcoming.filter(ev => ev.dday >= 0 && ev.dday <= 7).length;
+      const cnt30d = upcoming.filter(ev => ev.dday >= 0 && ev.dday <= 30).length;
+
+      const dTxt = (ev) => !ev ? '—' : (ev.dday === 0 ? '오늘' : (ev.dday > 0 ? `D-${ev.dday}` : `D+${Math.abs(ev.dday)}`));
+      const proxBarPct = (ev) => {
+        if (!ev) return 0;
+        if (ev.dday <= 0) return 100;
+        return Math.max(8, Math.min(100, Math.round(((45 - Math.min(45, ev.dday)) / 45) * 100)));
+      };
+
+      // 상단 1줄 일정 리스크 경보 배너
+      const vBox = document.getElementById('cal-verdict-box');
+      if (vBox) {
+        let vTag = '일정 여유 구간';
+        let vCls = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+        let vMsg = nextMajor
+          ? `7일 내 대형 이벤트 없음 · 다음 최우선 일정은 ${nextMajor.date} (${dTxt(nextMajor)}) ${escapeHtml(nextMajor.title)}`
+          : '예정된 대형 거시 이벤트가 없습니다.';
+        if (nextMajor && nextMajor.dday >= 0 && nextMajor.dday <= 3) {
+          vTag = `변동성 경보 · ${dTxt(nextMajor)}`;
+          vCls = 'bg-red-500/15 border-red-500/40 text-red-300';
+          vMsg = `최우선 일정(${escapeHtml(nextMajor.title)}) 직전 — 신규 추격 매수 자제 및 방어선 점검 권장`;
+        } else if (nextAny && nextAny.dday >= 0 && nextAny.dday <= 7) {
+          vTag = `이번 주 체크 · ${dTxt(nextAny)}`;
+          vCls = 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+          vMsg = `이번 주 ${escapeHtml(nextAny.title)} (${nextAny.date}) 예정 — 장중 수급 변동성 확인`;
+        }
+        vBox.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold shrink-0 ${vCls}">${vTag}</span>
+            <span class="text-white font-semibold">${vMsg}</span>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-[11px] text-gray-400 shrink-0">
+            <span>7일 내 <strong class="${cnt7d > 0 ? 'text-red-300' : 'text-gray-200'}">${cnt7d}건</strong></span>
+            <span>30일 내 <strong class="text-white">${cnt30d}건</strong></span>
+          </div>
+        `;
+      }
 
       const kpiEl = document.getElementById('cal-kpi-strip');
       if (kpiEl) {
-        const dTxt = (ev) => !ev ? '—' : (ev.dday === 0 ? '오늘' : (ev.dday > 0 ? `D-${ev.dday}` : `D+${Math.abs(ev.dday)}`));
-        kpiEl.innerHTML = `
-          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-red-500/30">
-            <div class="text-gray-400">가장 임박한 최우선 일정</div>
-            <div class="text-sm font-bold text-white mt-0.5 truncate">${nextMajor ? `${escapeHtml(dTxt(nextMajor))} · ${escapeHtml(nextMajor.title)}` : '예정 일정 없음'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">
-            <div class="text-gray-400">다음 미국 FOMC</div>
-            <div class="text-sm font-bold text-blue-400 mt-0.5">${nextUs ? `${nextUs.date} (${dTxt(nextUs)})` : '—'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">
-            <div class="text-gray-400">다음 한국은행 금통위</div>
-            <div class="text-sm font-bold text-emerald-400 mt-0.5">${nextKr ? `${nextKr.date} (${dTxt(nextKr)})` : '—'}</div>
+        const renderKpiCard = (label, ev, accentTxt, barCol, borderCls, subText) => `
+          <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border ${borderCls} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-sans text-gray-400">${label}</span>
+              <span class="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-gray-800 text-xs font-extrabold ${accentTxt}">${escapeHtml(dTxt(ev))}</span>
+            </div>
+            <div class="text-xs font-sans font-bold text-white truncate" title="${ev ? escapeHtml(ev.title) : ''}">${ev ? escapeHtml(subText || ev.title) : '예정 일정 없음'}</div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] text-gray-500">
+                <span>${ev ? ev.date : '—'}</span>
+                <span>${ev ? (ev.dday <= 7 ? '임박' : (ev.dday <= 30 ? '이달 예정' : '중기 일정')) : ''}</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                <div class="h-full rounded-full ${barCol} transition-all" style="width:${proxBarPct(ev)}%"></div>
+              </div>
+            </div>
           </div>
         `;
+        kpiEl.innerHTML =
+          renderKpiCard('가장 임박한 최우선 일정', nextMajor, 'text-red-300', 'bg-red-500', 'border-red-500/30', nextMajor ? nextMajor.title : '') +
+          renderKpiCard('다음 미국 FOMC', nextUs, 'text-blue-300', 'bg-blue-500', 'border-gray-800', nextUs ? nextUs.title : '') +
+          renderKpiCard('다음 한국은행 금통위', nextKr, 'text-emerald-300', 'bg-emerald-500', 'border-gray-800', nextKr ? nextKr.title : '');
       }
 
       const filteredMacro = upcoming.filter(ev => {
@@ -11213,36 +11291,77 @@
         return true;
       });
 
+      const mCntEl = document.getElementById('cal-macro-count');
+      if (mCntEl) mCntEl.textContent = `${filteredMacro.length}건 예정`;
+
       const mList = document.getElementById('cal-macro-list');
       if (mList) {
-        mList.innerHTML = filteredMacro.slice(0, 12).map(ev => {
-          const dLabel = ev.dday === 0 ? '오늘' : (ev.dday > 0 ? `D-${ev.dday}` : `D+${Math.abs(ev.dday)}`);
-          const dCls = ev.dday <= 7 && ev.dday >= 0 ? 'bg-red-500/20 text-red-300 border-red-500/40' : 'bg-[var(--bg-surface)] text-gray-300 border-gray-700';
-          const flag = ev.region === 'US' ? '🇺🇸' : '🇰🇷';
-          const impBadge = ev.imp === 'HIGH'
-            ? '<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 text-[10px] font-bold">최우선</span>'
-            : '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold">주요</span>';
-          return `
-            <div class="p-3 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 flex items-start justify-between gap-3 text-xs">
-              <div class="space-y-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span>${flag}</span>
-                  ${impBadge}
-                  <strong class="text-white">${escapeHtml(ev.title)}</strong>
+        if (!filteredMacro.length) {
+          mList.innerHTML = '<div class="p-5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-center space-y-2.5 text-xs"><div class="text-gray-300 font-medium">선택한 조건에 등록된 예정 일정이 없습니다.</div><button type="button" onclick="setCalFilter(\'ALL\')" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold transition">전체 일정 보기</button></div>';
+        } else {
+          const buckets = [
+            { title: '7일 이내 · 임박 일정', dot: 'bg-red-400', items: filteredMacro.filter(e => e.dday <= 7) },
+            { title: '30일 이내 · 이달 주요 일정', dot: 'bg-amber-400', items: filteredMacro.filter(e => e.dday > 7 && e.dday <= 30) },
+            { title: '이후 예정 일정', dot: 'bg-blue-400', items: filteredMacro.filter(e => e.dday > 30).slice(0, 8) }
+          ].filter(b => b.items.length > 0);
+
+          mList.innerHTML = buckets.map(b => {
+            const rowsHtml = b.items.map(ev => {
+              const t = fmtCalTile(ev.date);
+              const dLabel = dTxt(ev);
+              const isSoon = ev.dday >= 0 && ev.dday <= 7;
+              const dCls = isSoon
+                ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                : (ev.dday <= 30 ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-[var(--bg-surface)] text-gray-300 border-gray-700');
+              const regBadge = ev.region === 'US'
+                ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[10px] font-bold">미국</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">한국</span>';
+              const impBadge = ev.type === 'EARN'
+                ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-bold">실적</span>'
+                : (ev.imp === 'HIGH'
+                  ? '<span class="px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-red-300 text-[10px] font-bold">최우선</span>'
+                  : '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold">주요</span>');
+              const accentBar = ev.imp === 'HIGH' ? 'border-l-red-500/80' : (ev.type === 'EARN' ? 'border-l-purple-500/80' : 'border-l-amber-500/70');
+              return `
+                <div class="p-2.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 border-l-[3px] ${accentBar} flex items-center gap-3 text-xs">
+                  <div class="w-12 shrink-0 rounded-lg bg-[var(--bg-surface)] border border-gray-800 py-1.5 text-center font-mono">
+                    <div class="text-[10px] text-gray-500 leading-none">${t.mm}월</div>
+                    <div class="text-sm font-extrabold text-white leading-tight mt-0.5">${t.dd}</div>
+                    <div class="text-[9px] text-gray-500 leading-none">${t.wk}</div>
+                  </div>
+                  <div class="space-y-1 min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${regBadge}
+                      ${impBadge}
+                      <strong class="text-white">${escapeHtml(ev.title)}</strong>
+                    </div>
+                    <p class="text-[11px] text-gray-400 leading-snug">${escapeHtml(ev.note)}</p>
+                  </div>
+                  <div class="text-right shrink-0 font-mono">
+                    <span class="inline-block px-2 py-0.5 rounded-md border text-[11px] font-extrabold ${dCls}">${dLabel}</span>
+                  </div>
                 </div>
-                <p class="text-[11px] text-gray-400">${escapeHtml(ev.note)}</p>
+              `;
+            }).join('');
+            return `
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-1.5 text-[11px] font-bold text-gray-300 px-0.5">
+                  <span class="w-2 h-2 rounded-full ${b.dot}"></span>
+                  <span>${b.title}</span>
+                  <span class="font-mono text-gray-500 font-normal">(${b.items.length})</span>
+                </div>
+                <div class="space-y-2">${rowsHtml}</div>
               </div>
-              <div class="text-right shrink-0 font-mono">
-                <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${dCls}">${dLabel}</span>
-                <div class="text-[11px] text-gray-500 mt-1">${ev.date}</div>
-              </div>
-            </div>
-          `;
-        }).join('') || '<div class="p-5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-center space-y-2.5 text-xs"><div class="text-gray-300 font-medium">선택한 조건에 등록된 예정 일정이 없습니다.</div><button type="button" onclick="setCalFilter(\'ALL\')" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold transition">전체 일정 보기</button></div>';
+            `;
+          }).join('');
+        }
       }
 
-      // 우측 패널: 미국 모드 = 보유/주도주 실적 발표일, 한국 모드 = 보유/주도주 최근 호재·주의 공시 + 실적 시즌
+      // 우측 패널: 미국 모드 = 보유/주도주 실적 발표일, 한국 모드 = 보유/주도주 최근 호재·주의 공시
       const eTitle = document.getElementById('cal-earn-title');
+      const eBadge = document.getElementById('cal-earn-badge');
+      const eSumBar = document.getElementById('cal-earn-summary-bar');
+      const eFilters = document.getElementById('cal-earn-filters');
       const eList = document.getElementById('cal-earnings-list');
       if (!eList) return;
 
@@ -11250,19 +11369,36 @@
       const myWatchIds = new Set(state.watchlist || []);
 
       if (isUs) {
-        if (eTitle) eTitle.textContent = '🇺🇸 미국 주도주 · 보유주 실적 발표 예정일';
-        const rows = (US_EARNINGS_CAL_CACHE || []).filter(r => dayDiff(r.date) >= -1).slice(0, 15);
+        if (eTitle) eTitle.textContent = '미국 주도주 · 보유주 실적 발표 예정일';
+        const allRows = (US_EARNINGS_CAL_CACHE || []).filter(r => dayDiff(r.date) >= -1);
+        const holdCnt = allRows.filter(r => myHoldTickers.has(String(r.ticker).toUpperCase())).length;
+        const soonCnt = allRows.filter(r => dayDiff(r.date) <= 7).length;
+        if (eBadge) eBadge.textContent = `${allRows.length}종목 예정`;
+        if (eSumBar) eSumBar.innerHTML = '';
+        if (eFilters) {
+          const mkBtn = (k, lbl) => {
+            const on = calEarnSubFilter === k;
+            return `<button type="button" onclick="setCalEarnSubFilter('${k}')" class="px-2.5 py-1 rounded-lg transition ${on ? 'bg-blue-600 text-white' : 'bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 hover:text-white'}">${lbl}</button>`;
+          };
+          eFilters.innerHTML = mkBtn('ALL', `전체 ${allRows.length}`) + mkBtn('HOLD', `내 보유 ${holdCnt}`) + mkBtn('SOON', `7일 임박 ${soonCnt}`);
+        }
+        let rows = allRows.slice();
+        if (calEarnSubFilter === 'HOLD') rows = rows.filter(r => myHoldTickers.has(String(r.ticker).toUpperCase()));
+        else if (calEarnSubFilter === 'SOON') rows = rows.filter(r => dayDiff(r.date) <= 7);
+
         if (!rows.length) {
-          eList.innerHTML = '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 leading-relaxed">GitHub Actions에서 <strong>US Daily Data Update</strong>를 한 번 실행하시면 S&amp;P 500 · 나스닥 100 주도주의 다음 분기 실적 발표 예정일이 자동으로 채워집니다.</div>';
+          eList.innerHTML = allRows.length
+            ? '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 text-center">선택한 필터 조건에 해당하는 예정 실적이 없습니다.</div>'
+            : '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 leading-relaxed">GitHub Actions에서 <strong>US Daily Data Update</strong>를 한 번 실행하시면 S&amp;P 500 · 나스닥 100 주도주의 다음 분기 실적 발표 예정일이 자동으로 채워집니다.</div>';
         } else {
-          eList.innerHTML = rows.map(r => {
+          eList.innerHTML = rows.slice(0, 20).map(r => {
             const dd = dayDiff(r.date);
             const dLabel = dd === 0 ? '오늘' : (dd > 0 ? `D-${dd}` : `D+${Math.abs(dd)}`);
             const isHold = myHoldTickers.has(String(r.ticker).toUpperCase());
-            const isWatch = myWatchIds.has('US-' + r.ticker);
             const tag = isHold
               ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">내 보유</span>'
               : '';
+            const soonCls = dd <= 7 ? 'bg-red-500/15 border-red-500/35 text-red-300' : 'bg-blue-500/15 border-blue-500/30 text-blue-300';
             return `
               <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="selectGlobalSearchItem('${r.ticker}', '${String(r.name).replace(/'/g, '')}', 'US')" class="cursor-pointer p-2.5 rounded-xl bg-[var(--bg-canvas)] hover:bg-gray-800/70 border border-gray-800 flex items-center justify-between gap-2 text-xs transition">
                 <div class="min-w-0">
@@ -11274,17 +11410,16 @@
                   <div class="text-[11px] text-gray-400 mt-0.5">${escapeHtml(r.sector || '')}</div>
                 </div>
                 <div class="text-right font-mono shrink-0">
-                  <div class="text-blue-300 font-bold">${dLabel}</div>
-                  <div class="text-[11px] text-gray-500">${r.date}</div>
+                  <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${soonCls}">${dLabel}</span>
+                  <div class="text-[10px] text-gray-500 mt-0.5">${r.date}</div>
                 </div>
               </div>
             `;
           }).join('');
         }
       } else {
-        if (eTitle) eTitle.textContent = '🇰🇷 국내 주도주 · 대형주 · 보유주 최근 핵심 공시';
+        if (eTitle) eTitle.textContent = '국내 주도주 · 대형주 · 보유주 핵심 공시';
         const discRows = [];
-        const seenDisc = new Set();
         const extractBracketDate = (txt) => {
           const m = String(txt || '').match(/\[(\d{4})[.-](\d{2})[.-](\d{2})\]/);
           return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
@@ -11306,7 +11441,7 @@
           discRows.push(item);
         };
 
-        // 1) 주도주(초입·진행) 및 보유주 공시 (catalystTitle / riskDisclosureTitle + disclosureAlerts)
+        // 1) 주도주(초입·진행) 및 보유주 공시
         const byTkStock = new Map();
         for (const s of (STOCKS_DATA || [])) {
           const tk = String(s.ticker || '').padStart(6, '0');
@@ -11360,15 +11495,57 @@
         }
 
         discRows.sort((a, b) => (Number(b.isHold) - Number(a.isHold)) || String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.isMajor) - Number(a.isMajor)));
-        if (!discRows.length) {
-          eList.innerHTML = '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 leading-relaxed">현재 주도주·대형주·보유 종목 중 최근 30일 내 포착된 핵심 공시가 없습니다. (다음 update_data 실행 시 자동 반영)</div>';
+
+        const posCnt = discRows.filter(d => d.type === 'POS').length;
+        const negCnt = discRows.filter(d => d.type === 'NEG').length;
+        const holdCnt = discRows.filter(d => d.isHold).length;
+        if (eBadge) eBadge.textContent = `${discRows.length}건 포착`;
+
+        if (eSumBar) {
+          const pnTotal = posCnt + negCnt;
+          const posPct = pnTotal > 0 ? Math.round((posCnt / pnTotal) * 100) : 50;
+          eSumBar.innerHTML = pnTotal > 0 ? `
+            <div class="rounded-xl bg-[var(--bg-canvas)] border border-gray-800 px-3 py-2 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="text-emerald-300 font-bold">호재 ${posCnt}건 (${posPct}%)</span>
+                <span class="text-rose-300 font-bold">주의 ${negCnt}건 (${100 - posPct}%)</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-rose-500/60 overflow-hidden">
+                <div class="h-full bg-emerald-400 rounded-l-full" style="width:${posPct}%"></div>
+              </div>
+            </div>
+          ` : '';
+        }
+
+        if (eFilters) {
+          const mkBtn = (k, lbl, activeCls) => {
+            const on = calEarnSubFilter === k;
+            return `<button type="button" onclick="setCalEarnSubFilter('${k}')" class="px-2.5 py-1 rounded-lg transition ${on ? activeCls : 'bg-[var(--bg-canvas)] border border-gray-800 text-gray-400 hover:text-white'}">${lbl}</button>`;
+          };
+          eFilters.innerHTML =
+            mkBtn('ALL', `전체 ${discRows.length}`, 'bg-blue-600 text-white') +
+            mkBtn('HOLD', `내 보유 ${holdCnt}`, 'bg-amber-600 text-white') +
+            mkBtn('POS', `호재 ${posCnt}`, 'bg-emerald-600 text-white') +
+            mkBtn('NEG', `주의 ${negCnt}`, 'bg-rose-600 text-white');
+        }
+
+        let viewDisc = discRows.slice();
+        if (calEarnSubFilter === 'HOLD') viewDisc = viewDisc.filter(d => d.isHold);
+        else if (calEarnSubFilter === 'POS') viewDisc = viewDisc.filter(d => d.type === 'POS');
+        else if (calEarnSubFilter === 'NEG') viewDisc = viewDisc.filter(d => d.type === 'NEG');
+
+        if (!viewDisc.length) {
+          eList.innerHTML = discRows.length
+            ? '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 text-center">선택한 필터 조건에 해당하는 공시가 없습니다.</div>'
+            : '<div class="p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 text-xs text-gray-400 leading-relaxed">현재 주도주·대형주·보유 종목 중 최근 30일 내 포착된 핵심 공시가 없습니다. (다음 update_data 실행 시 자동 반영)</div>';
         } else {
-          eList.innerHTML = discRows.slice(0, 15).map(d => {
+          eList.innerHTML = viewDisc.slice(0, 20).map(d => {
             const badge = d.type === 'NEG'
               ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '주의')}</span>`
               : (d.type === 'INFO'
                 ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '공시')}</span>`
                 : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">${escapeHtml(d.badge || '호재')}</span>`);
+            const leftBar = d.type === 'NEG' ? 'border-l-rose-500/80' : (d.type === 'INFO' ? 'border-l-blue-500/70' : 'border-l-emerald-500/80');
             const myTag = d.isHold ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">내 보유</span>' : '';
             const majorTag = d.isMajor ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold shrink-0">대형주</span>' : '';
             const safeNm = String(d.name || '').replace(/'/g, '');
@@ -11383,7 +11560,7 @@
               ? `<a href="${escapeHtml(finalDiscUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-400 hover:underline shrink-0">${d.url ? '원문 ↗' : '공시 ↗'}</a>`
               : '';
             return `
-              <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[var(--bg-canvas)] hover:bg-gray-800/70 border border-gray-800 space-y-1 text-xs transition">
+              <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAct}" class="cursor-pointer p-2.5 rounded-xl bg-[var(--bg-canvas)] hover:bg-gray-800/70 border border-gray-800 border-l-[3px] ${leftBar} space-y-1 text-xs transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
                     ${badge} ${majorTag} ${myTag}
@@ -11394,7 +11571,7 @@
                     <span class="font-mono text-[11px] text-gray-500">${escapeHtml(d.date)}</span>
                   </div>
                 </div>
-                <div class="text-[11px] text-gray-300 truncate">${escapeHtml(d.title)}</div>
+                <div class="text-[11px] text-gray-300 leading-snug">${escapeHtml(d.title)}</div>
               </div>
             `;
           }).join('');
