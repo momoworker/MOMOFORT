@@ -3409,26 +3409,26 @@
       </div>
 
       <!-- Stock Header Card -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2 sm:space-y-2.5">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 id="det-name" class="text-lg font-bold text-white">펌텍코리아</h2>
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 id="det-name" class="text-base sm:text-lg font-bold text-white">펌텍코리아</h2>
               <span id="det-ticker" class="hidden text-sm font-mono text-gray-400">251970</span>
               <span id="det-badge" class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-blue-600 text-white">등급 B</span>
-              <button id="det-score-btn" type="button" onclick="toggleDetailDropdown('score')" class="px-2.5 py-0.5 rounded mm-outline-chip text-xs font-mono font-semibold">
+              <button id="det-score-btn" type="button" onclick="toggleDetailDropdown('score')" class="px-2 sm:px-2.5 py-0.5 rounded mm-outline-chip text-xs font-mono font-semibold">
                 점수 12 ▾
               </button>
               <button id="det-watchlog-btn" type="button" onclick="openWatchLogModalFromDetail()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded mm-outline-chip text-[11px] font-semibold text-gray-300 hover:border-blue-500/60 hover:text-blue-400 transition" title="스크리너에 떴지만 사지 않은 종목과 사유를 결정일지에 관망 기록으로 남깁니다">
                 <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>관망 기록</span>
               </button>
-              <span id="det-prep-meta" class="text-xs font-mono text-gray-300">준비 20주 · onset 2026-11-13 · 섹터 #23</span>
+              <span id="det-prep-meta" class="text-[11px] sm:text-xs font-mono text-gray-300">준비 20주 · onset 2026-11-13 · 섹터 #23</span>
             </div>
-            <p id="det-subline" class="text-xs text-gray-400 mt-1 font-mono">
+            <p id="det-subline" class="text-[11px] sm:text-xs text-gray-400 mt-1 font-mono">
               화학 · 플라스틱제품 제조업 · KOSDAQ · 시총 9,164억 · 금일 ▼4.5%
             </p>
             <div id="det-tags" class="flex flex-wrap gap-1 mt-1.5"></div>
-            <div id="det-shields-strip" class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-gray-800/80 text-[13px] font-mono"></div>
+            <div id="det-shields-strip" class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-gray-800/80 text-xs sm:text-[13px] font-mono"></div>
             <div id="det-news-strip" class="hidden mt-2 pt-2 border-t border-gray-800/70 text-xs min-w-0"></div>
           </div>
         </div>
@@ -3442,28 +3442,28 @@
         <!-- leader.starfolio.io 동일 구조: 실적 2026 3Q · 영익 +XX% [연결] + 계정/분기(단순)/전년동기 표 + 12분기 추이 이중축 차트 -->
         <div class="pt-1.5">
           <div class="rounded-xl bg-[#111722] border border-gray-800/90 overflow-hidden">
-            <button type="button" onclick="toggleDetailDropdown('earnings')" class="w-full px-4 py-3 hover:bg-[#161e2c] flex items-center justify-between transition">
-              <div id="det-earnings-bar-title" class="flex flex-wrap items-center gap-1.5 text-sm font-bold">
+            <button type="button" onclick="toggleDetailDropdown('earnings')" class="w-full px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-[#161e2c] flex items-center justify-between transition">
+              <div id="det-earnings-bar-title" class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold">
                 <span class="text-white">실적</span>
                 <span class="text-amber-400">2026 3Q</span>
                 <span class="text-gray-500">·</span>
                 <span class="text-emerald-400">영익 +64%</span>
                 <span class="px-2 py-0.5 rounded-md bg-gray-800/90 border border-gray-700 text-gray-300 text-xs font-medium ml-1">연결</span>
               </div>
-              <span id="det-earnings-caret" class="text-amber-400 text-xs font-bold">▴</span>
+              <span id="det-earnings-caret" class="text-amber-400 text-xs font-bold shrink-0">▴</span>
             </button>
 
-            <div id="det-earnings-box" class="px-4 pb-4 pt-2.5 border-t border-gray-800/80 space-y-3.5">
+            <div id="det-earnings-box" class="px-3 sm:px-4 pb-3 sm:pb-4 pt-2 sm:pt-2.5 border-t border-gray-800/80 space-y-3">
               <!-- 상단 3종 미니 탭 스위치 (① 12분기 실적·전망 / ② 컨센서스·목표주가·밸류 / ③ 연기금·사모·투신·외인 지분율) -->
               <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-800/70">
-                <div class="inline-flex flex-wrap rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-xs font-semibold gap-0.5">
-                  <button type="button" id="btn-fnd-tab-earnings" onclick="switchFundamentalSubTab('earnings')" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-bold transition">
+                <div class="inline-flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar max-w-full rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 text-[11px] sm:text-xs font-semibold gap-0.5">
+                  <button type="button" id="btn-fnd-tab-earnings" onclick="switchFundamentalSubTab('earnings')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md bg-blue-600 text-white font-bold transition shrink-0 whitespace-nowrap">
                     <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>12분기 실적 · 향후전망(E)
                   </button>
-                  <button type="button" id="btn-fnd-tab-consensus" onclick="switchFundamentalSubTab('consensus')" class="px-3 py-1.5 rounded-md text-gray-300 hover:text-white transition">
+                  <button type="button" id="btn-fnd-tab-consensus" onclick="switchFundamentalSubTab('consensus')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md text-gray-300 hover:text-white transition shrink-0 whitespace-nowrap">
                     <svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>컨센서스 · 목표주가 · 밸류
                   </button>
-                  <button type="button" id="btn-fnd-tab-supply" onclick="switchFundamentalSubTab('supply')" class="px-3 py-1.5 rounded-md text-gray-300 hover:text-white transition">
+                  <button type="button" id="btn-fnd-tab-supply" onclick="switchFundamentalSubTab('supply')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md text-gray-300 hover:text-white transition shrink-0 whitespace-nowrap">
                     <svg class="m-ico text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/></svg>연기금 · 사모 · 투신 · 외인지분
                   </button>
                 </div>
@@ -3471,19 +3471,21 @@
               </div>
 
               <!-- [서브탭 1] 12분기 실적 + 향후 4분기 컨센서스(E) -->
-              <div id="fnd-pane-earnings" class="space-y-4">
-                <table class="w-full text-sm">
+              <div id="fnd-pane-earnings" class="space-y-3 sm:space-y-4">
+                <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
                   <thead>
-                    <tr class="border-b border-gray-800/90 text-gray-400 text-xs">
-                      <th class="py-2 text-left font-normal">계정</th>
-                      <th class="py-2 text-right font-normal">분기(단순)</th>
-                      <th class="py-2 text-right font-normal">전년동기</th>
-                      <th class="py-2 text-right font-normal text-indigo-300">차기분기 전망(E)</th>
+                    <tr class="border-b border-gray-800/90 text-gray-400 text-[11px] sm:text-xs">
+                      <th class="py-1.5 sm:py-2 text-left font-normal">계정</th>
+                      <th class="py-1.5 sm:py-2 text-right font-normal">분기(단순)</th>
+                      <th class="py-1.5 sm:py-2 text-right font-normal">전년동기</th>
+                      <th class="py-1.5 sm:py-2 text-right font-normal text-indigo-300">차기분기 전망(E)</th>
                     </tr>
                   </thead>
                   <tbody id="det-earnings-tbody" class="divide-y divide-gray-800/70">
                   </tbody>
                 </table>
+                </div>
 
                 <!-- 12분기 추이 + 4분기 컨센서스(E) 차트 -->
                 <div class="space-y-2 pt-1">
@@ -3510,9 +3512,9 @@
               <!-- [서브탭 2] 미래 컨센서스 · 증권사 목표주가 괴리율 · 밸류에이션 (PER/PBR/ROE) -->
               <div id="fnd-pane-consensus" class="hidden space-y-3.5">
                 <div id="det-consensus-content" class="space-y-3.5"></div>
-                <div id="det-reverse-etf-card" class="hidden bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5"><div class="text-xs font-bold text-white"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
+                <div id="det-reverse-etf-card" class="hidden bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2"><div class="text-xs font-bold text-white"><svg class="m-ico text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>이 종목을 많이 담은 국내 ETF (역검색)</div><div id="det-reverse-etf-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div></div>
                 <!-- [v71.7] 동종 업계(Peer) 밸류에이션·대장주 비교표 -->
-                <div id="det-peer-compare-card" class="hidden bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-2.5">
+                <div id="det-peer-compare-card" class="hidden bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <h3 class="text-xs sm:text-sm font-bold text-white"><svg class="m-ico text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg>동종 업계(Peer) 밸류에이션 · 대장주 비교</h3>
                   </div>
@@ -3543,7 +3545,7 @@
 
       <!-- [v28 AI BRIEFING] 무료 Gemini API 기반 종목 3줄 핵심 브리핑 -->
       <!-- [v66] 보유 종목 전용: Selling Out 매도 전 4문항 체크리스트 + 원클릭 매매 복기 기록 -->
-      <div id="det-holding-sellcheck-box" class="hidden bg-[var(--bg-surface)] rounded-xl border border-amber-500/40 p-4 space-y-3 text-xs">
+      <div id="det-holding-sellcheck-box" class="hidden bg-[var(--bg-surface)] rounded-xl border border-amber-500/40 p-3 sm:p-4 space-y-2.5 sm:space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2.5">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-[11px]">내 보유 종목</span>
@@ -3794,7 +3796,7 @@
         <div id="det-kiwoom-intel-body" class="hidden pt-2.5 border-t border-gray-800/80 text-xs text-gray-400"></div>
       </div>
 
-      <div id="det-pos-calc-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3.5 space-y-3">
+      <div id="det-pos-calc-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-3.5 space-y-2.5 sm:space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-white">실전 포지션 · 손절/익절 계산기</span>
@@ -3897,8 +3899,8 @@
     <!-- =================================================================== -->
     <!-- [v63] 일정 · 실적 캘린더 (FOMC · 금통위 · 옵션만기 · 보유/주도주 실적) -->
     <!-- =================================================================== -->
-    <div id="view-calendar" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+    <div id="view-calendar" class="hidden space-y-3 sm:space-y-4">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div id="cal-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
@@ -3921,8 +3923,8 @@
         <div id="cal-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono"></div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+        <div class="lg:col-span-7 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
             <div class="flex items-center gap-2">
               <h3 class="text-sm font-bold text-white">거시경제 · 증시 타임라인</h3>
@@ -3933,7 +3935,7 @@
           <div id="cal-macro-list" class="space-y-3"></div>
         </div>
 
-        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3">
+        <div class="lg:col-span-5 bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
             <h3 id="cal-earn-title" class="text-sm font-bold text-white">보유 · 주도주 실적 및 주요 공시</h3>
             <span id="cal-earn-badge" class="text-[11px] font-mono text-blue-400">자동 연계</span>
@@ -4006,8 +4008,8 @@
           <div id="tab-meta-derivatives" class="tab-meta-bar"></div>
     </div>
 
-    <div id="view-etf" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+    <div id="view-etf" class="hidden space-y-3 sm:space-y-4">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div id="etf-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
@@ -4085,8 +4087,8 @@
           <div id="tab-meta-etf" class="tab-meta-bar"></div>
     </div>
 
-    <div id="view-credit" class="hidden space-y-4">
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+    <div id="view-credit" class="hidden space-y-3 sm:space-y-4">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div id="credit-hero-banner" class="pb-3.5 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
@@ -4236,9 +4238,9 @@
     <!-- =================================================================== -->
     <!-- 6. MARKET PARTICIPATION & 52W HIGH/LOW TAB (시장 참여도·신고가 통합 고도화) -->
     <!-- =================================================================== -->
-    <div id="view-participation" class="hidden space-y-4">
+    <div id="view-participation" class="hidden space-y-3 sm:space-y-4">
       <!-- [v82.30] 상단: 오늘의 매매 결론 1줄 히어로 + 4칸 쉬운 신호 체크판 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-gray-800/80">
           <div>
             <div class="flex flex-wrap items-center gap-2 mt-0.5">
@@ -4308,12 +4310,12 @@
     <!-- =================================================================== -->
     <!-- 7. INDUSTRY STRENGTH TAB (산업 강도판: 4분면 산점도 + 강세/약세 목록) -->
     <!-- =================================================================== -->
-    <div id="view-industry" class="hidden space-y-4">
+    <div id="view-industry" class="hidden space-y-3 sm:space-y-4">
       <!-- [v77.1 Part 2] 자금 흐름 (%p 순환매 2칸 요약 카드) -->
       <div id="sector-flow-v77-card" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 overflow-visible"></div>
 
       <!-- 상단 헤더 & 시장/기간 필터 -->
-      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+      <div class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div class="pb-3 border-b border-gray-800/80 space-y-2.5">
           <div class="flex flex-wrap items-start justify-between gap-2.5">
             <div>
@@ -4576,7 +4578,7 @@
       </div>
 
       <!-- [v78.1 / v80.61] 매매복기 · 성적표 · 신호 검증 통합 대시보드 -->
-      <div id="panel-my-journal" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-4">
+      <div id="panel-my-journal" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3 sm:space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800/80">
           <div class="flex flex-wrap items-center gap-2">
             <h2 id="journal-panel-title" class="text-base font-bold text-white">내 실전 매매 복기 · 성과 대시보드</h2>
@@ -4591,7 +4593,7 @@
           </div>
         </div>
 
-        <div id="journal-pane-review" class="space-y-4">
+        <div id="journal-pane-review" class="space-y-3 sm:space-y-4">
         <!-- [v78.1 Part 1] 매매복기 최상단 1줄 핵심 요약 카드 -->
         <div id="journal-top-summary-bar" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--bg-canvas)] border border-blue-500/30 text-xs font-mono text-gray-300">
           <span>매매 기록 집계 중...</span>
@@ -4625,8 +4627,8 @@
         </div>
 
         <!-- 실전 매매 시각화 차트 2종 (누적 수익 곡선 + 월별 수익률 막대) -->
-        <div id="journal-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div class="lg:col-span-7 bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2">
+        <div id="journal-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3">
+          <div class="lg:col-span-7 bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <h3 class="text-xs font-bold text-white">누적 수익 곡선 <span class="text-gray-400 font-normal">(% · 천원)</span></h3>
               <span id="rev-curve-meta" class="text-[11px] font-mono text-gray-400"></span>
@@ -4635,7 +4637,7 @@
               <canvas id="journalEquityCurveChart"></canvas>
             </div>
           </div>
-          <div class="lg:col-span-5 bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2">
+          <div class="lg:col-span-5 bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <h3 id="rev-monthly-title" class="text-xs font-bold text-white">월별 수익률 · 수익금</h3>
               <div class="flex items-center gap-1.5">
@@ -4652,8 +4654,16 @@
           </div>
         </div>
 
+        <!-- 보조 분석 접이식 (습관 진단 · 업종별 · 감정별 — DOM ID 100% 유지) -->
+        <details id="journal-aux-analytics-details" class="group rounded-xl bg-[var(--bg-canvas)] border border-gray-800 overflow-hidden">
+          <summary class="cursor-pointer list-none select-none px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-gray-200 hover:bg-gray-800/40 transition">
+            <span>패턴 · 업종 · 감정 보조 분석 <span class="text-[11px] font-normal text-gray-400 ml-1">(습관 진단 · 업종별 · 감정별)</span></span>
+            <span class="font-mono text-[11px] text-gray-400 group-open:hidden">▾ 펼치기</span>
+            <span class="font-mono text-[11px] text-gray-400 hidden group-open:inline">▴ 접기</span>
+          </summary>
+          <div class="p-3 sm:p-3.5 pt-2 space-y-3 border-t border-gray-800/70">
         <!-- [v81.24] 내 매매 패턴 · 승률 · 습관 자동 진단 리포트 -->
-        <div id="journal-habit-report-panel" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-3">
+        <div id="journal-habit-report-panel" class="bg-[var(--bg-surface)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <h3 class="text-xs font-bold text-white"><svg class="m-ico text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>내 매매 패턴 · 습관 자동 진단</h3>
             <span id="rev-habit-summary" class="text-[11px] font-mono text-gray-400"></span>
@@ -4667,7 +4677,7 @@
         </div>
 
         <!-- 업종별 승률 · 평균 수익률 패턴 분석 -->
-        <div id="journal-sector-panel" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+        <div id="journal-sector-panel" class="bg-[var(--bg-surface)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2">
           <div class="flex items-center justify-between">
             <h3 class="text-xs font-bold text-white">업종별 승률 · 평균 수익률</h3>
             <span id="rev-sector-edge-summary" class="text-[11px] font-mono text-gray-400"></span>
@@ -4676,13 +4686,15 @@
         </div>
 
         <!-- [v80.37] 감정 상태별 매매 건수 · 평균 손익 집계 -->
-        <div id="journal-emotion-panel" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+        <div id="journal-emotion-panel" class="bg-[var(--bg-surface)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-1">
             <h3 class="text-xs font-bold text-white">감정 상태별 매매 집계</h3>
             <span id="rev-emotion-summary" class="text-[11px] font-mono text-gray-400"></span>
           </div>
           <div id="journal-emotion-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs"></div>
         </div>
+          </div>
+        </details>
 
         <form onsubmit="addJournalEntry(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[var(--bg-canvas)] p-3 rounded-xl border border-gray-800 text-xs font-mono">
           <input aria-label="종목명 (예: 펌텍코리아)" id="journal-stock-input" list="hold-stock-datalist" type="text" required oninput="previewJournalEntryWarnings()" placeholder="종목명 (예: 펌텍코리아)" class="col-span-2 sm:col-span-2 bg-[var(--bg-surface)] border border-gray-700 rounded-lg px-3 py-1.5 text-white" />
@@ -4710,7 +4722,7 @@
         <div id="journal-entries-list" class="space-y-2"></div>
 
         <!-- [v82.17 P0 #3] 결정일지 관망 기록 (미매수 신호 사후 검증) -->
-        <div id="journal-watchlogs-panel" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+        <div id="journal-watchlogs-panel" class="bg-[var(--bg-canvas)] border border-gray-800 rounded-xl p-3 sm:p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-xs font-bold text-white inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>결정일지 · 관망 기록</span></h3>
@@ -5241,18 +5253,18 @@
     <!-- ===================================================================== -->
     <!-- [v82.09] 차트 패턴 팩트체크 (5대 패턴 7년 실측 + 오늘 포착 종목) -->
     <!-- ===================================================================== -->
-    <div id="view-patterns" class="hidden max-w-[1160px] mx-auto space-y-4">
+    <div id="view-patterns" class="hidden space-y-3 sm:space-y-4">
       <div id="patterns-root" class="space-y-4"></div>
     </div>
 
     <!-- ===================================================================== -->
     <!-- [v82.11] 종목 비교 (최대 5종목 수익률 정규화 차트 + 모모포트 핵심지표 비교표) -->
     <!-- ===================================================================== -->
-    <div id="view-compare" class="hidden max-w-[1160px] mx-auto space-y-4">
+    <div id="view-compare" class="hidden space-y-3 sm:space-y-4">
       <div id="compare-root" class="space-y-4"></div>
     </div>
 
-    <div id="view-export" class="hidden max-w-[1160px] mx-auto space-y-3">
+    <div id="view-export" class="hidden space-y-3">
       <!-- [v80.33] 관세청 10일 단위 수출 속보 + 전월 확정 YoY 대비 서프라이즈 델타 -->
       <div id="exp-10d-card" class="hidden bg-[var(--bg-surface)] rounded-xl border border-blue-500/35 p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5343,9 +5355,9 @@
           <div id="tab-meta-export" class="tab-meta-bar"></div>
     </div>
 
-    <div id="view-macro" class="hidden space-y-5">
+    <div id="view-macro" class="hidden space-y-3 sm:space-y-5">
       <!-- 매크로 탭 상단 바 (주봉 차트 탭에서만 표시) -->
-      <div id="macro-chart-range-bar" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div id="macro-chart-range-bar" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-bold text-white">매크로 주봉 차트</h2>
         <div class="flex items-center gap-1.5 text-xs">
           <span class="text-gray-400 text-[13px] font-mono">표시기간</span>
@@ -5360,7 +5372,7 @@
       </div>
 
       <!-- [v80.55+] 실전형 매크로 콕핏 (4축 게이지 + 8대 핵심 지표 퀵 스냅샷) -->
-      <div id="macro-signals-panel" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-4 space-y-3.5">
+      <div id="macro-signals-panel" class="bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3 sm:p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-extrabold text-white mt-0.5">매크로 환경 실전 판정 (주도주 매매 우호도)</h3>
@@ -33035,16 +33047,16 @@
   </div>
 </div>
 
-<div id="kiwoom-sell-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) closeKiwoomSellModal()">
-  <div class="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-rose-500/40 shadow-2xl overflow-hidden">
-    <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between bg-[var(--bg-canvas)]">
-      <div>
-        <h3 class="text-base font-bold text-white"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>키움 원클릭 매도 주문</h3>
-        <div id="kiwoom-sell-subtitle" class="text-xs font-mono text-gray-400 mt-1">—</div>
+<div id="kiwoom-sell-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-3" onclick="if(event.target===this) closeKiwoomSellModal()">
+  <div class="w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-rose-500/40 shadow-2xl overflow-hidden">
+    <div class="px-3.5 sm:px-5 py-3 sm:py-3.5 border-b border-gray-800 flex items-center justify-between bg-[var(--bg-canvas)] shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-sm sm:text-base font-bold text-white"><svg class="m-ico text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>키움 원클릭 매도 주문</h3>
+        <div id="kiwoom-sell-subtitle" class="text-[11px] sm:text-xs font-mono text-gray-400 mt-0.5 truncate">—</div>
       </div>
-      <button type="button" onclick="closeKiwoomSellModal()" aria-label="매도 주문 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <button type="button" onclick="closeKiwoomSellModal()" aria-label="매도 주문 창 닫기" class="text-gray-400 hover:text-white text-lg leading-none px-1 shrink-0"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div class="p-5 space-y-3.5 text-sm">
+    <div class="p-3.5 sm:p-5 space-y-3 sm:space-y-3.5 text-xs sm:text-sm overflow-y-auto">
       <div class="grid grid-cols-2 gap-2.5 font-mono">
         <div>
           <label class="block text-xs font-medium text-gray-400 font-sans mb-1.5">매도 수량 (주)</label>
@@ -33190,11 +33202,11 @@
       </div>
     </div>
   </div>
-  <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] border border-gray-700 shadow-2xl p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <h3 class="text-base font-bold text-white shrink-0"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>키움 매수 장바구니</h3>
+  <div id="kiwoom-cart-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-3">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] border border-gray-700 shadow-2xl p-3.5 sm:p-5 space-y-3 sm:space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-800">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          <h3 class="text-sm sm:text-base font-bold text-white shrink-0"><svg class="m-ico text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>키움 매수 장바구니</h3>
           <div id="kiwoom-relay-status-bar" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--bg-canvas)] border border-gray-800 text-[11px] font-mono text-gray-400">
             <span>PIN 입력 후 자동 확인</span>
             <button type="button" onclick="checkKiwoomRelayStatus()" class="px-1.5 py-0.2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-sans font-semibold text-[10px]">연결확인</button>
@@ -33211,15 +33223,15 @@
 
       <div id="kiwoom-cart-list" class="space-y-2.5"></div>
 
-      <div class="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-3">
+      <div class="p-3 sm:p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-gray-800 space-y-2.5 sm:space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <span class="text-gray-400 font-sans">총 매수 합계</span>
-          <strong id="kiwoom-cart-total" class="text-base text-white">0종목 · 0원</strong>
+          <strong id="kiwoom-cart-total" class="text-sm sm:text-base text-white">0종목 · 0원</strong>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input id="kiwoom-admin-pin" type="password" aria-label="키움 매수 관리자 PIN" placeholder="관리자 PIN" class="sm:col-span-5 bg-[var(--bg-surface)] border border-gray-700 rounded-lg px-3 py-2.5 text-sm font-mono text-white" />
-          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="sm:col-span-5 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white transition">매수 일괄 전송</button>
-          <button type="button" onclick="clearKiwoomCart()" class="sm:col-span-2 px-3 py-2.5 rounded-lg bg-[var(--bg-surface)] hover:bg-gray-800 border border-gray-700 text-sm font-semibold text-gray-400 hover:text-white transition">비우기</button>
+        <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
+          <input id="kiwoom-admin-pin" type="password" aria-label="키움 매수 관리자 PIN" placeholder="관리자 PIN" class="col-span-2 sm:col-span-5 bg-[var(--bg-surface)] border border-gray-700 rounded-lg px-3 py-2 sm:py-2.5 text-sm font-mono text-white" />
+          <button id="btn-kiwoom-submit" type="button" onclick="submitKiwoomReserveCart()" class="col-span-1 sm:col-span-5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-bold text-white transition">매수 일괄 전송</button>
+          <button type="button" onclick="clearKiwoomCart()" class="col-span-1 sm:col-span-2 px-3 py-2 sm:py-2.5 rounded-lg bg-[var(--bg-surface)] hover:bg-gray-800 border border-gray-700 text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">비우기</button>
         </div>
       </div>
 
@@ -33238,19 +33250,19 @@
   </div>
 
   <!-- [v79.0] 서비스 안내 · 이용약관 · 개인정보처리방침 · 면책 고지 모달 -->
-  <div id="policy-info-modal" role="dialog" aria-modal="true" aria-labelledby="policy-modal-title" class="hidden fixed inset-0 z-[115] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePolicyModal()">
-    <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-gray-700/80 shadow-2xl overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-gray-800 flex items-center justify-between gap-3 bg-[var(--bg-canvas)]">
+  <div id="policy-info-modal" role="dialog" aria-modal="true" aria-labelledby="policy-modal-title" class="hidden fixed inset-0 z-[115] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4" onclick="if(event.target===this) closePolicyModal()">
+    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-gray-700/80 shadow-2xl overflow-hidden">
+      <div class="px-3.5 sm:px-5 py-3 sm:py-3.5 border-b border-gray-800 flex items-center justify-between gap-2 bg-[var(--bg-canvas)]">
         <h3 id="policy-modal-title" class="text-sm sm:text-base font-bold text-white">서비스 안내 및 정책</h3>
         <button type="button" onclick="closePolicyModal()" aria-label="정책 창 닫기" class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-gray-800 border border-gray-700 text-xs text-gray-300">닫기 <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
-      <div class="px-5 pt-3 pb-2 border-b border-gray-800/80 flex flex-wrap gap-1.5 text-xs bg-[color-mix(in_srgb,var(--bg-canvas)_60%,transparent)]">
-        <button type="button" id="policy-tab-about" onclick="openPolicyModal('about')" class="px-3 py-1.5 rounded-lg font-semibold transition">서비스 안내</button>
-        <button type="button" id="policy-tab-terms" onclick="openPolicyModal('terms')" class="px-3 py-1.5 rounded-lg font-semibold transition">이용약관</button>
-        <button type="button" id="policy-tab-privacy" onclick="openPolicyModal('privacy')" class="px-3 py-1.5 rounded-lg font-semibold transition">개인정보처리방침</button>
-        <button type="button" id="policy-tab-disclaimer" onclick="openPolicyModal('disclaimer')" class="px-3 py-1.5 rounded-lg font-semibold transition">투자 유의사항</button>
+      <div class="px-3.5 sm:px-5 pt-2.5 pb-2 border-b border-gray-800/80 flex flex-wrap gap-1.5 text-xs bg-[color-mix(in_srgb,var(--bg-canvas)_60%,transparent)]">
+        <button type="button" id="policy-tab-about" onclick="openPolicyModal('about')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-semibold transition">서비스 안내</button>
+        <button type="button" id="policy-tab-terms" onclick="openPolicyModal('terms')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-semibold transition">이용약관</button>
+        <button type="button" id="policy-tab-privacy" onclick="openPolicyModal('privacy')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-semibold transition">개인정보처리방침</button>
+        <button type="button" id="policy-tab-disclaimer" onclick="openPolicyModal('disclaimer')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg font-semibold transition">투자 유의사항</button>
       </div>
-      <div id="policy-modal-body" class="p-5 overflow-y-auto text-xs sm:text-[13px] text-gray-300 leading-relaxed space-y-3"></div>
+      <div id="policy-modal-body" class="p-3.5 sm:p-5 overflow-y-auto text-xs sm:text-[13px] text-gray-300 leading-relaxed space-y-3"></div>
     </div>
   </div>
   <script>
@@ -35299,8 +35311,8 @@ document.addEventListener('keydown', (e) => {
 
 
   <!-- [v82.17 P0 #3] 결정일지 관망 기록 원클릭 모달 -->
-  <div id="watchlog-modal" class="hidden fixed inset-0 z-[95] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-3" onclick="if(event.target===this) closeWatchLogModal();">
-    <div class="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-gray-700 shadow-2xl p-4 space-y-3">
+  <div id="watchlog-modal" class="hidden fixed inset-0 z-[95] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-3" onclick="if(event.target===this) closeWatchLogModal();">
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] border border-gray-700 shadow-2xl p-3.5 sm:p-4 space-y-2.5 sm:space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white inline-flex items-center gap-1.5">
           <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -35308,7 +35320,6 @@ document.addEventListener('keydown', (e) => {
         </h3>
         <button type="button" onclick="closeWatchLogModal()" class="text-gray-400 hover:text-white text-lg leading-none px-1" aria-label="닫기">×</button>
       </div>
-      <p class="text-[11px] text-gray-400 leading-relaxed">스크리너에 포착됐지만 매수하지 않은 종목과 사유를 남기면, 이후 수익률을 자동 추적해 놓친 신호·잘 피한 신호를 검증합니다.</p>
       <div class="space-y-2.5 text-xs">
         <div class="grid grid-cols-3 gap-2">
           <div class="col-span-2">
