@@ -3329,25 +3329,7 @@
       <!-- [v74.0] 종목 스캔 2D 위치 지도 (이격도 × 종합점수 산점도) -->
       <div id="screener-scatter-2d-panel" class="hidden bg-[var(--bg-surface)] rounded-xl border border-gray-800 p-3.5 sm:p-4 space-y-3"></div>
 
-      <!-- [v80.76] P1-2-2 등급 · 상태 인라인 범례 바 (단일 소스 규칙 동기화) -->
-      <div id="screener-legend-bar" class="legend-inline-bar">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span class="inline-flex items-center gap-1" title="B = 주봉 완전정배열 0~6주차(첫 주 포함) · 준비기간 20주 이상 · 비과열(종가 ≤ 13주선×1.35, ≤ 26주선×1.60) · 52주선 급락 아님(MA52 ≥ 4주 전×0.99) 4조건 충족 (초입 후보 기술 7.0/12 미만 제외)">
-            <span class="px-1.5 py-0.5 rounded mm-grade-b font-mono font-bold text-[10px]">B</span>
-            <span>매수 검토 <span class="text-gray-400">(0~6주(첫 주 포함)·준비20주↑·비과열·52주선 유지)</span></span>
-          </span>
-          <span class="inline-flex items-center gap-1" title="추세 관찰 구간 (조건 일부 미충족 또는 대기)">
-            <span class="px-1.5 py-0.5 rounded mm-grade-w font-mono font-bold text-[10px]">W</span>
-            <span>관찰</span>
-          </span>
-          <span class="hidden sm:inline text-gray-600">|</span>
-          <span class="inline-flex items-center gap-1.5 mm-status-good font-semibold"><span class="status-dot status-dot-good" aria-hidden="true"></span>밴드 적정권</span>
-          <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>밴드 눌림대기</span>
-          <span class="inline-flex items-center gap-1.5 mm-status-warn font-semibold"><span class="status-dot status-dot-warn" aria-hidden="true"></span>이격과대·눌림대기</span>
-          <span class="w-full text-[11px] text-gray-400 mt-0.5">점수(27점=기술12+수급15)는 종합 강도, B/W는 초입 적격 등급(7주↑·급락 등은 고득점도 W), 밴드 상태는 현재 진입 위치(B라도 이격과대 시 눌림대기)를 뜻합니다. <span class="text-gray-300">(밴드는 전일 종가 기준 고정, 가격대 안 여부는 현재가로 판정 · 진행 탭 숫자는 진행+장기 합산)</span></span>
-        </div>
-        <button type="button" onclick="openRulesGuideModal('glossary')" class="px-2 py-0.5 rounded-md mm-outline-chip mm-outline-btn text-[11px] font-semibold transition shrink-0">약어·용어 사전 ?</button>
-      </div>
+
 
       <!-- 1-Column Vertical Card Stack ([v80.76] 레이아웃 일치형 스켈레톤) -->
       <div id="stock-cards-container" class="space-y-3" aria-live="polite">
@@ -31157,21 +31139,8 @@
     function updateScreenerFreshnessStrip() {
       const el = document.getElementById('screener-freshness-strip');
       if (!el) return;
-      const isUs = state.marketCountry === 'US';
-      const pDate = (DATA_META && DATA_META.priceDate) ? String(DATA_META.priceDate) : ((DATA_HEALTH && DATA_HEALTH.krxDate) ? String(DATA_HEALTH.krxDate) : '');
-      const mmdd = pDate && pDate.length >= 10 ? pDate.slice(5).replace('-', '/') : '';
-      const isLive = Boolean(window._liveQuotesEnabled || (DATA_META && /장중|잠정/.test(String(DATA_META.priceStandard || ''))));
-      let leftMsg = '';
-      if (isUs) {
-        leftMsg = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span><strong>${mmdd || '최신'} 미장 정규장 확정 종가</strong> 반영 · 주봉 4선 정배열 기준</span></span>`;
-      } else if (isLive) {
-        leftMsg = `<span class="inline-flex items-center gap-1.5 flex-wrap"><svg class="w-3 h-3 shrink-0 inline-block text-amber-400" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg><span><strong>장중 실시간 잠정 시세</strong> 반영 중</span><span class="opacity-40">·</span><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span>15:30 정규장 마감 후 확정 · 수급은 20시 이후 확정</span></span>`;
-      } else {
-        leftMsg = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg><span><strong>${mmdd || '최신'} KRX 정규장 확정 종가</strong> 반영 · 수급은 20시 이후 최종 확정</span></span>`;
-      }
-      const rightMsg = `<span class="font-mono text-[10px] opacity-75">주봉 방어선·점수는 확정 종가 기준</span>`;
-      el.innerHTML = `${leftMsg}${rightMsg}`;
-      el.classList.remove('hidden');
+      el.innerHTML = '';
+      el.classList.add('hidden');
     }
 
     // -------------------------------------------------------------------------
