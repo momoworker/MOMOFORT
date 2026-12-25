@@ -1244,25 +1244,41 @@ export default {
       const parseDramHtml = (htmlTxt) => {
         const items = [];
         let curCat = "DRAM";
-        const blocks = String(htmlTxt || "").split(/(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price)/i);
+        const blocks = String(htmlTxt || "").split(/(DRAM Spot Price|Module Spot Price|Flash Spot Price|NAND Flash Spot Price|PC-Client OEM SSD Contract Price|SSD Street Price|Memory Card Price|eMMC Contract Price)/i);
         for (const blk of blocks) {
           const lw = blk.trim().toLowerCase();
           if (lw === "dram spot price") { curCat = "DRAM"; continue; }
           if (lw === "module spot price") { curCat = "MODULE"; continue; }
           if (lw.includes("flash spot price")) { curCat = "NAND"; continue; }
+          if (lw.includes("oem ssd contract price")) { curCat = "SSD_CONTRACT"; continue; }
+          if (lw === "ssd street price" || lw === "memory card price" || lw === "emmc contract price") { curCat = "SKIP"; continue; }
+          if (curCat === "SKIP") continue;
+          let secDate = "";
+          if (curCat === "SSD_CONTRACT") {
+            const dm = blk.slice(0, 300).match(/([A-Z][a-z]{2}\.?\s*\d{1,2}\s+\d{4})/);
+            if (dm) secDate = dm[1].trim();
+          }
           const trs = blk.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
           for (const tr of trs) {
             const tdMatches = tr.match(/<td[^>]*>[\s\S]*?<\/td>/gi) || [];
             const tds = tdMatches.map(td => td.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
-            if (tds.length < 6) continue;
+            if (tds.length < (curCat === "SSD_CONTRACT" ? 4 : 6)) continue;
             const nm = tds[0];
-            if (!/(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB)/i.test(nm)) continue;
+            if (!/(DDR[345]|TLC|MLC|SLC|eMMC|UDIMM|RDIMM|Gb|GB|TB|mSATA|PCIe)/i.test(nm)) continue;
             if (/item|high/i.test(nm)) continue;
             const nums = tds.slice(1).map(c => Number(c.replace(/[,%$]/g, "").trim())).filter(n => Number.isFinite(n));
-            if (nums.length < 5) continue;
-            const [dHigh, dLow, avg, chg] = nums.length >= 6 ? [nums[0], nums[1], nums[4], nums[5]] : [nums[0], nums[1], nums[3], nums[4]];
+            let dHigh, dLow, avg, chg;
+            if (curCat === "SSD_CONTRACT") {
+              if (nums.length < 3) continue;
+              [dHigh, dLow, avg, chg] = [nums[0], nums[1], nums[2], null];
+            } else {
+              if (nums.length < 5) continue;
+              [dHigh, dLow, avg, chg] = nums.length >= 6 ? [nums[0], nums[1], nums[4], nums[5]] : [nums[0], nums[1], nums[3], nums[4]];
+            }
             if (!(avg > 0)) continue;
-            items.push({ category: curCat, name: nm.slice(0, 60), high: Math.round(dHigh * 1000) / 1000, low: Math.round(dLow * 1000) / 1000, avg: Math.round(avg * 1000) / 1000, changePct: Math.round(chg * 100) / 100 });
+            const rowObj = { category: curCat, name: nm.slice(0, 60), high: Math.round(dHigh * 1000) / 1000, low: Math.round(dLow * 1000) / 1000, avg: Math.round(avg * 1000) / 1000, changePct: chg != null ? Math.round(chg * 100) / 100 : null };
+            if (secDate) rowObj.date = secDate;
+            items.push(rowObj);
           }
         }
         const seen = new Set();
