@@ -4103,13 +4103,6 @@
           <div id="thermo-gauge-box" class="h-full flex flex-col items-center justify-center p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 min-h-[265px]"></div>
           <div id="thermo-radar-box" class="h-full flex flex-col items-center justify-between p-4 rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 min-h-[265px]"></div>
         </div>
-        <details class="group rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80">
-          <summary class="cursor-pointer list-none flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-gray-300 hover:text-white select-none">
-            <span>세부 축별 점수·비중 펼치기</span>
-            <span class="text-gray-400 group-open:rotate-180 transition-transform">▾</span>
-          </summary>
-          <div id="thermometer-axes-list" class="px-3.5 pb-3.5 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-        </details>
       </div>
 
       <!-- [v71.8 + v82.26] 한·미 시장 신호등 (권장 비중 세그먼트 바 · 분배일 도트 미터 · FTD) -->
@@ -12333,7 +12326,8 @@
           </div>`;
       }
 
-      document.getElementById('thermometer-axes-list').innerHTML = _thAxes.map(ax => {
+      const _thAxesListEl = document.getElementById('thermometer-axes-list');
+      if (_thAxesListEl) _thAxesListEl.innerHTML = _thAxes.map(ax => {
         const axTone = _thTone(ax.score);
         return `
         <div class="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-gray-800/90 space-y-1.5 text-xs">
