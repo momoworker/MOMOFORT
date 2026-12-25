@@ -2806,7 +2806,10 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
                     if vals:
                         ser = pd.Series(vals).sort_index()
                         _FRED_STATE["fails"] = 0
-                        return _to_weekly_bar(ser)
+                        w_out = _to_weekly_bar(ser)
+                        if len(ser) >= 2:
+                            w_out.attrs["prev_1d"] = float(ser.iloc[-2])
+                        return w_out
                     last_err = "api-parse-empty"
                 else:
                     last_err = f"API HTTP {status}"
@@ -2839,7 +2842,10 @@ def fetch_fred_weekly_series(series_id: str) -> pd.Series:
                         ser = _fred_csv_to_series(txt)
                         if len(ser):
                             _FRED_STATE["fails"] = 0
-                            return _to_weekly_bar(ser)
+                            w_out = _to_weekly_bar(ser)
+                            if len(ser) >= 2:
+                                w_out.attrs["prev_1d"] = float(ser.iloc[-2])
+                            return w_out
                         last_err = "parse-empty"
                     else:
                         last_err = f"HTTP {status}"
@@ -2892,6 +2898,21 @@ def fetch_yahoo_macro_weekly(symbol: str) -> pd.Series:
         # 미래 금요일 라벨(예: 토요일 KST 변환으로 다음 주 금요일 생성) 방지
         today_ts = pd.to_datetime(TODAY_STR)
         ser = ser[ser.index <= today_ts]
+        try:
+            url_1d = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=5d&interval=1d"
+            req_1d = urllib.request.Request(url_1d, headers=HEADERS)
+            with urllib.request.urlopen(req_1d, timeout=6) as r1d:
+                d1d = json.loads(r1d.read().decode("utf-8", errors="ignore"))
+            r1 = (d1d.get("chart", {}).get("result") or [None])[0] or {}
+            c1 = [float(x) for x in ((r1.get("indicators", {}).get("quote") or [{}])[0].get("close") or []) if x is not None and x > 0]
+            if len(c1) >= 2:
+                ser.attrs["prev_1d"] = c1[-2]
+            else:
+                meta_prev = (r1.get("meta") or {}).get("chartPreviousClose")
+                if meta_prev is not None and float(meta_prev) > 0:
+                    ser.attrs["prev_1d"] = float(meta_prev)
+        except Exception:
+            pass
         return ser
     except Exception:
         return pd.Series(dtype=float)
@@ -2925,6 +2946,18 @@ def apply_weekly_series_to_macro_item(item: dict, w_ser: pd.Series, chg_unit: st
     else:
         diff_pct = ((latest_v / prev_1m_v) - 1.0) * 100.0 if prev_1m_v != 0 else 0.0
         item["change1m"] = f"1개월 {diff_pct:+.1f}%"
+    prev_1d_raw = w_ser.attrs.get("prev_1d") if hasattr(w_ser, "attrs") else None
+    if prev_1d_raw is not None:
+        try:
+            prev_1d_v = round(float(prev_1d_raw), prec)
+            if chg_unit == "bp":
+                d1_bp = int(round((latest_v - prev_1d_v) * 100))
+                item["change1d"] = f"{d1_bp:+d}bp"
+            else:
+                d1_pct = ((latest_v / prev_1d_v) - 1.0) * 100.0 if prev_1d_v != 0 else 0.0
+                item["change1d"] = f"{d1_pct:+.1f}%"
+        except Exception:
+            pass
 
     item["val"] = latest_v
     item["ma4"] = m4_v
@@ -4507,11 +4540,20 @@ def update_macro_indicators(payload: dict):
     s30 = fred_cache.get("macro-dgs30")
     spread_cache = {}
     if s10 is not None and s2 is not None and not s10.empty and not s2.empty:
-        spread_cache["macro-sp-10y2y"] = (s10 - s2).dropna()
+        sp102 = (s10 - s2).dropna()
+        if "prev_1d" in s10.attrs and "prev_1d" in s2.attrs:
+            sp102.attrs["prev_1d"] = float(s10.attrs["prev_1d"]) - float(s2.attrs["prev_1d"])
+        spread_cache["macro-sp-10y2y"] = sp102
     if s30 is not None and s10 is not None and not s30.empty and not s10.empty:
-        spread_cache["macro-sp-30y10y"] = (s30 - s10).dropna()
+        sp3010 = (s30 - s10).dropna()
+        if "prev_1d" in s30.attrs and "prev_1d" in s10.attrs:
+            sp3010.attrs["prev_1d"] = float(s30.attrs["prev_1d"]) - float(s10.attrs["prev_1d"])
+        spread_cache["macro-sp-30y10y"] = sp3010
     if s30 is not None and s2 is not None and not s30.empty and not s2.empty:
-        spread_cache["macro-sp-30y2y"] = (s30 - s2).dropna()
+        sp302 = (s30 - s2).dropna()
+        if "prev_1d" in s30.attrs and "prev_1d" in s2.attrs:
+            sp302.attrs["prev_1d"] = float(s30.attrs["prev_1d"]) - float(s2.attrs["prev_1d"])
+        spread_cache["macro-sp-30y2y"] = sp302
 
     updated = 0
     failed_macro_names = []
