@@ -2676,23 +2676,53 @@
       box-shadow: 0 4px 16px rgba(37, 99, 235, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06) !important;
     }
 
-    /* 5) 전 탭 테이블 가독성·정렬 고급화 */
+    /* 5) 전 탭 테이블 가독성·정렬·구분선 완전 통일 */
     main table {
+      border-collapse: collapse;
       font-variant-numeric: tabular-nums;
     }
+    main table thead th {
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    main table tbody td {
+      vertical-align: middle;
+    }
     html:not(.day-mode) main table thead th {
-      background: rgba(255, 255, 255, 0.025);
+      background: rgba(255, 255, 255, 0.032) !important;
       color: #94a3b8;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+    }
+    html:not(.day-mode) main table tbody tr {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    }
+    html:not(.day-mode) main table tbody tr:last-child {
+      border-bottom: none !important;
+    }
+    html:not(.day-mode) main table tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.014);
     }
     html:not(.day-mode) main table tbody tr:hover {
-      background: rgba(59, 130, 246, 0.055);
+      background: rgba(59, 130, 246, 0.07) !important;
     }
     html.day-mode main table thead th {
-      background: #f8fafc;
-      color: #475569;
+      background: #f8fafc !important;
+      color: #475569 !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+    }
+    html.day-mode main table tbody tr {
+      border-bottom: 1px solid #f1f5f9 !important;
+    }
+    html.day-mode main table tbody tr:last-child {
+      border-bottom: none !important;
+    }
+    html.day-mode main table tbody tr:nth-child(even) {
+      background: rgba(248, 250, 252, 0.65);
     }
     html.day-mode main table tbody tr:hover {
-      background: #f1f5f9;
+      background: #eff6ff !important;
     }
 
   
@@ -32300,18 +32330,18 @@
           const visCls = (mTab === colKey) ? '' : 'hidden lg:block';
           const bodyHtml = !items.length
             ? '<p class="text-xs text-gray-400 py-3 text-center">순매수 상위 종목이 없습니다.</p>'
-            : `<div class="overflow-x-auto rounded-lg border border-gray-800/70">
+            : `<div class="overflow-x-auto rounded-lg border border-gray-800/80">
                 <table class="w-full text-xs border-collapse">
                   <thead>
-                    <tr class="border-b border-gray-800/80 bg-[var(--bg-surface)] text-[10.5px] text-gray-400 font-semibold">
-                      <th class="py-1.5 pl-2 pr-1 w-6 text-right font-mono">#</th>
-                      <th class="py-1.5 px-1 text-left">종목</th>
-                      <th class="py-1.5 px-1 w-[56px] text-center">구분</th>
-                      <th class="py-1.5 px-1 text-right">순매수</th>
-                      <th class="py-1.5 pl-1 pr-2 w-[48px] text-right">등락</th>
+                    <tr class="text-[11px] text-gray-400 font-semibold">
+                      <th class="py-2 pl-2 pr-1 w-7 text-right font-mono">#</th>
+                      <th class="py-2 px-1.5 text-left">종목</th>
+                      <th class="py-2 px-1 w-[60px] text-center">구분</th>
+                      <th class="py-2 px-1.5 text-right">순매수</th>
+                      <th class="py-2 pl-1 pr-2.5 w-[52px] text-right">등락률</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-gray-800/60">
+                  <tbody>
                     ${items.map((r, idx) => {
                       const chg = Number(r.changeRate || 0);
                       const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
@@ -32325,12 +32355,12 @@
                         ? `<span class="text-[11px] font-mono text-gray-400">외<span class="text-emerald-400 font-semibold">+${fE}</span>·기<span class="text-emerald-400 font-semibold">+${iE}</span>억</span>`
                         : `<span class="text-[11px] font-mono text-emerald-400 font-semibold">+${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억</span>`;
                       const priceTip = `${r.market ? r.market + ' · ' : ''}${r.name} · 현재가 ${Number(r.price || 0).toLocaleString('ko-KR')}원`;
-                      return `<tr role="button" tabindex="0" title="${escapeHtml(priceTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer hover:bg-blue-500/5 transition">
-                        <td class="py-1.5 pl-2 pr-1 text-right font-mono text-[11px] text-gray-500 tabular-nums">${idx + 1}</td>
-                        <td class="py-1.5 px-1 font-semibold text-white truncate max-w-[110px]">${escapeHtml(r.name)}</td>
-                        <td class="py-1.5 px-1 text-center whitespace-nowrap">${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}</td>
-                        <td class="py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap">${buyCompact}</td>
-                        <td class="py-1.5 pl-1 pr-2 text-right font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}%</td>
+                      return `<tr role="button" tabindex="0" title="${escapeHtml(priceTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer transition">
+                        <td class="py-2 pl-2 pr-1 text-right font-mono text-[11px] font-bold text-gray-500 tabular-nums">${idx + 1}</td>
+                        <td class="py-2 px-1.5 font-sans font-semibold text-white truncate max-w-[110px]">${escapeHtml(r.name)}</td>
+                        <td class="py-2 px-1 text-center whitespace-nowrap">${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}</td>
+                        <td class="py-2 px-1.5 text-right font-mono tabular-nums whitespace-nowrap">${buyCompact}</td>
+                        <td class="py-2 pl-1 pr-2.5 text-right font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}%</td>
                       </tr>`;
                     }).join('')}
                   </tbody>
