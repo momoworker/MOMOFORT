@@ -9849,7 +9849,7 @@
         const _basisLbl = stObj._isLiveQuote ? '현재가' : '종가';
         const _srcPill = stObj._isLiveQuote
           ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-mono font-bold align-middle">LIVE</span>'
-          : '<span class="ml-1 px-1.5 py-0.2 rounded bg-gray-800 border border-gray-700 text-gray-400 text-[10px] font-mono align-middle">종가</span>';
+          : '';
         const subEl = document.getElementById('det-subline');
         if (subEl) {
           subEl.innerHTML = `${escapeHtml(stObj.subIndustry || '')} · 시총 ${escapeHtml(stObj.marketCap || '—')} · ${_basisLbl} ${escapeHtml(stObj.lastClose || '—')}${_srcPill} · ${stObj.changeBasis === '1주' ? '1주' : '금일'} ${escapeHtml(stObj.changeText || '')}`;
@@ -9891,10 +9891,19 @@
       };
       window._refreshDetailHeaderQuotes(stock);
 
-      document.getElementById('det-tags').innerHTML = (stock.tags || [])
-        .map(t => `<span class="text-[13px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">${t}</span>`)
-        .join('');
-      try { if (typeof appendDetailBuybackBadgeV77 === 'function') appendDetailBuybackBadgeV77(stock); } catch (e) {}
+      const _subIndStr = String(stock.subIndustry || '');
+      const _dedupTags = (stock.tags || []).filter(t => {
+        const ts = String(t || '').trim();
+        return ts && !_subIndStr.includes(ts);
+      });
+      const _detTagsEl = document.getElementById('det-tags');
+      if (_detTagsEl) {
+        _detTagsEl.innerHTML = _dedupTags
+          .map(t => `<span class="text-[12px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">${t}</span>`)
+          .join('');
+        try { if (typeof appendDetailBuybackBadgeV77 === 'function') appendDetailBuybackBadgeV77(stock); } catch (e) {}
+        _detTagsEl.classList.toggle('hidden', !_detTagsEl.innerHTML.trim());
+      }
       try { loadStockLatestNews(stock); } catch (e) {}
 
       const scoreBtn = document.getElementById('det-score-btn');
@@ -9908,7 +9917,7 @@
       if (stock.scoreBreakdown && stock.scoreBreakdown.length > 0) {
         if (scoreBtn) {
           scoreBtn.classList.remove('hidden');
-          scoreBtn.textContent = `기술 점수 ${_score12Label || (stock.score + '/12')} · ${stock.rightBadge}등급 ▾`;
+          scoreBtn.textContent = `기술 점수 ${_score12Label || (stock.score + '/12')} ▾`;
         }
         const reasonBanner = stock.gradeReason
           ? `<div class="col-span-full mb-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs font-mono text-blue-200"><strong>[등급 ${escapeHtml(stock.rightBadge || '')} 판정 근거]</strong> ${escapeHtml(stock.gradeReason)}</div>`
@@ -9923,10 +9932,9 @@
         // [v81.69] scoreBreakdown이 없는 초입·진행 종목도 보유 점수(12pt/15pt/27pt) 및 핵심 지표 근거 표시
         if (scoreBtn) {
           scoreBtn.classList.remove('hidden');
-          const badgeTxt = stock.rightBadge ? ` · ${stock.rightBadge}` : '';
           scoreBtn.textContent = _hasNumScore12
-            ? `기술 점수 ${_score12Label}${badgeTxt} ▾`
-            : `종합 점수 ${stock.totalScore27}${badgeTxt} ▾`;
+            ? `기술 점수 ${_score12Label} ▾`
+            : `종합 점수 ${stock.totalScore27} ▾`;
         }
         const summaryCards = [];
         if (_hasNumScore12) summaryCards.push({ label: '기술 점수 (12pt)', val: _score12Label });
