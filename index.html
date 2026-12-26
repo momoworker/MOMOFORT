@@ -32378,8 +32378,8 @@
               </div>`;
           return `<div class="${visCls} rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 p-2.5 sm:p-3 space-y-1">
             <div class="flex items-center justify-between pb-1.5 mb-1 border-b border-gray-800/70">
-              <span class="text-xs font-bold text-white">${colTitle}</span>
-              <span class="text-[10.5px] font-mono text-gray-500">TOP ${items.length}</span>
+              <span class="text-xs sm:text-sm font-bold text-white">${colTitle}</span>
+              <span class="text-[11px] font-mono text-gray-500">당일 순매수</span>
             </div>
             <div>${bodyHtml}</div>
           </div>`;
@@ -32392,14 +32392,14 @@
             </div>
             <div class="grid grid-cols-3 lg:hidden rounded-lg bg-[var(--bg-canvas)] p-0.5 border border-gray-800 w-full sm:w-auto">
               ${mBtn('both', '양매수')}
-              ${mBtn('foreign', '외국인 TOP')}
-              ${mBtn('inst', '기관 TOP')}
+              ${mBtn('foreign', '외국인')}
+              ${mBtn('inst', '기관')}
             </div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-            ${renderSupCol('both', '양매수', ms.bothTop)}
-            ${renderSupCol('foreign', '외국인 TOP', ms.foreignTop)}
-            ${renderSupCol('inst', '기관 TOP', ms.instTop)}
+            ${renderSupCol('both', '양매수 TOP10', ms.bothTop)}
+            ${renderSupCol('foreign', '외국인 TOP10', ms.foreignTop)}
+            ${renderSupCol('inst', '기관 TOP10', ms.instTop)}
           </div>
         </div>`;
       } else {
