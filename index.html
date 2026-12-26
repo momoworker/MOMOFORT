@@ -3092,8 +3092,8 @@
         <button id="tab-exit" type="button" onclick="switchTab('exit')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="주봉 정배열 이탈·재점검 필요 종목">
           이탈<span class="t2-sub-hint">추세 이탈·점검</span>
         </button>
-        <button id="tab-edge" type="button" onclick="switchTab('edge')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="멀티 시그널 교집합 · DART 내부자/자사주/CB·BW · 수주 공시 시총 대비 %">
-          엣지 레이더<span class="t2-sub-hint">교집합·공시</span>
+        <button id="tab-edge" type="button" onclick="switchTab('edge')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="추세·수급·수출·실적·DART 공시가 동시에 겹치는 멀티 시그널 교집합 종목">
+          교집합<span class="t2-sub-hint">멀티 엣지</span>
         </button>
         <span class="ml-2 px-1.5 py-0.5 rounded mm-outline-chip text-[10px] font-bold shrink-0 select-none" title="내 브라우저·동기화 PIN으로 관리되는 개인 영역">내 관리</span>
         <button id="tab-portfolio" type="button" onclick="switchTab('portfolio')" class="t2-btn shrink-0 px-2.5 py-1 rounded-md text-[13px] font-medium transition" title="내 계좌 잔고 · 보유 종목 · 방어선 관리 (개인 영역)">
@@ -5656,35 +5656,31 @@
           <div id="tab-meta-macro" class="tab-meta-bar"></div>
     </div>
 
-    <!-- TAB: EDGE RADAR (멀티 시그널 교집합 · DART 내부자/자사주/CB·BW · 수주 트래커) -->
+    <!-- TAB: EDGE CONFLUENCE (단일 화면 멀티 시그널 교집합 · DART/수주 통합) -->
     <div id="view-edge" class="hidden space-y-4">
       <section class="p-3 sm:p-4 rounded-xl bg-[var(--bg-surface)] border border-gray-800 space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">엣지 레이더</h2>
+              <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">멀티 시그널 교집합</h2>
               <span id="edge-meta-badge" class="mm-outline-chip px-2 py-0.5 rounded text-[11px] font-mono">표시 전용 · 기존 규칙 불변</span>
             </div>
-            <p id="edge-sub-desc" class="text-xs text-gray-400 mt-1">추세 초입·수급·수출·실적·DART 공시가 겹치는 종목과 내부자·자사주·수주 시그널을 한곳에서 추적합니다.</p>
+            <p class="text-xs text-gray-400 mt-1">추세·수급·수출·실적·DART(내부자·자사주·수주)가 동시에 겹치는 종목만 압축해 보여줍니다.</p>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="엣지 레이더 하위 메뉴">
-            <button type="button" id="edge-sub-confluence" onclick="setEdgeSubTab('confluence')" class="t2-btn mm-subtab mm-subtab-active shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition">교집합 랭킹</button>
-            <button type="button" id="edge-sub-dart" onclick="setEdgeSubTab('dart')" class="t2-btn mm-subtab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition">DART 내부자 · 자사주 · CB/BW</button>
-            <button type="button" id="edge-sub-orders" onclick="setEdgeSubTab('orders')" class="t2-btn mm-subtab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition">수주 공시 (시총 대비 %)</button>
-          </div>
+          <span id="edge-axis-legend" class="text-[11px] font-mono text-gray-500 self-end"></span>
         </div>
 
         <!-- KPI 4 Cards -->
         <div id="edge-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"></div>
 
         <!-- Filter Bar -->
-        <div id="edge-filter-bar" class="flex flex-wrap items-center justify-between gap-2 pt-1"></div>
+        <div id="edge-filter-bar" class="flex flex-wrap items-center justify-between gap-2 pt-0.5"></div>
 
-        <!-- Main Content Container -->
+        <!-- Single Unified Table -->
         <div id="edge-main-body" class="space-y-3"></div>
 
         <div class="text-[11px] text-gray-500 pt-1 flex flex-wrap items-center justify-between gap-2">
-          <span>* 엣지 레이더는 보조 탐색 지표이며, 모모포트의 초입·진행·이탈 분류, B/W 등급, 27점 점수, ATR 방어선 규칙은 변경하지 않습니다.</span>
+          <span>* 보조 탐색 지표이며 기존 초입·진행·이탈 분류, B/W 등급, 27점 점수, ATR 방어선은 변경하지 않습니다.</span>
           <span id="edge-source-note" class="font-mono text-gray-500"></span>
         </div>
       </section>
@@ -6804,7 +6800,7 @@
     }
 
     const HUB_SUB_TABS = ['onset', 'progress', 'exit', 'edge', 'compare', 'portfolio', 'orders', 'journal'];
-    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', edge: '엣지 레이더', patterns: '차트패턴', compare: '종목비교', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
+    const HUB_LABELS = { onset: '초입', progress: '진행', warning: '경계', longterm: '장기', exit: '이탈', edge: '교집합', patterns: '차트패턴', compare: '종목비교', portfolio: '계좌', orders: '주문', journal: '매매복기', rules: '매매규칙' };
     const MARKET_SUB_TABS = ['credit', 'feargreed', 'participation', 'thermometer'];
 
     function openHubMenu() {
@@ -7889,6 +7885,7 @@
                   return `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0" title="${escapeHtml(_tip)}">동일섹터 ${_ov.count}</span>`;
                 })()}
                 ${stock.riskDisclosureBadge ? `<span class="text-[10.5px] font-mono font-bold shrink-0 inline-flex items-center gap-1 mm-status-pill mm-status-danger" title="${escapeHtml(stock.riskDisclosureTitle || stock.riskDisclosureBadge)}"><span class="status-dot status-dot-danger" aria-hidden="true"></span><span>${escapeHtml(stock.riskDisclosureBadge)}</span></span>` : ''}
+                ${typeof renderCardDartEdgeBadge === 'function' ? renderCardDartEdgeBadge(stock) : ''}
               </div>
               <div class="text-right font-mono tnum shrink-0">
                 <div class="text-[16px] sm:text-[17px] font-extrabold text-white tracking-tight leading-tight">${fmtStrComma(stock.lastClose || '—')}${priceSrcTag}</div>
@@ -24304,27 +24301,15 @@
 
 
     // =========================================================================
-    // [v82.30] 엣지 레이더 (1: 멀티 시그널 교집합 · 2: DART 내부자/자사주/CB·BW · 3: 수주 공시 시총 대비 %)
+    // [v82.31] 멀티 시그널 교집합 (단일 화면 압축) + 기존 초입/진행 카드 DART·수주 배지
     // 표시 전용 모듈 — 기존 스크리너 분류·점수·등급·방어선 규칙 일절 불변
     // =========================================================================
     const _edgeUiState = {
-      subTab: 'confluence', // 'confluence' | 'dart' | 'orders'
-      confFilter: 'ALL',    // 'ALL' | '3PLUS' | 'ONSET' | 'EXPORT' | 'NORISK'
-      dartFilter: 'ALL',    // 'ALL' | 'INSIDER' | 'BUYBACK' | 'MEZZ'
+      confFilter: '3PLUS', // 기본값: 3중+ 교집합만 압축 표시 ('3PLUS' | 'ALL' | 'ONSET' | 'EXPORT' | 'DART' | 'NORISK')
     };
 
-    function setEdgeSubTab(sub) {
-      _edgeUiState.subTab = ['confluence', 'dart', 'orders'].includes(sub) ? sub : 'confluence';
-      renderEdgeRadarTab();
-    }
-
     function setEdgeConfFilter(flt) {
-      _edgeUiState.confFilter = flt || 'ALL';
-      renderEdgeRadarTab();
-    }
-
-    function setEdgeDartFilter(flt) {
-      _edgeUiState.dartFilter = flt || 'ALL';
+      _edgeUiState.confFilter = flt || '3PLUS';
       renderEdgeRadarTab();
     }
 
@@ -24339,6 +24324,45 @@
       return m ? Number(m[0]) : null;
     }
 
+    function _getDartEdgeForTicker(tkRaw) {
+      if (state.marketCountry === 'US') return null;
+      const tk = _edgeNormTk(tkRaw);
+      if (!tk) return null;
+      const der = (DART_EDGE_RADAR && typeof DART_EDGE_RADAR === 'object') ? DART_EDGE_RADAR : null;
+      const mz = der && Array.isArray(der.mezzanine) ? der.mezzanine.find(x => _edgeNormTk(x.ticker) === tk) : null;
+      const ord = der && Array.isArray(der.orders) ? der.orders.find(x => _edgeNormTk(x.ticker) === tk) : null;
+      const ins = der && Array.isArray(der.insiders) ? der.insiders.find(x => _edgeNormTk(x.ticker) === tk) : null;
+      const bb = Array.isArray(BUYBACK_DATA) ? BUYBACK_DATA.find(b => _edgeNormTk(b.code || b.ticker) === tk) : null;
+      return { mz, ord, ins, bb };
+    }
+
+    // 기존 초입·진행 종목 카드에 딱 1개의 핵심 DART 엣지 배지만 조용히 표시 (중복 금지)
+    function renderCardDartEdgeBadge(stock) {
+      if (!stock || state.marketCountry === 'US') return '';
+      const info = _getDartEdgeForTicker(stock.ticker);
+      if (!info) return '';
+      // 1순위: CB/BW/유증 리스크 (기존 riskDisclosureBadge와 중복되지 않을 때만)
+      if (info.mz && !stock.riskDisclosureBadge) {
+        const lbl = info.mz.badge || 'CB·유증 주의';
+        return `<span class="text-[10.5px] font-mono font-bold shrink-0 inline-flex items-center gap-1 mm-status-pill mm-status-danger" title="${escapeHtml(info.mz.title || lbl)}"><span class="status-dot status-dot-danger" aria-hidden="true"></span><span>${escapeHtml(lbl)}</span></span>`;
+      }
+      // 2순위: 수주 공시 (시총 대비 % 포함)
+      if (info.ord) {
+        const lbl = info.ord.mcapRatioPct != null ? `수주 ${Number(info.ord.mcapRatioPct).toFixed(0)}%` : '수주공시';
+        return `<span class="text-[10.5px] font-mono font-bold shrink-0 inline-flex items-center gap-1 mm-status-pill mm-status-good" title="${escapeHtml(info.ord.title || lbl)}"><span class="status-dot status-dot-good" aria-hidden="true"></span><span>${escapeHtml(lbl)}</span></span>`;
+      }
+      // 3순위: 임원 동시보고(Cluster) 내부자
+      if (info.ins && info.ins.cluster) {
+        const lbl = `내부자 ${info.ins.count21d}건`;
+        return `<span class="text-[10.5px] font-mono font-bold shrink-0 inline-flex items-center gap-1 mm-status-pill mm-status-good" title="${escapeHtml(info.ins.title || lbl)}"><span class="status-dot status-dot-good" aria-hidden="true"></span><span>${escapeHtml(lbl)}</span></span>`;
+      }
+      // 4순위: 진행 중 자사주 매입
+      if (info.bb) {
+        return `<span class="text-[10.5px] font-mono font-bold shrink-0 inline-flex items-center gap-1 mm-status-pill mm-status-good" title="진행 중 자사주 매입"><span class="status-dot status-dot-good" aria-hidden="true"></span><span>자사주</span></span>`;
+      }
+      return '';
+    }
+
     function _edgeStagePill(stage, grade) {
       if (stage === 'onset') {
         const gHtml = grade === 'B'
@@ -24351,9 +24375,6 @@
       }
       if (stage === 'warning') {
         return '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>경계</span>';
-      }
-      if (stage === 'exit') {
-        return '<span class="text-[11px] text-gray-500">이탈</span>';
       }
       return '<span class="text-[11px] text-gray-500">—</span>';
     }
@@ -24397,26 +24418,12 @@
         });
       }
 
-      // 3) 자사주 / DART 엣지 맵 (KR)
-      const buybackSet = new Set();
-      (Array.isArray(BUYBACK_DATA) ? BUYBACK_DATA : []).forEach(b => {
-        const tk = _edgeNormTk(b.code || b.ticker);
-        if (tk) buybackSet.add(tk);
-      });
-      const insiderMap = new Map();
-      const orderMap = new Map();
-      const mezzMap = new Map();
-      if (!isUs && DART_EDGE_RADAR && typeof DART_EDGE_RADAR === 'object') {
-        (DART_EDGE_RADAR.insiders || []).forEach(x => insiderMap.set(_edgeNormTk(x.ticker), x));
-        (DART_EDGE_RADAR.orders || []).forEach(x => orderMap.set(_edgeNormTk(x.ticker), x));
-        (DART_EDGE_RADAR.mezzanine || []).forEach(x => mezzMap.set(_edgeNormTk(x.ticker), x));
-      }
-
       const maxAxes = isUs ? 3 : 5;
       const rows = stocks.map(s => {
         const tk = _edgeNormTk(s.ticker || s.code || s.id);
         const axes = { trend: null, supply: null, export: null, earnings: null, dart: null };
         let riskLabel = '';
+        let riskUrl = '';
 
         // 축1: 추세 (초입 B/W 또는 진행)
         if (s.stage === 'onset') {
@@ -24471,26 +24478,28 @@
           axes.earnings = { hit: true, label: `목표 +${upsideNum.toFixed(0)}%`, strong: upsideNum >= 25 };
         }
 
-        // 축5: DART 호재·자사주·수주·내부자 (KR) + 리스크 공시 분리
+        // 축5: DART 호재(수주·자사주·내부자) + 리스크 공시 분리 (원문 URL 포함)
         if (!isUs) {
-          const ord = orderMap.get(tk);
-          const ins = insiderMap.get(tk);
-          if (ord) {
-            const rTxt = ord.mcapRatioPct != null ? `수주 ${ord.mcapRatioPct}%` : '수주공시';
-            axes.dart = { hit: true, label: rTxt, strong: (ord.mcapRatioPct || 0) >= 10 };
-          } else if (buybackSet.has(tk)) {
-            axes.dart = { hit: true, label: '자사주', strong: true };
-          } else if (ins) {
-            axes.dart = { hit: true, label: ins.cluster ? `내부자 ${ins.count21d}건` : '지분공시', strong: Boolean(ins.cluster) };
+          const dInfo = _getDartEdgeForTicker(tk) || {};
+          if (dInfo.ord) {
+            const rTxt = dInfo.ord.mcapRatioPct != null ? `수주 ${Number(dInfo.ord.mcapRatioPct).toFixed(1)}%` : '수주공시';
+            axes.dart = { hit: true, label: rTxt, url: dInfo.ord.url || '', title: dInfo.ord.title || rTxt, strong: (dInfo.ord.mcapRatioPct || 0) >= 10 };
+          } else if (dInfo.bb) {
+            const pctTxt = dInfo.bb.progressPct != null ? ` ${Number(dInfo.bb.progressPct).toFixed(0)}%` : '';
+            axes.dart = { hit: true, label: `자사주${pctTxt}`, url: dInfo.bb.url || '', title: '진행 중 자사주 매입', strong: true };
+          } else if (dInfo.ins) {
+            const iTxt = dInfo.ins.cluster ? `내부자 ${dInfo.ins.count21d}건` : '지분공시';
+            axes.dart = { hit: true, label: iTxt, url: dInfo.ins.url || '', title: dInfo.ins.title || iTxt, strong: Boolean(dInfo.ins.cluster) };
           } else if (s.catalystTitle) {
-            axes.dart = { hit: true, label: s.catalystBadge || '호재공시', strong: false };
+            axes.dart = { hit: true, label: s.catalystBadge || '호재공시', url: s.catalystUrl || '', title: s.catalystTitle, strong: false };
           }
 
-          const mz = mezzMap.get(tk);
-          if (mz) {
-            riskLabel = mz.badge || 'CB·유증 주의';
+          if (dInfo.mz) {
+            riskLabel = dInfo.mz.badge || 'CB·유증 주의';
+            riskUrl = dInfo.mz.url || '';
           } else if (s.riskDisclosureTitle) {
             riskLabel = s.riskDisclosureBadge || '공시주의';
+            riskUrl = s.riskDisclosureUrl || '';
           }
         }
 
@@ -24509,6 +24518,7 @@
           strongCount,
           axes,
           riskLabel,
+          riskUrl,
         };
       });
 
@@ -24522,178 +24532,26 @@
       return rows;
     }
 
-    function _buildDartEdgeRows() {
-      const byTk = new Map();
-      (Array.isArray(STOCKS_DATA) ? STOCKS_DATA : []).forEach(s => {
-        if (s && s.ticker) byTk.set(_edgeNormTk(s.ticker), s);
-      });
-
-      const out = [];
-      const seen = new Set();
-      const pushRow = (r) => {
-        const key = `${r.cat}|${r.ticker}|${(r.title || '').slice(0, 20)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        const st = byTk.get(r.ticker);
-        out.push({
-          ...r,
-          stockId: st ? st.id : '',
-          stage: r.stage || (st ? st.stage : ''),
-          grade: st ? (st.onsetGrade || st.grade || '') : '',
-        });
-      };
-
-      // 1) DART_EDGE_RADAR.insiders (OpenDART 전수 스캔)
-      if (DART_EDGE_RADAR && Array.isArray(DART_EDGE_RADAR.insiders)) {
-        DART_EDGE_RADAR.insiders.forEach(x => pushRow({
-          cat: 'INSIDER',
-          ticker: _edgeNormTk(x.ticker),
-          name: x.name || x.ticker,
-          badge: x.cluster ? `동시보고 ${x.count21d}건` : (x.badge || '임원·주요주주'),
-          cluster: Boolean(x.cluster),
-          title: x.title || '임원·주요주주 소유상황보고서',
-          date: x.date || '',
-          progressPct: null,
-          mcapEok: x.mcapEok || null,
-          stage: x.stage || '',
-          url: x.url || '',
-        }));
-      }
-
-      // 2) BUYBACK_DATA (진행 중 자사주 매입·소각)
-      (Array.isArray(BUYBACK_DATA) ? BUYBACK_DATA : []).forEach(b => pushRow({
-        cat: 'BUYBACK',
-        ticker: _edgeNormTk(b.code || b.ticker),
-        name: b.name || b.code,
-        badge: b.method || '자사주 매입',
-        cluster: false,
-        title: `자사주 ${b.method || '취득'} 진행 중${b.endDate ? ` (~${String(b.endDate).slice(5)})` : ''}`,
-        date: b.startDate || b.endDate || '',
-        progressPct: (b.progressPct !== null && b.progressPct !== undefined) ? Number(b.progressPct) : null,
-        mcapEok: null,
-        stage: '',
-        url: b.url || '',
-      }));
-
-      // 3) DART_EDGE_RADAR.mezzanine (CB/BW/유상증자)
-      if (DART_EDGE_RADAR && Array.isArray(DART_EDGE_RADAR.mezzanine)) {
-        DART_EDGE_RADAR.mezzanine.forEach(m => pushRow({
-          cat: 'MEZZ',
-          ticker: _edgeNormTk(m.ticker),
-          name: m.name || m.ticker,
-          badge: m.badge || 'CB·유증 주의',
-          cluster: false,
-          title: m.title || '',
-          date: m.date || '',
-          progressPct: null,
-          mcapEok: m.mcapEok || null,
-          stage: m.stage || '',
-          url: m.url || '',
-        }));
-      }
-
-      // 4) 즉시 폴백 병합: STOCKS_DATA & MAJOR_DISCLOSURES에서 내부자/자사주/CB·BW·유증 보완
-      const mergeDisc = (tkRaw, nm, title, dateStr, url) => {
-        const tk = _edgeNormTk(tkRaw);
-        const compact = String(title || '').replace(/\s+/g, '');
-        if (!compact) return;
-        if (/임원.*소유상황|대량보유상황|지분변동|지분공시/.test(compact)) {
-          pushRow({ cat: 'INSIDER', ticker: tk, name: nm || tk, badge: '지분공시', cluster: false, title, date: dateStr || '', progressPct: null, mcapEok: null, stage: '', url: url || '' });
-        } else if (/자기주식|주식소각|자사주/.test(compact) && !/처분/.test(compact)) {
-          pushRow({ cat: 'BUYBACK', ticker: tk, name: nm || tk, badge: '자사주·소각', cluster: false, title, date: dateStr || '', progressPct: null, mcapEok: null, stage: '', url: url || '' });
-        } else if (/전환사채|신주인수권부사채|전환청구|전환가액|유상증자/.test(compact) && !/철회/.test(compact)) {
-          const bdg = /유상증자/.test(compact) ? '유상증자' : (/전환가액/.test(compact) ? 'CB 리픽싱' : (/전환청구/.test(compact) ? '전환청구' : 'CB·BW 주의'));
-          pushRow({ cat: 'MEZZ', ticker: tk, name: nm || tk, badge: bdg, cluster: false, title, date: dateStr || '', progressPct: null, mcapEok: null, stage: '', url: url || '' });
-        }
-      };
-
-      (Array.isArray(STOCKS_DATA) ? STOCKS_DATA : []).forEach(s => {
-        if (s.catalystTitle) mergeDisc(s.ticker, s.name, s.catalystTitle, '', s.catalystUrl);
-        if (s.riskDisclosureTitle) mergeDisc(s.ticker, s.name, s.riskDisclosureTitle, '', s.riskDisclosureUrl);
-        (Array.isArray(s.disclosureAlerts) ? s.disclosureAlerts : []).forEach(a => mergeDisc(s.ticker, s.name, a.title || a.report_nm, a.date || a.rcept_dt, a.url));
-      });
-      (Array.isArray(MAJOR_DISCLOSURES) ? MAJOR_DISCLOSURES : []).forEach(md => {
-        mergeDisc(md.ticker, md.name, md.title, md.date, md.url);
-      });
-
-      out.sort((a, b) => (Number(b.cluster) - Number(a.cluster)) || (Number(Boolean(b.stage === 'onset' || b.stage === 'progress')) - Number(Boolean(a.stage === 'onset' || a.stage === 'progress'))) || String(b.date || '').localeCompare(String(a.date || '')));
-      return out;
-    }
-
-    function _buildOrderTrackerRows() {
-      const byTk = new Map();
-      (Array.isArray(STOCKS_DATA) ? STOCKS_DATA : []).forEach(s => {
-        if (s && s.ticker) byTk.set(_edgeNormTk(s.ticker), s);
-      });
-
-      const out = [];
-      const seen = new Set();
-      const pushOrd = (o) => {
-        const tk = _edgeNormTk(o.ticker);
-        const key = `${tk}|${String(o.date || '').slice(0, 10)}|${String(o.title || '').slice(0, 14)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        const st = byTk.get(tk);
-        out.push({
-          ticker: tk,
-          name: o.name || (st && st.name) || tk,
-          stockId: st ? st.id : '',
-          stage: o.stage || (st ? st.stage : ''),
-          grade: st ? (st.onsetGrade || st.grade || '') : '',
-          title: o.title || '단일판매·공급계약체결',
-          amountEok: o.amountEok ?? null,
-          mcapEok: o.mcapEok ?? null,
-          mcapRatioPct: o.mcapRatioPct ?? null,
-          revRatioPct: o.revRatioPct ?? null,
-          date: o.date || '',
-          url: o.url || '',
-        });
-      };
-
-      if (DART_EDGE_RADAR && Array.isArray(DART_EDGE_RADAR.orders)) {
-        DART_EDGE_RADAR.orders.forEach(pushOrd);
-      }
-
-      const isOrderTitle = (t) => /단일판매|공급계약|공사수주|수주/.test(String(t || '').replace(/\s+/g, '')) && !/해지|취소/.test(String(t || ''));
-      (Array.isArray(STOCKS_DATA) ? STOCKS_DATA : []).forEach(s => {
-        if (s.catalystTitle && isOrderTitle(s.catalystTitle)) {
-          const dm = String(s.catalystTitle).match(/\[([0-9.\-]+)\]/);
-          pushOrd({ ticker: s.ticker, name: s.name, title: s.catalystTitle.replace(/^\[[^\]]+\]\s*/, ''), date: dm ? dm[1].replace(/\./g, '-') : '', url: s.catalystUrl || '' });
-        }
-        (Array.isArray(s.disclosureAlerts) ? s.disclosureAlerts : []).forEach(a => {
-          const ttl = a.title || a.report_nm || '';
-          if (isOrderTitle(ttl)) pushOrd({ ticker: s.ticker, name: s.name, title: ttl, date: a.date || a.rcept_dt || '', url: a.url || '' });
-        });
-      });
-      (Array.isArray(MAJOR_DISCLOSURES) ? MAJOR_DISCLOSURES : []).forEach(md => {
-        if (isOrderTitle(md.title)) pushOrd({ ticker: md.ticker, name: md.name, title: md.title, date: md.date || '', url: md.url || '' });
-      });
-
-      out.sort((a, b) =>
-        (Number(b.mcapRatioPct !== null) - Number(a.mcapRatioPct !== null)) ||
-        (Number(b.mcapRatioPct || 0) - Number(a.mcapRatioPct || 0)) ||
-        String(b.date || '').localeCompare(String(a.date || ''))
-      );
-      return out;
-    }
-
     function renderEdgeRadarTab() {
       const kpiEl = document.getElementById('edge-kpi-grid');
       const fltEl = document.getElementById('edge-filter-bar');
       const bodyEl = document.getElementById('edge-main-body');
+      const legendEl = document.getElementById('edge-axis-legend');
       const srcNoteEl = document.getElementById('edge-source-note');
       if (!kpiEl || !fltEl || !bodyEl) return;
 
       const isUs = state.marketCountry === 'US';
-      const sub = _edgeUiState.subTab || 'confluence';
+      const allRows = _buildConfluenceRows();
+      const minHot = isUs ? 2 : 3;
+      const hotCnt = allRows.filter(r => r.hitCount >= minHot).length;
+      const topCnt = allRows.filter(r => r.hitCount >= (minHot + 1)).length;
+      const onsetSupCnt = allRows.filter(r => r.stage === 'onset' && r.axes.supply && r.axes.supply.hit).length;
+      const dartCnt = allRows.filter(r => r.axes.dart && r.axes.dart.hit).length;
+      const riskCnt = allRows.filter(r => Boolean(r.riskLabel)).length;
 
-      ['confluence', 'dart', 'orders'].forEach(k => {
-        const btn = document.getElementById('edge-sub-' + k);
-        if (!btn) return;
-        btn.className = (k === sub)
-          ? 't2-btn mm-subtab mm-subtab-active shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition'
-          : 't2-btn mm-subtab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition';
-      });
+      if (legendEl) {
+        legendEl.textContent = isUs ? '3축: 추세 · RS · 실적' : '5축: 추세 · 수급 · 수출 · 실적 · DART';
+      }
 
       const kpiCard = (label, value, subTxt, toneCls) => `
         <div class="rounded-xl p-3 bg-[var(--bg-canvas)] border border-gray-800 space-y-1">
@@ -24702,218 +24560,48 @@
           <div class="text-[11px] text-gray-500 truncate">${subTxt}</div>
         </div>`;
 
-      // =========================
-      // SUBTAB 1: 멀티 시그널 교집합
-      // =========================
-      if (sub === 'confluence') {
-        const allRows = _buildConfluenceRows();
-        const minHot = isUs ? 2 : 3;
-        const hotCnt = allRows.filter(r => r.hitCount >= minHot).length;
-        const topCnt = allRows.filter(r => r.hitCount >= (minHot + 1)).length;
-        const onsetSupCnt = allRows.filter(r => r.stage === 'onset' && r.axes.supply && r.axes.supply.hit).length;
-        const riskCnt = allRows.filter(r => Boolean(r.riskLabel)).length;
-
-        kpiEl.innerHTML = [
-          kpiCard(`${minHot}중+ 교집합`, `${hotCnt}종목`, `전체 ${allRows.length}종목 중 다중 엣지 일치`, 'text-[var(--accent-blue-text)]'),
-          kpiCard(`${minHot + 1}중+ 최상위`, `${topCnt}종목`, '추세·수급·실적·실물 동시 정렬', topCnt > 0 ? 'text-emerald-400' : 'text-gray-300'),
-          kpiCard(isUs ? '초입 + RS 80+' : '초입 + 외인·기관 수급', `${onsetSupCnt}종목`, '정배열 시작 구간에 수급 동반', 'text-white'),
-          kpiCard('공시 리스크 주의', `${riskCnt}종목`, isUs ? '미국장 DART 미적용' : 'CB·BW·유증·주의 공시 감지', riskCnt > 0 ? 'text-rose-400' : 'text-gray-400'),
-        ].join('');
-
-        const fKey = _edgeUiState.confFilter || 'ALL';
-        const fOpts = isUs
-          ? [['ALL', `전체 (${allRows.length})`], ['3PLUS', `2중+ (${hotCnt})`], ['ONSET', '초입 한정']]
-          : [
-              ['ALL', `전체 (${allRows.length})`],
-              ['3PLUS', `3중+ 교집합 (${hotCnt})`],
-              ['ONSET', '초입 한정'],
-              ['EXPORT', '수출 가속 연동'],
-              ['NORISK', '공시 리스크 제외'],
-            ];
-        fltEl.innerHTML = `
-          <div class="flex items-center gap-1.5 flex-wrap">
-            ${fOpts.map(([k, lbl]) => `
-              <button type="button" onclick="setEdgeConfFilter('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${fKey === k ? 'mm-subtab mm-subtab-active font-bold' : 'mm-subtab'}">${lbl}</button>
-            `).join('')}
-          </div>
-          <span class="text-[11px] font-mono text-gray-500">${isUs ? '3축: 추세 · RS · 실적' : '5축: 추세 · 수급 · 수출 · 실적 · DART'}</span>`;
-
-        let list = allRows;
-        if (fKey === '3PLUS') list = list.filter(r => r.hitCount >= minHot);
-        else if (fKey === 'ONSET') list = list.filter(r => r.stage === 'onset');
-        else if (fKey === 'EXPORT') list = list.filter(r => r.axes.export && r.axes.export.hit);
-        else if (fKey === 'NORISK') list = list.filter(r => !r.riskLabel);
-
-        const pillHit = (ax, tone) => ax && ax.hit
-          ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${tone || 'mm-outline-chip'}">${escapeHtml(ax.label)}</span>`
-          : '<span class="text-[11px] text-gray-600">—</span>';
-
-        if (!list.length) {
-          bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">선택한 조건에 해당하는 종목이 없습니다.</div>';
-        } else {
-          bodyEl.innerHTML = `
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr>
-                    <th class="py-2 px-2.5 text-center w-9">#</th>
-                    <th class="py-2 px-2.5">종목</th>
-                    <th class="py-2 px-2.5 text-center">교집합</th>
-                    <th class="py-2 px-2.5">추세</th>
-                    <th class="py-2 px-2.5">${isUs ? 'RS 강도' : '수급'}</th>
-                    ${isUs ? '' : '<th class="py-2 px-2.5">수출 선행</th>'}
-                    <th class="py-2 px-2.5">실적 · 목표</th>
-                    ${isUs ? '' : '<th class="py-2 px-2.5">DART · 리스크</th>'}
-                    <th class="py-2 px-2.5 text-right">등락률</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${list.slice(0, 50).map((r, idx) => {
-                    const chgCls = r.changePct > 0 ? 'mm-chg-up' : (r.changePct < 0 ? 'mm-chg-down' : 'text-gray-400');
-                    const chgTxt = `${r.changePct > 0 ? '+' : ''}${r.changePct.toFixed(1)}%`;
-                    const scoreTone = r.hitCount >= (minHot + 1)
-                      ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-400'
-                      : (r.hitCount >= minHot ? 'bg-blue-500/15 border border-blue-500/35 text-[var(--accent-blue-text)]' : 'mm-outline-chip');
-                    const dartCell = r.riskLabel
-                      ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${escapeHtml(r.riskLabel)}</span>`
-                      : pillHit(r.axes.dart, 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400');
-                    return `
-                      <tr onclick="openStockDetailView('${escapeHtml(r.id)}')" class="cursor-pointer">
-                        <td class="py-2.5 px-2.5 text-center font-mono text-gray-500">${idx + 1}</td>
-                        <td class="py-2.5 px-2.5 font-bold text-white whitespace-nowrap">${escapeHtml(r.name)} <span class="text-[10px] font-mono text-gray-500 font-normal ml-0.5">${escapeHtml(r.ticker)}</span></td>
-                        <td class="py-2.5 px-2.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded font-mono font-bold text-[11px] ${scoreTone}">${r.hitCount}/${r.maxAxes}</span></td>
-                        <td class="py-2.5 px-2.5 whitespace-nowrap">${_edgeStagePill(r.stage, r.grade)}</td>
-                        <td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.supply, 'mm-outline-chip')}</td>
-                        ${isUs ? '' : `<td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.export, 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400')}</td>`}
-                        <td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.earnings, 'mm-outline-chip')}</td>
-                        ${isUs ? '' : `<td class="py-2.5 px-2.5 whitespace-nowrap">${dartCell}</td>`}
-                        <td class="py-2.5 px-2.5 text-right font-mono font-semibold whitespace-nowrap ${chgCls}">${chgTxt}</td>
-                      </tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>`;
-        }
-        if (srcNoteEl) srcNoteEl.textContent = `기준: ${(DATA_META && DATA_META.priceDate) || '최신 종가'} · 상위 50종목 표시`;
-        return;
-      }
-
-      // =========================
-      // SUBTAB 2: DART 내부자 · 자사주 · CB/BW
-      // =========================
-      if (sub === 'dart') {
-        if (isUs) {
-          kpiEl.innerHTML = '';
-          fltEl.innerHTML = '';
-          bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">DART 공시 엣지는 한국 시장(🇰🇷) 전용입니다. 상단에서 🇰🇷 한국으로 전환해 주세요.</div>';
-          return;
-        }
-        const rows = _buildDartEdgeRows();
-        const insCnt = rows.filter(r => r.cat === 'INSIDER').length;
-        const cluCnt = rows.filter(r => r.cat === 'INSIDER' && r.cluster).length;
-        const bbCnt = rows.filter(r => r.cat === 'BUYBACK').length;
-        const mzCnt = rows.filter(r => r.cat === 'MEZZ').length;
-
-        kpiEl.innerHTML = [
-          kpiCard('내부자 · 지분 공시', `${insCnt}건`, '임원·주요주주 및 5% 대량보유', 'text-[var(--accent-blue-text)]'),
-          kpiCard('동시 보고 (Cluster)', `${cluCnt}종목`, '21일 내 2건+ 집중 지분 변동', cluCnt > 0 ? 'text-emerald-400' : 'text-gray-300'),
-          kpiCard('자사주 매입 · 소각', `${bbCnt}건`, '진행 중 자사주 및 소각 공시', 'text-emerald-400'),
-          kpiCard('CB · BW · 유증 주의', `${mzCnt}건`, '전환청구·리픽싱·희석 리스크', mzCnt > 0 ? 'text-rose-400' : 'text-gray-300'),
-        ].join('');
-
-        const df = _edgeUiState.dartFilter || 'ALL';
-        const dOpts = [
-          ['ALL', `전체 (${rows.length})`],
-          ['INSIDER', `내부자 · 지분 (${insCnt})`],
-          ['BUYBACK', `자사주 매입 · 소각 (${bbCnt})`],
-          ['MEZZ', `CB · BW · 유증 주의 (${mzCnt})`],
-        ];
-        fltEl.innerHTML = `
-          <div class="flex items-center gap-1.5 flex-wrap">
-            ${dOpts.map(([k, lbl]) => `
-              <button type="button" onclick="setEdgeDartFilter('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${df === k ? 'mm-subtab mm-subtab-active font-bold' : 'mm-subtab'}">${lbl}</button>
-            `).join('')}
-          </div>
-          <span class="text-[11px] font-mono text-gray-500">${DART_EDGE_RADAR ? `OpenDART 21일 전수 스캔 (${DART_EDGE_RADAR.updatedAt || ''})` : '현재 data.json 공시·자사주 기반 (다음 15:45 갱신 시 전수 확장)'}</span>`;
-
-        const list = df === 'ALL' ? rows : rows.filter(r => r.cat === df);
-        if (!list.length) {
-          bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">해당 카테고리에 포착된 최근 DART 공시가 없습니다.</div>';
-        } else {
-          bodyEl.innerHTML = `
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr>
-                    <th class="py-2 px-2.5 text-center w-9">#</th>
-                    <th class="py-2 px-2.5">유형</th>
-                    <th class="py-2 px-2.5">종목</th>
-                    <th class="py-2 px-2.5">추세</th>
-                    <th class="py-2 px-2.5">공시 내용 · 진행률</th>
-                    <th class="py-2 px-2.5 text-center">일자</th>
-                    <th class="py-2 px-2.5 text-center">원문</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${list.slice(0, 60).map((r, idx) => {
-                    const typeBadge = r.cat === 'MEZZ'
-                      ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${escapeHtml(r.badge)}</span>`
-                      : (r.cat === 'BUYBACK'
-                        ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(r.badge)}</span>`
-                        : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold ${r.cluster ? 'text-emerald-400' : 'text-[var(--accent-blue-text)]'}"><span class="w-1.5 h-1.5 rounded-full ${r.cluster ? 'bg-emerald-400' : 'bg-blue-400'}"></span>${escapeHtml(r.badge)}</span>`);
-                    const progHtml = (r.progressPct !== null && r.progressPct !== undefined)
-                      ? `<div class="flex items-center gap-2 mt-1"><div class="w-24 h-1.5 rounded-full bg-gray-800 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${Math.min(100, Math.max(0, r.progressPct))}%"></div></div><span class="font-mono text-[10px] text-emerald-400">${r.progressPct.toFixed(0)}%</span></div>`
-                      : '';
-                    const rowClick = r.stockId ? `onclick="openStockDetailView('${escapeHtml(r.stockId)}')" class="cursor-pointer"` : '';
-                    const dartLink = r.url
-                      ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] text-[var(--accent-blue-text)] hover:underline font-mono">DART ↗</a>`
-                      : '<span class="text-gray-600">—</span>';
-                    return `
-                      <tr ${rowClick}>
-                        <td class="py-2.5 px-2.5 text-center font-mono text-gray-500">${idx + 1}</td>
-                        <td class="py-2.5 px-2.5 whitespace-nowrap">${typeBadge}</td>
-                        <td class="py-2.5 px-2.5 font-bold text-white whitespace-nowrap">${escapeHtml(r.name)} <span class="text-[10px] font-mono text-gray-500 font-normal ml-0.5">${escapeHtml(r.ticker)}</span></td>
-                        <td class="py-2.5 px-2.5 whitespace-nowrap">${_edgeStagePill(r.stage, r.grade)}</td>
-                        <td class="py-2.5 px-2.5 text-gray-300 max-w-md"><div class="truncate" title="${escapeHtml(r.title)}">${escapeHtml(r.title)}</div>${progHtml}</td>
-                        <td class="py-2.5 px-2.5 text-center font-mono text-gray-400 whitespace-nowrap">${escapeHtml(r.date || '—')}</td>
-                        <td class="py-2.5 px-2.5 text-center whitespace-nowrap">${dartLink}</td>
-                      </tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>`;
-        }
-        if (srcNoteEl) srcNoteEl.textContent = '출처: 금융감독원 OpenDART · 시총 2,000억+ 및 스크리너 추적 종목';
-        return;
-      }
-
-      // =========================
-      // SUBTAB 3: 수주 공시 (시총 대비 %)
-      // =========================
-      if (isUs) {
-        kpiEl.innerHTML = '';
-        fltEl.innerHTML = '';
-        bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">단일판매·공급계약(수주) 트래커는 한국 시장(🇰🇷) 전용입니다. 상단에서 🇰🇷 한국으로 전환해 주세요.</div>';
-        return;
-      }
-      const orders = _buildOrderTrackerRows();
-      const bigOrdCnt = orders.filter(o => o.mcapRatioPct !== null && o.mcapRatioPct >= 10).length;
-      const trendOrdCnt = orders.filter(o => o.stage === 'onset' || o.stage === 'progress' || o.stage === 'longterm').length;
-      const parsedCnt = orders.filter(o => o.amountEok !== null).length;
-
       kpiEl.innerHTML = [
-        kpiCard('포착 수주 공시', `${orders.length}건`, '최근 단일판매·공급계약·공사수주', 'text-[var(--accent-blue-text)]'),
-        kpiCard('시총 10%+ 대형 수주', `${bigOrdCnt}건`, '시가총액 대비 10% 이상 계약', bigOrdCnt > 0 ? 'text-emerald-400' : 'text-gray-300'),
-        kpiCard('추세 초입 · 진행 연동', `${trendOrdCnt}건`, '정배열 추세 종목에 수주 동반', 'text-white'),
-        kpiCard('금액·비율 파싱', `${parsedCnt}건`, parsedCnt > 0 ? 'DART 공시 본문 자동 추출' : '다음 15:45 갱신 시 금액 자동 산출', 'text-gray-300'),
+        kpiCard(`${minHot}중+ 교집합`, `${hotCnt}종목`, `추적 ${allRows.length}종목 중 핵심 압축`, 'text-[var(--accent-blue-text)]'),
+        kpiCard(`${minHot + 1}중+ 최상위`, `${topCnt}종목`, '추세·수급·실물·공시 동시 정렬', topCnt > 0 ? 'text-emerald-400' : 'text-gray-300'),
+        kpiCard(isUs ? '초입 + RS 80+' : '초입 + 외인·기관 수급', `${onsetSupCnt}종목`, '정배열 시작 구간에 수급 동반', 'text-white'),
+        kpiCard(isUs ? '공시 필터' : 'DART 호재 · 리스크', isUs ? '—' : `${dartCnt} / ${riskCnt}`, isUs ? '미국장 DART 미적용' : '호재(수주·자사주·내부자) / 주의', riskCnt > 0 ? 'text-rose-400' : 'text-emerald-400'),
       ].join('');
 
-      fltEl.innerHTML = `
-        <div class="text-xs text-gray-400">조선·방산·전력기기·장비주처럼 <strong class="text-white">수주 공시가 실적보다 먼저 주가를 움직이는 업종</strong>을 시총 대비 비율(%) 순으로 점검합니다.</div>
-        <span class="text-[11px] font-mono text-gray-500">${DART_EDGE_RADAR ? `OpenDART 21일 (${DART_EDGE_RADAR.updatedAt || ''})` : '기존 공시 기반 · 15:45 자동 확장'}</span>`;
+      // 기본 필터가 3PLUS인데 3중+ 종목이 0개면 자동으로 ALL 폴백 표시
+      let fKey = _edgeUiState.confFilter || '3PLUS';
+      if (fKey === '3PLUS' && hotCnt === 0) fKey = 'ALL';
 
-      if (!orders.length) {
-        bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">최근 포착된 단일판매·공급계약 공시가 없습니다. 다음 장마감 자동 갱신(15:45 KST)에서 OpenDART 21일 전수 수주 공시가 채워집니다.</div>';
+      const fOpts = isUs
+        ? [['3PLUS', `2중+ 핵심 (${hotCnt})`], ['ONSET', '초입 한정'], ['ALL', `전체 (${allRows.length})`]]
+        : [
+            ['3PLUS', `3중+ 핵심 (${hotCnt})`],
+            ['ONSET', '초입 한정'],
+            ['EXPORT', '수출 연동'],
+            ['DART', `DART·수주 (${dartCnt})`],
+            ['NORISK', '리스크 제외'],
+            ['ALL', `전체 (${allRows.length})`],
+          ];
+
+      fltEl.innerHTML = `
+        <div class="flex items-center gap-1.5 flex-wrap">
+          ${fOpts.map(([k, lbl]) => `
+            <button type="button" onclick="setEdgeConfFilter('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${fKey === k ? 'mm-subtab mm-subtab-active font-bold' : 'mm-subtab'}">${lbl}</button>
+          `).join('')}
+        </div>`;
+
+      let list = allRows;
+      if (fKey === '3PLUS') list = list.filter(r => r.hitCount >= minHot);
+      else if (fKey === 'ONSET') list = list.filter(r => r.stage === 'onset');
+      else if (fKey === 'EXPORT') list = list.filter(r => r.axes.export && r.axes.export.hit);
+      else if (fKey === 'DART') list = list.filter(r => r.axes.dart && r.axes.dart.hit);
+      else if (fKey === 'NORISK') list = list.filter(r => !r.riskLabel);
+
+      const pillHit = (ax, tone) => ax && ax.hit
+        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${tone || 'mm-outline-chip'}" title="${escapeHtml(ax.title || ax.label)}">${escapeHtml(ax.label)}</span>`
+        : '<span class="text-[11px] text-gray-600">—</span>';
+
+      if (!list.length) {
+        bodyEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400 rounded-xl bg-[var(--bg-canvas)] border border-gray-800">선택한 조건에 해당하는 종목이 없습니다.</div>';
       } else {
         bodyEl.innerHTML = `
           <div class="overflow-x-auto">
@@ -24922,45 +24610,49 @@
                 <tr>
                   <th class="py-2 px-2.5 text-center w-9">#</th>
                   <th class="py-2 px-2.5">종목</th>
+                  <th class="py-2 px-2.5 text-center">교집합</th>
                   <th class="py-2 px-2.5">추세</th>
-                  <th class="py-2 px-2.5">공시 제목</th>
-                  <th class="py-2 px-2.5 text-right">계약금액</th>
-                  <th class="py-2 px-2.5 text-right">시총 대비</th>
-                  <th class="py-2 px-2.5 text-right">매출 대비</th>
-                  <th class="py-2 px-2.5 text-center">공시일</th>
-                  <th class="py-2 px-2.5 text-center">원문</th>
+                  <th class="py-2 px-2.5">${isUs ? 'RS 강도' : '수급'}</th>
+                  ${isUs ? '' : '<th class="py-2 px-2.5">수출 선행</th>'}
+                  <th class="py-2 px-2.5">실적 · 목표</th>
+                  ${isUs ? '' : '<th class="py-2 px-2.5">DART · 수주 · 리스크</th>'}
+                  <th class="py-2 px-2.5 text-right">등락률</th>
                 </tr>
               </thead>
               <tbody>
-                ${orders.slice(0, 40).map((o, idx) => {
-                  const amtTxt = o.amountEok !== null ? `${Number(o.amountEok).toLocaleString()}억` : '—';
-                  const mcapTxt = o.mcapRatioPct !== null ? `${Number(o.mcapRatioPct).toFixed(1)}%` : '—';
-                  const mcapCls = (o.mcapRatioPct !== null && o.mcapRatioPct >= 10) ? 'text-emerald-400 font-bold' : (o.mcapRatioPct !== null && o.mcapRatioPct >= 5 ? 'text-[var(--accent-blue-text)] font-semibold' : 'text-gray-300');
-                  const revTxt = o.revRatioPct !== null ? `${Number(o.revRatioPct).toFixed(1)}%` : '—';
-                  const rowClick = o.stockId ? `onclick="openStockDetailView('${escapeHtml(o.stockId)}')" class="cursor-pointer"` : '';
-                  const dartLink = o.url
-                    ? `<a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] text-[var(--accent-blue-text)] hover:underline font-mono">DART ↗</a>`
-                    : '<span class="text-gray-600">—</span>';
+                ${list.slice(0, 30).map((r, idx) => {
+                  const chgCls = r.changePct > 0 ? 'mm-chg-up' : (r.changePct < 0 ? 'mm-chg-down' : 'text-gray-400');
+                  const chgTxt = `${r.changePct > 0 ? '+' : ''}${r.changePct.toFixed(1)}%`;
+                  const scoreTone = r.hitCount >= (minHot + 1)
+                    ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-400'
+                    : (r.hitCount >= minHot ? 'bg-blue-500/15 border border-blue-500/35 text-[var(--accent-blue-text)]' : 'mm-outline-chip');
+                  let dartCell = '<span class="text-[11px] text-gray-600">—</span>';
+                  if (r.riskLabel) {
+                    const inner = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>${escapeHtml(r.riskLabel)}${r.riskUrl ? ' ↗' : ''}</span>`;
+                    dartCell = r.riskUrl ? `<a href="${escapeHtml(r.riskUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${inner}</a>` : inner;
+                  } else if (r.axes.dart && r.axes.dart.hit) {
+                    const inner = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400" title="${escapeHtml(r.axes.dart.title || r.axes.dart.label)}"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(r.axes.dart.label)}${r.axes.dart.url ? ' ↗' : ''}</span>`;
+                    dartCell = r.axes.dart.url ? `<a href="${escapeHtml(r.axes.dart.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${inner}</a>` : inner;
+                  }
                   return `
-                    <tr ${rowClick}>
+                    <tr onclick="openStockDetailView('${escapeHtml(r.id)}')" class="cursor-pointer">
                       <td class="py-2.5 px-2.5 text-center font-mono text-gray-500">${idx + 1}</td>
-                      <td class="py-2.5 px-2.5 font-bold text-white whitespace-nowrap">${escapeHtml(o.name)} <span class="text-[10px] font-mono text-gray-500 font-normal ml-0.5">${escapeHtml(o.ticker)}</span></td>
-                      <td class="py-2.5 px-2.5 whitespace-nowrap">${_edgeStagePill(o.stage, o.grade)}</td>
-                      <td class="py-2.5 px-2.5 text-gray-300 max-w-sm"><div class="truncate" title="${escapeHtml(o.title)}">${escapeHtml(o.title)}</div></td>
-                      <td class="py-2.5 px-2.5 text-right font-mono text-gray-200 whitespace-nowrap">${amtTxt}</td>
-                      <td class="py-2.5 px-2.5 text-right font-mono whitespace-nowrap ${mcapCls}">${mcapTxt}</td>
-                      <td class="py-2.5 px-2.5 text-right font-mono text-gray-400 whitespace-nowrap">${revTxt}</td>
-                      <td class="py-2.5 px-2.5 text-center font-mono text-gray-400 whitespace-nowrap">${escapeHtml(o.date || '—')}</td>
-                      <td class="py-2.5 px-2.5 text-center whitespace-nowrap">${dartLink}</td>
+                      <td class="py-2.5 px-2.5 font-bold text-white whitespace-nowrap">${escapeHtml(r.name)} <span class="text-[10px] font-mono text-gray-500 font-normal ml-0.5">${escapeHtml(r.ticker)}</span></td>
+                      <td class="py-2.5 px-2.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded font-mono font-bold text-[11px] ${scoreTone}">${r.hitCount}/${r.maxAxes}</span></td>
+                      <td class="py-2.5 px-2.5 whitespace-nowrap">${_edgeStagePill(r.stage, r.grade)}</td>
+                      <td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.supply, 'mm-outline-chip')}</td>
+                      ${isUs ? '' : `<td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.export, 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400')}</td>`}
+                      <td class="py-2.5 px-2.5 whitespace-nowrap">${pillHit(r.axes.earnings, 'mm-outline-chip')}</td>
+                      ${isUs ? '' : `<td class="py-2.5 px-2.5 whitespace-nowrap">${dartCell}</td>`}
+                      <td class="py-2.5 px-2.5 text-right font-mono font-semibold whitespace-nowrap ${chgCls}">${chgTxt}</td>
                     </tr>`;
                 }).join('')}
               </tbody>
             </table>
           </div>`;
       }
-      if (srcNoteEl) srcNoteEl.textContent = '출처: 금융감독원 OpenDART · 계약금액 미파싱 항목은 원문에서 직접 확인';
+      if (srcNoteEl) srcNoteEl.textContent = `기준: ${(DATA_META && DATA_META.priceDate) || '최신 종가'} · 상위 30종목 압축 표시`;
     }
-
     function renderAll() {
       const isHubActive = HUB_SUB_TABS.includes(state.activeTab);
       const isMarketHubActive = MARKET_SUB_TABS.includes(state.activeTab);
@@ -24997,7 +24689,7 @@
         }
       }
       document.getElementById('feedback-bar-section').classList.toggle('hidden', state.detailOpen);
-      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', edge: '엣지 레이더 (교집합·공시·수주)', patterns: '차트 패턴 팩트체크', compare: '종목 비교', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
+      const tabNamesMap = { onset: '초입 (정배열 시작)', progress: '진행 (추세 유지)', warning: '경계', longterm: '장기', exit: '이탈 (추세 이탈·점검)', edge: '교집합 (멀티 엣지)', patterns: '차트 패턴 팩트체크', compare: '종목 비교', portfolio: '계좌', orders: '주문', journal: '매매 복기', rules: '매수·매도 규칙', scorecard: '전략 성적표', calendar: '일정 · 실적', etf: 'ETF 흐름', credit: '시장 진단 · 신용잔고', derivatives: '수급', thermometer: '시장 진단', feargreed: '시장 진단', participation: '시장 진단 · 참여도', industry: '산업 강도', export: '수출', macro: '매크로', blog: '블로그', research: '자유게시판' };
       try {
         const curStSeo = state.detailOpen ? (STOCKS_DATA || []).find(s => s.id === state.selectedStockId) : null;
         if (curStSeo && curStSeo.name) {
