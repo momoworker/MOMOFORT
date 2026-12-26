@@ -23032,15 +23032,23 @@
         const listHtml = !rows.length
           ? '<div class="text-xs text-gray-400 py-4 text-center">연속 순매수 데이터 수집 대기 중</div>'
           : `<div class="overflow-x-auto rounded-lg bg-[var(--bg-surface)] border border-gray-800/80">
-              <table class="w-full text-xs border-collapse">
+              <table class="w-full min-w-[380px] table-fixed text-xs border-collapse">
+                <colgroup>
+                  <col style="width:7%;" />
+                  <col style="width:29%;" />
+                  <col style="width:17%;" />
+                  <col style="width:13%;" />
+                  <col style="width:16%;" />
+                  <col style="width:18%;" />
+                </colgroup>
                 <thead>
                   <tr class="border-b border-gray-800/80 bg-[var(--bg-canvas)] text-[11px] text-gray-400 font-semibold">
-                    <th class="py-2 pl-2.5 pr-1.5 w-7 text-right font-mono">#</th>
-                    <th class="py-2 px-1.5 text-left">종목</th>
-                    <th class="py-2 px-1.5 w-[64px] text-center">구분</th>
-                    <th class="py-2 px-1.5 w-[50px] text-center">연속</th>
-                    <th class="py-2 px-1.5 w-[58px] text-right">등락률</th>
-                    <th class="py-2 pl-1.5 pr-2.5 w-[74px] text-right">5일 누적</th>
+                    <th class="py-2 pl-2.5 pr-1.5 text-right font-mono">#</th>
+                    <th class="py-2 px-2 text-left">종목</th>
+                    <th class="py-2 px-2 text-center">구분</th>
+                    <th class="py-2 px-2 text-center">연속</th>
+                    <th class="py-2 px-2 text-right">등락률</th>
+                    <th class="py-2 pl-2 pr-3 text-right">5일 누적</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-800/60">
@@ -23057,7 +23065,7 @@
                     return `
                       <tr ${clickAttr} title="${escapeHtml(r.name + ' (' + r.code + ')')}" class="hover:bg-blue-500/5 cursor-pointer transition">
                         <td class="py-2 pl-2.5 pr-1.5 text-right font-mono text-[11px] font-bold text-gray-500 tabular-nums">${i + 1}</td>
-                        <td class="py-2 px-1.5 font-sans font-semibold text-white truncate max-w-[140px]">${escapeHtml(r.name)}</td>
+                        <td class="py-2 px-2 font-sans font-semibold text-white truncate">${escapeHtml(r.name)}</td>
                         <td class="py-2 px-1.5 text-center whitespace-nowrap">${stgTag}</td>
                         <td class="py-2 px-1.5 text-center whitespace-nowrap"><span class="v77-badge-amber inline-block px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono font-bold text-[10px] tabular-nums">${r.streakDays}일</span></td>
                         <td class="py-2 px-1.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${c}">${Number(r.changeRate) >= 0 ? '+' : ''}${Number(r.changeRate).toFixed(1)}%</td>
