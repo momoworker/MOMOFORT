@@ -22933,30 +22933,42 @@
         const visCls = (activeSide === colSide) ? '' : 'hidden lg:flex';
         const listHtml = !rows.length
           ? '<div class="text-xs text-gray-400 py-4 text-center">연속 순매수 데이터 수집 대기 중</div>'
-          : `<div class="space-y-1.5">${rows.map((r, i) => {
-              const c = Number(r.changeRate) >= 0 ? 'text-red-400' : 'text-blue-400';
-              const stObj = findStockAnyPoolV77(r.code);
-              const clickAttr = stObj
-                ? `onclick="openStockDetailView('${stObj.id}')"`
-                : `onclick="window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener')"`;
-              const stgTag = (typeof _stageTagHtmlV8115 === 'function')
-                ? _stageTagHtmlV8115(stObj ? stObj.stage : (r.stage || 'market'))
-                : '';
-              const amtTxt = (() => { const _v = Math.round(Number(r.netBuyAmt || 0)); return (_v > 0 ? '+' : '') + _v.toLocaleString('ko-KR'); })();
-              return `
-                <div ${clickAttr} title="${escapeHtml(r.name + ' (' + r.code + ')')}" class="v77-subbox flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[var(--bg-canvas)] border border-gray-800 hover:border-blue-500/60 cursor-pointer text-xs font-mono transition">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="w-4 text-right font-bold text-gray-500 shrink-0">${i + 1}</span>
-                    <strong class="text-white font-sans truncate">${escapeHtml(r.name)}</strong>
-                    ${stgTag}
-                    <span class="v77-badge-amber px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold text-[10px] shrink-0">${r.streakDays}일</span>
-                  </div>
-                  <div class="flex items-center gap-2.5 shrink-0 tabular-nums">
-                    <span class="font-bold ${c}">${Number(r.changeRate) >= 0 ? '+' : ''}${Number(r.changeRate).toFixed(1)}%</span>
-                    <span class="text-gray-300 w-[64px] text-right">${amtTxt}억</span>
-                  </div>
-                </div>`;
-            }).join('')}</div>`;
+          : `<div class="overflow-x-auto rounded-lg border border-gray-800/80">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-800/80 bg-[var(--bg-canvas)] text-[11px] text-gray-400 font-semibold">
+                    <th class="py-2 pl-2.5 pr-1.5 w-7 text-right font-mono">#</th>
+                    <th class="py-2 px-1.5 text-left">종목</th>
+                    <th class="py-2 px-1.5 w-[64px] text-center">구분</th>
+                    <th class="py-2 px-1.5 w-[50px] text-center">연속</th>
+                    <th class="py-2 px-1.5 w-[58px] text-right">등락률</th>
+                    <th class="py-2 pl-1.5 pr-2.5 w-[74px] text-right">5일 누적</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60">
+                  ${rows.map((r, i) => {
+                    const c = Number(r.changeRate) >= 0 ? 'text-red-400' : 'text-blue-400';
+                    const stObj = findStockAnyPoolV77(r.code);
+                    const clickAttr = stObj
+                      ? `onclick="openStockDetailView('${stObj.id}')"`
+                      : `onclick="window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener')"`;
+                    const stgTag = (typeof _stageTagHtmlV8115 === 'function')
+                      ? _stageTagHtmlV8115(stObj ? stObj.stage : (r.stage || 'market'))
+                      : '';
+                    const amtTxt = (() => { const _v = Math.round(Number(r.netBuyAmt || 0)); return (_v > 0 ? '+' : '') + _v.toLocaleString('ko-KR'); })();
+                    return `
+                      <tr ${clickAttr} title="${escapeHtml(r.name + ' (' + r.code + ')')}" class="hover:bg-blue-500/5 cursor-pointer transition">
+                        <td class="py-2 pl-2.5 pr-1.5 text-right font-mono text-[11px] font-bold text-gray-500 tabular-nums">${i + 1}</td>
+                        <td class="py-2 px-1.5 font-sans font-semibold text-white truncate max-w-[140px]">${escapeHtml(r.name)}</td>
+                        <td class="py-2 px-1.5 text-center whitespace-nowrap">${stgTag}</td>
+                        <td class="py-2 px-1.5 text-center whitespace-nowrap"><span class="v77-badge-amber inline-block px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono font-bold text-[10px] tabular-nums">${r.streakDays}일</span></td>
+                        <td class="py-2 px-1.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${c}">${Number(r.changeRate) >= 0 ? '+' : ''}${Number(r.changeRate).toFixed(1)}%</td>
+                        <td class="py-2 pl-1.5 pr-2.5 text-right font-mono text-gray-300 font-medium tabular-nums whitespace-nowrap">${amtTxt}억</td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>`;
         return `
           <div class="${visCls} flex flex-col gap-3 rounded-xl bg-[var(--bg-surface)] border border-gray-800/80 p-3">
             <div class="flex items-center justify-between pb-1.5 border-b border-gray-800/70">
@@ -32288,31 +32300,42 @@
           const visCls = (mTab === colKey) ? '' : 'hidden lg:block';
           const bodyHtml = !items.length
             ? '<p class="text-xs text-gray-400 py-3 text-center">순매수 상위 종목이 없습니다.</p>'
-            : items.map((r, idx) => {
-                const chg = Number(r.changeRate || 0);
-                const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
-                const stObj = r.stockId ? (STOCKS_DATA || []).find(x => x.id === r.stockId) : (typeof findStockAnyPoolV77 === 'function' ? findStockAnyPoolV77(r.code) : null);
-                const clickAction = stObj
-                  ? `openStockDetailView('${stObj.id}')`
-                  : `window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener,noreferrer')`;
-                const fE = Math.round(Number(r.foreignEok || 0)).toLocaleString('ko-KR');
-                const iE = Math.round(Number(r.instEok || 0)).toLocaleString('ko-KR');
-                const buyCompact = colKey === 'both'
-                  ? `<span class="text-[11px] font-mono text-gray-400">외<span class="text-emerald-400 font-semibold">+${fE}</span>·기<span class="text-emerald-400 font-semibold">+${iE}</span>억</span>`
-                  : `<span class="text-[11px] font-mono text-emerald-400 font-semibold">+${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억</span>`;
-                const priceTip = `${r.market ? r.market + ' · ' : ''}${r.name} · 현재가 ${Number(r.price || 0).toLocaleString('ko-KR')}원`;
-                return `<div role="button" tabindex="0" title="${escapeHtml(priceTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer py-1.5 px-1.5 rounded-lg hover:bg-gray-800/40 border-b border-gray-800/50 last:border-b-0 transition flex items-center justify-between gap-1.5">
-                  <div class="min-w-0 flex items-center gap-1.5">
-                    <span class="text-[11px] font-mono text-gray-500 w-4 text-right shrink-0">${idx + 1}</span>
-                    <span class="text-xs font-semibold text-white truncate">${escapeHtml(r.name)}</span>
-                    ${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                    ${buyCompact}
-                    <span class="text-[11px] font-bold w-[48px] text-right ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}%</span>
-                  </div>
-                </div>`;
-              }).join('');
+            : `<div class="overflow-x-auto rounded-lg border border-gray-800/70">
+                <table class="w-full text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-gray-800/80 bg-[var(--bg-surface)] text-[10.5px] text-gray-400 font-semibold">
+                      <th class="py-1.5 pl-2 pr-1 w-6 text-right font-mono">#</th>
+                      <th class="py-1.5 px-1 text-left">종목</th>
+                      <th class="py-1.5 px-1 w-[56px] text-center">구분</th>
+                      <th class="py-1.5 px-1 text-right">순매수</th>
+                      <th class="py-1.5 pl-1 pr-2 w-[48px] text-right">등락</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-800/60">
+                    ${items.map((r, idx) => {
+                      const chg = Number(r.changeRate || 0);
+                      const chgCls = chg > 0 ? 'text-red-400' : (chg < 0 ? 'text-blue-400' : 'text-gray-400');
+                      const stObj = r.stockId ? (STOCKS_DATA || []).find(x => x.id === r.stockId) : (typeof findStockAnyPoolV77 === 'function' ? findStockAnyPoolV77(r.code) : null);
+                      const clickAction = stObj
+                        ? `openStockDetailView('${stObj.id}')`
+                        : `window.open('https://finance.naver.com/item/main.naver?code=${escapeHtml(r.code)}','_blank','noopener,noreferrer')`;
+                      const fE = Math.round(Number(r.foreignEok || 0)).toLocaleString('ko-KR');
+                      const iE = Math.round(Number(r.instEok || 0)).toLocaleString('ko-KR');
+                      const buyCompact = colKey === 'both'
+                        ? `<span class="text-[11px] font-mono text-gray-400">외<span class="text-emerald-400 font-semibold">+${fE}</span>·기<span class="text-emerald-400 font-semibold">+${iE}</span>억</span>`
+                        : `<span class="text-[11px] font-mono text-emerald-400 font-semibold">+${Math.round(Number(r.netBuyEok || 0)).toLocaleString('ko-KR')}억</span>`;
+                      const priceTip = `${r.market ? r.market + ' · ' : ''}${r.name} · 현재가 ${Number(r.price || 0).toLocaleString('ko-KR')}원`;
+                      return `<tr role="button" tabindex="0" title="${escapeHtml(priceTip)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="${clickAction}" class="cursor-pointer hover:bg-blue-500/5 transition">
+                        <td class="py-1.5 pl-2 pr-1 text-right font-mono text-[11px] text-gray-500 tabular-nums">${idx + 1}</td>
+                        <td class="py-1.5 px-1 font-semibold text-white truncate max-w-[110px]">${escapeHtml(r.name)}</td>
+                        <td class="py-1.5 px-1 text-center whitespace-nowrap">${_stageTagHtmlV8115(stObj ? stObj.stage : r.stage)}</td>
+                        <td class="py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap">${buyCompact}</td>
+                        <td class="py-1.5 pl-1 pr-2 text-right font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${chgCls}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}%</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>`;
           return `<div class="${visCls} rounded-xl bg-[var(--bg-canvas)] border border-gray-800/80 p-2.5 sm:p-3 space-y-1">
             <div class="flex items-center justify-between pb-1.5 mb-1 border-b border-gray-800/70">
               <span class="text-xs font-bold text-white">${colTitle}</span>
