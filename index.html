@@ -2373,6 +2373,29 @@
     .stock-card-modern {
       letter-spacing: -0.01em;
     }
+    /* 카드 가격 위치 게이지 바 (주간/야간 고대비 구분) */
+    .mm-gauge-track {
+      background-color: rgba(148, 163, 184, 0.16);
+    }
+    html.day-mode .mm-gauge-track {
+      background-color: #e2e8f0 !important;
+    }
+    .mm-gauge-band {
+      background-color: #3b82f6;
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.55);
+    }
+    html.day-mode .mm-gauge-band {
+      background-color: #2563eb !important;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+    }
+    .mm-gauge-dot {
+      border: 2px solid #0b111c;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    html.day-mode .mm-gauge-dot {
+      border: 2px solid #ffffff !important;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.32);
+    }
     html:not(.day-mode) .border-gray-800,
     html:not(.day-mode) .border-gray-700 {
       border-color: var(--border-hairline) !important;
@@ -7714,20 +7737,20 @@
           const _span = Math.max(1e-6, _maxV - _minV);
           const _pct = (v) => Math.max(0, Math.min(100, ((v - _minV) / _span) * 100));
           const _bLeft = _pct(_gBandLo);
-          const _bWidth = Math.max(4, _pct(_gBandHi) - _bLeft);
+          const _bWidth = Math.max(6, _pct(_gBandHi) - _bLeft);
           const _curPos = _pct(_cP);
-          const _dotCls = (_cP < _gStop)
-            ? 'bg-rose-500 ring-rose-500/30'
-            : ((_cP >= _gBandLo && _cP <= _gBandHi) ? 'bg-emerald-500 ring-emerald-500/30' : (isOverheated ? 'bg-amber-500 ring-amber-500/30' : 'bg-blue-500 ring-blue-500/30'));
+          const _dotBg = (_cP < _gStop)
+            ? '#ef4444'
+            : ((_cP >= _gBandLo && _cP <= _gBandHi) ? '#10b981' : (isOverheated ? '#f59e0b' : '#2563eb'));
           priceGaugeHtml = `
-            <div class="mt-2.5 space-y-1">
-              <div class="relative h-1.5 w-full rounded-full bg-gray-800/75 overflow-visible" title="방어선(${stopDispPrice}) → ${bandSummaryLabel}(${bandSummaryTxt}) → 현재가(${fmtStrComma(stock.lastClose || '—')})">
-                <div class="absolute top-0 bottom-0 rounded-full bg-blue-500/35 border border-blue-400/50" style="left:${_bLeft.toFixed(1)}%;width:${_bWidth.toFixed(1)}%;"></div>
-                <span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ring-2 ${_dotCls}" style="left:${_curPos.toFixed(1)}%;"></span>
+            <div class="mt-2.5 space-y-1.5">
+              <div class="relative h-2 w-full rounded-full mm-gauge-track overflow-visible" title="방어선(${stopDispPrice}) → ${bandSummaryLabel}(${bandSummaryTxt}) → 현재가(${fmtStrComma(stock.lastClose || '—')})">
+                <div class="absolute top-0 bottom-0 rounded-full mm-gauge-band" style="left:${_bLeft.toFixed(1)}%;width:${_bWidth.toFixed(1)}%;"></div>
+                <span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full mm-gauge-dot" style="left:${_curPos.toFixed(1)}%;background-color:${_dotBg};"></span>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-gray-400 tnum">
                 <span title="ATR 방어선 = 최근 20주 종가 고점 − 2.5×주봉 ATR14">방어선 <strong class="mm-card-val">${stopDispPrice}</strong>${stopPctBadge}</span>
-                <span class="truncate" title="전일 종가 스냅샷 기준 고정 매수밴드">${bandSummaryLabel} <strong class="mm-card-val">${bandSummaryTxt}</strong></span>
+                <span class="inline-flex items-center gap-1.5 truncate" title="전일 종가 스냅샷 기준 고정 매수밴드"><span class="inline-block w-2.5 h-1.5 rounded-full mm-gauge-band shrink-0" aria-hidden="true"></span><span class="text-blue-400 font-sans font-semibold">${bandSummaryLabel}</span> <strong class="mm-card-val">${bandSummaryTxt}</strong></span>
               </div>
             </div>`;
         } else {
