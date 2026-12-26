@@ -21403,8 +21403,8 @@
 
     function evaluateOnsetBulkScope(cap, riskPct, perAmt, autoStop) {
       const snap = _onsetBulkFrozenSnapshot || freezeOnsetBulkSnapshot();
-      const bandOnly = document.getElementById('onset-bulk-band-only')?.checked ?? true;
-      const exclHeld = document.getElementById('onset-bulk-excl-held')?.checked ?? true;
+      const bandOnly = document.getElementById('onset-bulk-band-only')?.checked ?? false;
+      const exclHeld = document.getElementById('onset-bulk-excl-held')?.checked ?? false;
       const dedup = document.getElementById('onset-bulk-dedup')?.checked ?? true;
       const applyMaxHoldings = document.getElementById('onset-bulk-limit-holdings')?.checked ?? false;
 
@@ -21464,11 +21464,7 @@
           excluded.push({ ...entryInfo, reasonCode: 'TOP_N_LIMIT', reason: `상위 ${_onsetBulkLimit}개 제한 초과` });
           continue;
         }
-        if (cashBudget > 0 && (cumEst + plan.est) > cashBudget) {
-          const rem = Math.max(0, cashBudget - cumEst);
-          excluded.push({ ...entryInfo, reasonCode: 'CASH_LIMIT', reason: `현금 한도 초과 (잔여 ${rem.toLocaleString('ko-KR')}원)` });
-          continue;
-        }
+        // [v82.32] 장바구니 일괄 담기 시 모든 초입 종목을 빠짐없이 담을 수 있도록 현금 한도 자동 제외 해제 (장바구니에서 수량 조정)
         cumEst += plan.est;
         selected.push({ ...entryInfo, manualOverride: isManualOverride, manualHeld: isManualHeld, manualBandOut: isManualBandOut });
       }
@@ -21531,6 +21527,7 @@
           if (qty > maxAff) qty = maxAff;
         }
       }
+      if (orderP > 0 && qty <= 0) qty = 1;
       return { bp, curP, orderP, stopP, effStopForRisk, qty, est: orderP * qty };
     }
 
@@ -21684,7 +21681,7 @@
         listEl.innerHTML = selected.map(row => {
           const { stock: s, tk, plan, manualHeld, manualBandOut } = row;
           const { bp, orderP, stopP, qty, est } = plan;
-          const sc = s.totalScore27 != null ? `${Number(s.totalScore27).toFixed(1)}점` : (s.score || '');
+          const _scNum = Number(s.totalScore27); const sc = (s.totalScore27 != null && s.totalScore27 !== '' && Number.isFinite(_scNum)) ? `${_scNum.toFixed(1)}점` : ((s.score != null && s.score !== '' && Number.isFinite(Number(s.score))) ? `${Number(s.score)}점` : '');
           const bandInfo = (bp && bp.bandLow > 0) ? `밴드 ${bp.bandLow.toLocaleString('ko-KR')}~${bp.bandHigh.toLocaleString('ko-KR')}` : '';
           const heldPill = manualHeld
             ? `<span class="px-1.5 py-0.2 rounded border border-blue-500/40 bg-blue-500/10 text-blue-300 text-[10px] font-sans">보유 중 추가</span>`
@@ -33831,11 +33828,11 @@
             </div>
             <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-gray-300">
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="onset-bulk-band-only" type="checkbox" checked onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[var(--bg-surface)] text-emerald-500">
+                <input id="onset-bulk-band-only" type="checkbox" onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[var(--bg-surface)] text-emerald-500">
                 <span>밴드 내만 자동</span>
               </label>
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="onset-bulk-excl-held" type="checkbox" checked onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[var(--bg-surface)] text-emerald-500">
+                <input id="onset-bulk-excl-held" type="checkbox" onchange="renderOnsetBulkCartPreview()" class="rounded border-gray-600 bg-[var(--bg-surface)] text-emerald-500">
                 <span>보유 제외</span>
               </label>
               <label class="flex items-center gap-1.5 cursor-pointer select-none">
