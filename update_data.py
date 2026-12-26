@@ -7290,6 +7290,207 @@ def _parse_naver_notice_html_v77(html_text: str) -> list:
     return out
 
 
+
+def _parse_dart_contract_amounts_v82(rcp_no: str) -> tuple:
+    """[v82.30] DART 단일판매·공급계약체결 공시 본문에서 계약금액(억원) 및 매출액 대비(%) 추출 (실패 시 None 반환)"""
+    if not rcp_no:
+        return None, None
+    try:
+        main_url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcp_no}"
+        req = urllib.request.Request(main_url, headers={"User-Agent": HEADERS["User-Agent"]})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            main_html = resp.read().decode("utf-8", errors="ignore")
+        m_v = re.search(
+            r'''viewDoc\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]''',
+            main_html,
+        )
+        txt = main_html
+        if m_v:
+            rno, dcm, ele, off, leng = m_v.groups()
+            v_url = f"https://dart.fss.or.kr/report/viewer.do?rcpNo={rno}&dcmNo={dcm}&eleId={ele}&offset={off}&length={leng}&dtd=HTML"
+            req2 = urllib.request.Request(v_url, headers={"User-Agent": HEADERS["User-Agent"], "Referer": main_url})
+            with urllib.request.urlopen(req2, timeout=4) as resp2:
+                txt = resp2.read().decode("utf-8", errors="ignore")
+        plain = re.sub(r"<[^>]+>", " ", txt)
+        plain = re.sub(r"\s+", " ", plain)
+        amt_eok = None
+        rev_pct = None
+        # 계약금액(원) 추출 (확정계약금액 / 계약금액총액 / 계약금액)
+        m_amt = re.search(r"(?:확정\s*계약금액|계약금액\s*총액|계약금액)[^0-9]{0,30}([0-9,]{8,20})", plain)
+        if m_amt:
+            raw_won = int(m_amt.group(1).replace(",", ""))
+            if raw_won >= 100_000_000:  # 1억원 이상만 유효
+                amt_eok = round(raw_won / 100_000_000.0, 1)
+        # 최근 매출액 대비(%) 추출
+        m_rev = re.search(r"매출액\s*대비\s*(?:\(%\))?[^0-9]{0,20}([0-9]{1,4}(?:\.[0-9]{1,2})?)", plain)
+        if m_rev:
+            rv = float(m_rev.group(1))
+            if 0.1 <= rv <= 5000.0:
+                rev_pct = round(rv, 1)
+        return amt_eok, rev_pct
+    except Exception:
+        return None, None
+
+
+def build_dart_edge_radar_v82(universe: list, active_stocks: list, payload: dict) -> dict:
+    """
+    [v82.30] 이미 수집된 _DART_CACHE_BY_TK(최근 21일 KOSPI+KOSDAQ 전 상장사 공시)를 활용해
+    1) 내부자·대주주 지분 매수(임원 동시 보고 Cluster 포함)
+    2) 단일판매·공급계약(수주) 시총 대비 비율(%) 트래커
+    3) 메자닌·희석 주의(CB/BW 발행·전환청구·리픽싱·유상증자)
+    3대 DART 엣지 레이더 데이터를 생성합니다. (기존 스크리너 규칙/점수 변경 없음)
+    """
+    mcap_map = {}
+    name_map = {}
+    for u in (universe or []):
+        tk = normalize_kr_ticker(u.get("ticker") or u.get("code") or "")
+        if not tk:
+            continue
+        mc = float(u.get("marcap") or u.get("marketCap") or 0)
+        mcap_eok = round(mc / 100_000_000.0, 1) if mc > 1_000_000 else round(mc, 1)
+        mcap_map[tk] = mcap_eok
+        if u.get("name"):
+            name_map[tk] = str(u.get("name")).strip()
+
+    stage_map = {}
+    for st in (active_stocks or []):
+        tk = normalize_kr_ticker(st.get("ticker") or "")
+        if not tk:
+            continue
+        stage_map[tk] = str(st.get("stage") or "")
+        if st.get("name") and tk not in name_map:
+            name_map[tk] = str(st.get("name")).strip()
+
+    insiders_by_tk = {}
+    orders_raw = []
+    mezzanine_raw = []
+
+    insider_kws = ("임원ㆍ주요주주특정증권등소유상황보고서", "임원·주요주주특정증권등소유상황보고서", "주식등의대량보유상황보고서")
+    order_kws = ("단일판매ㆍ공급계약체결", "단일판매·공급계약체결", "공사수주")
+    mezz_rules = [
+        ("전환청구권행사", "CB_CONVERT", "전환청구(오버행)", "HIGH"),
+        ("전환가액의조정", "CB_REFIX", "CB 리픽싱", "WARN"),
+        ("전환사채권발행결정", "CB_ISSUE", "CB 발행", "HIGH"),
+        ("신주인수권부사채권발행결정", "BW_ISSUE", "BW 발행", "HIGH"),
+        ("신주인수권행사", "BW_EXERCISE", "BW 행사", "HIGH"),
+        ("유상증자결정", "RIGHTS_ISSUE", "유상증자", "HIGH"),
+    ]
+
+    for tk, items in (_DART_CACHE_BY_TK or {}).items():
+        mcap_eok = float(mcap_map.get(tk) or 0)
+        stg = stage_map.get(tk, "")
+        # 시총 2,000억 이상 또는 스크리너 추적 종목만 필터링 (노이즈 제거)
+        if mcap_eok < MIN_MCAP_EOK and not stg:
+            continue
+        nm = name_map.get(tk) or tk
+        for it in (items or []):
+            title = str(it.get("title") or "").strip()
+            compact = re.sub(r"\s+", "", title)
+            dt_raw = re.sub(r"[^0-9]", "", str(it.get("date") or ""))[:8]
+            dt_fmt = f"{dt_raw[:4]}-{dt_raw[4:6]}-{dt_raw[6:8]}" if len(dt_raw) == 8 else str(it.get("date") or "")
+            url = str(it.get("url") or "")
+            rcp_m = re.search(r"rcpNo=([0-9]+)", url)
+            rcp_no = rcp_m.group(1) if rcp_m else ""
+
+            # 1) 내부자·대주주 지분 공시
+            if any(k in compact for k in insider_kws):
+                is_exec = "임원" in compact
+                cur = insiders_by_tk.get(tk)
+                if not cur:
+                    insiders_by_tk[tk] = {
+                        "ticker": tk, "name": nm, "mcapEok": round(mcap_eok, 1),
+                        "date": dt_fmt, "title": title,
+                        "kind": "INSIDER_EXEC" if is_exec else "MAJOR_HOLDER",
+                        "badge": "임원·주요주주" if is_exec else "대량보유(5%+)",
+                        "count21d": 1, "cluster": False,
+                        "stage": stg, "url": url,
+                    }
+                else:
+                    cur["count21d"] += 1
+                    if cur["count21d"] >= 2:
+                        cur["cluster"] = True
+                    if dt_fmt > cur["date"]:
+                        cur["date"] = dt_fmt
+                        cur["title"] = title
+                        cur["url"] = url
+                    if is_exec:
+                        cur["kind"] = "INSIDER_EXEC"
+                        cur["badge"] = "임원·주요주주"
+
+            # 2) 단일판매·공급계약 (수주 공시)
+            if any(k in compact for k in order_kws) and "해지" not in compact and "취소" not in compact:
+                orders_raw.append({
+                    "ticker": tk, "name": nm, "mcapEok": round(mcap_eok, 1),
+                    "date": dt_fmt, "title": title,
+                    "rcpNo": rcp_no, "amountEok": None, "mcapRatioPct": None, "revRatioPct": None,
+                    "stage": stg, "url": url,
+                })
+
+            # 3) 메자닌·희석 주의 (CB/BW/유증)
+            if "철회" not in compact:
+                for kw, kcode, klbl, sev in mezz_rules:
+                    if kw in compact:
+                        mezzanine_raw.append({
+                            "ticker": tk, "name": nm, "mcapEok": round(mcap_eok, 1),
+                            "date": dt_fmt, "title": title,
+                            "kind": kcode, "badge": klbl, "severity": sev,
+                            "stage": stg, "url": url,
+                        })
+                        break
+
+    # 내부자 정렬: Cluster(2건+) 우선 -> 초입/진행 우선 -> 최신순 (최대 40건)
+    insiders = sorted(
+        insiders_by_tk.values(),
+        key=lambda x: (1 if x["cluster"] else 0, 1 if x["stage"] in ("onset", "progress") else 0, x["date"], x["count21d"]),
+        reverse=True,
+    )[:40]
+
+    # 수주 정렬 및 상위 18건 DART 본문 금액/매출대비 파싱 (종목+날짜 중복 제거)
+    seen_ord = set()
+    orders_dedup = []
+    for o in sorted(orders_raw, key=lambda x: (x["date"], 1 if x["stage"] in ("onset", "progress") else 0, x["mcapEok"]), reverse=True):
+        key = (o["ticker"], o["date"])
+        if key in seen_ord:
+            continue
+        seen_ord.add(key)
+        orders_dedup.append(o)
+    orders = orders_dedup[:35]
+
+    for o in orders[:18]:
+        amt_eok, rev_pct = _parse_dart_contract_amounts_v82(o.get("rcpNo", ""))
+        if amt_eok is not None:
+            o["amountEok"] = amt_eok
+            if o["mcapEok"] and o["mcapEok"] > 0:
+                o["mcapRatioPct"] = round((amt_eok / o["mcapEok"]) * 100.0, 1)
+        if rev_pct is not None:
+            o["revRatioPct"] = rev_pct
+        o.pop("rcpNo", None)
+        time.sleep(0.06)
+    for o in orders[18:]:
+        o.pop("rcpNo", None)
+
+    orders.sort(key=lambda x: (1 if x["mcapRatioPct"] is not None else 0, x["mcapRatioPct"] or 0.0, x["date"]), reverse=True)
+
+    # 메자닌 중복 제거 (종목+유형별 최신 1건, 최대 40건)
+    seen_mz = set()
+    mezzanine = []
+    for m in sorted(mezzanine_raw, key=lambda x: (1 if x["stage"] in ("onset", "progress") else 0, x["date"]), reverse=True):
+        key = (m["ticker"], m["kind"])
+        if key in seen_mz:
+            continue
+        seen_mz.add(key)
+        mezzanine.append(m)
+    mezzanine = mezzanine[:40]
+
+    return {
+        "updatedAt": NOW_KST.strftime("%Y-%m-%d %H:%M KST"),
+        "windowDays": 21,
+        "insiders": insiders,
+        "orders": orders,
+        "mezzanine": mezzanine,
+    }
+
+
 def fetch_major_disclosures_v77(days: int = 45) -> list:
     """[v77.6] 삼전·하이닉스 등 국내 대표 대형주 20선의 최근 45일 핵심 공시 수집
     1순위: OpenDART 캐시 / 2순위: 네이버 금융 공시(news_notice.naver) / 3순위: 네이버 모바일 JSON"""
@@ -8840,6 +9041,12 @@ def _enrich_active_and_bridge_quotes(
         print(f"[v77.1 BUYBACK_DATA] 진행 중 자사주 매입 {len(payload['BUYBACK_DATA'])}건")
     except Exception as _be:
         print(f"[v77.1 BUYBACK_DATA] 경고: {_be}")
+    try:
+        payload["DART_EDGE_RADAR"] = build_dart_edge_radar_v82(universe, active_stocks, payload)
+        _der = payload["DART_EDGE_RADAR"]
+        print(f"[v82.30 DART_EDGE_RADAR] 내부자 {len(_der['insiders'])}건, 수주 {len(_der['orders'])}건, CB·BW·유증 {len(_der['mezzanine'])}건")
+    except Exception as _dere:
+        print(f"[v82.30 DART_EDGE_RADAR] 경고: {_dere}")
     active_stocks = rank_and_prune_onset_elite20(active_stocks)
     generate_free_gemini_3line_briefings(active_stocks)
     try:
