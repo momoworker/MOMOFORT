@@ -131,5 +131,24 @@
     "progress_count": 6,
     "in_band_count": 1,
     "breadth_total": 8.3
+  },
+  {
+    "date": "2026-12-28",
+    "do_list": [
+      "밴드 안 1종목 분할 접근",
+      "신규 초입 2종목 정배열·방어선 확인",
+      "방어선 5% 이내 진입 시 재점검"
+    ],
+    "dont_list": [
+      "밴드 밖 13종목 추격 매수 제외",
+      "레버리지·공격적 확대 제외",
+      "방어선 이탈 시 자동 매도 제외"
+    ],
+    "item_count": 6,
+    "plan_sha256": "49b6e966432eb731c25e8f1b9404b6be8dc9db988f3ebeed594b81d0620858f9",
+    "onset_count": 17,
+    "progress_count": 8,
+    "in_band_count": 1,
+    "breadth_total": 8.8
   }
 ]
