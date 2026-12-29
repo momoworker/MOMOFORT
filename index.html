@@ -6226,25 +6226,25 @@
       const allGood = (passed === 4) && !hasUpdateFailure && !hasPartialUpdate;
 
       if (hasUpdateFailure) {
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]';
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
         lbl.textContent = '업데이트 실패';
-        btn.className = 'px-2.5 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-[11px] font-mono font-bold text-red-300 transition flex items-center gap-1.5';
+        btn.className = 'inline-flex items-center gap-1.5 text-rose-400 hover:text-rose-300 font-semibold underline-offset-2 hover:underline transition';
       } else if (!staleHidden) {
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]';
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
         lbl.textContent = '스냅샷 지연';
-        btn.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-mono font-bold text-amber-300 transition flex items-center gap-1.5';
+        btn.className = 'inline-flex items-center gap-1.5 text-amber-300 hover:text-amber-200 font-semibold underline-offset-2 hover:underline transition';
       } else if (hasPartialUpdate) {
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]';
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
         lbl.textContent = '부분갱신';
-        btn.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-mono font-bold text-amber-300 transition flex items-center gap-1.5';
+        btn.className = 'inline-flex items-center gap-1.5 text-amber-300 hover:text-amber-200 font-semibold underline-offset-2 hover:underline transition';
       } else if (allGood) {
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
-        lbl.textContent = '정상';
-        btn.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-[11px] font-mono font-bold text-emerald-300 transition flex items-center gap-1.5';
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+        lbl.textContent = '데이터 정상';
+        btn.className = 'inline-flex items-center gap-1.5 text-gray-400 hover:text-white underline-offset-2 hover:underline transition';
       } else {
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]';
-        lbl.textContent = '점검';
-        btn.className = 'px-2.5 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-[11px] font-mono font-bold text-red-300 transition flex items-center gap-1.5';
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
+        lbl.textContent = '데이터 점검';
+        btn.className = 'inline-flex items-center gap-1.5 text-rose-400 hover:text-rose-300 font-semibold underline-offset-2 hover:underline transition';
       }
     }
 
@@ -33568,18 +33568,15 @@
           <button type="button" onclick="openPolicyModal('disclaimer')" class="hover:text-white underline-offset-2 hover:underline transition">투자 유의사항</button>
           <span aria-hidden="true" class="text-gray-600">·</span>
           <button type="button" onclick="openPolicyModal('about')" class="hover:text-white underline-offset-2 hover:underline transition">서비스 안내</button>
-        </nav>
-        <div id="footer-operator-row" class="hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[11px] text-gray-400"></div>
-        <div class="text-[11px] text-gray-500 pt-0.5">&copy; 2026 MOMOFORT. All rights reserved.</div>
-      </div>
-      <div class="flex flex-col items-end gap-1.5 shrink-0">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" id="system-health-light-btn" onclick="toggleSystemHealthDetail()" title="클릭하여 KRX·수급·신용·매크로·동기화 상세 확인" class="px-2.5 py-0.5 rounded-full bg-[var(--bg-surface)] hover:bg-gray-800 border border-gray-700 text-[11px] font-mono font-bold text-gray-300 transition flex items-center gap-1.5">
-            <span id="system-health-dot" class="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
+          <span aria-hidden="true" class="text-gray-600">·</span>
+          <button type="button" id="system-health-light-btn" onclick="toggleSystemHealthDetail()" title="클릭하여 KRX·수급·신용·매크로·동기화 상세 확인" class="inline-flex items-center gap-1.5 text-gray-400 hover:text-white underline-offset-2 hover:underline transition">
+            <span id="system-health-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-gray-400 shrink-0"></span>
             <span id="system-health-label">확인중</span>
           </button>
           <span id="gdrive-sync-status" class="hidden"></span>
-        </div>
+        </nav>
+        <div id="footer-operator-row" class="hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[11px] text-gray-400"></div>
+        <div class="text-[11px] text-gray-500 pt-0.5">&copy; 2026 MOMOFORT. All rights reserved.</div>
       </div>
     </div>
     <div id="system-health-detail-bar" class="hidden pt-2 border-t border-gray-800/70 space-y-1.5 text-[11px] font-mono text-gray-400">
