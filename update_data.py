@@ -7636,6 +7636,19 @@ def is_kr_weekly_close_confirmed(price_date_str=None, now_kst=None) -> bool:
     return pdate < today_s
 
 
+def _is_split_adjusted_stop(live_atr: float, stored_stop: float, cur_p: float = 0.0, avg_p: float = 0.0, snap_close: float = 0.0) -> bool:
+    """[v82.26] 액면분할/병합으로 과거 저장 방어선(ratchet/entrySnapshot)이 현재 주가·ATR과 괴리된 경우 감지."""
+    if live_atr <= 0 or stored_stop <= 0:
+        return False
+    if (stored_stop / live_atr) < 1.85:
+        return False
+    if snap_close > 0 and avg_p > 0 and (snap_close / avg_p) >= 1.8:
+        return True
+    if cur_p > 0 and (stored_stop / cur_p) >= 1.45:
+        return True
+    return False
+
+
 def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
     """
     [v32 보안 강화]
@@ -7645,6 +7658,11 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
     """
     payload["MY_PORTFOLIO_STATUS"] = []
     holdings = []
+    gd_pin = ""
+    gd_url = ""
+    gd_root = None
+    gd_loaded_from_drive = False
+    drive_dirty_cnt = 0
     secret_raw = os.environ.get("MY_PORTFOLIO_JSON", "").strip()
     if secret_raw:
         try:
@@ -7666,9 +7684,12 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
                 req = urllib.request.Request(req_url, headers={"User-Agent": HEADERS["User-Agent"]})
                 with urllib.request.urlopen(req, timeout=12) as resp:
                     gd_j = json.loads(resp.read().decode("utf-8", errors="ignore"))
-                gd_list = (gd_j.get("data") or gd_j).get("myHoldings") if isinstance(gd_j, dict) else []
+                if isinstance(gd_j, dict):
+                    gd_root = gd_j.get("data") if isinstance(gd_j.get("data"), dict) else gd_j
+                gd_list = gd_root.get("myHoldings") if isinstance(gd_root, dict) else []
                 if isinstance(gd_list, list):
                     holdings = [x for x in gd_list if str(x.get("market", "KR")).upper() != "US"]
+                    gd_loaded_from_drive = True
                     print(f"[보안 포트폴리오] 구글 드라이브 보유 감시 {len(holdings)}종목 자동 로드 완료")
             except Exception as e:
                 print("[보안 포트폴리오 드라이브 로드 경고]", e)
@@ -7764,18 +7785,45 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
                 stop_mode = "auto"
                 stop_mode_label = "추적"
 
-        # [v82.25] 스윙 보유 종목 상향 고정 방어선(index.html getEffectiveHoldingStop과 100% 동일)
+        # [v82.26] 스윙 보유 종목 상향 고정 방어선 + 액면분할 보정 + 서버 ATR/래칫 드라이브 역동기화
         h_role = "core" if str(h.get("role") or "").strip().lower() == "core" else "swing"
         prev_ratchet_stop = int(h.get("ratchetStopPrice") or 0)
+        snap_close = float(entry_snap.get("closePrice") or entry_snap.get("price") or 0)
+        split_reset = False
         if use_atr_stop:
             if h_role == "swing":
-                stop_p = max(atr_stop, entry_snap_stop, prev_ratchet_stop)
-                stop_mode_label = "상향고정"
+                stored_floor = max(entry_snap_stop, prev_ratchet_stop)
+                split_reset = _is_split_adjusted_stop(atr_stop, stored_floor, cur_p=cur_p, avg_p=avg_p, snap_close=snap_close)
+                if split_reset:
+                    stop_p = atr_stop
+                    stop_mode_label = "상향고정(분할보정)"
+                    print(f"[액면분할 보정] {name}({tk}) 기존 고정선 {stored_floor:,} -> 현 ATR {atr_stop:,} 재설정")
+                else:
+                    stop_p = max(atr_stop, entry_snap_stop, prev_ratchet_stop)
+                    stop_mode_label = "상향고정"
             else:
                 stop_p = atr_stop
         else:
             stop_p = raw_stop_price
         stop_unavailable = bool(use_atr_stop and stop_p <= 0)
+
+        if gd_loaded_from_drive:
+            _now_iso = datetime.now(KST).isoformat()
+            _h_changed = False
+            if atr_stop > 0 and int(h.get("serverAtrStop") or 0) != int(atr_stop):
+                h["serverAtrStop"] = int(atr_stop)
+                h["serverAtrStopUpdatedAt"] = _now_iso
+                _h_changed = True
+            if hard_stop > 0 and int(h.get("serverHardStop") or 0) != int(hard_stop):
+                h["serverHardStop"] = int(hard_stop)
+                _h_changed = True
+            if use_atr_stop and h_role == "swing" and stop_p > 0:
+                if (split_reset and prev_ratchet_stop != int(stop_p)) or (not split_reset and int(stop_p) > prev_ratchet_stop):
+                    h["ratchetStopPrice"] = int(stop_p)
+                    h["ratchetStopUpdatedAt"] = _now_iso
+                    _h_changed = True
+            if _h_changed:
+                drive_dirty_cnt += 1
 
         risk_u = max(1, avg_p - stop_p) if stop_p > 0 else max(1, round(avg_p * 0.08))
         tp1 = round_krx_tick(avg_p + risk_u * 2)
@@ -7859,6 +7907,22 @@ def evaluate_my_portfolio(payload: dict, active_stocks: list) -> list:
             "riskDisclosure": st_risk,
             "alert": alert
         })
+
+    if gd_loaded_from_drive and drive_dirty_cnt > 0 and gd_pin and gd_url and isinstance(gd_root, dict):
+        try:
+            sync_payload = dict(gd_root)
+            sync_payload["pin"] = gd_pin
+            sync_body = json.dumps(sync_payload, ensure_ascii=False).encode("utf-8")
+            sync_req = urllib.request.Request(
+                gd_url,
+                data=sync_body,
+                headers={"Content-Type": "text/plain;charset=utf-8", "User-Agent": HEADERS["User-Agent"]},
+            )
+            with urllib.request.urlopen(sync_req, timeout=15) as sync_resp:
+                sync_res_txt = sync_resp.read().decode("utf-8", errors="ignore")
+            print(f"[보안 포트폴리오] 서버 ATR/상향고정 방어선 드라이브 역동기화 완료 ({drive_dirty_cnt}종목 갱신): {sync_res_txt[:120]}")
+        except Exception as _se:
+            print("[보안 포트폴리오 드라이브 역동기화 경고]", _se)
 
     if len(results) != len(holdings):
         print(f"[WARN] 보유 종목 수 불일치: 입력 {len(holdings)}건 vs 평가 {len(results)}건 (상단 제외 사유 확인)")
